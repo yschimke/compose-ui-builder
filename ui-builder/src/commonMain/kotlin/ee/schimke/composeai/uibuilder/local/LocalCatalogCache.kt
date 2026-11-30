@@ -47,21 +47,17 @@ class CachingLocalCatalogSource(
 
   private fun remember(catalogs: List<CatalogCapabilityV1>) {
     val print = fingerprint(catalogs)
-    if (
-      print != null &&
-        storage.read(CATALOG_FINGERPRINT_KEY) == print &&
-        storage.read(CATALOG_KEY) != null
-    ) {
-      return
-    }
+    val header = print?.let { "$FINGERPRINT_PREFIX$it\n" }
+    if (header != null && storage.read(CATALOG_KEY)?.startsWith(header) == true) return
     try {
-      // Cleared first, so an interrupted rewrite never leaves the old fingerprint on a new list.
-      storage.remove(CATALOG_FINGERPRINT_KEY)
+      // One entry for the list and its fingerprint: a backend that persists keys separately (the
+      // browser's IndexedDB writes each in its own transaction, and reports a refusal later) could
+      // otherwise keep a new fingerprint beside an old list, and skip the rewrite for good.
       storage.write(
         CATALOG_KEY,
-        json.encodeToString(ListSerializer(CatalogCapabilityV1.serializer()), catalogs),
+        header.orEmpty() +
+          json.encodeToString(ListSerializer(CatalogCapabilityV1.serializer()), catalogs),
       )
-      if (print != null) storage.write(CATALOG_FINGERPRINT_KEY, print)
     } catch (_: LocalDesignStorageException) {
       // Kept out of the way of an online session: see the class comment.
     }
@@ -70,7 +66,8 @@ class CachingLocalCatalogSource(
   private fun stored(): List<CatalogCapabilityV1>? =
     storage.read(CATALOG_KEY)?.let {
       try {
-        json.decodeFromString(ListSerializer(CatalogCapabilityV1.serializer()), it)
+        val list = if (it.startsWith(FINGERPRINT_PREFIX)) it.substringAfter('\n') else it
+        json.decodeFromString(ListSerializer(CatalogCapabilityV1.serializer()), list)
       } catch (_: Exception) {
         null
       }
@@ -78,8 +75,12 @@ class CachingLocalCatalogSource(
 
   companion object {
     const val CATALOG_KEY: String = "ui-builder.local.catalogs"
-    /** The fingerprint of the answer [CATALOG_KEY] was stored from; see the constructor. */
-    const val CATALOG_FINGERPRINT_KEY: String = "ui-builder.local.catalogs.fingerprint"
+    /**
+     * Opens a [CATALOG_KEY] entry stored with its answer's fingerprint: the prefix, the fingerprint
+     * and a newline, then the list's JSON. An entry without it (stored with no fingerprint, or by
+     * an earlier build) is the JSON alone.
+     */
+    internal const val FINGERPRINT_PREFIX: String = "fingerprint:"
   }
 }
 
