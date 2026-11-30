@@ -190,6 +190,10 @@ include(":ui-builder")
 // target, not a server seam: it can run the offline protocol without an HTTP host.
 include(":ui-builder-desktop")
 
+// The `compose-ui-builder` command: launches the desktop app, or hands a Gradle project to the
+// preview server's `ui`, and ships as the tarball `scripts/install.sh` installs. Not published.
+include(":ui-builder-cli")
+
 // The JVM hosting layer both native hosts share: sessions, packaged catalogs, design files,
 // in-process export. A library, so the IntelliJ plugin depends on it rather than on the desktop
 // app.
