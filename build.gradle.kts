@@ -90,6 +90,7 @@ tasks.named("check") {
   group = "verification"
   dependsOn(
     ":ui-builder:check",
+    ":ui-builder-cli:check",
     ":ui-builder-desktop:check",
     ":ui-builder-host-jvm:check",
     ":ui-builder-server:check",
