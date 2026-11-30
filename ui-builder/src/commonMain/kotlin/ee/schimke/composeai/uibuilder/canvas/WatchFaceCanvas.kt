@@ -652,12 +652,10 @@ private fun wffPlace(
           // As the layer would: scaled, then turned, both about the pivot. The opacity is applied
           // inside the turn, over the node's own box there, as the editor's turned layer applies
           // it; a layer outside the turn would cut off what the turn moves past the box.
-          withTransform(
-            {
-              rotate(degrees, pivot)
-              scale(scaleX, scaleY, pivot)
-            },
-          ) {
+          withTransform({
+            rotate(degrees, pivot)
+            scale(scaleX, scaleY, pivot)
+          }) {
             if (alpha < 1f)
               drawContext.canvas.saveLayer(
                 Rect(Offset.Zero, size),
