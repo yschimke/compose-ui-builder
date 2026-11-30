@@ -2920,16 +2920,14 @@ private fun BuilderIcon(node: UiBuilderNode, modifier: Modifier) {
   Canvas(sized.then(accessible)) {
     val scaleX = size.width / vector.viewportWidth
     val scaleY = size.height / vector.viewportHeight
-    withTransform(
-      {
-        if (vector.autoMirror && layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
-          translate(size.width, 0f)
-          scale(-scaleX, scaleY)
-        } else {
-          scale(scaleX, scaleY)
-        }
-      },
-    ) {
+    withTransform({
+      if (vector.autoMirror && layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) {
+        translate(size.width, 0f)
+        scale(-scaleX, scaleY)
+      } else {
+        scale(scaleX, scaleY)
+      }
+    }) {
       paths.forEach { item -> drawPath(item.path, tint.copy(alpha = tint.alpha * item.fillAlpha)) }
     }
   }
