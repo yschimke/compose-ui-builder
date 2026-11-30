@@ -178,4 +178,16 @@ class CliCommandTest {
     assertEquals(bin.resolve("compose-render"), onPath("compose-render", bin.toString()))
     assertNull(onPath("compose-preview-server", bin.toString()))
   }
+
+  @Test
+  fun `a match from a relative PATH entry comes back absolute`() {
+    val bin = root.resolve("bin").createDirectories()
+    bin.resolve("compose-render").writeText("#!/bin/sh\n")
+    bin.resolve("compose-render").toFile().setExecutable(true)
+    val relative = Path.of("").toAbsolutePath().relativize(bin.toAbsolutePath())
+    assertTrue(!relative.isAbsolute)
+    val found = onPath("compose-render", relative.toString())!!
+    assertTrue(found.isAbsolute, found.toString())
+    assertEquals(bin.resolve("compose-render").toAbsolutePath().normalize(), found.normalize())
+  }
 }

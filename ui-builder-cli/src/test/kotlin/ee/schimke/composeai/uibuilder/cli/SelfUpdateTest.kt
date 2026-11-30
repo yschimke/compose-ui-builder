@@ -38,7 +38,9 @@ class SelfUpdateTest {
         listOf(
           "bash",
           "-c",
-          "set -o pipefail; curl -fsSL ${SelfUpdate.INSTALL_URL} | bash -s -- 3.162.0",
+          "set -o pipefail; curl -fsSL ${SelfUpdate.INSTALL_URL} | bash -s -- \"\$@\"",
+          "self-update",
+          "3.162.0",
         ),
         dryRun = false,
       ),
@@ -52,7 +54,11 @@ class SelfUpdateTest {
     val plan = SelfUpdate.plan(listOf("--dry-run"), app, noEnv, home)
     assertIs<SelfUpdate.Plan.Run>(plan)
     assertTrue(plan.dryRun)
-    assertTrue(plan.command.last().endsWith("| bash -s --"))
+    assertEquals("self-update", plan.command.last())
+    assertEquals(
+      "curl -fsSL ${SelfUpdate.INSTALL_URL} | bash -s --",
+      SelfUpdate.describe(plan.command),
+    )
   }
 
   @Test
@@ -81,5 +87,16 @@ class SelfUpdateTest {
   fun `unknown flags and two versions are usage errors`() {
     assertIs<SelfUpdate.Plan.Invalid>(SelfUpdate.plan(listOf("--force"), null, noEnv, home))
     assertIs<SelfUpdate.Plan.Invalid>(SelfUpdate.plan(listOf("1.0.0", "2.0.0"), null, noEnv, home))
+  }
+
+  @Test
+  fun `a version that is not a release version never reaches the shell`() {
+    val app = installed(home.resolve(".local/share/compose-ui-builder"))
+    for (bad in listOf("3.161.0\$(touch /tmp/marker)", "3.161.0;id", "latest", "3.161")) {
+      assertIs<SelfUpdate.Plan.Invalid>(SelfUpdate.plan(listOf(bad), app, noEnv, home), bad)
+    }
+    for (good in listOf("3.161.0", "v3.161.0", "3.161.0-rc.1")) {
+      assertIs<SelfUpdate.Plan.Run>(SelfUpdate.plan(listOf(good), app, noEnv, home), good)
+    }
   }
 }

@@ -45,6 +45,9 @@ internal object SelfUpdate {
     val unknown = args.filter { it.startsWith("-") && it != "--dry-run" }
     val versions = args.filterNot { it.startsWith("-") }
     if (unknown.isNotEmpty() || versions.size > 1) return Plan.Invalid(USAGE)
+    versions.firstOrNull()?.let {
+      if (!VERSION.matches(it)) return Plan.Invalid("$NAME: '$it' is not a release version\n$USAGE")
+    }
     val dryRun = "--dry-run" in args
     val command = command(versions.firstOrNull())
     return if (isScriptInstall(appHome, env, userHome)) Plan.Run(command, dryRun)
@@ -57,12 +60,24 @@ internal object SelfUpdate {
       )
   }
 
+  /** A release version (`3.161.0`, `v3.161.0`, `3.161.0-rc.1`); nothing else reaches the shell. */
+  private val VERSION = Regex("""v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?""")
+
+  /**
+   * The version travels as Bash's own positional argument (`"$@"`), never inside the script text,
+   * so it is never parsed as shell syntax even if [plan]'s check is bypassed.
+   */
   fun command(version: String?): List<String> =
     listOf(
       "bash",
       "-c",
-      "set -o pipefail; curl -fsSL $INSTALL_URL | bash -s -- ${version.orEmpty()}".trimEnd(),
-    )
+      "set -o pipefail; curl -fsSL $INSTALL_URL | bash -s -- \"$@\"",
+      "self-update",
+    ) + listOfNotNull(version)
+
+  /** [command] as a person would type it, for `--dry-run` and the progress line. */
+  fun describe(command: List<String>): String =
+    "curl -fsSL $INSTALL_URL | bash -s -- ${command.drop(4).joinToString(" ")}".trimEnd()
 
   /** Where install.sh unpacks releases, read the way the script reads it. */
   fun installRoot(env: (String) -> String?, userHome: Path): Path =

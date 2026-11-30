@@ -84,16 +84,16 @@ private fun selfUpdate(args: List<String>): Int {
     is SelfUpdate.Plan.Refuse -> {
       System.err.println(plan.advice)
       if (plan.dryRun) {
-        println(plan.command.joinToString(" "))
+        println(SelfUpdate.describe(plan.command))
         0
       } else 1
     }
     is SelfUpdate.Plan.Run ->
       if (plan.dryRun) {
-        println(plan.command.joinToString(" "))
+        println(SelfUpdate.describe(plan.command))
         0
       } else {
-        System.err.println("==> running: ${plan.command.joinToString(" ")}")
+        System.err.println("==> running: ${SelfUpdate.describe(plan.command)}")
         ProcessBuilder(plan.command).inheritIO().start().waitFor()
       }
   }
@@ -118,4 +118,7 @@ internal fun onPath(name: String, path: String? = System.getenv("PATH")): Path? 
     .filter(String::isNotBlank)
     .flatMap { dir -> names.map { Path.of(dir, it) } }
     .firstOrNull { Files.isRegularFile(it) && Files.isExecutable(it) }
+    // Absolute before the project handoff changes the child's working directory: a relative
+    // PATH entry would otherwise resolve against the project.
+    ?.toAbsolutePath()
 }
