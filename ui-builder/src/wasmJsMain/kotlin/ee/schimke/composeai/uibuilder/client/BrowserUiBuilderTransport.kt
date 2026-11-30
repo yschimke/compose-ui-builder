@@ -26,6 +26,20 @@ class BrowserUiBuilderHttpTransport : UiBuilderHttpTransport {
     val response = protocolJson.decodeFromString(BrowserHttpResponse.serializer(), encoded)
     return UiBuilderHttpResponse(response.statusCode, response.body)
   }
+
+  // The body comes back as it is, not wrapped in a status envelope as [post]'s is: a catalog list
+  // is megabytes, and a second encode and decode of it is time on the main thread.
+  override suspend fun get(url: String): String? = suspendCoroutine { continuation ->
+    fetchUiBuilderGet(url)
+      .then { value ->
+        continuation.resume(value?.toString())
+        null
+      }
+      .catch {
+        continuation.resume(null)
+        null
+      }
+  }
 }
 
 /** Same-origin manifest fetch used before mounting an exact pinned renderer surface. */
@@ -122,6 +136,24 @@ private fun fetchUiBuilder(
       return response.text().then(function (responseBody) {
         return JSON.stringify({ statusCode: response.status, body: responseBody });
       });
+      });
+    })()""",
+  )
+
+/** A same-origin `GET` through the HTTP cache: the body when it succeeds, else null. */
+private fun fetchUiBuilderGet(url: String): Promise<JsString?> =
+  js(
+    """(function () {
+      var resolved = new URL(url, window.location.href);
+      if (resolved.origin !== window.location.origin) return Promise.resolve(null);
+      return fetch(resolved.toString(), {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json' }
+      }).then(function (response) {
+        return response.ok ? response.text() : null;
+      }, function () {
+        return null;
       });
     })()""",
   )

@@ -119,6 +119,70 @@ class UiBuilderProtocolClientTest {
   }
 
   @Test
+  fun `the catalog list comes from the revalidatable GET beside the request endpoint`() {
+    val listed =
+      HttpResponseEnvelopeV1(
+          requestId = "list-catalogs",
+          response = CatalogsResponseV1(listOf(catalog())),
+        )
+        .encoded()
+    val transport =
+      RecordingHttpTransport(getAnswer = { listed }) { error("the POST must not be needed") }
+    val result = runImmediate { listingClient(transport).listCatalogs() }
+
+    assertEquals(listOf("/api/ui-builder/v1/catalogs"), transport.gets)
+    assertEquals(
+      listOf(catalog()),
+      assertIs<CatalogsResponseV1>(assertIs<UiBuilderHttpResult.Response>(result).response)
+        .catalogs,
+    )
+  }
+
+  @Test
+  fun `the catalog list falls back to listCatalogs when the GET has no catalog list`() {
+    // No route (an older server: null), an error body, and an envelope that is not a list.
+    val answers =
+      listOf(
+        null,
+        "catalog not found",
+        HttpResponseEnvelopeV1(
+            requestId = "list-catalogs",
+            response =
+              ErrorResponseV1(ServiceErrorV1(code = ServiceErrorCodeV1.FORBIDDEN, message = "no")),
+          )
+          .encoded(),
+      )
+    for (answer in answers) {
+      val transport =
+        RecordingHttpTransport(getAnswer = { answer }) { request ->
+          assertIs<ListCatalogsRequestV1>(decodeRequest(request.body).request)
+          HttpResponseEnvelopeV1(
+              requestId = decodeRequest(request.body).requestId,
+              response = CatalogsResponseV1(emptyList()),
+            )
+            .encoded()
+        }
+      val result = runImmediate { listingClient(transport).listCatalogs() }
+      assertIs<UiBuilderHttpResult.Response>(result)
+      assertEquals(1, transport.requests.size)
+    }
+  }
+
+  @Test
+  fun `a non-standard request endpoint has no catalog GET to try`() {
+    assertEquals("/api/ui-builder/v1/catalogs", catalogListUrl("/api/ui-builder/v1/requests"))
+    assertEquals(null, catalogListUrl("/api/ui-builder/v1"))
+  }
+
+  private fun listingClient(transport: RecordingHttpTransport) =
+    UiBuilderProtocolHttpClient(
+      actorId = "actor",
+      endpoint = "/api/ui-builder/v1/requests",
+      transport = transport,
+      requestIds = MonotonicUiBuilderRequestIds("browser"),
+    )
+
+  @Test
   fun `nested requester actor must match configured HTTP actor before transport`() {
     val transport = RecordingHttpTransport { error("transport must not be called") }
     val client =
@@ -360,9 +424,17 @@ class UiBuilderProtocolClientTest {
       }
       .build()
 
-  private class RecordingHttpTransport(private val response: (UiBuilderHttpRequest) -> String) :
-    UiBuilderHttpTransport {
+  private class RecordingHttpTransport(
+    private val getAnswer: (String) -> String? = { null },
+    private val response: (UiBuilderHttpRequest) -> String,
+  ) : UiBuilderHttpTransport {
     val requests = mutableListOf<UiBuilderHttpRequest>()
+    val gets = mutableListOf<String>()
+
+    override suspend fun get(url: String): String? {
+      gets += url
+      return getAnswer(url)
+    }
 
     override suspend fun post(request: UiBuilderHttpRequest): UiBuilderHttpResponse {
       requests += request
