@@ -74,6 +74,12 @@ sealed interface UiBuilderHttpResult {
   data class Response(
     override val requestId: String,
     val response: UiBuilderResponseV1,
+    /**
+     * A fingerprint of exactly the bytes [response] was decoded from, where the transport kept them
+     * ([UiBuilderProtocolHttpClient.listCatalogs]' `GET`); null otherwise. Equal fingerprints mean
+     * equal answers, so a caller can skip re-encoding one it has already stored.
+     */
+    val sourceFingerprint: String? = null,
   ) : UiBuilderHttpResult
 
   data class SnapshotRequired(
@@ -127,8 +133,8 @@ class UiBuilderProtocolHttpClient(
         }
       }
       val catalogs = envelope?.response as? CatalogsResponseV1
-      if (envelope != null && catalogs != null) {
-        return UiBuilderHttpResult.Response(envelope.requestId, catalogs)
+      if (body != null && envelope != null && catalogs != null) {
+        return UiBuilderHttpResult.Response(envelope.requestId, catalogs, textFingerprint(body))
       }
     }
     return execute(ListCatalogsRequestV1)
@@ -360,6 +366,18 @@ private fun DesignSubmissionV1.requesterActorId(): String =
     is UndoCommandV1 -> actorId
     is RedoCommandV1 -> actorId
   }
+
+/**
+ * The length and 64-bit FNV-1a hash of [text]: cheap enough for a multi-megabyte answer, and unlike
+ * `hashCode()` stable across runs and platforms.
+ */
+internal fun textFingerprint(text: String): String {
+  var hash = -0x340d631b7bdddcdbL // FNV-1a 64 offset basis
+  for (char in text) {
+    hash = (hash xor char.code.toLong()) * 0x100000001b3L
+  }
+  return text.length.toString(16) + "-" + hash.toULong().toString(16)
+}
 
 /**
  * The revalidatable catalog-list route beside a standard request [endpoint] (`…/requests` →

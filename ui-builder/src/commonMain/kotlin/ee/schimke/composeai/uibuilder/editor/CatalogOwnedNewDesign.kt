@@ -5,6 +5,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderNewDesignSeed
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -85,7 +86,10 @@ internal fun CatalogCapabilityV1.newDesignOrder(): Int? =
 private fun JsonObject.string(key: String): String? =
   (get(key) as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
 
-private fun JsonObject.int(key: String): Int? = (get(key) as? JsonPrimitive)?.intOrNull
+// A JSON `null` (or a string) is no number. Skipped before `intOrNull`, which would otherwise build
+// and catch a parse exception for each.
+private fun JsonObject.int(key: String): Int? =
+  (get(key) as? JsonPrimitive)?.takeUnless { it is JsonNull || it.isString }?.intOrNull
 
 /** Cards from published metadata, ordered by the catalog's order then the host's listing. */
 fun newDesignCatalogs(

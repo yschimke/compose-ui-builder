@@ -17,6 +17,12 @@ class CachingLocalCatalogSource(
   private val storage: LocalDesignStorage,
   private val remote: LocalCatalogSource,
   private val json: Json = localDesignJson,
+  /**
+   * A fingerprint of exactly the answer [remote] gave, or null when unknown. When it matches the
+   * stored copy's, the list is not encoded and written again: it is megabytes, and on Wasm encoding
+   * its JSON booleans throws (and catches) a `NumberFormatException` each, thousands per launch.
+   */
+  private val fingerprint: (List<CatalogCapabilityV1>) -> String? = { null },
 ) : LocalCatalogSource {
   /** True once a load has fallen back to the stored copy, which is what makes a session offline. */
   var servedFromStorage: Boolean = false
@@ -40,11 +46,22 @@ class CachingLocalCatalogSource(
     }
 
   private fun remember(catalogs: List<CatalogCapabilityV1>) {
+    val print = fingerprint(catalogs)
+    if (
+      print != null &&
+        storage.read(CATALOG_FINGERPRINT_KEY) == print &&
+        storage.read(CATALOG_KEY) != null
+    ) {
+      return
+    }
     try {
+      // Cleared first, so an interrupted rewrite never leaves the old fingerprint on a new list.
+      storage.remove(CATALOG_FINGERPRINT_KEY)
       storage.write(
         CATALOG_KEY,
         json.encodeToString(ListSerializer(CatalogCapabilityV1.serializer()), catalogs),
       )
+      if (print != null) storage.write(CATALOG_FINGERPRINT_KEY, print)
     } catch (_: LocalDesignStorageException) {
       // Kept out of the way of an online session: see the class comment.
     }
@@ -61,6 +78,8 @@ class CachingLocalCatalogSource(
 
   companion object {
     const val CATALOG_KEY: String = "ui-builder.local.catalogs"
+    /** The fingerprint of the answer [CATALOG_KEY] was stored from; see the constructor. */
+    const val CATALOG_FINGERPRINT_KEY: String = "ui-builder.local.catalogs.fingerprint"
   }
 }
 

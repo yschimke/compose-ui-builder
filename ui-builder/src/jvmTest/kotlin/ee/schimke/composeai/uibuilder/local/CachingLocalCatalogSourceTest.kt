@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -41,6 +42,62 @@ class CachingLocalCatalogSourceTest {
     val failure = assertFailsWith<LocalDesignStorageException> { source.catalogs() }
 
     assertTrue(failure.message!!.contains("no stored catalog"))
+  }
+
+  @Test
+  fun `an answer already stored from the same bytes is not encoded and written again`() =
+    runBlocking {
+      val writes = mutableListOf<String>()
+      val counting =
+        object : LocalDesignStorage by storage {
+          override fun write(key: String, value: String) {
+            writes += key
+            storage.write(key, value)
+          }
+        }
+      var print: String? = "answer-1"
+      val fingerprinted = CachingLocalCatalogSource(counting, { listOf(catalog) }) { print }
+
+      fingerprinted.catalogs()
+      assertEquals(
+        listOf(
+          CachingLocalCatalogSource.CATALOG_KEY,
+          CachingLocalCatalogSource.CATALOG_FINGERPRINT_KEY,
+        ),
+        writes,
+      )
+
+      writes.clear()
+      fingerprinted.catalogs()
+      assertEquals(emptyList(), writes, "an unchanged answer is not rewritten")
+
+      print = "answer-2"
+      fingerprinted.catalogs()
+      assertEquals(
+        listOf(
+          CachingLocalCatalogSource.CATALOG_KEY,
+          CachingLocalCatalogSource.CATALOG_FINGERPRINT_KEY,
+        ),
+        writes,
+      )
+      assertEquals("answer-2", storage.read(CachingLocalCatalogSource.CATALOG_FINGERPRINT_KEY))
+
+      // An answer with no fingerprint (the POST fallback) is written, and clears the old one, so a
+      // later answer that happens to match it cannot skip a list it never stored.
+      writes.clear()
+      print = null
+      fingerprinted.catalogs()
+      assertEquals(listOf(CachingLocalCatalogSource.CATALOG_KEY), writes)
+      assertNull(storage.read(CachingLocalCatalogSource.CATALOG_FINGERPRINT_KEY))
+    }
+
+  @Test
+  fun `a matching fingerprint without a stored list still writes the list`() = runBlocking {
+    storage.write(CachingLocalCatalogSource.CATALOG_FINGERPRINT_KEY, "answer")
+    CachingLocalCatalogSource(storage, { listOf(catalog) }) { "answer" }.catalogs()
+
+    online = false
+    assertEquals(listOf(catalog), source.catalogs())
   }
 
   private companion object {

@@ -1652,16 +1652,18 @@ internal class BrowserLocalSession(config: LiveSessionConfig) {
   val catalogs: CachingLocalCatalogSource =
     CachingLocalCatalogSource(
       storage,
-      LocalCatalogSource {
-        loadLiveCatalogs(
-          UiBuilderProtocolHttpClient(
-            actorId = config.actorId,
-            endpoint = config.httpEndpoint,
-            transport = BrowserUiBuilderHttpTransport(),
-            requestIds = MonotonicUiBuilderRequestIds("${config.clientId}-catalog"),
-          ),
-        )
-      },
+      fingerprint = ::listedCatalogFingerprint,
+      remote =
+        LocalCatalogSource {
+          loadLiveCatalogs(
+            UiBuilderProtocolHttpClient(
+              actorId = config.actorId,
+              endpoint = config.httpEndpoint,
+              transport = BrowserUiBuilderHttpTransport(),
+              requestIds = MonotonicUiBuilderRequestIds("${config.clientId}-catalog"),
+            ),
+          )
+        },
     )
   val templates = LocalCatalogTemplates(storage)
   val text: CachedLocalText = CachedLocalText(storage)
@@ -1993,6 +1995,16 @@ internal suspend fun fetchCatalogRecord(catalogSystemId: String): ComponentRecor
 
 private val catalogRecordJson = Json { ignoreUnknownKeys = true }
 
+/** The last list [loadLiveCatalogs] returned and the fingerprint of the answer it came from. */
+private var lastListedCatalogs: Pair<List<CatalogCapabilityV1>, String>? = null
+
+/**
+ * The fingerprint of the answer [catalogs] was decoded from, when it is exactly (by identity) the
+ * list [loadLiveCatalogs] last returned; see `CachingLocalCatalogSource`.
+ */
+internal fun listedCatalogFingerprint(catalogs: List<CatalogCapabilityV1>): String? =
+  lastListedCatalogs?.takeIf { it.first === catalogs }?.second
+
 internal suspend fun loadLiveCatalogs(
   http: UiBuilderProtocolHttpClient,
 ): List<CatalogCapabilityV1> =
@@ -2000,7 +2012,9 @@ internal suspend fun loadLiveCatalogs(
     is UiBuilderHttpResult.Response -> {
       val catalogs =
         result.response as? CatalogsResponseV1 ?: error("unexpected list-catalogs response")
-      catalogs.catalogs
+      catalogs.catalogs.also { listed ->
+        lastListedCatalogs = result.sourceFingerprint?.let { listed to it }
+      }
     }
     is UiBuilderHttpResult.ServiceError -> error(result.error.message)
     is UiBuilderHttpResult.SnapshotRequired -> error(result.error.message)
