@@ -51,7 +51,9 @@ concurrency:
 #     through, and `compose-preview-ui-builder-export-fonts-<v>.jar`, the variable fonts the export
 #     generates text outlines from (both read off the classpath, so a host just adds the jar); the
 #     native Desktop host as a Linux `.deb` (built here) and a macOS `.dmg` and Windows `.msi`
-#     (built by `desktop-packages.yml`); and the visual harness's three Wasm fixtures,
+#     (built by `desktop-packages.yml`); the `compose-ui-builder` command as
+#     `compose-ui-builder-<v>.tar.gz` with the `install.sh` that installs it; and the visual
+#     harness's three Wasm fixtures,
 #     `compose-preview-ui-builder-renderer-<v>.zip` and `-reference-jetcaster-` /
 #     `-generated-jetcaster-<v>.zip` (`harness-dists`). Nothing compiles against them. compose-preview-server
 #     resolves the web archive and the two jars through a group-fenced ivy repository over this
@@ -244,6 +246,13 @@ jobs:
           UI_BUILDER_DESKTOP_VERSION: ${{ env.PLUGIN_VERSION }}
         run: ./gradlew :ui-builder-desktop:packageDistributionForCurrentOS
 
+      # The `compose-ui-builder` command: `compose-ui-builder-<version>.tar.gz`, which
+      # `scripts/install.sh` downloads (by that exact name) and `self-update` re-runs. One archive
+      # for every desktop OS; it needs a Java 21 on the user's machine, where the packages above
+      # bundle one. Versioned from PLUGIN_VERSION like everything else this job builds.
+      - name: Build the compose-ui-builder command
+        run: ./gradlew :ui-builder-cli:distTar
+
       # Which coordinates this release has to upload (#247). Decided by
       # `.github/scripts/maven-publish-plan.sh` against the versions Maven Central reports: a module
       # publishes when it, a project it depends on, or a shared build input changed since the tag it
@@ -374,10 +383,17 @@ jobs:
               exit 1
             fi
           done
+          # The command's archive and its installer, beside each other on the release, as
+          # android-simulator ships its own.
+          cli=("ui-builder-cli/build/distributions/compose-ui-builder-${PLUGIN_VERSION}.tar.gz" scripts/install.sh)
+          if [ ! -s "${cli[0]}" ]; then
+            echo "::error::missing command archive ${cli[0]}"
+            exit 1
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$archive" "$archive.sha256" "${jars[@]}" "$desktop_package" "${schemas[@]}" --clobber
+            gh release upload "$tag" "$archive" "$archive.sha256" "${jars[@]}" "$desktop_package" "${schemas[@]}" "${cli[@]}" --clobber
           else
-            gh release create "$tag" "$archive" "$archive.sha256" "${jars[@]}" "$desktop_package" "${schemas[@]}" --title "$tag" --generate-notes --draft
+            gh release create "$tag" "$archive" "$archive.sha256" "${jars[@]}" "$desktop_package" "${schemas[@]}" "${cli[@]}" --title "$tag" --generate-notes --draft
           fi
 
   # The macOS and Windows installers, attached to the same draft release. Needed by

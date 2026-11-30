@@ -30,6 +30,7 @@ The experimental opt-in contract for regenerating stateless Compose source from 
 | --- | --- | --- | --- |
 | `:ui-builder` | `jvm`, `wasmJs` | `ee.schimke.composeai.uibuilder` (model, entry points) and `.editor`, `.canvas`, `.inspector`, `.codegen`, `.svg`, `.reference`, `.preview`, `.capability`, `.client`, `.icons`, `.local` | the editor — canvas, palette, inspector, reducer, exporters, offline service |
 | `:ui-builder-desktop` | JVM desktop | `ee.schimke.composeai.uibuilder.desktop` | native offline desktop app: the window, File menu and installers |
+| `:ui-builder-cli` | JVM | `ee.schimke.composeai.uibuilder.cli` | the `compose-ui-builder` command: launches the desktop app or hands a Gradle project to the preview server |
 | `:ui-builder-host-jvm` | JVM | `ee.schimke.composeai.uibuilder.host` | the hosting layer the desktop app and the IntelliJ plugin share: sessions, catalogs, design files, export |
 | `:ui-builder-runtime` | JVM | `ee.schimke.composeai.uibuilder.service` | the design service: state, catalog validation, revision-pinned export |
 | `:ui-builder-codegen-jvm` | JVM | `ee.schimke.composeai.uibuilder.codegen` | opt-in build generation from tracked production `.uid` contracts |
@@ -45,6 +46,34 @@ The experimental opt-in contract for regenerating stateless Compose source from 
 | `:ui-builder-artwork` | `jvm`, `wasmJs` | `ee.schimke.composeai.uibuilder.artwork` | offline artwork bindings |
 | `:ui-builder-reference-jetcaster` | `wasmJs` | `ee.schimke.composeai.uibuilderreference.jetcaster` | reference-fidelity fixture |
 | `:ui-builder-generated-jetcaster` | — | `generated.uibuilder` | generated-fidelity fixture |
+
+## The `compose-ui-builder` command
+
+Install, or update to the newest release (needs Java 21; the `.deb`, `.dmg` and `.msi` desktop
+installers on each release bundle their own Java instead):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yschimke/compose-ui-builder/main/scripts/install.sh | bash
+```
+
+It unpacks the release under `${XDG_DATA_HOME:-~/.local/share}/compose-ui-builder/<version>/` (or
+`$COMPOSE_UI_BUILDER_HOME`) and links `~/.local/bin/compose-ui-builder`; a version argument
+(`… | bash -s -- 3.161.0`) installs that release instead.
+
+```bash
+compose-ui-builder open                      # the desktop editor, on a scratch design
+compose-ui-builder open screen.uid           # a design file; --catalog, --catalog-file,
+                                             # --template and --server as the desktop app takes them
+compose-ui-builder open ~/src/my-app --module app   # a Gradle project: builds its previews and
+                                             # opens the builder against them
+compose-ui-builder self-update [<version>] [--dry-run]
+```
+
+`open <project-dir>` (a directory with `settings.gradle[.kts]` or `gradlew`) runs
+`compose-preview-server ui` in that project when it is on `PATH`, naming `compose-render` as its
+build host when that is installed; otherwise `compose-render ui-builder`, then the deprecated
+`compose-preview ui-builder`. With none of them it says how to install `compose-render`.
+`self-update` re-runs the installer, and only for a copy the installer made.
 
 ## Building
 
@@ -86,7 +115,8 @@ renders or exports just adds the jars beside them; neither is a dependency of an
 They moved off Central in October 2026: at ~13 MB and ~6 MB, re-uploaded on nearly every release,
 they were most of the org's monthly Maven Central upload quota. The release also carries
 the native offline Compose Desktop application as a Linux `.deb`, a macOS `.dmg` and a Windows
-`.msi` (unsigned). The IntelliJ plugin now lives and releases independently in
+`.msi` (unsigned), and the `compose-ui-builder` command as `compose-ui-builder-<version>.tar.gz`
+with the `install.sh` that installs it. The IntelliJ plugin now lives and releases independently in
 [compose-preview-ide](https://github.com/yschimke/compose-preview-ide).
 The web bundle stays off Central because a 40 MB frontend distribution published there is permanent
 and serves no one. compose-preview-server reaches it, and the two jars, through a group-fenced ivy repository over
