@@ -39,6 +39,7 @@ import kotlin.coroutines.startCoroutine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -173,6 +174,58 @@ class UiBuilderProtocolClientTest {
       assertNull(assertIs<UiBuilderHttpResult.Response>(result).sourceFingerprint)
       assertEquals(1, transport.requests.size)
     }
+  }
+
+  @Test
+  fun `a summary list is asked for by view, and a full answer to it is told apart`() {
+    val summaryCatalog =
+      CatalogCapabilityV1.Builder(
+          "compose-catalog-capabilities/v1",
+          CatalogBenchmarkV1.Builder("m3", "source", "m3", "revision", "runtime").build(),
+          emptyList(),
+        )
+        .build()
+    val transport =
+      RecordingHttpTransport(
+        getAnswer = {
+          HttpResponseEnvelopeV1(
+              requestId = "list-catalogs",
+              response = CatalogsResponseV1(listOf(summaryCatalog)),
+            )
+            .encoded()
+        },
+      ) {
+        error("the POST must not be needed")
+      }
+    val result = runImmediate { listingClient(transport).listCatalogs(summary = true) }
+
+    assertEquals(listOf("/api/ui-builder/v1/catalogs?view=summary"), transport.gets)
+    val listed =
+      assertIs<CatalogsResponseV1>(assertIs<UiBuilderHttpResult.Response>(result).response).catalogs
+    assertTrue(isCatalogSummaryList(listed))
+    // A server without the view answers the full list, which is not mistaken for a summary.
+    val full =
+      catalog()
+        .newBuilder()
+        .also {
+          it.components =
+            listOf(
+              ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1.Builder(
+                  "m3/column",
+                  "Column",
+                  "container",
+                  ee.schimke.composeai.uibuilder.protocol.WasmCapabilityV1.Builder(
+                      kotlinx.serialization.json.JsonPrimitive(true),
+                      ee.schimke.composeai.uibuilder.protocol.WasmAdapterStatusV1.SUPPORTED,
+                    )
+                    .build(),
+                )
+                .build(),
+            )
+        }
+        .build()
+    assertFalse(isCatalogSummaryList(listOf(full)))
+    assertFalse(isCatalogSummaryList(emptyList()))
   }
 
   @Test

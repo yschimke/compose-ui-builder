@@ -2005,10 +2005,12 @@ private var lastListedCatalogs: Pair<List<CatalogCapabilityV1>, String>? = null
 internal fun listedCatalogFingerprint(catalogs: List<CatalogCapabilityV1>): String? =
   lastListedCatalogs?.takeIf { it.first === catalogs }?.second
 
+/** The catalog list; with [summary], possibly a summary list (see `listCatalogs`). */
 internal suspend fun loadLiveCatalogs(
   http: UiBuilderProtocolHttpClient,
+  summary: Boolean = false,
 ): List<CatalogCapabilityV1> =
-  when (val result = http.listCatalogs()) {
+  when (val result = http.listCatalogs(summary)) {
     is UiBuilderHttpResult.Response -> {
       val catalogs =
         result.response as? CatalogsResponseV1 ?: error("unexpected list-catalogs response")
