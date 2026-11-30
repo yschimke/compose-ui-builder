@@ -91,7 +91,6 @@ import ee.schimke.composeai.uibuilder.protocol.CatalogsResponseV1
 import ee.schimke.composeai.uibuilder.protocol.DesignCommandV1
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import ee.schimke.composeai.uibuilder.protocol.ErrorResponseV1
-import ee.schimke.composeai.uibuilder.protocol.ListCatalogsRequestV1
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionCollector
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderPixelBounds
@@ -1997,7 +1996,7 @@ private val catalogRecordJson = Json { ignoreUnknownKeys = true }
 internal suspend fun loadLiveCatalogs(
   http: UiBuilderProtocolHttpClient,
 ): List<CatalogCapabilityV1> =
-  when (val result = http.execute(ListCatalogsRequestV1)) {
+  when (val result = http.listCatalogs()) {
     is UiBuilderHttpResult.Response -> {
       val catalogs =
         result.response as? CatalogsResponseV1 ?: error("unexpected list-catalogs response")

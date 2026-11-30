@@ -139,7 +139,10 @@ import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -850,9 +853,19 @@ private fun LiveSessionApp(
         uiBuilderBrand?.allows(it.benchmark.catalogSystemId) ?: true
       }
       val cache = localSession?.templates ?: LocalCatalogTemplates(BrowserLocalDesignStorage())
-      for (capability in offeredCatalogs) {
-        val id = capability.benchmark.catalogSystemId
-        runCatchingCancellable { cache.load(capability) { fetchCatalogTemplates(capability) } }
+      // Concurrently: the chooser waits for every catalog's templates, and one at a time they were
+      // ~14 sequential round trips (~650 ms) of a warm home-page launch. One failing catalog still
+      // leaves the others' templates loaded.
+      coroutineScope {
+        offeredCatalogs
+          .map { capability ->
+            async {
+              runCatchingCancellable {
+                cache.load(capability) { fetchCatalogTemplates(capability) }
+              }
+            }
+          }
+          .awaitAll()
       }
       newDesignCatalogs =
         orderedNewDesignCatalogs(

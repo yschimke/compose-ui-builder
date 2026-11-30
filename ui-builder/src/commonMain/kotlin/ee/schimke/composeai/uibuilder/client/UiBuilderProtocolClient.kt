@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder.client
 
 import ee.schimke.composeai.uibuilder.protocol.ApplyOperationRequestV1
+import ee.schimke.composeai.uibuilder.protocol.CatalogsResponseV1
 import ee.schimke.composeai.uibuilder.protocol.DeltaDesignUpdateV1
 import ee.schimke.composeai.uibuilder.protocol.DesignCommandV1
 import ee.schimke.composeai.uibuilder.protocol.DesignSubmissionV1
@@ -8,6 +9,7 @@ import ee.schimke.composeai.uibuilder.protocol.DesignUpdateEnvelopeV1
 import ee.schimke.composeai.uibuilder.protocol.ErrorResponseV1
 import ee.schimke.composeai.uibuilder.protocol.HttpRequestEnvelopeV1
 import ee.schimke.composeai.uibuilder.protocol.HttpResponseEnvelopeV1
+import ee.schimke.composeai.uibuilder.protocol.ListCatalogsRequestV1
 import ee.schimke.composeai.uibuilder.protocol.OutcomeDesignUpdateV1
 import ee.schimke.composeai.uibuilder.protocol.PresenceDesignUpdateV1
 import ee.schimke.composeai.uibuilder.protocol.RedoCommandV1
@@ -18,6 +20,7 @@ import ee.schimke.composeai.uibuilder.protocol.UiBuilderRequestV1
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderResponseV1
 import ee.schimke.composeai.uibuilder.protocol.UndoCommandV1
 import ee.schimke.composeai.uibuilder.protocol.UpdatePresenceRequestV1
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
 
 /** One browser-capable HTTP exchange without binding common code to a networking implementation. */
@@ -31,6 +34,14 @@ data class UiBuilderHttpResponse(val statusCode: Int, val body: String)
 
 fun interface UiBuilderHttpTransport {
   suspend fun post(request: UiBuilderHttpRequest): UiBuilderHttpResponse
+
+  /**
+   * A plain `GET` of [url] through the platform's HTTP cache: the body of a successful answer, or
+   * null for anything else (an error status, a network failure, a transport that has no `GET`).
+   * Null is never an error to the caller, who falls back to [post]. A browser revalidates a cached
+   * copy here, so an unchanged resource costs a `304`, not its body.
+   */
+  suspend fun get(url: String): String? = null
 }
 
 fun interface UiBuilderRequestIdGenerator {
@@ -88,6 +99,39 @@ class UiBuilderProtocolHttpClient(
   init {
     require(actorId.isNotBlank()) { "actor id must not be blank" }
     require(endpoint.isNotBlank()) { "HTTP endpoint must not be blank" }
+  }
+
+  /**
+   * The catalog list, from the server's revalidatable `GET …/catalogs` beside a `…/requests`
+   * [endpoint] where that answers, else as an ordinary `listCatalogs` request. The list is
+   * megabytes of JSON that changes only when a catalog does; a `POST` is never cached, so it was
+   * downloaded in full on every launch. A server without the route (it predates it, or [endpoint]
+   * is not the standard one) answers the `GET` with something other than a catalog list, and the
+   * `POST` then answers exactly as before, errors included.
+   */
+  suspend fun listCatalogs(): UiBuilderHttpResult {
+    catalogListUrl(endpoint)?.let { url ->
+      val body =
+        try {
+          transport.get(url)
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Exception) {
+          null
+        }
+      val envelope = body?.let {
+        try {
+          protocolJson.decodeFromString(HttpResponseEnvelopeV1.serializer(), it)
+        } catch (_: Exception) {
+          null
+        }
+      }
+      val catalogs = envelope?.response as? CatalogsResponseV1
+      if (envelope != null && catalogs != null) {
+        return UiBuilderHttpResult.Response(envelope.requestId, catalogs)
+      }
+    }
+    return execute(ListCatalogsRequestV1)
   }
 
   suspend fun execute(request: UiBuilderRequestV1): UiBuilderHttpResult {
@@ -316,6 +360,13 @@ private fun DesignSubmissionV1.requesterActorId(): String =
     is UndoCommandV1 -> actorId
     is RedoCommandV1 -> actorId
   }
+
+/**
+ * The revalidatable catalog-list route beside a standard request [endpoint] (`…/requests` →
+ * `…/catalogs`), or null for any other endpoint, which may have no such sibling.
+ */
+internal fun catalogListUrl(endpoint: String): String? =
+  endpoint.takeIf { it.endsWith("/requests") }?.removeSuffix("/requests")?.plus("/catalogs")
 
 internal val protocolJson = Json {
   classDiscriminator = "type"
