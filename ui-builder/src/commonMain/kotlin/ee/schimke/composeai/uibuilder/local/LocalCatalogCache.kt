@@ -17,6 +17,12 @@ class CachingLocalCatalogSource(
   private val storage: LocalDesignStorage,
   private val remote: LocalCatalogSource,
   private val json: Json = localDesignJson,
+  /**
+   * A fingerprint of exactly the answer [remote] gave, or null when unknown. When it matches the
+   * stored copy's, the list is not encoded and written again: it is megabytes, and on Wasm encoding
+   * its JSON booleans throws (and catches) a `NumberFormatException` each, thousands per launch.
+   */
+  private val fingerprint: (List<CatalogCapabilityV1>) -> String? = { null },
 ) : LocalCatalogSource {
   /** True once a load has fallen back to the stored copy, which is what makes a session offline. */
   var servedFromStorage: Boolean = false
@@ -40,10 +46,17 @@ class CachingLocalCatalogSource(
     }
 
   private fun remember(catalogs: List<CatalogCapabilityV1>) {
+    val print = fingerprint(catalogs)
+    val header = print?.let { "$FINGERPRINT_PREFIX$it\n" }
+    if (header != null && storage.read(CATALOG_KEY)?.startsWith(header) == true) return
     try {
+      // One entry for the list and its fingerprint: a backend that persists keys separately (the
+      // browser's IndexedDB writes each in its own transaction, and reports a refusal later) could
+      // otherwise keep a new fingerprint beside an old list, and skip the rewrite for good.
       storage.write(
         CATALOG_KEY,
-        json.encodeToString(ListSerializer(CatalogCapabilityV1.serializer()), catalogs),
+        header.orEmpty() +
+          json.encodeToString(ListSerializer(CatalogCapabilityV1.serializer()), catalogs),
       )
     } catch (_: LocalDesignStorageException) {
       // Kept out of the way of an online session: see the class comment.
@@ -53,7 +66,8 @@ class CachingLocalCatalogSource(
   private fun stored(): List<CatalogCapabilityV1>? =
     storage.read(CATALOG_KEY)?.let {
       try {
-        json.decodeFromString(ListSerializer(CatalogCapabilityV1.serializer()), it)
+        val list = if (it.startsWith(FINGERPRINT_PREFIX)) it.substringAfter('\n') else it
+        json.decodeFromString(ListSerializer(CatalogCapabilityV1.serializer()), list)
       } catch (_: Exception) {
         null
       }
@@ -61,6 +75,12 @@ class CachingLocalCatalogSource(
 
   companion object {
     const val CATALOG_KEY: String = "ui-builder.local.catalogs"
+    /**
+     * Opens a [CATALOG_KEY] entry stored with its answer's fingerprint: the prefix, the fingerprint
+     * and a newline, then the list's JSON. An entry without it (stored with no fingerprint, or by
+     * an earlier build) is the JSON alone.
+     */
+    internal const val FINGERPRINT_PREFIX: String = "fingerprint:"
   }
 }
 

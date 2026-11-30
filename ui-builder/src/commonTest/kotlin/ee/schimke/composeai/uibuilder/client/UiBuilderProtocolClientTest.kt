@@ -40,6 +40,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UiBuilderProtocolClientTest {
@@ -131,11 +132,17 @@ class UiBuilderProtocolClientTest {
     val result = runImmediate { listingClient(transport).listCatalogs() }
 
     assertEquals(listOf("/api/ui-builder/v1/catalogs"), transport.gets)
-    assertEquals(
-      listOf(catalog()),
-      assertIs<CatalogsResponseV1>(assertIs<UiBuilderHttpResult.Response>(result).response)
-        .catalogs,
-    )
+    val response = assertIs<UiBuilderHttpResult.Response>(result)
+    assertEquals(listOf(catalog()), assertIs<CatalogsResponseV1>(response.response).catalogs)
+    assertEquals(textFingerprint(listed), response.sourceFingerprint)
+  }
+
+  @Test
+  fun `text fingerprints are stable and tell answers apart`() {
+    assertEquals("0-cbf29ce484222325", textFingerprint(""))
+    assertEquals("1-af63dc4c8601ec8c", textFingerprint("a"))
+    assertEquals(textFingerprint("{\"a\":true}"), textFingerprint("{\"a\":true}"))
+    assertTrue(textFingerprint("{\"a\":true}") != textFingerprint("{\"a\":false}"))
   }
 
   @Test
@@ -163,7 +170,7 @@ class UiBuilderProtocolClientTest {
             .encoded()
         }
       val result = runImmediate { listingClient(transport).listCatalogs() }
-      assertIs<UiBuilderHttpResult.Response>(result)
+      assertNull(assertIs<UiBuilderHttpResult.Response>(result).sourceFingerprint)
       assertEquals(1, transport.requests.size)
     }
   }

@@ -845,6 +845,7 @@ private fun LiveSessionApp(
       CachingLocalCatalogSource(
           BrowserLocalDesignStorage(),
           { availableCatalogs },
+          fingerprint = ::listedCatalogFingerprint,
         )
         .catalogs()
       catalogCapabilities = availableCatalogs

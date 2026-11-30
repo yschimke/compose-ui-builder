@@ -63,11 +63,15 @@ internal fun catalogTemplatePin(catalog: CatalogCapabilityV1): CatalogReferenceV
   )
 }
 
-/** Whether [text] is a template publication for exactly [catalog]'s pin. */
+/**
+ * Whether [text] is a template publication for exactly [catalog]'s pin. Only the envelope is
+ * checked: converting every template is [catalogTemplateDocuments]' job, done once when the
+ * templates are loaded, not a second time here.
+ */
 internal fun isCatalogTemplatePublication(text: String, catalog: CatalogCapabilityV1): Boolean =
   try {
-    catalogTemplateDocuments(text, catalogTemplatePin(catalog))
-    true
+    val payload = localDesignJson.decodeFromString<CatalogTemplateDocumentsV1>(text)
+    payload.schemaVersion == 1 && payload.catalogPin == catalogTemplatePin(catalog)
   } catch (_: Exception) {
     false
   }
