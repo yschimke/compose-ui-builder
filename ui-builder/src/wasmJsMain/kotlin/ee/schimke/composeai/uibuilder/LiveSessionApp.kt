@@ -44,6 +44,7 @@ import ee.schimke.composeai.uibuilder.client.UiBuilderLiveSessionApi
 import ee.schimke.composeai.uibuilder.client.UiBuilderLiveSessionSync
 import ee.schimke.composeai.uibuilder.client.UiBuilderProtocolHttpClient
 import ee.schimke.composeai.uibuilder.client.UiBuilderProtocolUpdateClient
+import ee.schimke.composeai.uibuilder.client.isCatalogSummaryList
 import ee.schimke.composeai.uibuilder.client.preparePropertyDelta
 import ee.schimke.composeai.uibuilder.client.toProtocolSubmission
 import ee.schimke.composeai.uibuilder.client.toRendererDocument
@@ -841,13 +842,28 @@ private fun LiveSessionApp(
       withTimeoutOrNull(5_000) { initialDesignLayout.await() }
       awaitBrowserPaintOpportunity()
     }
-    suspend fun installCatalogList(availableCatalogs: List<CatalogCapabilityV1>) {
+    // The full list, kept in this browser so a later offline session can open and create designs.
+    suspend fun rememberFullCatalogs(catalogs: List<CatalogCapabilityV1>) {
       CachingLocalCatalogSource(
           BrowserLocalDesignStorage(),
-          { availableCatalogs },
+          { catalogs },
           fingerprint = ::listedCatalogFingerprint,
         )
         .catalogs()
+    }
+    suspend fun installCatalogList(availableCatalogs: List<CatalogCapabilityV1>) {
+      if (isCatalogSummaryList(availableCatalogs)) {
+        // A summary is all the chooser and creating a design read (an opened design brings its own
+        // full catalog), but it must not stand in for the full list offline. That is fetched once
+        // the page has painted, off the path to the first useful frame.
+        launch {
+          awaitBrowserPaintOpportunity()
+          runCatchingCancellable { rememberFullCatalogs(loadLiveCatalogs(http)) }
+            .onFailure { println("compose-ui-builder: could not keep the catalogs offline: $it") }
+        }
+      } else {
+        rememberFullCatalogs(availableCatalogs)
+      }
       catalogCapabilities = availableCatalogs
       // A white-labelled host offers only its own catalogs; the server refuses the rest anyway.
       val offeredCatalogs = availableCatalogs.filter {
@@ -879,7 +895,8 @@ private fun LiveSessionApp(
       // A local session may be asked for a catalog never cached (first offline visit); explain that
       // rather than crash.
       val availableCatalogs =
-        if (!config.localStorage) loadLiveCatalogs(http)
+        // The New design page needs only summaries; a local session opens designs from this list.
+        if (!config.localStorage) loadLiveCatalogs(http, summary = true)
         else
           try {
             loadLiveCatalogs(http)
@@ -901,7 +918,7 @@ private fun LiveSessionApp(
       launch {
         afterInitialDesign()
         try {
-          installCatalogList(loadLiveCatalogs(http))
+          installCatalogList(loadLiveCatalogs(http, summary = true))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
           throw cancelled
         } catch (failure: Exception) {

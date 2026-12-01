@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder.client
 
 import ee.schimke.composeai.uibuilder.protocol.ApplyOperationRequestV1
+import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogsResponseV1
 import ee.schimke.composeai.uibuilder.protocol.DeltaDesignUpdateV1
 import ee.schimke.composeai.uibuilder.protocol.DesignCommandV1
@@ -114,9 +115,15 @@ class UiBuilderProtocolHttpClient(
    * downloaded in full on every launch. A server without the route (it predates it, or [endpoint]
    * is not the standard one) answers the `GET` with something other than a catalog list, and the
    * `POST` then answers exactly as before, errors included.
+   *
+   * With [summary], asks for `?view=summary`: each catalog without its components and per-component
+   * semantics, enough to choose a catalog and start a design, at about a hundredth of the bytes. A
+   * server without that view answers the full list (by its `GET`, or the `POST` fallback), which
+   * [isCatalogSummaryList] tells apart; a caller must not store a summary as the full catalog.
    */
-  suspend fun listCatalogs(): UiBuilderHttpResult {
-    catalogListUrl(endpoint)?.let { url ->
+  suspend fun listCatalogs(summary: Boolean = false): UiBuilderHttpResult {
+    catalogListUrl(endpoint)?.let { listUrl ->
+      val url = if (summary) "$listUrl?view=summary" else listUrl
       val body =
         try {
           transport.get(url)
@@ -383,6 +390,13 @@ internal fun textFingerprint(text: String): String {
  * The revalidatable catalog-list route beside a standard request [endpoint] (`…/requests` →
  * `…/catalogs`), or null for any other endpoint, which may have no such sibling.
  */
+/**
+ * Whether [catalogs] is a summary list (`?view=summary`): every catalog without components. A full
+ * list, or an empty one, is not; a full catalog always declares components.
+ */
+fun isCatalogSummaryList(catalogs: List<CatalogCapabilityV1>): Boolean =
+  catalogs.isNotEmpty() && catalogs.all { it.components.isEmpty() }
+
 internal fun catalogListUrl(endpoint: String): String? =
   endpoint.takeIf { it.endsWith("/requests") }?.removeSuffix("/requests")?.plus("/catalogs")
 
