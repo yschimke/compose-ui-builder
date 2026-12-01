@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.161.0](https://github.com/yschimke/compose-ui-builder/compare/v3.160.0...v3.161.0) (2026-12-01)
+
+
+### Features
+
+* **desktop:** add the compose-ui-builder command, installer and self-update ([#1452](https://github.com/yschimke/compose-ui-builder/issues/1452)) ([86a8cd0](https://github.com/yschimke/compose-ui-builder/commit/86a8cd05542f0c4d54d7a334985cb11887c8ce74))
+
+
+### Bug Fixes
+
+* **deps:** update compose-ai-tools to v2.105.0 ([#1451](https://github.com/yschimke/compose-ui-builder/issues/1451)) ([198a6f9](https://github.com/yschimke/compose-ui-builder/commit/198a6f9c5b13aeea90df8f55b1f821a11a0892c5))
+* **deps:** update compose-ai-tools to v2.107.0 ([#1463](https://github.com/yschimke/compose-ui-builder/issues/1463)) ([71403ef](https://github.com/yschimke/compose-ui-builder/commit/71403efa56c288eff9d4603884f3cce45280e6e6))
+* **deps:** update dependency ee.schimke.composeai:compose-ai-tools-bom to v2.106.0 ([#1455](https://github.com/yschimke/compose-ui-builder/issues/1455)) ([bb7b8eb](https://github.com/yschimke/compose-ui-builder/commit/bb7b8ebcd900e8ee773360f5267a0db77b81acff))
+* **deps:** update dependency ee.schimke.composeai:compose-preview-contracts-bom to v3.47.0 ([#1437](https://github.com/yschimke/compose-ui-builder/issues/1437)) ([1378ac6](https://github.com/yschimke/compose-ui-builder/commit/1378ac6d49c0fc19099d8da92fcd8c6427b3bd38))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4 ([#1446](https://github.com/yschimke/compose-ui-builder/issues/1446)) ([09b7164](https://github.com/yschimke/compose-ui-builder/commit/09b7164ef5b147763d2580cea5c9c6871972671f))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.1.0 ([#1456](https://github.com/yschimke/compose-ui-builder/issues/1456)) ([2b25016](https://github.com/yschimke/compose-ui-builder/commit/2b2501640c2c52b01c9ea81ee3f52eaf2685e642))
+* **deps:** update dependency org.jetbrains.kotlinx:ktfmt to v0.65.1 ([#1440](https://github.com/yschimke/compose-ui-builder/issues/1440)) ([b83b23b](https://github.com/yschimke/compose-ui-builder/commit/b83b23bce66bbc6ba80fd69b220f3139ef8a2582))
+* **deps:** update dependency org.robolectric:robolectric to v4.18.1 ([#1441](https://github.com/yschimke/compose-ui-builder/issues/1441)) ([5a53547](https://github.com/yschimke/compose-ui-builder/commit/5a53547f7b485f4e1287ab4fb0d5fa31e955c8d2))
+* **deps:** update ktor to v3.6.2 ([#1442](https://github.com/yschimke/compose-ui-builder/issues/1442)) ([543b4e1](https://github.com/yschimke/compose-ui-builder/commit/543b4e17ddabd9597b9eb2d6d1f7b7ddbd266629))
+* **ui-builder-server:** open a fresh upstream connection per request, so a recreated upstream is found ([#1464](https://github.com/yschimke/compose-ui-builder/issues/1464)) ([33aad5f](https://github.com/yschimke/compose-ui-builder/commit/33aad5fe0dbc10c0d37eab4e0a6451f82c8e24aa))
+
+
+### Performance Improvements
+
+* **ui-builder:** faster warm launch — concurrent templates, revalidatable catalog list ([#1457](https://github.com/yschimke/compose-ui-builder/issues/1457)) ([da2ecdb](https://github.com/yschimke/compose-ui-builder/commit/da2ecdb854da967c844bec2e16ccf88288524617))
+* **ui-builder:** load catalog summaries for the New design chooser ([#1460](https://github.com/yschimke/compose-ui-builder/issues/1460)) ([71165cf](https://github.com/yschimke/compose-ui-builder/commit/71165cf54551409f1f5584ceb5602f09417bac1b))
+* **ui-builder:** stop throwing ~4,000 exceptions per launch on Wasm ([#1459](https://github.com/yschimke/compose-ui-builder/issues/1459)) ([9b61d8b](https://github.com/yschimke/compose-ui-builder/commit/9b61d8b508cc39df9deb4c09a83394b93f9ae20e))
+
 ## [3.160.0](https://github.com/yschimke/compose-ui-builder/compare/v3.159.0...v3.160.0) (2026-11-25)
 
 
