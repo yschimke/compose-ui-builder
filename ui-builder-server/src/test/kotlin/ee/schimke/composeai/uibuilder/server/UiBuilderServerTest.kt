@@ -162,6 +162,30 @@ class UiBuilderServerTest {
   }
 
   @Test
+  fun `each request to the upstream opens its own connection`() = runBlocking {
+    // A pooled keep-alive connection outlives the upstream container it was opened to: Docker gives
+    // that address to the next container, and the proxy would keep talking to it.
+    val ports = java.util.concurrent.CopyOnWriteArrayList<Int>()
+    val upstream = start {
+      routing {
+        get("/echo") {
+          ports += call.request.local.remotePort
+          call.respondText("ok")
+        }
+      }
+    }
+    val proxyClient = upstreamClient()
+    try {
+      repeat(3) {
+        assertEquals("ok", proxyClient.get("http://127.0.0.1:$upstream/echo").bodyAsText())
+      }
+    } finally {
+      proxyClient.close()
+    }
+    assertEquals(3, ports.toSet().size, "one connection per request, never reused: $ports")
+  }
+
+  @Test
   fun `not ready while the upstream is down`() = runBlocking {
     val port = host(legacy(alive = false))
     assertEquals(

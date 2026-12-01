@@ -105,7 +105,16 @@ internal data class UiBuilderServerVersion(
   }
 }
 
-/** The proxy's client: no redirects followed, no body decoding, no read timeout for streams. */
+/**
+ * The proxy's client: no redirects followed, no body decoding, no read timeout for streams, and no
+ * kept connections. The upstream is a container whose address changes whenever it is recreated (an
+ * image update, a deploy), and Docker hands the old address to the next container it starts. A
+ * pooled keep-alive connection, kept warm by the readiness probes, then reaches that other service:
+ * on preview.coo.ee it was livery-host, which answers 404, so `/version` reported no upstream and
+ * every forwarded route 404'd until this process restarted. A fresh connection per request resolves
+ * the upstream's name again ([shortDnsCache] bounds how stale that answer can be); on the same
+ * Docker network it costs a local TCP handshake.
+ */
 internal fun upstreamClient(): HttpClient =
   HttpClient(OkHttp) {
     followRedirects = false
@@ -114,6 +123,7 @@ internal fun upstreamClient(): HttpClient =
     engine {
       config {
         connectTimeout(30, TimeUnit.SECONDS)
+        connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.SECONDS))
         // Editor updates, comment feeds and exports are long-lived; the caller's own connection
         // decides when they end.
         readTimeout(0, TimeUnit.MILLISECONDS)
@@ -123,6 +133,16 @@ internal fun upstreamClient(): HttpClient =
       }
     }
   }
+
+/**
+ * Caps how long this JVM trusts a DNS answer: [upstreamClient] re-resolves the upstream on every
+ * request, and a container's name moves to a new address when it is recreated. Set before the first
+ * lookup; the JVM reads the property once.
+ */
+internal fun shortDnsCache(seconds: Int = 5) {
+  java.security.Security.setProperty("networkaddress.cache.ttl", "$seconds")
+  java.security.Security.setProperty("networkaddress.cache.negative.ttl", "1")
+}
 
 private val json = Json {
   ignoreUnknownKeys = true

@@ -5,6 +5,7 @@ import io.ktor.server.engine.embeddedServer
 
 /** Entry point of `compose-ui-builder-server`; see `UiBuilderServerConfig.fromEnvironment`. */
 fun main() {
+  shortDnsCache()
   val config = UiBuilderServerConfig.fromEnvironment()
   val client = upstreamClient()
   println(
