@@ -26,10 +26,10 @@ ktfmt = "0.29.0"
 ktfmt-cli = "0.65.1"
 # Also consumed by compose-preview-ide through its pinned source version catalog.
 intellij-platform-gradle = "2.20.1"
-compose-multiplatform = "1.12.2"
+compose-multiplatform = "1.13.0"
 # Material 3 stable 1.9.0 implements an older CustomStyle ABI and fails in text fields
 # against the 1.12 foundation runtime. This release targets foundation 1.12.0-beta01.
-material3-compose = "1.12.0-alpha03"
+material3-compose = "1.13.0"
 # Material 3 adaptive, for the real `SupportingPaneScaffold` on the editor's canvas and preview
 # panes. Its own version line rather than the Compose Multiplatform one, which is why it is a
 # separate ref: the adaptive artifacts ship independently of the CMP bundle.
