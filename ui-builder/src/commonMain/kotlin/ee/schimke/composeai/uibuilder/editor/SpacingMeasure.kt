@@ -223,7 +223,13 @@ internal fun Modifier.measureHover(state: MeasureHoverState): Modifier =
           PointerEventType.Exit -> state.point = null
           PointerEventType.Enter,
           PointerEventType.Move -> {
-            MeasureModifierKey.altHeld = event.keyboardModifiers.isAltPressed
+            // Compose 1.13+ synthesizes a Move at the same position on layout/recomposition
+            // (including when the overlay hides on Alt release) with the last real pointer
+            // event's stale keyboardModifiers. Only sync modifiers on Enter or an actual move so
+            // synthetic re-hover never clobbers [onMeasureKey].
+            if (event.type == PointerEventType.Enter || change.position != state.point) {
+              MeasureModifierKey.altHeld = event.keyboardModifiers.isAltPressed
+            }
             // Kept while Alt is up too, so pressing it measures at once without a nudge. The
             // overlay derives the hovered node from this, so a move alone recomposes nothing.
             state.point = change.position
