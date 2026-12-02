@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.platform.FrameRecomposer
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -53,6 +54,7 @@ object JvmDocumentRasterizer {
     val surface = Surface.makeRasterN32Premul(widthPx, heightPx)
     // One frame driven by hand from this thread, as the SVG recorder does; see its comment on why
     // the recomposer takes `Unconfined`.
+    registerSkikoComposeImplementation()
     val recomposer = FrameRecomposer(Dispatchers.Unconfined)
     val scene =
       CanvasLayersComposeScene(

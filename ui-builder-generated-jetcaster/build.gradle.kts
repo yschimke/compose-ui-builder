@@ -44,16 +44,14 @@ tasks.named("check") { dependsOn(":ui-builder:checkJetcasterComposeFixture") }
 tasks.register<Sync>("wasmFrontendDist") {
   description = "Assemble the capability-generated Jetcaster Compose/Wasm fixture."
   group = "distribution"
-  dependsOn(productionWasmTaskName, "processSkikoRuntimeForKWasm")
+  dependsOn(productionWasmTaskName)
   dependsOn("wasmJsProcessResources")
   // The production executable after Binaryen, as `:ui-builder`'s `wasmFrontendDist` ships: the
   // development one is several times larger and slower to compile in the browser. `optimized/`, not
   // `kotlin/`, which is the production IR before Binaryen has run. Source maps stay behind.
   // `-PuiBuilder.wasmOpt=false` packages `kotlin/` instead (`ProductionWasm.kt` in build-logic).
   from(productionWasmDir) { exclude("*.map") }
-  from(layout.buildDirectory.dir("compose/skiko-runtime-processed-wasmjs")) {
-    include("skiko.mjs", "skiko.wasm")
-  }
+  from(tasks.named("unpackSkikoRuntimeForWasmJs")) { include("skiko.mjs", "skiko.wasm") }
   from(layout.buildDirectory.dir("kotlin-multiplatform-resources/aggregated-resources/wasmJs"))
   from(layout.projectDirectory.dir("src/wasmJsMain/resources"))
   from(rootProject.layout.projectDirectory.dir("assets/js-joda")) { include("js-joda.esm.js") }

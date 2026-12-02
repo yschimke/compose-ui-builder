@@ -447,20 +447,18 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>()
   )
 }
 
-val skikoRuntimeDir = layout.buildDirectory.dir("compose/skiko-runtime-processed-wasmjs")
-
 evaluationDependsOn(":ui-builder-renderer-sdk")
 
 tasks.register<Sync>("wasmFrontendDist") {
   description = "Assemble the standalone Compose UI builder Wasm fixture."
   group = "distribution"
-  dependsOn(productionWasmTaskName, "processSkikoRuntimeForKWasm")
+  dependsOn(productionWasmTaskName)
   dependsOn("wasmJsProcessResources")
   from(wasmExecutableDir) {
     // Source maps point at sources nobody serving the archive has; they are dead weight in it.
     exclude("*.map")
   }
-  from(skikoRuntimeDir) { include("skiko.mjs", "skiko.wasm") }
+  from(tasks.named("unpackSkikoRuntimeForWasmJs")) { include("skiko.mjs", "skiko.wasm") }
   from(layout.buildDirectory.dir("kotlin-multiplatform-resources/aggregated-resources/wasmJs"))
   from(layout.projectDirectory.dir("src/wasmJsMain/resources")) {
     include("index.html", "ui-builder-sw.js")
