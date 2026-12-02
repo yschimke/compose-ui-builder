@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.162.0](https://github.com/yschimke/compose-ui-builder/compare/v3.161.0...v3.162.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.0 ([#1472](https://github.com/yschimke/compose-ui-builder/issues/1472)) ([c4bccf6](https://github.com/yschimke/compose-ui-builder/commit/c4bccf69a3f14e96a1b6a288421c42ad9b09b326))
+
 ## [3.161.0](https://github.com/yschimke/compose-ui-builder/compare/v3.160.0...v3.161.0) (2026-12-01)
 
 
