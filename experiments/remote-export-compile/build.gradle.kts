@@ -3,7 +3,7 @@
 // is checked by kotlinc rather than by reading sources. See README.md.
 plugins {
   id("com.android.library") version "9.5.3"
-  id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+  id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
 }
 
 // `-Pcomposeai.remoteCompose=snapshot` (see settings.gradle.kts) resolves all three groups from one
