@@ -75,17 +75,27 @@ dependencyResolutionManagement {
         }
       }
     }
-    google()
+    google {
+      mavenContent {
+        includeGroupAndSubgroups("androidx")
+        includeGroupAndSubgroups("com.android")
+        includeGroupAndSubgroups("com.google")
+      }
+    }
     mavenCentral()
 
     // The CMP Wear port (`ee.schimke.wearcmp:*`): Wear Compose Material 3 / Foundation compiled for
     // Compose Multiplatform (`jvm` and `wasmJs`), so the canvas draws real Wear components. See
-    // `docs/design/UI_BUILDER_WEAR_SCREEN.md`. Fenced with `includeGroup` so it can never satisfy
-    // an
-    // `androidx.*` or `ee.schimke.composeai` request. The device-preview lane uses genuine AARs.
-    maven("https://raw.githubusercontent.com/yschimke/wear-m3-catalog-out/wear-compose-cmp-maven/") {
-      name = "wearComposeCmpPort"
-      content { includeGroup("ee.schimke.wearcmp") }
+    // `docs/design/UI_BUILDER_WEAR_SCREEN.md`. Fenced exclusively to `ee.schimke.wearcmp` so
+    // Central/Google are never queried for it and it can never satisfy `androidx.*` or
+    // `ee.schimke.composeai`. The device-preview lane uses genuine AARs.
+    exclusiveContent {
+      forRepository {
+        maven("https://raw.githubusercontent.com/yschimke/wear-m3-catalog-out/wear-compose-cmp-maven/") {
+          name = "wearComposeCmpPort"
+        }
+      }
+      filter { includeGroup("ee.schimke.wearcmp") }
     }
   }
 }
