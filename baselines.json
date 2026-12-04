@@ -652,7 +652,7 @@
     "functionName": "UiBuilderBesideRefusalPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderBesideRefusalPreview-9f4ae0af.png",
-    "sha256": "d68ccc7de9a206dfa0aadf91bb3fcc7dbdf9f49d4b6fc24b3b8ff2e06fe166ac",
+    "sha256": "a14e36e8eaa36230f2d7c835927e4e278496c04706b2aaf1031199020b65acb5",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderEditorChromePreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderBoardBeforePreview": {
