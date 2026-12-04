@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "e10e731072b1f6a0b0c3a17eaca7ebb799b175a7",
+    "generatedFrom": "6a4a2c9cd1ab561c280a0aa012b4dc16516bab6c",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2645,6 +2645,13 @@
             "path": "renders/ui-builder/UiBuilderBesideRefusalPreview-9f4ae0af.png",
             "versions": [
                 {
+                    "blob": "bf63cac65d0353c7e9a2a0d6c776add5ea38b73d",
+                    "commit": "6a4a2c9cd1ab561c280a0aa012b4dc16516bab6c",
+                    "date": "2026-12-04T00:42:04Z",
+                    "sourceSha": "760a9cdd",
+                    "commits": 1
+                },
+                {
                     "blob": "e31f11f59226c1692134ce0630e2ba7e24965c3a",
                     "commit": "e717ec61daedcd85b9355ca46f1598f9e85ce3ab",
                     "date": "2026-10-14T21:15:26Z",
@@ -2715,7 +2722,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 10,
+            "observations": 11,
             "unstable": false,
             "flapCount": 1
         },
