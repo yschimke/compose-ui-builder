@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.163.0](https://github.com/yschimke/compose-ui-builder/compare/v3.162.0...v3.163.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** update compose-multiplatform to v1.13.0 ([#1471](https://github.com/yschimke/compose-ui-builder/issues/1471)) ([3b44300](https://github.com/yschimke/compose-ui-builder/commit/3b44300b7830ede3e0fc802c047c13fe2b2b9296))
+* **deps:** update dependency ee.schimke.composeai:compose-ai-tools-bom to v2.108.1 ([#1481](https://github.com/yschimke/compose-ui-builder/issues/1481)) ([052b78e](https://github.com/yschimke/compose-ui-builder/commit/052b78e0575671d69eaf2d196eb8dc51a7c90b83))
+* **deps:** update dependency ee.schimke.composeai:compose-ai-tools-bom to v2.109.0 ([#1484](https://github.com/yschimke/compose-ui-builder/issues/1484)) ([4581ff8](https://github.com/yschimke/compose-ui-builder/commit/4581ff8fa038042820c560382b0d2884f8628d24))
+* **deps:** update dependency ee.schimke.composeai:compose-preview-contracts-bom to v3.48.0 ([#1486](https://github.com/yschimke/compose-ui-builder/issues/1486)) ([b68fbdc](https://github.com/yschimke/compose-ui-builder/commit/b68fbdcf1286b14991fd77978757b9990f5bb430))
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.2 ([#1489](https://github.com/yschimke/compose-ui-builder/issues/1489)) ([760a9cd](https://github.com/yschimke/compose-ui-builder/commit/760a9cdd7d038a4b02d5a6c5a41246f6f7f5a3cd))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.3.0 ([#1487](https://github.com/yschimke/compose-ui-builder/issues/1487)) ([df3b856](https://github.com/yschimke/compose-ui-builder/commit/df3b85698da080f6957b817c33f27b6a4d71087f))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.5.1 ([#1490](https://github.com/yschimke/compose-ui-builder/issues/1490)) ([e0e1f9e](https://github.com/yschimke/compose-ui-builder/commit/e0e1f9ecca964805bff32f472730f7999c187d3b))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.5.2 ([#1493](https://github.com/yschimke/compose-ui-builder/issues/1493)) ([c66fb07](https://github.com/yschimke/compose-ui-builder/commit/c66fb0710a602907a75e1607ad0c587c258904df))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.6.0 ([#1495](https://github.com/yschimke/compose-ui-builder/issues/1495)) ([2201da2](https://github.com/yschimke/compose-ui-builder/commit/2201da273cdbf053c93fa1698df9b431070ab7c9))
+* **deps:** update dependency ee.schimke.watchface:watchface-tools-bom to v0.13.0 ([#1494](https://github.com/yschimke/compose-ui-builder/issues/1494)) ([b55e04d](https://github.com/yschimke/compose-ui-builder/commit/b55e04d06b49ccec6e6c972e8cb23d208a0cbd70))
+* **deps:** update kotlin to v2.5.0 ([#1488](https://github.com/yschimke/compose-ui-builder/issues/1488)) ([f533d21](https://github.com/yschimke/compose-ui-builder/commit/f533d212bb3246993b7b671784e0302c3b19eb8d))
+
 ## [3.162.0](https://github.com/yschimke/compose-ui-builder/compare/v3.161.0...v3.162.0) (2026-12-02)
 
 
