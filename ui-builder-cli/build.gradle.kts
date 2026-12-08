@@ -58,7 +58,14 @@ tasks.named<Jar>("jar") {
   manifest { attributes("Implementation-Version" to project.version.toString()) }
 }
 
-distributions { main { distributionBaseName.set("compose-ui-builder") } }
+distributions {
+  main {
+    distributionBaseName.set("compose-ui-builder")
+    // Both JetBrains Compose Multiplatform and AndroidX Compose publish jars with the same
+    // filename (e.g. runtime-saveable-desktop-1.13.0.jar) onto the desktop runtime classpath.
+    contents { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+  }
+}
 
 tasks.named<Tar>("distTar") {
   compression = Compression.GZIP
