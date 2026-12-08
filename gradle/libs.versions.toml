@@ -145,7 +145,7 @@ maven-publish = "0.37.0"
 # 2.54.0 adds the typed adapters' Long, Double, parsed-text, nullable, union (sealed), set and
 # enumValue codecs and payload-callback events (compose-ai-tools#5914, #5919), which the structured
 # editor, the export gate and the renderer SDK's `callback()` overloads read. Contracts 3.30.0.
-composeai-tools = "2.109.1"
+composeai-tools = "2.109.2"
 
 # The Watch Face Format model, parser, writer, schema and validator (yschimke/watchface-tools), used by
 # `:ui-builder-export` for the watch face target. 0.3.1 is the first release whose JVM jar targets Java 17,
@@ -154,7 +154,7 @@ watchface-tools = "0.13.0"
 # The Gradle plugin on a pin of its own. compose-ai-tools publishes only the modules a release
 # changed, plus the BOM, so the plugin can lag the BOM: 2.62.0 published the BOM and left the
 # plugin at 2.61.2. One shared pin then asks for a plugin version that does not exist.
-composeai-tools-plugin = "2.109.1"
+composeai-tools-plugin = "2.109.2"
 # The render daemons, the renderers, the preview annotations and data API, and the data extractors,
 # published from yschimke/compose-preview-daemon since its 3.0.0 (compose-ai-tools#5336). Layer 1a
 # in that repository's `docs/design/REPOSITORY_LAYERS.md`: between the contracts and
@@ -223,7 +223,7 @@ composeai-tools-plugin = "2.109.1"
 # BOMs (compose-preview-daemon#211).
 # 3.15.0 is what compose-ai-tools 2.38.0 was built against; the two lines move together.
 # 3.15.1 is built on rc-players 2.4.0 and contracts 3.24.0 (compose-preview-daemon#232, #234).
-composeai-preview-daemon = "3.30.2"
+composeai-preview-daemon = "3.30.4"
 # 2.9.0 is the first release carrying `DesignEnvironmentV1.exportDevices` and its Set/Reset
 # changes, which is the field a design names its export devices in. 2.14.0 adds the components a
 # design defines — `DesignDocumentV1.components`, `DesignNodeV1.component` and the `binding` value
