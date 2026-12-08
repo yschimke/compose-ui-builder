@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.164.0](https://github.com/yschimke/compose-ui-builder/compare/v3.163.0...v3.164.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update compose-ai-tools to 2.109.2 and compose-preview-daemon to 3.30.4 ([#1501](https://github.com/yschimke/compose-ui-builder/issues/1501)) ([0aab4c4](https://github.com/yschimke/compose-ui-builder/commit/0aab4c478818496b8eed90be2d3f7cd5916bfad8))
+* **deps:** update compose-ai-tools to v2.109.1 ([#1497](https://github.com/yschimke/compose-ui-builder/issues/1497)) ([de52a4a](https://github.com/yschimke/compose-ui-builder/commit/de52a4a8cc6c161e7050e9ed789161e4eef2ac3a))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.7.0 ([#1499](https://github.com/yschimke/compose-ui-builder/issues/1499)) ([8da88be](https://github.com/yschimke/compose-ui-builder/commit/8da88be462b283c471e1a0f5c1034bbf57089e9e))
+
 ## [3.163.0](https://github.com/yschimke/compose-ui-builder/compare/v3.162.0...v3.163.0) (2026-12-06)
 
 
