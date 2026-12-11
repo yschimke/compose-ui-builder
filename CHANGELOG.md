@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.165.0](https://github.com/yschimke/compose-ui-builder/compare/v3.164.0...v3.165.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **test:** pace keyboard.type in mcp-app-host smoke ([#1509](https://github.com/yschimke/compose-ui-builder/issues/1509)) ([19afc70](https://github.com/yschimke/compose-ui-builder/commit/19afc704edca1f204f6c47badd10ff583ff11ba0))
+
 ## [3.164.0](https://github.com/yschimke/compose-ui-builder/compare/v3.163.0...v3.164.0) (2026-12-08)
 
 
