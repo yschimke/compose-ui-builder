@@ -481,7 +481,9 @@ try {
   if (shots) await panel.screenshot({ path: join(shots, 'mcp-app-focused-node-menu.png') });
   await click(FOCUSED.comment);
   await settle();
-  await panel.keyboard.type(comment);
+  // Pace keystrokes across animation frames so Compose Wasm's DOM text bridge does not transpose
+  // words while updating selection state (which turned 'say Start' into 'Startsay').
+  await panel.keyboard.type(comment, { delay: 25 });
   await settle();
   if (shots) await panel.screenshot({ path: join(shots, 'mcp-app-focused-comment.png') });
   state = await panelHost();
