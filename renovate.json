@@ -97,6 +97,16 @@
       "automergeSchedule": [
         "at any time"
       ]
+    },
+    {
+      "description": "playwright 1.66.0 consistently fails ui-builder-web-smoke's mcp-app-host test ('the message did not lead with the comment': panel.keyboard.type('Make this label say Start') lands as 'Make this label Startsay' in Compose Wasm). Skipped from https://github.com/yschimke/compose-ui-builder/pull/1507. Remove once the mcp-app-host typing race or Playwright 1.66.0 regression is resolved.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "playwright"
+      ],
+      "allowedVersions": "!/^1\\.66\\.0$/"
     }
   ],
   "customManagers": [
