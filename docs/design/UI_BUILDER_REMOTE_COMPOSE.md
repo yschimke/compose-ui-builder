@@ -502,6 +502,11 @@ and pushes by name into the running document.
   name, verbatim (`RemoteString.createNamedRemoteString("light.s0.name", "Kitchen",
   RemoteState.Domain.User)`), never as an anonymous `remember { MutableRemote…(…) }`. The name is the
   contract the host pushes by, so it is not mangled into an identifier; only the Kotlin local is.
+- The JSON export keeps the same contract. A state name is an identifier or a dotted path,
+  optionally qualified by a domain (`HA:sun.sun.elevation`, which is what
+  `RemoteValue.Domain("HA")` writes for `sun.sun.elevation`), and is declared under that name
+  verbatim. Only where the stock action parser has to read the value inside an expression
+  (`toggle`, `increment`) does the export read it through a generated integer-expression alias.
 - The initial value is what the document shows until the host pushes one, and what the canvas
   previews.
 - A host input is read-only to the design: a control bound to one reads it and writes nothing
