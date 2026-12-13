@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.165.0](https://github.com/yschimke/compose-ui-builder/compare/v3.164.0...v3.165.0) (2026-12-13)
+
+
+### Features
+
+* **export:** export domain-qualified state names verbatim in the JSON lane ([#1511](https://github.com/yschimke/compose-ui-builder/issues/1511)) ([adff2d3](https://github.com/yschimke/compose-ui-builder/commit/adff2d3e72016368ac07782aeb489d7855034f53))
+
+
+### Bug Fixes
+
+* **test:** pace keyboard.type in mcp-app-host smoke ([#1509](https://github.com/yschimke/compose-ui-builder/issues/1509)) ([19afc70](https://github.com/yschimke/compose-ui-builder/commit/19afc704edca1f204f6c47badd10ff583ff11ba0))
+
 ## [3.164.0](https://github.com/yschimke/compose-ui-builder/compare/v3.163.0...v3.164.0) (2026-12-08)
 
 
