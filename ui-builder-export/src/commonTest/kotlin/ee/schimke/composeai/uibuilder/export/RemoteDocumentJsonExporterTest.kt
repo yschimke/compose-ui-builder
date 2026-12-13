@@ -6,6 +6,7 @@ import kotlinx.serialization.json.*
 internal fun remoteJsonSelectionFixture(
   values: List<JsonPrimitive> = listOf(JsonPrimitive(10), JsonPrimitive(20)),
   density: Int = 1,
+  variable: String = "page",
 ): UiBuilderDocument {
   val kind =
     when {
@@ -18,7 +19,7 @@ internal fun remoteJsonSelectionFixture(
     StateSelection(
       buildJsonObject {
         put("type", "state")
-        put("variable", "page")
+        put("variable", variable)
       },
       ids.zip(values).toMap(),
       "fallback",
@@ -28,21 +29,21 @@ internal fun remoteJsonSelectionFixture(
       add(
         buildJsonObject {
           put("type", "toggle")
-          put("variable", "page")
+          put("variable", variable)
         },
       )
     } else {
       add(
         buildJsonObject {
           put("type", "set")
-          put("variable", "page")
+          put("variable", variable)
           put("value", values.first())
         },
       )
       add(
         buildJsonObject {
           put("type", "set")
-          put("variable", "page")
+          put("variable", variable)
           put("value", values.last())
         },
       )
@@ -100,7 +101,7 @@ internal fun remoteJsonSelectionFixture(
       put("density", density)
     },
     buildJsonObject {
-      putJsonObject("page") {
+      putJsonObject(variable) {
         put("valueType", kind)
         put("initialValue", values.first())
       }
@@ -321,6 +322,84 @@ class RemoteDocumentJsonExporterTest {
         original.copy(nodes = original.nodes + ("switch" to cyclic)),
       ),
     )
+  }
+
+  private fun emitted(document: UiBuilderDocument): JsonObject =
+    Json.parseToJsonElement(
+        assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
+            RemoteDocumentJsonExporter.export(document),
+          )
+          .source,
+      )
+      .jsonObject
+
+  @Test
+  fun `a domain-qualified integer is declared and selected by its verbatim name`() {
+    val name = "HA:light.s0.state_int"
+    val fixture = remoteJsonSelectionFixture(variable = name)
+    val json =
+      emitted(
+        withClick(
+          fixture,
+          buildJsonObject {
+            put("type", "increment")
+            put("variable", name)
+            put("amount", -2)
+          },
+        ),
+      )
+    val roots = json.getValue("root").jsonArray.map { it.jsonObject }
+    assertTrue(name in roots[0].getValue("integers").jsonObject)
+    assertContains(json.toString(), "\"value\":\"@$name % 65536\"")
+    // The stock action parser cannot read `:`, so the action reads an alias of the same value.
+    val alias = roots.single { it["value"] == JsonPrimitive("@$name") }
+    val aliasName = alias.getValue("name").jsonPrimitive.content
+    assertTrue(Regex("[A-Za-z_][A-Za-z0-9_]*").matches(aliasName))
+    assertContains(json.toString(), "\"target\":\"@$name\"")
+    assertContains(json.toString(), "\"expression\":\"@$aliasName - 2\"")
+  }
+
+  @Test
+  fun `a domain-qualified boolean toggles through one alias`() {
+    val name = "HA:light.s0.is_on"
+    val json =
+      emitted(
+        remoteJsonSelectionFixture(
+          listOf(JsonPrimitive(false), JsonPrimitive(true)),
+          variable = name,
+        ),
+      )
+    val roots = json.getValue("root").jsonArray.map { it.jsonObject }
+    val aliases = roots.filter { it["value"] == JsonPrimitive("@$name") }
+    assertEquals(1, aliases.size)
+    val aliasName = aliases.single().getValue("name").jsonPrimitive.content
+    assertContains(json.toString(), "\"expression\":\"1 - @$aliasName\"")
+  }
+
+  @Test
+  fun `a domain-qualified float is compared by its verbatim name`() {
+    val name = "HA:sun.sun.elevation"
+    val json =
+      emitted(
+        remoteJsonSelectionFixture(
+          listOf(JsonPrimitive(1.25f), JsonPrimitive(2.5f)),
+          variable = name,
+        ),
+      )
+    assertTrue(
+      name in json.getValue("root").jsonArray[0].jsonObject.getValue("variables").jsonObject,
+    )
+    assertContains(json.toString(), "\"left\":\"@$name\"")
+    assertFalse(json.toString().contains("\"value\":\"@$name\""), "floats need no alias")
+  }
+
+  @Test
+  fun `malformed state names are still refused`() {
+    for (name in listOf("HA:", "HA:sun:sun", ":sun", "sun.", "1sun", "a b", "HA:1sun")) {
+      val result = RemoteDocumentJsonExporter.export(remoteJsonSelectionFixture(variable = name))
+      val refused = assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, name)
+      assertTrue(refused.reasons.any { "state names must be" in it }, refused.reasons.toString())
+    }
   }
 
   @Test

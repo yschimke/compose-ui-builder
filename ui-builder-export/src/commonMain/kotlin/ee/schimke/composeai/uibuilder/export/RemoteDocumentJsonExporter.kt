@@ -9,6 +9,16 @@ object RemoteDocumentJsonExporter {
   const val INTEGER_PROFILE = "compose-preview-integer-expressions-v1"
   const val STATE_PROFILE = "compose-preview-state-v1"
 
+  /**
+   * A state name: an identifier, or a dotted path optionally qualified by a domain
+   * (`HA:sun.sun.elevation`). The domain is the prefix `RemoteValue.Domain` writes, so the whole
+   * name is the one a host sets and the exporter never rewrites it.
+   */
+  internal val STATE_NAME =
+    Regex("(?:[A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)*")
+
+  private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
   /** The most nodes one expanded document may emit, loops and component instances included. */
   private const val MAX_EXPANDED_NODES = 10_000
 
@@ -51,6 +61,7 @@ object RemoteDocumentJsonExporter {
     val floats = linkedMapOf<String, JsonElement>()
     val strings = linkedMapOf<String, JsonElement>()
     val textLiterals = mutableListOf<JsonObject>()
+    val aliases = linkedMapOf<String, JsonObject>()
     val active = mutableSetOf<String>()
     var emittedNodes = 0
     var expressionIndex = 0
@@ -113,6 +124,7 @@ object RemoteDocumentJsonExporter {
               put("variables", JsonObject(floats))
             },
           )
+          aliases.values.forEach(::add)
           textLiterals.forEach(::add)
           strings.forEach { (name, value) ->
             add(
@@ -139,8 +151,8 @@ object RemoteDocumentJsonExporter {
           ?: initial
             ?.takeUnless { it is JsonNull }
             ?.let { selectionLiteral(it)["type"]!!.jsonPrimitive.content }
-      if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) {
-        errors += "$path: state names must be identifiers"
+      if (!STATE_NAME.matches(name)) {
+        errors += "$path: state names must be identifiers or domain-qualified paths"
         return
       }
       if (declaration?.get("nullable") == JsonPrimitive(true) || !matches(initial, kind)) {
@@ -603,6 +615,29 @@ object RemoteDocumentJsonExporter {
       return result
     }
 
+    /**
+     * An integer state as an action-expression operand. Those expressions go to the stock parser,
+     * whose tokenizer ends a name at `:` or reads `.` as part of a number, so a qualified name is
+     * read through an integer-expression alias of the same value.
+     */
+    fun operand(variable: String): String {
+      if (IDENTIFIER.matches(variable)) return "@$variable"
+      val alias =
+        aliases.getOrPut(variable) {
+          usesIntegerProfile = true
+          var name: String
+          do {
+            name = "__rc_${expressionIndex++}"
+          } while (name in stateKinds)
+          buildJsonObject {
+            put("type", "integerExpression")
+            put("name", name)
+            put("value", "@$variable")
+          }
+        }
+      return "@${alias["name"]!!.jsonPrimitive.content}"
+    }
+
     fun action(action: JsonObject?, path: String): JsonObject? {
       if (action != null && HostActions.isHostAction(action)) {
         // The authoring JSON vocabulary this lane writes has no host-action operation; the Remote
@@ -622,7 +657,7 @@ object RemoteDocumentJsonExporter {
         return buildJsonObject {
           put("type", "valueIntegerExpressionChange")
           put("target", "@$variable")
-          put("expression", "1 - @$variable")
+          put("expression", "1 - ${operand(variable)}")
         }
       // An integer counts in the same expression vocabulary as `toggle`'s `1 - @v`. A negative step
       // is written as a subtraction rather than relying on a unary minus in the expression.
@@ -639,7 +674,8 @@ object RemoteDocumentJsonExporter {
           put("target", "@$variable")
           put(
             "expression",
-            if (whole < 0) "@$variable - ${-whole.toLong()}" else "@$variable + $whole",
+            if (whole < 0) "${operand(variable)} - ${-whole.toLong()}"
+            else "${operand(variable)} + $whole",
           )
         }
       }
