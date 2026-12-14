@@ -50,7 +50,7 @@ class RemoteDocumentJsonPlayerFixturesTest {
   }
 
   @Test
-  fun `write remote-m3 recipe JSON for the real player proof`() {
+  fun `write recipe JSON for the real player proof`() {
     val output = File("build/remote-json-recipes").apply { mkdirs() }
     val documents =
       mapOf(
@@ -60,7 +60,7 @@ class RemoteDocumentJsonPlayerFixturesTest {
         "seeded-card" to remoteM3SeededCard(),
       )
     documents.forEach { (name, document) ->
-      val result = RemoteDocumentJsonExporter.export(document)
+      val result = RemoteDocumentJsonExporter.export(document, remoteJsonRecipesFixture)
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$name: $result")
       File(output, "$name.json").writeText(result.source)
     }

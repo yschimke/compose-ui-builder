@@ -2,7 +2,6 @@ package ee.schimke.composeai.uibuilder.export
 
 import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentRecordFile
-import ee.schimke.composeai.uibuilder.EMBEDDED_REMOTE_M3_JSON_RECIPES
 import ee.schimke.composeai.uibuilder.EMBEDDED_REMOTE_M3_RECORD_JSON
 import ee.schimke.composeai.uibuilder.protocol.CanvasAdapterMappingV1
 import kotlinx.serialization.json.Json
@@ -40,15 +39,6 @@ public object RemoteMaterial3 {
     public val canvas: String,
     public val canvasMapping: CanvasAdapterMappingV1,
   )
-
-  /**
-   * The Remote JSON lowerings of the components here that the JSON export lane writes without the
-   * library (`docs/design/fixtures/ui-builder/remote-m3-json-recipes-v1.json`), each restating what
-   * the real component writes. A component without one is refused by that lane.
-   */
-  public val jsonRecipes: RemoteJsonRecipeBook by lazy {
-    RemoteJsonRecipeBook.parse(EMBEDDED_REMOTE_M3_JSON_RECIPES)
-  }
 
   public val components: List<Component> =
     listOf(

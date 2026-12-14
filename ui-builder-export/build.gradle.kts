@@ -30,19 +30,19 @@ val embedRemoteMaterial3Record =
     )
   }
 
-// The built-in `remote-m3` catalog's Remote JSON lowerings, embedded like the record. See
-// `RemoteMaterial3.jsonRecipes`.
-val embedRemoteMaterial3JsonRecipes =
-  tasks.register<EmbedComponentRecord>("embedRemoteMaterial3JsonRecipes") {
-    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-m3-json-recipes-v1.json"))
-    constantName.set("EMBEDDED_REMOTE_M3_JSON_RECIPES")
+// A copy of the recipe book remote-m3-catalog publishes, for the recipe engine's tests only: the
+// catalog owns its recipes and the builder ships none (`docs/design/REMOTE_JSON_RECIPES.md`).
+val embedRemoteJsonRecipesFixture =
+  tasks.register<EmbedComponentRecord>("embedRemoteJsonRecipesFixture") {
+    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-json-recipes-test-v1.json"))
+    constantName.set("REMOTE_JSON_RECIPES_FIXTURE")
     sourceDescription.set(
-      "docs/design/fixtures/ui-builder/remote-m3-json-recipes-v1.json\n" +
-        "// by :ui-builder-export:embedRemoteMaterial3JsonRecipes",
+      "docs/design/fixtures/ui-builder/remote-json-recipes-test-v1.json\n" +
+        "// by :ui-builder-export:embedRemoteJsonRecipesFixture",
     )
     output.set(
       layout.buildDirectory.file(
-        "generated/remoteMaterial3JsonRecipes/ee/schimke/composeai/uibuilder/EmbeddedRemoteMaterial3JsonRecipes.kt",
+        "generated/remoteJsonRecipesFixture/ee/schimke/composeai/uibuilder/RemoteJsonRecipesFixture.kt",
       ),
     )
   }
@@ -190,11 +190,6 @@ kotlin {
         },
       )
       kotlin.srcDir(
-        embedRemoteMaterial3JsonRecipes.map {
-          layout.buildDirectory.dir("generated/remoteMaterial3JsonRecipes")
-        },
-      )
-      kotlin.srcDir(
         embedDesignGuidelines.map { layout.buildDirectory.dir("generated/designGuidelines") },
       )
       kotlin.srcDir(
@@ -229,6 +224,13 @@ kotlin {
       implementation(libs.flexpress.core)
       implementation(libs.flexpress.codegen)
     }
+    commonTest {
+      kotlin.srcDir(
+        embedRemoteJsonRecipesFixture.map {
+          layout.buildDirectory.dir("generated/remoteJsonRecipesFixture")
+        },
+      )
+    }
     commonTest.dependencies {
       implementation(kotlin("test"))
       // The sample documents (`UI_BUILDER_SEED_TEMPLATES.md`): no longer this module's API.
@@ -241,7 +243,7 @@ kotlin {
       // Compile generated model files with a real handwritten consumer, without requiring a
       // globally installed kotlinc or leaking compiler libraries into the export publication.
       implementation(libs.kotlin.compiler.embeddable)
-      // The released authoring-JSON compiler, so the recipe proof compiles what the server would.
+      // The released authoring-JSON compiler, so recipe output is compiled as the server would.
       implementation(libs.composeai.remotecompose.json)
     }
   }

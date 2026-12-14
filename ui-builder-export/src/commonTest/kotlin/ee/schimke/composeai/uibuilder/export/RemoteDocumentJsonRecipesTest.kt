@@ -1,21 +1,26 @@
 package ee.schimke.composeai.uibuilder.export
 
+import ee.schimke.composeai.uibuilder.REMOTE_JSON_RECIPES_FIXTURE
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
 /**
- * The built-in `remote-m3` recipes, against the values the real components write
- * (`docs/design/REMOTE_M3_JSON_RECIPES.md`). The player proof is in `RemoteM3RecipeProofTest`.
+ * The recipe engine (`docs/design/REMOTE_JSON_RECIPES.md`), run on a copy of the book
+ * remote-m3-catalog publishes. That catalog owns the recipes and proves them against its
+ * components.
  */
 class RemoteDocumentJsonRecipesTest {
   private fun emitted(document: UiBuilderDocument): JsonObject {
-    val result = RemoteDocumentJsonExporter.export(document)
+    val result = RemoteDocumentJsonExporter.export(document, remoteJsonRecipesFixture)
     assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
     return Json.parseToJsonElement(result.source).jsonObject
   }
 
-  private fun refusals(document: UiBuilderDocument): List<String> {
-    val result = RemoteDocumentJsonExporter.export(document)
+  private fun refusals(
+    document: UiBuilderDocument,
+    recipes: RemoteJsonRecipeBook = remoteJsonRecipesFixture,
+  ): List<String> {
+    val result = RemoteDocumentJsonExporter.export(document, recipes)
     assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, "$result")
     return result.reasons
   }
@@ -267,13 +272,25 @@ class RemoteDocumentJsonRecipesTest {
   }
 
   @Test
-  fun `the built-in book has a recipe for exactly the components it claims`() {
-    assertEquals(
-      setOf("remote-m3/remote-text", "remote-m3/remote-card", "remote-m3/remote-switch-button"),
-      RemoteMaterial3.jsonRecipes.recipes.keys,
-    )
-    val ids = RemoteMaterial3.components.map { it.componentId }.toSet() + "remote-m3/remote-text"
-    assertTrue(ids.containsAll(RemoteMaterial3.jsonRecipes.recipes.keys))
+  fun `a catalog's recipes are read from its status semantics`() {
+    val declared = Json.parseToJsonElement(REMOTE_JSON_RECIPES_FIXTURE).jsonObject
+    val book =
+      RemoteJsonRecipeBook.of(
+        JsonObject(mapOf(RemoteJsonRecipeBook.STATUS_SEMANTICS_KEY to declared)),
+      )
+    assertEquals(remoteJsonRecipesFixture.recipes.keys, book.recipes.keys)
+    assertSame(RemoteJsonRecipeBook.EMPTY, RemoteJsonRecipeBook.of(JsonObject(emptyMap())))
+    assertFailsWith<IllegalArgumentException> {
+      RemoteJsonRecipeBook.of(
+        JsonObject(mapOf(RemoteJsonRecipeBook.STATUS_SEMANTICS_KEY to JsonPrimitive("no"))),
+      )
+    }
+  }
+
+  @Test
+  fun `the builder ships no recipes, so a catalog component without its catalog's is refused`() {
+    val reasons = refusals(remoteM3SeededCard(), RemoteJsonRecipeBook.EMPTY)
+    assertTrue(reasons.any { "remote-m3/remote-card" in it }, "$reasons")
   }
 
   private companion object {

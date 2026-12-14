@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import kotlin.math.roundToInt
 import kotlinx.serialization.json.*
@@ -35,9 +36,28 @@ object RemoteDocumentJsonExporter {
     data class Refused(val reasons: List<String>) : Result
   }
 
+  /**
+   * Lowers [document] with the recipes its [catalog] declares (`statusSemantics.remoteJson`). A
+   * catalog component without one is refused, as is a malformed declaration.
+   */
+  fun export(document: DesignDocumentV1, catalog: CatalogCapabilityV1): Result {
+    val recipes =
+      try {
+        RemoteJsonRecipeBook.of(catalog.statusSemantics)
+      } catch (e: IllegalArgumentException) {
+        return Result.Refused(
+          listOf(
+            "catalog ${catalog.benchmark.catalogSystemId}: statusSemantics." +
+              "${RemoteJsonRecipeBook.STATUS_SEMANTICS_KEY} is malformed: ${e.message}",
+          ),
+        )
+      }
+    return export(document, recipes)
+  }
+
   fun export(
     document: DesignDocumentV1,
-    recipes: RemoteJsonRecipeBook = RemoteMaterial3.jsonRecipes,
+    recipes: RemoteJsonRecipeBook = RemoteJsonRecipeBook.EMPTY,
   ): Result {
     val unsupported = buildList {
       if (document.tokenBindings.isNotEmpty())
@@ -62,7 +82,7 @@ object RemoteDocumentJsonExporter {
    */
   fun export(
     document: UiBuilderDocument,
-    recipes: RemoteJsonRecipeBook = RemoteMaterial3.jsonRecipes,
+    recipes: RemoteJsonRecipeBook = RemoteJsonRecipeBook.EMPTY,
   ): Result =
     try {
       Emitter(document, recipes).export()

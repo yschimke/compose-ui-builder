@@ -3,6 +3,7 @@ package ee.schimke.composeai.uibuilder.export
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -12,10 +13,10 @@ import kotlinx.serialization.json.jsonObject
  * Declared Remote JSON lowerings for catalog components: what [RemoteDocumentJsonExporter] writes
  * for a component it cannot call, because the component's library is not on the exporting host.
  *
- * A recipe restates what the real component writes, in authoring JSON, and must be backed by
- * evidence against that component (`docs/design/REMOTE_M3_JSON_RECIPES.md`). It is data, so a
- * catalog can ship its recipes beside its components; [RemoteMaterial3.jsonRecipes] is the built-in
- * `remote-m3` catalog's.
+ * A recipe restates what the real component writes, in authoring JSON, and belongs to the catalog
+ * that owns the component: the catalog proves it against that component and publishes the book in
+ * its policy, which reaches the builder as `statusSemantics.remoteJson` ([of]). The builder ships
+ * none of its own (`docs/design/REMOTE_JSON_RECIPES.md`).
  *
  * A recipe's `body` is an authoring JSON template. Strings may hold `{{color:<key>}}` (the resource
  * name of one of the book's `colors`, declared on use), `{{local:<name>}}` (a name unique to this
@@ -80,7 +81,9 @@ class RemoteJsonRecipeBook(source: JsonObject) {
         component = (recipe["component"] as? JsonPrimitive)?.contentOrNull ?: id,
         properties =
           (recipe["properties"] as? JsonObject).orEmpty().mapValues {
-            (it.value as JsonPrimitive).content
+            requireNotNull((it.value as? JsonPrimitive)?.contentOrNull) {
+              "recipes.$id.properties.${it.key}"
+            }
           },
         slots = objects("slots"),
         events = objects("events"),
@@ -101,7 +104,22 @@ class RemoteJsonRecipeBook(source: JsonObject) {
     val EMPTY: RemoteJsonRecipeBook =
       RemoteJsonRecipeBook(JsonObject(mapOf("schema" to JsonPrimitive(SCHEMA))))
 
+    /** The `statusSemantics` key a catalog's book travels under. */
+    const val STATUS_SEMANTICS_KEY = "remoteJson"
+
     fun parse(text: String): RemoteJsonRecipeBook =
       RemoteJsonRecipeBook(Json.parseToJsonElement(text).jsonObject)
+
+    /**
+     * The book a served catalog declares, or [EMPTY] when it declares none. Throws
+     * [IllegalArgumentException] for a malformed one.
+     */
+    fun of(statusSemantics: JsonObject): RemoteJsonRecipeBook =
+      when (val declared = statusSemantics[STATUS_SEMANTICS_KEY]) {
+        null,
+        JsonNull -> EMPTY
+        is JsonObject -> RemoteJsonRecipeBook(declared)
+        else -> throw IllegalArgumentException("$STATUS_SEMANTICS_KEY is not an object")
+      }
   }
 }

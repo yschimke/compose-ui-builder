@@ -1,6 +1,12 @@
 package ee.schimke.composeai.uibuilder.export
 
+import ee.schimke.composeai.uibuilder.REMOTE_JSON_RECIPES_FIXTURE
 import kotlinx.serialization.json.*
+
+/** A copy of the recipe book remote-m3-catalog publishes; see the fixture's `${'$'}comment`. */
+internal val remoteJsonRecipesFixture: RemoteJsonRecipeBook by lazy {
+  RemoteJsonRecipeBook.parse(REMOTE_JSON_RECIPES_FIXTURE)
+}
 
 private fun literal(type: String, value: JsonPrimitive) = buildJsonObject {
   put("type", type)
@@ -39,8 +45,8 @@ private fun remoteM3Document(
   )
 
 /**
- * The card the native capture in `docs/design/REMOTE_M3_JSON_RECIPES.md` writes: a RemoteCard
- * holding a column of three styled texts and a row with a RemoteSwitchButton labelled in
+ * The card remote-m3-catalog's native capture writes (its `docs/REMOTE_JSON_RECIPES.md`): a
+ * RemoteCard holding a column of three styled texts and a row with a RemoteSwitchButton labelled in
  * labelMedium. [checked] is a literal, or a read of `HA:light.kitchen.is_on` when [bound].
  */
 internal fun remoteM3CaptureCard(
