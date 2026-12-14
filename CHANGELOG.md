@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.166.0](https://github.com/yschimke/compose-ui-builder/compare/v3.165.0...v3.166.0) (2026-12-14)
+
+
+### Features
+
+* **export:** lower catalog components through the Remote JSON recipes their catalog declares ([#1513](https://github.com/yschimke/compose-ui-builder/issues/1513)) ([f56aba1](https://github.com/yschimke/compose-ui-builder/commit/f56aba173898ffee60975893af8dbe918da972e4))
+
 ## [3.165.0](https://github.com/yschimke/compose-ui-builder/compare/v3.164.0...v3.165.0) (2026-12-13)
 
 
