@@ -30,6 +30,23 @@ val embedRemoteMaterial3Record =
     )
   }
 
+// A copy of the recipe book remote-m3-catalog publishes, for the recipe engine's tests only: the
+// catalog owns its recipes and the builder ships none (`docs/design/REMOTE_JSON_RECIPES.md`).
+val embedRemoteJsonRecipesFixture =
+  tasks.register<EmbedComponentRecord>("embedRemoteJsonRecipesFixture") {
+    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-json-recipes-test-v1.json"))
+    constantName.set("REMOTE_JSON_RECIPES_FIXTURE")
+    sourceDescription.set(
+      "docs/design/fixtures/ui-builder/remote-json-recipes-test-v1.json\n" +
+        "// by :ui-builder-export:embedRemoteJsonRecipesFixture",
+    )
+    output.set(
+      layout.buildDirectory.file(
+        "generated/remoteJsonRecipesFixture/ee/schimke/composeai/uibuilder/RemoteJsonRecipesFixture.kt",
+      ),
+    )
+  }
+
 // The Remote modifier vocabulary, generated from the released `remote-creation-compose` sources by
 // `scripts/remote-vocabulary/generate_remote_modifiers.py`; `remoteCall` modifiers are validated
 // against it.
@@ -207,6 +224,13 @@ kotlin {
       implementation(libs.flexpress.core)
       implementation(libs.flexpress.codegen)
     }
+    commonTest {
+      kotlin.srcDir(
+        embedRemoteJsonRecipesFixture.map {
+          layout.buildDirectory.dir("generated/remoteJsonRecipesFixture")
+        },
+      )
+    }
     commonTest.dependencies {
       implementation(kotlin("test"))
       // The sample documents (`UI_BUILDER_SEED_TEMPLATES.md`): no longer this module's API.
@@ -219,6 +243,8 @@ kotlin {
       // Compile generated model files with a real handwritten consumer, without requiring a
       // globally installed kotlinc or leaking compiler libraries into the export publication.
       implementation(libs.kotlin.compiler.embeddable)
+      // The released authoring-JSON compiler, so recipe output is compiled as the server would.
+      implementation(libs.composeai.remotecompose.json)
     }
   }
 }

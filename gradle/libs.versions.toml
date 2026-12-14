@@ -145,7 +145,9 @@ maven-publish = "0.37.0"
 # 2.54.0 adds the typed adapters' Long, Double, parsed-text, nullable, union (sealed), set and
 # enumValue codecs and payload-callback events (compose-ai-tools#5914, #5919), which the structured
 # editor, the export gate and the renderer SDK's `callback()` overloads read. Contracts 3.30.0.
-composeai-tools = "2.109.2"
+# 2.111.0 adds `colorTween` to remotecompose-json's state profile, which the remote-m3 switch recipe
+# writes (`RemoteM3RecipeProofTest` compiles it).
+composeai-tools = "2.111.0"
 
 # The Watch Face Format model, parser, writer, schema and validator (yschimke/watchface-tools), used by
 # `:ui-builder-export` for the watch face target. 0.3.1 is the first release whose JVM jar targets Java 17,
@@ -335,6 +337,7 @@ composeai-preview-annotations = { module = "ee.schimke.composeai:preview-annotat
 composeai-screen-model = { module = "ee.schimke.composeai:screen-model" }
 composeai-data-preview-overrides-runtime = { module = "ee.schimke.composeai:data-preview-overrides-runtime" }
 composeai-ui-builder-protocol = { module = "ee.schimke.composeai:ui-builder-protocol" }
+composeai-remotecompose-json = { module = "ee.schimke.composeai:remotecompose-json" }
 composeai-rc-player-compose = { module = "ee.schimke.composeai:rc-player-compose" }
 composeai-rc-player-edit = { module = "ee.schimke.composeai:rc-player-edit" }
 
