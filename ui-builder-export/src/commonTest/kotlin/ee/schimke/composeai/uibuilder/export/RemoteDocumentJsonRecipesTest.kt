@@ -219,6 +219,54 @@ class RemoteDocumentJsonRecipesTest {
   }
 
   @Test
+  fun `a weighted loop template takes the axis of the column the loop writes`() {
+    val weight = buildJsonObject {
+      put("type", "float")
+      put("value", 1.0)
+    }
+    val document =
+      UiBuilderDocument(
+        "ui-builder-design-v1",
+        "loop",
+        "loop",
+        1,
+        JsonObject(emptyMap()),
+        JsonObject(emptyMap()),
+        JsonObject(emptyMap()),
+        listOf("root"),
+        listOf(
+            UiBuilderNode("root", "layout/row", slots = mapOf("children" to listOf("loop"))),
+            UiBuilderNode(
+              "loop",
+              "layout/for-each",
+              properties =
+                buildJsonObject {
+                  putJsonObject("data") {
+                    put("type", "list")
+                    putJsonArray("values") {
+                      addJsonObject {
+                        put("type", "object")
+                        putJsonObject("fields") {}
+                      }
+                    }
+                  }
+                },
+              slots = mapOf("template" to listOf("item")),
+            ),
+            UiBuilderNode(
+              "item",
+              "layout/box",
+              properties = buildJsonObject { put("weight", weight) },
+            ),
+          )
+          .associateBy { it.id },
+      )
+    val source = emitted(document)
+    assertEquals(1, source.find { "verticalWeight" in it }.size)
+    assertTrue(source.find { "horizontalWeight" in it }.isEmpty())
+  }
+
+  @Test
   fun `the built-in book has a recipe for exactly the components it claims`() {
     assertEquals(
       setOf("remote-m3/remote-text", "remote-m3/remote-card", "remote-m3/remote-switch-button"),

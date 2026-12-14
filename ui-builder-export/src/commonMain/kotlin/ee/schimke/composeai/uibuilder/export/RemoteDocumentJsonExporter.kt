@@ -372,7 +372,8 @@ object RemoteDocumentJsonExporter {
               },
             )
           val root = componentRoot(placement, "$path.component") ?: return null
-          val body = node(root, supplied)
+          // The body's parent is the box written below, which has no axis for a weight.
+          val body = within(null) { node(root, supplied) }
           return layout(
             node.copy(
               componentId = "layout/box",
@@ -406,18 +407,23 @@ object RemoteDocumentJsonExporter {
           require(rows.size <= 10_000) {
             "$path.properties.data: expanded document exceeds 10000 rows"
           }
-          val children = rows.mapIndexedNotNull { index, row ->
-            val record = row as? JsonObject
-            val fields = record?.get("fields") as? JsonObject
-            if (
-              record?.get("type") != JsonPrimitive("object") ||
-                record.keys != setOf("type", "fields") ||
-                fields == null
-            ) {
-              errors += "$path.properties.data.values[$index]: expected a row object with fields"
-              null
-            } else node(template, fields)
-          }
+          // The rows' parent is the column written below.
+          val children =
+            within("column") {
+              rows.mapIndexedNotNull { index, row ->
+                val record = row as? JsonObject
+                val fields = record?.get("fields") as? JsonObject
+                if (
+                  record?.get("type") != JsonPrimitive("object") ||
+                    record.keys != setOf("type", "fields") ||
+                    fields == null
+                ) {
+                  errors +=
+                    "$path.properties.data.values[$index]: expected a row object with fields"
+                  null
+                } else node(template, fields)
+              }
+            }
           return layout(
             node.copy(
               componentId = "layout/column",
