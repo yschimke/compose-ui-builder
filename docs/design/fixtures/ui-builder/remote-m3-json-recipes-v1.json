@@ -1,0 +1,197 @@
+{
+  "schema": "compose-ui-builder-remote-json-recipes/v1",
+  "catalog": "remote-m3",
+  "library": "androidx.wear.compose.remote:remote-material3 1.0.0-alpha17 on androidx.compose.remote 1.0.0-alpha25, default RemoteMaterialTheme",
+  "evidence": "Each recipe restates what the library component writes, read from captures of the real component (docs/design/REMOTE_M3_JSON_RECIPES.md). RemoteDocumentJsonRecipesTest plays both and compares them.",
+  "colors": {
+    "surfaceContainer": { "name": "USER:WearM3.surfaceContainer", "value": "#FF332E3C" },
+    "primaryContainer": { "name": "USER:WearM3.primaryContainer", "value": "#FF4D3D76" },
+    "primary": { "name": "USER:WearM3.primary", "value": "#FFE9DDFF" },
+    "outline": { "name": "USER:WearM3.outline", "value": "#FF948F9A" },
+    "onSurface": { "name": "USER:WearM3.onSurface", "value": "#FFF6EDFF" },
+    "onPrimaryContainer": { "name": "USER:WearM3.onPrimaryContainer", "value": "#FFF6EDFF" },
+    "onSurfaceVariant": { "name": "USER:WearM3.onSurfaceVariant", "value": "#FFCAC4D0" },
+    "transparent": { "name": "__rc_transparent", "value": "#00000000" }
+  },
+  "recipes": {
+    "remote-m3/remote-text": {
+      "component": "androidx.wear.compose.remote.material3.RemoteText",
+      "properties": { "text": "string", "style": "enum", "maxLines": "int" },
+      "body": {
+        "type": "text",
+        "value": { "$text": "text" },
+        "$spread": {
+          "$switch": "style",
+          "cases": {
+            "titleLarge": {
+              "fontSize": { "$dp": 18 },
+              "fontWeight": 500,
+              "letterSpacing": 0.011111111,
+              "lineHeightMultiplier": 1.1111112,
+              "fontAxisValues": [110, 500, 1]
+            },
+            "titleMedium": {
+              "fontSize": { "$dp": 16 },
+              "fontWeight": 550,
+              "letterSpacing": 0.025,
+              "lineHeightMultiplier": 1.125,
+              "fontAxisValues": [110, 550, 1]
+            },
+            "bodyLarge": {
+              "fontSize": { "$dp": 16 },
+              "fontWeight": 450,
+              "letterSpacing": 0.025,
+              "lineHeightMultiplier": 1.125,
+              "fontAxisValues": [110, 450, 1]
+            },
+            "bodyMedium": {
+              "fontSize": { "$dp": 14 },
+              "fontWeight": 450,
+              "letterSpacing": 0.028571429,
+              "lineHeightMultiplier": 1.1428572,
+              "fontAxisValues": [110, 450, 1]
+            },
+            "labelMedium": {
+              "fontSize": { "$dp": 15 },
+              "fontWeight": 500,
+              "letterSpacing": 0.026666667,
+              "lineHeightMultiplier": 1.2,
+              "fontAxisValues": [110, 500, 1]
+            }
+          },
+          "default": "bodyLarge"
+        },
+        "fontFamily": "default",
+        "fontAxis": ["wdth", "wght", "pnum"],
+        "color": { "$context": "contentColor", "default": "#FFFFFFFF" },
+        "maxLines": { "$int": "maxLines", "default": { "$context": "maxLines" } },
+        "overflow": { "$context": "overflow" },
+        "modifiers": [{ "$modifiers": "authored" }]
+      }
+    },
+    "remote-m3/remote-card": {
+      "component": "androidx.wear.compose.remote.material3.RemoteCard",
+      "gaps": [
+        "The card's own no-op click is written only when the design binds click.",
+        "The container is a clipped background rather than a drawn round rect: the same shape while the card is at least 52dp tall (it is at least 64dp), with different corner anti-aliasing."
+      ],
+      "properties": {},
+      "slots": {
+        "content": { "axis": "column", "context": { "contentColor": "@colors.{{color:onSurfaceVariant}}" } }
+      },
+      "events": { "click": {} },
+      "body": {
+        "type": "column",
+        "horizontalAlignment": "start",
+        "verticalAlignment": "top",
+        "modifiers": [
+          { "$modifiers": "authored" },
+          { "heightIn": [{ "$dp": 64 }, "max"] },
+          { "clip": { "type": "roundedRect", "radius": { "$dp": 26 } } },
+          { "background": "@colors.{{color:surfaceContainer}}" },
+          { "$event": "click" },
+          { "padding": { "start": { "$dp": 12 }, "top": { "$dp": 12 }, "end": { "$dp": 12 }, "bottom": { "$dp": 12 } } }
+        ],
+        "children": [{ "$slot": "content" }]
+      }
+    },
+    "remote-m3/remote-switch-button": {
+      "component": "androidx.wear.compose.remote.material3.RemoteSwitchButton",
+      "gaps": [
+        "No merged SWITCH semantics: the authoring JSON's semantics modifier has no role or merge mode.",
+        "The container is a clipped background rather than a drawn round rect, with different corner anti-aliasing.",
+        "The track geometry is written as folded constants rather than the component's chain of float expressions."
+      ],
+      "properties": { "checked": "bool" },
+      "slots": {
+        "label": {
+          "axis": "row",
+          "context": { "contentColor": "@colors.{{local:label}}", "maxLines": 3, "overflow": "ellipsis" }
+        },
+        "icon": { "empty": true },
+        "secondaryLabel": { "empty": true }
+      },
+      "events": { "checkedChange": { "writesBack": "checked" } },
+      "declare": [
+        { "type": "colorTween", "name": "{{local:container}}", "from": "@colors.{{color:surfaceContainer}}", "to": "@colors.{{color:primaryContainer}}", "fraction": { "$fraction": "checked" } },
+        { "type": "colorTween", "name": "{{local:label}}", "from": "@colors.{{color:onSurface}}", "to": "@colors.{{color:onPrimaryContainer}}", "fraction": { "$fraction": "checked" } },
+        { "type": "colorTween", "name": "{{local:track}}", "from": "@colors.{{color:surfaceContainer}}", "to": "@colors.{{color:primary}}", "fraction": { "$fraction": "checked" } },
+        { "type": "colorTween", "name": "{{local:trackBorder}}", "from": "@colors.{{color:outline}}", "to": "@colors.{{color:primary}}", "fraction": { "$fraction": "checked" } },
+        { "type": "colorTween", "name": "{{local:thumb}}", "from": "@colors.{{color:outline}}", "to": "@colors.{{color:primaryContainer}}", "fraction": { "$fraction": "checked" } },
+        { "type": "colorTween", "name": "{{local:check}}", "from": "@colors.{{color:transparent}}", "to": "@colors.{{color:primary}}", "fraction": { "$fraction": "checked" } }
+      ],
+      "body": {
+        "type": "row",
+        "horizontalAlignment": "start",
+        "verticalAlignment": "center",
+        "modifiers": [
+          { "$modifiers": "authored" },
+          { "fillMaxWidth": 1.0 },
+          { "heightIn": [{ "$dp": 52 }, "max"] },
+          { "clip": { "type": "roundedRect", "radius": { "$dp": 26 } } },
+          { "background": "@colors.{{local:container}}" },
+          { "$event": "checkedChange" },
+          { "padding": { "start": { "$dp": 14 }, "top": { "$dp": 8 }, "end": { "$dp": 14 }, "bottom": { "$dp": 8 } } }
+        ],
+        "children": [
+          {
+            "type": "column",
+            "horizontalAlignment": "start",
+            "verticalAlignment": "top",
+            "modifiers": [{ "weight": 1.0 }],
+            "children": [
+              {
+                "type": "row",
+                "horizontalAlignment": "start",
+                "verticalAlignment": "top",
+                "modifiers": [],
+                "children": [{ "$slot": "label" }]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "horizontalAlignment": "start",
+            "verticalAlignment": "top",
+            "modifiers": [{ "width": { "$dp": 6 } }, { "height": { "$dp": 6 } }]
+          },
+          {
+            "type": "box",
+            "horizontalAlignment": "center",
+            "verticalAlignment": "center",
+            "modifiers": [],
+            "children": [
+              {
+                "type": "canvas",
+                "modifiers": [{ "width": { "$dp": 32 } }, { "height": { "$dp": 24 } }],
+                "commands": [
+                  { "type": "paint", "ops": [{ "color": "@colors.{{local:track}}" }, { "style": "fill" }, { "strokeWidth": 0 }] },
+                  { "type": "drawRoundRect", "left": 0, "top": { "$dp": 1 }, "right": { "$dp": 32 }, "bottom": { "$dp": 23 }, "rx": { "$dp": 11 }, "ry": { "$dp": 11 } },
+                  { "type": "paint", "ops": [{ "color": "@colors.{{local:trackBorder}}" }, { "style": "stroke" }, { "strokeWidth": { "$dp": 2 } }] },
+                  { "type": "drawRoundRect", "left": { "$dp": 1 }, "top": { "$dp": 2 }, "right": { "$dp": 31 }, "bottom": { "$dp": 22 }, "rx": { "$dp": 10 }, "ry": { "$dp": 10 } },
+                  { "type": "paint", "ops": [{ "color": "@colors.{{local:thumb}}" }, { "style": "fill" }, { "strokeWidth": 0 }] },
+                  { "type": "drawCircle", "cx": { "$dp": "lerp(11, 21, {{fraction:checked}})" }, "cy": { "$dp": 12 }, "radius": { "$dp": "lerp(6, 9, {{fraction:checked}})" } },
+                  { "type": "paint", "ops": [{ "color": "@colors.{{local:check}}" }, { "style": "stroke" }, { "strokeWidth": { "$dp": "2 * {{fraction:checked}}" } }] },
+                  {
+                    "type": "drawLine",
+                    "x1": { "$dp": "lerp(11, 21, {{fraction:checked}}) - 4.6 * {{fraction:checked}}" },
+                    "y1": { "$dp": "12 + {{fraction:checked}}" },
+                    "x2": { "$dp": "lerp(11, 21, {{fraction:checked}}) - 2.1 * {{fraction:checked}}" },
+                    "y2": { "$dp": "12 + 3.5 * {{fraction:checked}}" }
+                  },
+                  {
+                    "type": "drawLine",
+                    "x1": { "$dp": "lerp(11, 21, {{fraction:checked}}) - 2.1 * {{fraction:checked}}" },
+                    "y1": { "$dp": "12 + 3.5 * {{fraction:checked}}" },
+                    "x2": { "$dp": "lerp(11, 21, {{fraction:checked}}) + 4.5 * {{fraction:checked}}" },
+                    "y2": { "$dp": "12 - 2.9 * {{fraction:checked}}" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

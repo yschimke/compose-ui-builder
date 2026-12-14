@@ -48,4 +48,21 @@ class RemoteDocumentJsonPlayerFixturesTest {
       }
     }
   }
+
+  @Test
+  fun `write remote-m3 recipe JSON for the real player proof`() {
+    val output = File("build/remote-json-recipes").apply { mkdirs() }
+    val documents =
+      mapOf(
+        "capture-card" to remoteM3CaptureCard(),
+        "capture-card-off" to remoteM3CaptureCard(checked = false),
+        "capture-card-bound" to remoteM3CaptureCard(bound = true),
+        "seeded-card" to remoteM3SeededCard(),
+      )
+    documents.forEach { (name, document) ->
+      val result = RemoteDocumentJsonExporter.export(document)
+      assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$name: $result")
+      File(output, "$name.json").writeText(result.source)
+    }
+  }
 }

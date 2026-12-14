@@ -581,7 +581,9 @@ end-to-end authoring feature; the other integration work listed above remains.
 - Extend typed values, expressions, action sequences, host events and modifier bindings using
   shared capability metadata; surface detailed controls only when needed.
 - Map catalog-specific components through declared lowering recipes or their real compilation
-  lane. Do not substitute lookalikes for unsupported library components.
+  lane. Do not substitute lookalikes for unsupported library components. The built-in `remote-m3`
+  text, card and switch button have recipes ([REMOTE_M3_JSON_RECIPES.md](REMOTE_M3_JSON_RECIPES.md));
+  the rest, and other catalogs', remain.
 - Expose the same discoverable operations, located diagnostics, validation and exports over MCP.
 - Verify coverage against the pinned operation census, including operands and target limitations;
   rendering one fixture or accepting an opcode is not an 80% implementation claim.

@@ -30,6 +30,23 @@ val embedRemoteMaterial3Record =
     )
   }
 
+// The built-in `remote-m3` catalog's Remote JSON lowerings, embedded like the record. See
+// `RemoteMaterial3.jsonRecipes`.
+val embedRemoteMaterial3JsonRecipes =
+  tasks.register<EmbedComponentRecord>("embedRemoteMaterial3JsonRecipes") {
+    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-m3-json-recipes-v1.json"))
+    constantName.set("EMBEDDED_REMOTE_M3_JSON_RECIPES")
+    sourceDescription.set(
+      "docs/design/fixtures/ui-builder/remote-m3-json-recipes-v1.json\n" +
+        "// by :ui-builder-export:embedRemoteMaterial3JsonRecipes",
+    )
+    output.set(
+      layout.buildDirectory.file(
+        "generated/remoteMaterial3JsonRecipes/ee/schimke/composeai/uibuilder/EmbeddedRemoteMaterial3JsonRecipes.kt",
+      ),
+    )
+  }
+
 // The Remote modifier vocabulary, generated from the released `remote-creation-compose` sources by
 // `scripts/remote-vocabulary/generate_remote_modifiers.py`; `remoteCall` modifiers are validated
 // against it.
@@ -173,6 +190,11 @@ kotlin {
         },
       )
       kotlin.srcDir(
+        embedRemoteMaterial3JsonRecipes.map {
+          layout.buildDirectory.dir("generated/remoteMaterial3JsonRecipes")
+        },
+      )
+      kotlin.srcDir(
         embedDesignGuidelines.map { layout.buildDirectory.dir("generated/designGuidelines") },
       )
       kotlin.srcDir(
@@ -219,6 +241,8 @@ kotlin {
       // Compile generated model files with a real handwritten consumer, without requiring a
       // globally installed kotlinc or leaking compiler libraries into the export publication.
       implementation(libs.kotlin.compiler.embeddable)
+      // The released authoring-JSON compiler, so the recipe proof compiles what the server would.
+      implementation(libs.composeai.remotecompose.json)
     }
   }
 }

@@ -19,6 +19,12 @@ object RemoteDocumentJsonExporter {
 
   private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
+  /** The keys a recipe directive may carry beside its own. */
+  private val DIRECTIVE_ARGUMENTS = setOf("cases", "default")
+
+  /** A node's share of its row or column, as a property. */
+  private const val WEIGHT = "weight"
+
   /** The most nodes one expanded document may emit, loops and component instances included. */
   private const val MAX_EXPANDED_NODES = 10_000
 
@@ -29,7 +35,10 @@ object RemoteDocumentJsonExporter {
     data class Refused(val reasons: List<String>) : Result
   }
 
-  fun export(document: DesignDocumentV1): Result {
+  fun export(
+    document: DesignDocumentV1,
+    recipes: RemoteJsonRecipeBook = RemoteMaterial3.jsonRecipes,
+  ): Result {
     val unsupported = buildList {
       if (document.tokenBindings.isNotEmpty())
         add("tokenBindings: resolve catalog tokens before JSON export")
@@ -44,17 +53,24 @@ object RemoteDocumentJsonExporter {
       }
     }
     if (unsupported.isNotEmpty()) return Result.Refused(unsupported)
-    return export(document.toUiBuilderDocument())
+    return export(document.toUiBuilderDocument(), recipes)
   }
 
-  fun export(document: UiBuilderDocument): Result =
+  /**
+   * Lowers [document]. Box, Row, Column and the collapsible layouts are lowered here; a catalog
+   * component only through its declared recipe in [recipes].
+   */
+  fun export(
+    document: UiBuilderDocument,
+    recipes: RemoteJsonRecipeBook = RemoteMaterial3.jsonRecipes,
+  ): Result =
     try {
-      Emitter(document).export()
+      Emitter(document, recipes).export()
     } catch (e: IllegalArgumentException) {
       Result.Refused(listOf("document: malformed Remote JSON input: ${e.message}"))
     }
 
-  private class Emitter(val document: UiBuilderDocument) {
+  private class Emitter(val document: UiBuilderDocument, val recipes: RemoteJsonRecipeBook) {
     val errors = mutableListOf<String>()
     val stateKinds = linkedMapOf<String, String>()
     val integers = linkedMapOf<String, JsonElement>()
@@ -68,6 +84,14 @@ object RemoteDocumentJsonExporter {
     var usesIntegerProfile = false
     var usesStateProfile = false
     var density = 1.0
+    /** Recipe colours by resource name, declared as the recipes use them. */
+    val colors = linkedMapOf<String, JsonElement>()
+    /** Root operations recipe instances declare ahead of the layout. */
+    val declarations = mutableListOf<JsonElement>()
+    /** What enclosing recipe slots give their children, innermost last. */
+    val contexts = ArrayDeque<Map<String, JsonElement>>()
+    /** The main axis of each enclosing row or column, innermost last, for a child's weight. */
+    val axes = ArrayDeque<String?>()
 
     fun export(): Result {
       density = number(document.environment["density"], "environment.density", 1.0)
@@ -120,6 +144,7 @@ object RemoteDocumentJsonExporter {
           add(
             buildJsonObject {
               put("type", "resources")
+              if (colors.isNotEmpty()) put("colors", JsonObject(colors))
               put("integers", JsonObject(integers))
               put("variables", JsonObject(floats))
             },
@@ -135,6 +160,7 @@ object RemoteDocumentJsonExporter {
               },
             )
           }
+          declarations.forEach(::add)
           roots.forEach(::add)
         }
       }
@@ -414,20 +440,33 @@ object RemoteDocumentJsonExporter {
       expandedContents: List<JsonObject>? = null,
     ): JsonObject? {
       val path = "nodes.${node.id}"
+      recipes[node.componentId]?.let {
+        return recipe(node, it, arguments)
+      }
       val type =
         when (node.componentId) {
           "layout/box" -> "box"
           "layout/row" -> "row"
           "layout/column" -> "column"
+          "layout/collapsible-row" -> "collapsibleRow"
+          "layout/collapsible-column" -> "collapsibleColumn"
           else -> {
             errors +=
               "$path.componentId: ${node.componentId} needs a declared Remote JSON lowering recipe"
             return null
           }
         }
+      val axis =
+        when (type) {
+          "row",
+          "collapsibleRow" -> "row"
+          "column",
+          "collapsibleColumn" -> "column"
+          else -> null
+        }
       val allowedProperties =
-        setOf(SHOW_BY_STATE) +
-          when (type) {
+        setOf(SHOW_BY_STATE, WEIGHT) +
+          when (axis) {
             "row" -> setOf("verticalAlignment", "horizontalSpacingDp")
             "column" -> setOf("horizontalAlignment", "verticalSpacingDp")
             else -> emptySet()
@@ -448,21 +487,18 @@ object RemoteDocumentJsonExporter {
       val children =
         if (expandedContents != null) emptyMap()
         else
-          authoredChildren
-            .mapNotNull { child -> node(child, arguments)?.let { child to it } }
-            .toMap()
+          within(axis) {
+            authoredChildren
+              .mapNotNull { child -> node(child, arguments)?.let { child to it } }
+              .toMap()
+          }
       val selection = node.stateSelection()
       val contents =
         expandedContents
           ?: if (selection == null) children.values.toList()
           else selection(node, selection, children)
-      val modifiers =
-        node.modifiers
-          .flatMapIndexed { index, value ->
-            modifier(value as? JsonObject, "$path.modifiers[$index]")
-          }
-          .toMutableList()
-      val spacing = if (type == "row") "horizontalSpacingDp" else "verticalSpacingDp"
+      val modifiers = authoredModifiers(node).toMutableList()
+      val spacing = if (axis == "row") "horizontalSpacingDp" else "verticalSpacingDp"
       node.properties[spacing]?.let { value ->
         val literal = value as? JsonObject
         if (
@@ -481,22 +517,7 @@ object RemoteDocumentJsonExporter {
       node.eventBindings.forEach { (event, value) ->
         if (event != "click")
           errors += "$path.eventBindings.$event: only click actions have a JSON mapping"
-        else {
-          val actions = value as? JsonArray
-          if (actions == null)
-            errors += "$path.eventBindings.$event: expected an ordered action list"
-          else
-            modifiers += buildJsonObject {
-              put(
-                "onClick",
-                JsonArray(
-                  actions.mapIndexedNotNull { index, action ->
-                    action(action as? JsonObject, "$path.eventBindings.$event[$index]")
-                  },
-                ),
-              )
-            }
-        }
+        else onClick(emptyList(), value, "$path.eventBindings.$event")?.let { modifiers += it }
       }
       return buildJsonObject {
         put("type", type)
@@ -509,7 +530,7 @@ object RemoteDocumentJsonExporter {
           alignment(
             node,
             "verticalAlignment",
-            if (type == "row") "center" else "top",
+            if (axis == "row") "center" else "top",
             setOf("top", "center", "bottom"),
           ),
         )
@@ -517,6 +538,336 @@ object RemoteDocumentJsonExporter {
         if (contents.isNotEmpty()) put("children", JsonArray(contents))
       }
     }
+
+    fun <T> within(axis: String?, block: () -> T): T {
+      axes.addLast(axis)
+      try {
+        return block()
+      } finally {
+        axes.removeLast()
+      }
+    }
+
+    /** [node]'s ordered modifiers, then its `weight`, which is its share of the enclosing axis. */
+    fun authoredModifiers(node: UiBuilderNode): List<JsonElement> {
+      val path = "nodes.${node.id}"
+      val lowered =
+        node.modifiers.flatMapIndexed { index, value ->
+          modifier(value as? JsonObject, "$path.modifiers[$index]")
+        }
+      val authored = node.properties[WEIGHT] ?: return lowered
+      val weight = number((authored as? JsonObject)?.get("value"), "$path.properties.$WEIGHT", 1.0)
+      if (weight <= 0) errors += "$path.properties.$WEIGHT: a weight must be greater than zero"
+      val key =
+        when (axes.lastOrNull()) {
+          "row" -> "horizontalWeight"
+          "column" -> "verticalWeight"
+          else -> {
+            errors += "$path.properties.$WEIGHT: a weight needs a row or column parent"
+            return lowered
+          }
+        }
+      return lowered + buildJsonObject { put(key, weight) }
+    }
+
+    /** [actions] as an `onClick` modifier; the authored ones keep their indexes in [path]. */
+    fun onClick(writeBack: List<JsonObject>, actions: JsonElement?, path: String): JsonObject? {
+      val authored = actions as? JsonArray
+      if (actions != null && authored == null) {
+        errors += "$path: expected an ordered action list"
+        return null
+      }
+      val lowered =
+        writeBack.mapNotNull { action(it, path) } +
+          authored.orEmpty().mapIndexedNotNull { index, action ->
+            action(action as? JsonObject, "$path[$index]")
+          }
+      if (lowered.isEmpty()) return null
+      return buildJsonObject { put("onClick", JsonArray(lowered)) }
+    }
+
+    /**
+     * [node] through its catalog [recipe]. Every authored property, slot and event must be one the
+     * recipe reads: anything else is refused rather than dropped.
+     */
+    fun recipe(
+      node: UiBuilderNode,
+      recipe: RemoteJsonRecipeBook.Recipe,
+      arguments: JsonObject,
+    ): JsonObject? {
+      val path = "nodes.${node.id}"
+      val before = errors.size
+      node.properties.keys
+        .filter { it !in recipe.properties && it != WEIGHT }
+        .forEach {
+          errors += "$path.properties.$it: the ${node.componentId} recipe has no lowering for it"
+        }
+      node.slots
+        .filter { (name, children) ->
+          val slot = recipe.slots[name]
+          children.isNotEmpty() && (slot == null || slot["empty"] == JsonPrimitive(true))
+        }
+        .forEach { (name, _) ->
+          errors +=
+            "$path.slots.$name: the ${node.componentId} recipe has no lowering for content here"
+        }
+      val events = recipeEvents(node, recipe, path)
+      if (errors.size > before) return null
+      var local: String
+      do {
+        local = "__rc_${expressionIndex++}"
+      } while (stateKinds.keys.any { it.startsWith(local) })
+      val scope = RecipeScope(node, recipe, path, local, arguments, events)
+      recipe.declare.forEachIndexed { index, template ->
+        expand(template, scope, "$path.recipe.declare[$index]")?.let { declarations += it }
+      }
+      usesStateProfile = usesStateProfile || recipe.declare.isNotEmpty()
+      return expand(recipe.body, scope, "$path.recipe") as? JsonObject
+    }
+
+    /** Each recipe event's authored actions, led by its write back, keyed by the recipe's name. */
+    fun recipeEvents(
+      node: UiBuilderNode,
+      recipe: RemoteJsonRecipeBook.Recipe,
+      path: String,
+    ): Map<String, JsonObject?> {
+      val claimed = mutableSetOf<String>()
+      val events =
+        recipe.events.mapValues { (event, spec) ->
+          val writes = (spec["writesBack"] as? JsonPrimitive)?.contentOrNull
+          // A change event is still bound under `click` by older designs.
+          val bound =
+            if (writes != null) TwoWayStateBinding.eventFor(writes, node.eventBindings) else event
+          claimed += bound
+          val actions = node.eventBindings[bound]
+          val writeBack =
+            writes
+              ?.let { TwoWayStateBinding.writeBackVariable(node.properties[it], actions) }
+              ?.takeIf { variable ->
+                val declaration = document.stateVariables[variable] as? JsonObject
+                declaration?.isHostInput() == false && stateKinds[variable] == "bool"
+              }
+              ?.let { variable ->
+                buildJsonObject {
+                  put("type", "toggle")
+                  put("variable", variable)
+                }
+              }
+          onClick(listOfNotNull(writeBack), actions, "$path.eventBindings.$bound")
+        }
+      node.eventBindings.keys
+        .filter { it !in claimed }
+        .forEach {
+          errors += "$path.eventBindings.$it: the ${node.componentId} recipe has no lowering for it"
+        }
+      return events
+    }
+
+    class RecipeScope(
+      val node: UiBuilderNode,
+      val recipe: RemoteJsonRecipeBook.Recipe,
+      val path: String,
+      val local: String,
+      val arguments: JsonObject,
+      val events: Map<String, JsonObject?>,
+    )
+
+    fun expand(template: JsonElement, scope: RecipeScope, path: String): JsonElement? =
+      when (template) {
+        is JsonNull -> template
+        is JsonPrimitive ->
+          if (template.isString) JsonPrimitive(interpolate(template.content, scope, path))
+          else template
+        is JsonArray ->
+          JsonArray(
+            template.flatMapIndexed { index, item -> splice(item, scope, "$path[$index]") },
+          )
+        is JsonObject -> {
+          val directive =
+            template.keys
+              .filter { it.startsWith("$") && it != "\$spread" }
+              .singleOrNull()
+              ?.takeIf { template.keys.all { key -> key == it || key in DIRECTIVE_ARGUMENTS } }
+          if (directive != null) directive(template, scope, path)
+          else
+            buildJsonObject {
+              template.forEach { (key, value) ->
+                if (key == "\$spread") {
+                  val spread = expand(value, scope, "$path.$key")
+                  (spread as? JsonObject)?.forEach { (k, v) -> put(k, v) }
+                } else expand(value, scope, "$path.$key")?.let { put(key, it) }
+              }
+            }
+        }
+      }
+
+    /** One template array entry: a slot, the authored modifiers or an event expand to many. */
+    fun splice(item: JsonElement, scope: RecipeScope, path: String): List<JsonElement> {
+      val directive = (item as? JsonObject)?.entries?.singleOrNull()
+      val node = scope.node
+      return when (directive?.key) {
+        "\$slot" -> {
+          val name = directive.value.jsonPrimitive.content
+          val slot = scope.recipe.slots[name] ?: JsonObject(emptyMap())
+          val context =
+            (slot["context"] as? JsonObject).orEmpty().mapNotNull { (key, value) ->
+              expand(value, scope, "$path.context.$key")?.let { key to it }
+            }
+          contexts.addLast(context.toMap())
+          try {
+            within((slot["axis"] as? JsonPrimitive)?.contentOrNull) {
+              node.slots[name].orEmpty().mapNotNull { child -> node(child, scope.arguments) }
+            }
+          } finally {
+            contexts.removeLast()
+          }
+        }
+        "\$modifiers" -> authoredModifiers(node)
+        "\$event" -> listOfNotNull(scope.events[directive.value.jsonPrimitive.content])
+        else -> listOfNotNull(expand(item, scope, path))
+      }
+    }
+
+    fun directive(template: JsonObject, scope: RecipeScope, path: String): JsonElement? {
+      val (key, argument) = template.entries.first { it.key.startsWith("$") }
+      val name = (argument as? JsonPrimitive)?.contentOrNull
+      val node = scope.node
+      val property = name?.let { node.properties[it] }
+      val where = "nodes.${node.id}.properties.$name"
+      return when (key) {
+        "\$dp" -> {
+          val value = argument as? JsonPrimitive
+          if (value?.isString == true) {
+            val expression = interpolate(value.content, scope, path)
+            JsonPrimitive(if (density == 1.0) expression else "($expression) * $density")
+          } else JsonPrimitive((value?.doubleOrNull ?: 0.0) * density)
+        }
+        "\$text" -> {
+          val text = recipeText(property, where) ?: return null
+          JsonPrimitive(text)
+        }
+        "\$int" -> {
+          if (property == null) return default(template, scope, path)
+          val literal = (property as? JsonObject)?.takeIf { it["type"] == JsonPrimitive("int") }
+          val value =
+            (literal?.get("value") as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+          if (value == null) errors += "$where: expected an integer literal"
+          value?.let(::JsonPrimitive)
+        }
+        "\$fraction" ->
+          when (val read = fraction(property, where)) {
+            null -> null
+            is Int -> JsonPrimitive(read)
+            else -> JsonPrimitive("@$read")
+          }
+        "\$context" ->
+          contexts.reversed().firstNotNullOfOrNull { it[name] } ?: default(template, scope, path)
+        "\$switch" -> {
+          val cases = template["cases"] as? JsonObject ?: JsonObject(emptyMap())
+          val literal = (property as? JsonObject)?.get("value") as? JsonPrimitive
+          val case =
+            when {
+              property == null -> (template["default"] as? JsonPrimitive)?.contentOrNull
+              (property as? JsonObject)?.get("type") != JsonPrimitive("enum") ||
+                literal?.isString != true -> {
+                errors += "$where: expected an enum literal"
+                return null
+              }
+              else -> literal.content
+            }
+          val chosen = case?.let { cases[it] }
+          if (chosen == null) {
+            errors +=
+              "$where: the ${node.componentId} recipe has no evidence for '$case' " +
+                "(it has ${cases.keys.joinToString()})"
+            return null
+          }
+          expand(chosen, scope, "$path.cases.$case")
+        }
+        else -> {
+          errors += "$path: unknown recipe directive $key"
+          null
+        }
+      }
+    }
+
+    fun default(template: JsonObject, scope: RecipeScope, path: String): JsonElement? =
+      template["default"]?.let { expand(it, scope, "$path.default") }
+
+    /**
+     * A Boolean property: `1`/`0` for a literal, or the state name a `bool` read reads. The state
+     * is an integer 0/1 resource ([declare]).
+     */
+    fun fraction(property: JsonElement?, where: String): Any? {
+      val value = property as? JsonObject
+      if (value?.get("type") == JsonPrimitive("bool")) {
+        val literal = (value["value"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+        if (literal != null) return if (literal) 1 else 0
+      }
+      val variable = TwoWayStateBinding.boundVariable(value)
+      if (variable != null && stateKinds[variable] == "bool") return variable
+      errors += "$where: expected a Boolean literal or a declared bool state"
+      return null
+    }
+
+    /** A string property as text: a literal, or a `@state` reference to declared string state. */
+    fun recipeText(property: JsonElement?, where: String): String? {
+      val value = property as? JsonObject
+      val variable = TwoWayStateBinding.boundVariable(value)
+      if (variable != null) {
+        if (stateKinds[variable] == "string") return "@$variable"
+        errors += "$where: text reads declared string state"
+        return null
+      }
+      val literal = (value?.get("value") as? JsonPrimitive)?.takeIf { it.isString }
+      if (value?.get("type") != JsonPrimitive("string") || literal == null) {
+        errors += "$where: expected a string literal or a string state read"
+        return null
+      }
+      val text = literal.content
+      if (!text.startsWith("@") && !text.startsWith("$")) return text
+      // The parser reads a leading @ or $ as a reference: intern the literal, as actions do.
+      var name: String
+      do {
+        name = "__rc_text_${expressionIndex++}"
+      } while (name in stateKinds)
+      textLiterals += buildJsonObject {
+        put("type", "variable")
+        put("vtype", "string")
+        put("name", name)
+        put("value", literal)
+      }
+      return "@$name"
+    }
+
+    val placeholder = Regex("\\{\\{(color|local|fraction):([A-Za-z0-9_]+)}}")
+
+    fun interpolate(text: String, scope: RecipeScope, path: String): String =
+      placeholder.replace(text) { match ->
+        val (kind, name) = match.destructured
+        when (kind) {
+          "color" -> {
+            val color = recipes.colors[name]
+            if (color == null) {
+              errors += "$path: the recipe book declares no colour $name"
+              ""
+            } else {
+              colors[color.name] = JsonPrimitive(color.value)
+              color.name
+            }
+          }
+          "local" -> "${scope.local}_$name"
+          else ->
+            when (
+              val read =
+                fraction(scope.node.properties[name], "nodes.${scope.node.id}.properties.$name")
+            ) {
+              null -> "0"
+              is Int -> read.toString()
+              else -> "ifElse(0, 1, ${operand(read as String)})"
+            }
+        }
+      }
 
     fun alignment(node: UiBuilderNode, key: String, default: String, allowed: Set<String>): String {
       val property = node.properties[key] ?: return default
