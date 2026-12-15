@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.client.toProtocolDocument
@@ -194,7 +195,9 @@ class SeedTemplateCatalogReadinessTest {
     RecordFreeExport.generate(
         document,
         catalog.platform,
-        packComponents = catalog.packComponentsById(),
+        // As the editor passes them: the served catalog's records, then its packs.
+        packComponents =
+          publishedRecordsById(catalog.benchmark.catalogSystemId) + catalog.packComponentsById(),
       )
       ?.let { recordFree ->
         return when (recordFree) {
@@ -217,6 +220,16 @@ class SeedTemplateCatalogReadinessTest {
       is ScreenExportGate.Outcome.Refused -> Generated.Refused(outcome.reasons)
     }
   }
+
+  private fun publishedRecordsById(systemId: String): Map<String, ComponentRecord> =
+    if (systemId in setOf("m3-catalog", "wear-m3", "remote-m3"))
+      publishedTestExportRecord(systemId)
+        .components
+        .flatMap { record ->
+          record.componentIds.map { it to record }
+        }
+        .toMap()
+    else emptyMap()
 
   private fun seed(systemId: String, templateId: String): UiBuilderDocument =
     publishedTestSeed(
