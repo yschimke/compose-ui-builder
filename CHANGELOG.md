@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.167.0](https://github.com/yschimke/compose-ui-builder/compare/v3.166.0...v3.167.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop the embedded remote-m3 record; remote-m3 comes from the served catalog ([#1516](https://github.com/yschimke/compose-ui-builder/issues/1516))
+
+### Features
+
+* drop the embedded remote-m3 record; remote-m3 comes from the served catalog ([#1516](https://github.com/yschimke/compose-ui-builder/issues/1516)) ([9c504dc](https://github.com/yschimke/compose-ui-builder/commit/9c504dcb3525e4c798fdc49fef57f39a52d414d5))
+
 ## [3.166.0](https://github.com/yschimke/compose-ui-builder/compare/v3.165.0...v3.166.0) (2026-12-14)
 
 
