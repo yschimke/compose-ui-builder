@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.168.0](https://github.com/yschimke/compose-ui-builder/compare/v3.167.0...v3.168.0) (2026-12-15)
+
+
+### Features
+
+* **runtime:** fetch and restore a stored design's files through the admin port ([#1518](https://github.com/yschimke/compose-ui-builder/issues/1518)) ([96fa7f5](https://github.com/yschimke/compose-ui-builder/commit/96fa7f5b44f8e918f34200831269f0dca41bcc88))
+
 ## [3.167.0](https://github.com/yschimke/compose-ui-builder/compare/v3.166.0...v3.167.0) (2026-12-15)
 
 
