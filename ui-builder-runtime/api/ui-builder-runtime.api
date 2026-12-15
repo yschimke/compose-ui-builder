@@ -285,6 +285,8 @@ public final class ee/schimke/composeai/uibuilder/service/PersistentUiBuilderSer
 	public fun adminListDesigns ()Ljava/util/List;
 	public fun adminListTrash ()Ljava/util/List;
 	public fun adminRepairDesign (Ljava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRepair;
+	public fun adminRestoreStoredDesign (Ljava/lang/String;Ljava/util/Map;Z)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore;
+	public fun adminStoredDesignFiles (Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignFiles;
 	public fun adminUnreadableDesigns ()Ljava/util/Set;
 	public fun adminUnusableDesigns ()Ljava/util/Map;
 	public fun diagnostics ()Lee/schimke/composeai/uibuilder/service/UiBuilderServiceDiagnostics;
@@ -442,6 +444,9 @@ public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilder
 	public abstract fun adminListDesigns ()Ljava/util/List;
 	public fun adminListTrash ()Ljava/util/List;
 	public fun adminRepairDesign (Ljava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRepair;
+	public fun adminRestoreStoredDesign (Ljava/lang/String;Ljava/util/Map;Z)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore;
+	public static synthetic fun adminRestoreStoredDesign$default (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;Ljava/util/Map;ZILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore;
+	public fun adminStoredDesignFiles (Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignFiles;
 	public fun adminUnreadableDesigns ()Ljava/util/Set;
 	public fun adminUnusableDesigns ()Ljava/util/Map;
 	public fun purgeExpiredTrash ()Ljava/util/List;
@@ -453,6 +458,9 @@ public final class ee/schimke/composeai/uibuilder/service/UiBuilderAdminPort$Def
 	public static fun adminDesignSummary (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminDesignSummary;
 	public static fun adminListTrash (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;)Ljava/util/List;
 	public static fun adminRepairDesign (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRepair;
+	public static fun adminRestoreStoredDesign (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;Ljava/util/Map;Z)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore;
+	public static synthetic fun adminRestoreStoredDesign$default (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;Ljava/util/Map;ZILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore;
+	public static fun adminStoredDesignFiles (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignFiles;
 	public static fun adminUnreadableDesigns (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;)Ljava/util/Set;
 	public static fun adminUnusableDesigns (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;)Ljava/util/Map;
 	public static fun purgeExpiredTrash (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminPort;)Ljava/util/List;
@@ -494,6 +502,50 @@ public final class ee/schimke/composeai/uibuilder/service/UiBuilderAdminRepair$R
 	public final fun getDesignId ()Ljava/lang/String;
 	public final fun getPreviousReason ()Ljava/lang/String;
 	public final fun getRevision ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore {
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$NotFound : ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$NotFound;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$NotFound;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$NotFound;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Rejected : ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Rejected;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Rejected;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Restored : ee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore {
+	public fun <init> (Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Restored;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Restored;Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderAdminRestore$Restored;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public final fun getDroppedJournalBytes ()J
+	public final fun getPreviousReason ()Ljava/lang/String;
+	public final fun getRevision ()J
+	public final fun getUnusableReason ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1776,6 +1828,13 @@ public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoreLimits {
 	public final fun getMaximumMigrationBytes ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignFiles {
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+	public final fun getDesignId ()Ljava/lang/String;
+	public final fun getFiles ()Ljava/util/Map;
+	public final fun getUnreadableReason ()Ljava/lang/String;
 }
 
 public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilderSubmission {

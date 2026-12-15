@@ -71,7 +71,37 @@ internal interface UiBuilderDesignStore {
 
   /** What is held against the ceiling that would refuse a write, or null when there is neither. */
   fun usage(): UiBuilderStorageUsage? = null
+
+  /**
+   * The files [designId] is stored as, by path relative to its directory, exactly as on disk and
+   * whether or not they read; null when nothing is stored for it. Nothing is parsed, so this works
+   * for a design [load] quarantined: it is how an operator takes one out without a shell.
+   */
+  fun storedFiles(designId: String): Map<String, ByteArray>? = null
+
+  /**
+   * Replace what is stored for [designId] with [files] (null: the files stored now), then read it
+   * back as [load] would. With [salvageJournal], a journal that does not read to the length its
+   * header commits to is cut back to its last whole record that verifies, and the header rewritten
+   * to say so. Only for a design that did not load (quarantined, or absent); nothing on disk
+   * changes unless the result reads. Throws [UiBuilderPersistenceException] with the reason.
+   */
+  fun restoreFiles(
+    designId: String,
+    files: Map<String, ByteArray>?,
+    salvageJournal: Boolean,
+  ): StoredDesignRestore =
+    throw UiBuilderPersistenceException("this design store cannot restore stored files")
 }
+
+/**
+ * A design [UiBuilderDesignStore.restoreFiles] put back: what it reads as now, and how many
+ * committed journal bytes the salvage dropped (0 when it dropped none or was not asked to).
+ */
+internal data class StoredDesignRestore(
+  val design: PersistedDesignV1,
+  val droppedJournalBytes: Long,
+)
 
 /**
  * The v3 per-design store on disk, as a host constructs it. Opaque because the persistence model is
@@ -614,6 +644,211 @@ internal class FileUiBuilderDesignStore(
     return quarantinedSlugs.entries.firstOrNull { it.value == slug }?.key
   }
 
+  // ---------------------------------------------------------------- operator recovery
+
+  override fun storedFiles(designId: String): Map<String, ByteArray>? = locked {
+    val designDirectory =
+      designsDirectory.resolve(quarantinedSlugs[designId] ?: slug(designId)).takeIf {
+        Files.isDirectory(it)
+      } ?: return@locked null
+    readTree(designDirectory)
+  }
+
+  override fun restoreFiles(
+    designId: String,
+    files: Map<String, ByteArray>?,
+    salvageJournal: Boolean,
+  ): StoredDesignRestore = locked {
+    val slug = slug(designId)
+    // Refused here as well as by the service: the store diffs a loaded design's commits against
+    // the files it read, so replacing them underneath it would corrupt the next commit.
+    if (designId in this.files) {
+      throw UiBuilderPersistenceException(
+        "design $designId is readable; restore replaces only a design this store could not read",
+      )
+    }
+    val held = quarantinedSlugs[designId]
+    if (held != null && held != slug) {
+      throw UiBuilderPersistenceException(
+        "design $designId is quarantined at $DESIGNS_DIRECTORY/$held rather than at " +
+          "$DESIGNS_DIRECTORY/$slug; retire it there before restoring",
+      )
+    }
+    quarantinedSlugs.entries
+      .firstOrNull { it.value == slug && it.key != designId }
+      ?.let {
+        throw UiBuilderPersistenceException(
+          "$DESIGNS_DIRECTORY/$slug is held by the quarantine ${it.key}; retire it before " +
+            "restoring $designId there",
+        )
+      }
+    val target = designsDirectory.resolve(slug)
+    val source =
+      files
+        ?: if (Files.isDirectory(target)) readTree(target)
+        else throw UiBuilderPersistenceException("no stored files for design $designId")
+    // Staged under the deleted directory, which every open empties: a restore that dies part way
+    // leaves nothing a later open would mistake for a design.
+    val staging =
+      designsDirectory
+        .resolve(DELETED_DIRECTORY)
+        .resolve("restore-$slug-${System.currentTimeMillis()}")
+    try {
+      var total = 0L
+      for ((name, bytes) in source) {
+        val relative = restorablePath(name)
+        // The quarantine record describes the old files, not these: a restored design that reads
+        // must not be quarantined again by its own leftover record on the next open.
+        if (relative == QUARANTINE_FILE) continue
+        total += bytes.size
+        if (total > limits.maximumDesignBytes) {
+          throw UiBuilderPersistenceException(
+            "restored files for design $designId exceed the per-design limit of " +
+              "${limits.maximumDesignBytes} bytes",
+          )
+        }
+        val path = staging.resolve(relative)
+        Files.createDirectories(path.parent)
+        FileChannel.open(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
+          channel ->
+          val buffer = ByteBuffer.wrap(bytes)
+          while (buffer.hasRemaining()) channel.write(buffer)
+          channel.force(true)
+        }
+      }
+      if (!Files.exists(staging.resolve(HEADER_FILE))) {
+        throw UiBuilderPersistenceException("restored files for $designId have no $HEADER_FILE")
+      }
+      var header = readHeader(staging)
+      if (header.designId != designId) {
+        throw UiBuilderPersistenceException(
+          "restored files are design ${header.designId}, not $designId",
+        )
+      }
+      var dropped = 0L
+      if (salvageJournal) {
+        val salvaged = salvageJournal(staging, header)
+        header = salvaged.first
+        dropped = salvaged.second
+      }
+      val design = readDesign(staging, header)
+      forceDirectory(staging)
+      // Swapped by rename, the old directory moved aside first so the slot is never half of each.
+      val previousBytes = runCatching { directoryBytes(target) }.getOrDefault(0L)
+      val displaced =
+        if (Files.exists(target)) {
+          tombstoneFor(target).also {
+            Files.createDirectories(it.parent)
+            Files.move(target, it, StandardCopyOption.ATOMIC_MOVE)
+          }
+        } else null
+      try {
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE)
+      } catch (failure: IOException) {
+        displaced?.let { Files.move(it, target, StandardCopyOption.ATOMIC_MOVE) }
+        throw failure
+      }
+      forceDirectory(designsDirectory)
+      displaced?.let { runCatching { deleteRecursively(it) } }
+      quarantinedSlugs.remove(designId)
+      val bytes = runCatching { directoryBytes(target) }.getOrDefault(total)
+      this.files[designId] = DesignFiles(header, bytes)
+      storedBytes = (storedBytes - previousBytes + bytes).coerceAtLeast(0)
+      StoredDesignRestore(design, dropped)
+    } catch (failure: Exception) {
+      runCatching { deleteRecursively(staging) }
+      when (failure) {
+        is UiBuilderPersistenceException -> throw failure
+        is IOException ->
+          throw UiBuilderPersistenceException("cannot restore UI-builder design $designId", failure)
+        else -> throw failure
+      }
+    }
+  }
+
+  /**
+   * Every regular file under [designDirectory] by its path relative to it, `/`-separated. Bounded
+   * twice over the per-design limit: a broken design can hold junk past its budget, which is worth
+   * seeing, but not without limit.
+   */
+  private fun readTree(designDirectory: Path): Map<String, ByteArray> {
+    val ceiling = limits.maximumDesignBytes * 2
+    var total = 0L
+    return walkFiles(designDirectory)
+      .sortedBy { designDirectory.relativize(it).toString() }
+      .associate { path ->
+        total += Files.size(path)
+        if (total > ceiling) {
+          throw UiBuilderPersistenceException(
+            "stored files at $designDirectory exceed $ceiling bytes; read them on the host",
+          )
+        }
+        designDirectory.relativize(path).joinToString("/") to Files.readAllBytes(path)
+      }
+  }
+
+  /**
+   * [name] as a path inside a design directory: one or two plain segments (a part, or a retained
+   * revision under `revisions/`), so a restore can never write outside the directory it replaces.
+   */
+  private fun restorablePath(name: String): String {
+    val segments = name.split('/')
+    require(
+      segments.size in 1..2 &&
+        segments.all { it.isNotEmpty() && it != "." && it != ".." && '\\' !in it } &&
+        (segments.size == 1 || segments[0] == REVISIONS_DIRECTORY),
+    ) {
+      "stored file name '$name' is not a design part (a file name, or $REVISIONS_DIRECTORY/<file>)"
+    }
+    return segments.joinToString(java.io.File.separator)
+  }
+
+  /**
+   * Cuts [header]'s journal back to its last whole record that verifies, within what the header
+   * commits to and what the file holds, and rewrites the header to commit to exactly that. Returns
+   * the header to read with and the committed bytes dropped. Stops at the first bad record rather
+   * than skipping it: records are deltas, so one after a gap would replay onto the wrong state.
+   */
+  private fun salvageJournal(
+    designDirectory: Path,
+    header: StoredDesignHeaderV3,
+  ): Pair<StoredDesignHeaderV3, Long> {
+    val file = header.journalFile ?: return header to 0L
+    val path = designDirectory.resolve(file)
+    if (!Files.exists(path)) {
+      throw UiBuilderPersistenceException("UI-builder journal $file is missing; nothing to salvage")
+    }
+    if (header.journalBytes > limits.maximumDesignBytes) {
+      throw UiBuilderPersistenceException(
+        "UI-builder journal $file commits to ${header.journalBytes} bytes; the per-design limit " +
+          "is ${limits.maximumDesignBytes}",
+      )
+    }
+    val readable = readPrefix(path, minOf(Files.size(path), header.journalBytes))
+    var kept = 0
+    while (kept < readable.size) {
+      val end =
+        (kept until readable.size).firstOrNull { readable[it] == '\n'.code.toByte() }
+          // A last line with no newline was never finished; every whole record ends in one.
+          ?: break
+      val line = readable.decodeToString(kept, end)
+      if (line.isNotBlank() && runCatching { journalRecord(line, file) }.isFailure) break
+      kept = end + 1
+    }
+    if (kept.toLong() == header.journalBytes) return header to 0L
+    FileChannel.open(path, StandardOpenOption.WRITE).use {
+      it.truncate(kept.toLong())
+      it.force(true)
+    }
+    val salvaged =
+      header.copy(
+        journalBytes = kept.toLong(),
+        journalCompactedBytes = minOf(header.journalCompactedBytes, kept.toLong()),
+      )
+    writeHeader(designDirectory, encodeHeader(salvaged))
+    return salvaged to (header.journalBytes - kept)
+  }
+
   override fun usage(): UiBuilderStorageUsage {
     // A host may check capacity before any `load` (the store is published), so measure here once.
     // After a load, the load's number is used.
@@ -737,29 +972,7 @@ internal class FileUiBuilderDesignStore(
       .lineSequence()
       .filter { it.isNotBlank() }
       .forEach { line ->
-        val stored =
-          try {
-            journalJson.decodeFromString(JournalLineV3.serializer(), line)
-          } catch (failure: Exception) {
-            throw UiBuilderPersistenceException(
-              "invalid UI-builder journal record in $file: ${failure.message}",
-              failure,
-            )
-          }
-        if (sha256(canonicalJson(stored.entry).encodeToByteArray()) != stored.checksumSha256) {
-          throw UiBuilderPersistenceException(
-            "UI-builder journal record checksum mismatch in $file",
-          )
-        }
-        val entry =
-          try {
-            journalJson.decodeFromJsonElement(JournalEntryV3.serializer(), stored.entry)
-          } catch (failure: Exception) {
-            throw UiBuilderPersistenceException(
-              "invalid UI-builder journal record in $file: ${failure.message}",
-              failure,
-            )
-          }
+        val entry = journalRecord(line, file)
         entry.historySet?.let { history = it }
         entry.historyAppend?.let { appended ->
           history = (history + appended).let { it.takeLast(entry.historyKeep ?: it.size) }
@@ -791,6 +1004,34 @@ internal class FileUiBuilderDesignStore(
       tombstones = tombstones,
       branchLog = branchLog,
     )
+  }
+
+  /**
+   * One journal line, verified: it parses, its checksum matches the record as stored, and the
+   * record decodes. Replay and salvage both read lines through this, so salvage keeps exactly the
+   * records replay would accept.
+   */
+  private fun journalRecord(line: String, file: String): JournalEntryV3 {
+    val stored =
+      try {
+        journalJson.decodeFromString(JournalLineV3.serializer(), line)
+      } catch (failure: Exception) {
+        throw UiBuilderPersistenceException(
+          "invalid UI-builder journal record in $file: ${failure.message}",
+          failure,
+        )
+      }
+    if (sha256(canonicalJson(stored.entry).encodeToByteArray()) != stored.checksumSha256) {
+      throw UiBuilderPersistenceException("UI-builder journal record checksum mismatch in $file")
+    }
+    return try {
+      journalJson.decodeFromJsonElement(JournalEntryV3.serializer(), stored.entry)
+    } catch (failure: Exception) {
+      throw UiBuilderPersistenceException(
+        "invalid UI-builder journal record in $file: ${failure.message}",
+        failure,
+      )
+    }
   }
 
   private inline fun <reified T> decodeChecked(path: Path, description: String): T {
