@@ -281,13 +281,28 @@ absent from the stored tree and defaulted after.
   header parsed, so the record carries it — the owner's own delete, answered from the access record
   the quarantine kept. Reading a design and retiring it are different permissions on different
   failures, and a quarantine that could not be cleared would be the one-way door this mechanism
-  exists to avoid. Downloading or repairing it cannot work, and says so — both need the document
-  that would not decode, so `/admin/ui-builder` gives it a row of its own (it is not a design in
-  memory and nothing but the owner's listing would show it elsewhere) and offers only the action
-  that works on it. The startup warning sends an operator to that page; a row that was not there,
-  or buttons that could not work, would send them nowhere. The record itself stays readable at any
-  size: a header that would push it past the bound every stored file is read under — an access list
-  has no bound of its own — is left out, and the id travels alone.
+  exists to avoid. Downloading the document or repairing it cannot work — both need the document
+  that would not decode — so `/admin/ui-builder` gives it a row of its own (it is not a design in
+  memory and nothing but the owner's listing would show it elsewhere). The startup warning sends an
+  operator to that page; a row that was not there, or buttons that could not work, would send them
+  nowhere. The record itself stays readable at any size: a header that would push it past the bound
+  every stored file is read under — an access list has no bound of its own — is left out, and the
+  id travels alone.
+- **An unreadable design is recovered through the admin port, not a shell.** Retiring is not the
+  only door: `adminStoredDesignFiles` hands out the design's files byte for byte, read or not, and
+  `adminRestoreStoredDesign` puts files back and reads them as startup does, admitting the design
+  without a restart. Restored files are staged under `.deleted/` (which every open empties), checked
+  to be one or two plain path segments (a part, or `revisions/<file>`), read in full, and only then
+  swapped in by rename; anything that still does not read is refused with the reason and leaves the
+  disk as it was. The old directory waits under `.restoring/` while the new one takes its slot, not
+  under `.deleted/`: an open that finds it there puts it back if the slot is empty (the process
+  stopped between the two renames) and discards it otherwise, so no stop loses both copies. A restore never replaces a design that loaded — the store diffs that design's next
+  commit against the files it read. `salvageJournal` is the repair for the failure seen in
+  production, a journal shorter than its header commits to or with a record overwritten in place:
+  the journal is cut back to its last whole record that verifies (records are deltas, so it stops at
+  the first bad one rather than skipping it) and the header rewritten to commit to that. The
+  document, positions and retained revisions are parts of their own and come back whole; what is
+  lost is edit history, and the restore says how many bytes of it.
 - **A design directory is only that design where its name says so.** The slug is the address, not a
   label: a commit and a delete both derive `designs/<slug(designId)>` from the id rather than from
   the directory the design was read out of. So a design restored or copied under some other basename

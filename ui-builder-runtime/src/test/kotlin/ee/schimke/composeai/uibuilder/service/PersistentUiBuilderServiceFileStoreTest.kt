@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -254,6 +255,198 @@ class PersistentUiBuilderServiceFileStoreTest {
     // there is no document to hand anybody.
     assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
     assertTrue("checkout" in reopened.adminUnusableDesigns())
+  }
+
+  @Test
+  fun `a journal cut short is salvaged back into service without a restart`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    // What production saw: the journal some bytes shorter than its header commits to, its last
+    // record cut part way.
+    val journal = journalFile(root, "checkout")
+    val committed = Files.size(journal)
+    truncate(journal, committed - 10)
+    val reopened = service(root)
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
+
+    val restored =
+      assertIs<UiBuilderAdminRestore.Restored>(
+        reopened.adminRestoreStoredDesign("checkout", salvageJournal = true),
+      )
+
+    assertTrue(restored.droppedJournalBytes > 0, "the cut record is dropped: $restored")
+    assertTrue(restored.droppedJournalBytes < committed, "and only the cut record: $restored")
+    assertTrue(restored.previousReason!!.contains("header commits to"), restored.previousReason)
+    assertEquals(null, restored.unusableReason)
+    assertEquals(1, restored.revision, "the document is a part of its own and loses nothing")
+    assertTrue("checkout" !in reopened.adminUnusableDesigns())
+    val snapshot =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(reopened, owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
+    // It is an ordinary design again: it takes an edit, and the edit survives a restart.
+    apply(reopened, "checkout", "op-2", 1, DeleteNodeMutationV1("node-1"))
+    val again =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(emptySet(), again.snapshot.state.document.nodes.keys)
+    assertEquals(2, again.snapshot.state.document.revision)
+  }
+
+  @Test
+  fun `a record overwritten in place is dropped with everything after it`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    // The other shape production saw: the length is right, but the start of the last record was
+    // overwritten with spaces, so what is left of it is no longer JSON. (A record that is all
+    // spaces reads as a blank line, which replay skips.)
+    val journal = journalFile(root, "checkout")
+    val bytes = Files.readAllBytes(journal)
+    val lastLine = bytes.dropLast(1).lastIndexOf('\n'.code.toByte()) + 1
+    for (index in lastLine until (lastLine + bytes.size - 1) / 2) bytes[index] = ' '.code.toByte()
+    Files.write(journal, bytes)
+    val reopened = service(root)
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
+
+    val restored =
+      assertIs<UiBuilderAdminRestore.Restored>(
+        reopened.adminRestoreStoredDesign("checkout", salvageJournal = true),
+      )
+
+    assertEquals((bytes.size - lastLine).toLong(), restored.droppedJournalBytes)
+    assertEquals(1, restored.revision)
+  }
+
+  @Test
+  fun `a restore that would still not read changes nothing on disk`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val journal = journalFile(root, "checkout")
+    truncate(journal, Files.size(journal) - 10)
+    val reopened = service(root)
+    val before = reopened.adminStoredDesignFiles("checkout")!!.files.mapValues { it.value.toList() }
+
+    // Without salvage the files are put back as they are, and as they are they do not read.
+    val refused =
+      assertIs<UiBuilderAdminRestore.Rejected>(reopened.adminRestoreStoredDesign("checkout"))
+
+    assertTrue(refused.reason.contains("header commits to"), refused.reason)
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
+    assertEquals(
+      before,
+      reopened.adminStoredDesignFiles("checkout")!!.files.mapValues { it.value.toList() },
+    )
+  }
+
+  @Test
+  fun `fetched files restore a design that was retired`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    // A readable design can be fetched too: the backup an operator takes before acting.
+    val backup = assertNotNull(first.adminStoredDesignFiles("checkout"))
+    assertEquals(null, backup.unreadableReason)
+    assertTrue("design.json" in backup.files, backup.files.keys.toString())
+    assertTrue(first.adminDeleteDesign("checkout"))
+
+    // An id with nothing stored is NotFound unless files are supplied.
+    assertIs<UiBuilderAdminRestore.NotFound>(first.adminRestoreStoredDesign("checkout"))
+    val restored =
+      assertIs<UiBuilderAdminRestore.Restored>(
+        first.adminRestoreStoredDesign("checkout", backup.files),
+      )
+
+    assertEquals(1, restored.revision)
+    assertEquals(null, restored.previousReason)
+    val snapshot =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
+  }
+
+  @Test
+  fun `a restore never replaces a design this host serves`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    val files = assertNotNull(first.adminStoredDesignFiles("checkout")).files
+
+    val refused =
+      assertIs<UiBuilderAdminRestore.Rejected>(first.adminRestoreStoredDesign("checkout", files))
+
+    assertTrue(refused.reason.contains("readable"), refused.reason)
+  }
+
+  @Test
+  fun `restored files cannot name a path outside the design's directory`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    val files = assertNotNull(first.adminStoredDesignFiles("checkout")).files
+    assertTrue(first.adminDeleteDesign("checkout"))
+
+    for (name in listOf("../escape.json", "/abs.json", "revisions/../../x", "a/b/c", "parts/x")) {
+      val refused =
+        assertIs<UiBuilderAdminRestore.Rejected>(
+          first.adminRestoreStoredDesign("checkout", files + (name to byteArrayOf(1))),
+          name,
+        )
+      assertTrue(refused.reason.contains("not a design part"), "$name: ${refused.reason}")
+    }
+    assertFalse(Files.exists(root.resolve("escape.json")))
+    assertFalse(Files.exists(designDirectory(root, "checkout")), "and nothing was left behind")
+  }
+
+  private fun journalFile(root: Path, designId: String): Path =
+    Files.list(designDirectory(root, designId)).use { paths ->
+      paths.filter { it.fileName.toString().startsWith("journal-") }.toList().single()
+    }
+
+  private fun truncate(path: Path, length: Long) {
+    java.nio.channels.FileChannel.open(path, java.nio.file.StandardOpenOption.WRITE).use {
+      it.truncate(length)
+    }
+  }
+
+  @Test
+  fun `a restore stopped between its renames loses neither side`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val slot = designDirectory(root, "checkout")
+    val restoring = slot.parent.resolve(".restoring")
+    Files.createDirectories(restoring)
+
+    // Stopped after the old directory moved aside, before the restored one arrived: the slot is
+    // empty, so the next open puts the old directory back.
+    Files.move(slot, restoring.resolve(slot.fileName))
+    val reopened =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), reopened.snapshot.state.document.nodes.keys)
+    assertFalse(Files.exists(restoring))
+
+    // Stopped after the restored one arrived: what is left aside is the old side, and goes.
+    Files.createDirectories(restoring.resolve(slot.fileName))
+    Files.writeString(restoring.resolve(slot.fileName).resolve("design.json"), "stale")
+    val again =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), again.snapshot.state.document.nodes.keys)
+    assertFalse(Files.exists(restoring))
   }
 
   @Test

@@ -4946,6 +4946,66 @@ public class PersistentUiBuilderService(
       UiBuilderAdminRepair.Repaired(designId, document.revision, unusable.reason)
     }
 
+  override fun adminStoredDesignFiles(designId: String): UiBuilderStoredDesignFiles? =
+    // As a writer: store I/O runs with [lock] released, so only the writer lock orders this read
+    // after an in-flight commit instead of tripping its guard.
+    writing {
+      val files = storeIo { store.storedFiles(designId) } ?: return null
+      UiBuilderStoredDesignFiles(
+        designId,
+        files,
+        unusableDesigns[designId]?.takeIf { it.storeQuarantine }?.reason,
+      )
+    }
+
+  /**
+   * Admits what the store read back exactly as startup admits a loaded design: trashed designs to
+   * [trash], the rest to [persisted] filled and re-pinned in memory with the stored value held in
+   * [undurable] so the next commit diffs against what is on disk, and [unusableReason] asked again.
+   */
+  override fun adminRestoreStoredDesign(
+    designId: String,
+    files: Map<String, ByteArray>?,
+    salvageJournal: Boolean,
+  ): UiBuilderAdminRestore = writing {
+    if (designId in persisted.designs || designId in trash) {
+      return UiBuilderAdminRestore.Rejected(
+        "design $designId is readable; restore replaces only a design this host could not read " +
+          "(adminRepairDesign mends a readable one's document)",
+      )
+    }
+    val previous = unusableDesigns[designId]?.takeIf { it.storeQuarantine }
+    if (files == null && previous == null) return UiBuilderAdminRestore.NotFound(designId)
+    val restored =
+      try {
+        storeIo { store.restoreFiles(designId, files, salvageJournal) }
+      } catch (failure: UiBuilderPersistenceException) {
+        return UiBuilderAdminRestore.Rejected(failure.message ?: "restored files do not read")
+      } catch (failure: IllegalArgumentException) {
+        return UiBuilderAdminRestore.Rejected(failure.message ?: "restored files are malformed")
+      }
+    val loaded = restored.design
+    quarantinedDesigns.remove(designId)
+    unusableDesigns.remove(designId)
+    var unusable: UnusableDesign? = null
+    if (loaded.trashedAtEpochMillis != null) {
+      trash[designId] = loaded
+    } else {
+      val admitted = loaded.withNewlyRequiredFilled().rePinned()
+      if (admitted != loaded) undurable[designId] = loaded
+      persisted = persisted.copy(designs = persisted.designs + (designId to admitted))
+      runtime.getOrPut(designId) { RuntimeDesign() }
+      unusable = unusableReason(designId, admitted)?.also { unusableDesigns[designId] = it }
+    }
+    UiBuilderAdminRestore.Restored(
+      designId = designId,
+      revision = loaded.document.revision,
+      droppedJournalBytes = restored.droppedJournalBytes,
+      previousReason = previous?.reason,
+      unusableReason = unusable?.reason,
+    )
+  }
+
   override fun adminDeleteDesign(designId: String): Boolean {
     val closed: List<SubscriberMailbox> = writing {
       // The operator's delete is permanent, so it also empties a design out of the trash.
