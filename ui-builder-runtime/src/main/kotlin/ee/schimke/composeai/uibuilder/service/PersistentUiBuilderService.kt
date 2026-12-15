@@ -4947,7 +4947,9 @@ public class PersistentUiBuilderService(
     }
 
   override fun adminStoredDesignFiles(designId: String): UiBuilderStoredDesignFiles? =
-    lock.withLock {
+    // As a writer: store I/O runs with [lock] released, so only the writer lock orders this read
+    // after an in-flight commit instead of tripping its guard.
+    writing {
       val files = storeIo { store.storedFiles(designId) } ?: return null
       UiBuilderStoredDesignFiles(
         designId,

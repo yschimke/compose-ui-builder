@@ -734,12 +734,19 @@ internal class FileUiBuilderDesignStore(
       val design = readDesign(staging, header)
       forceDirectory(staging)
       // Swapped by rename, the old directory moved aside first so the slot is never half of each.
+      // Aside means the restoring directory, not the deleted one: every open empties the deleted
+      // directory, so a process that died between the two renames would lose the old files and
+      // the new together. An open instead puts a displaced directory back when its slot is empty
+      // and only discards it once the replacement is in place ([finishInterruptedRestores]).
       val previousBytes = runCatching { directoryBytes(target) }.getOrDefault(0L)
       val displaced =
         if (Files.exists(target)) {
-          tombstoneFor(target).also {
+          designsDirectory.resolve(RESTORING_DIRECTORY).resolve(slug).also {
+            // A leftover here sits beside a design in its slot, so it is the stale side.
+            if (Files.exists(it)) deleteRecursively(it)
             Files.createDirectories(it.parent)
             Files.move(target, it, StandardCopyOption.ATOMIC_MOVE)
+            forceDirectory(designsDirectory)
           }
         } else null
       try {
@@ -874,10 +881,38 @@ internal class FileUiBuilderDesignStore(
           if (runCatching { deleteRecursively(it) }.isFailure) {
             storedBytes += runCatching { directoryBytes(it) }.getOrDefault(0L)
           }
+        } else if (Files.isDirectory(it) && name == RESTORING_DIRECTORY) {
+          slugs += finishInterruptedRestores(it)
         } else if (Files.isDirectory(it)) slugs.add(name)
       }
     }
     return slugs.sorted()
+  }
+
+  /**
+   * Settle the restores a stopped process left between their two renames ([restoreFiles]). A
+   * displaced directory whose slot is empty is put back, since the replacement never arrived; one
+   * whose slot holds a design is the old side of a restore that finished, and is discarded. Returns
+   * the slugs put back, so this open reads them as it would have before the restore.
+   */
+  private fun finishInterruptedRestores(restoring: Path): List<String> {
+    val returned = mutableListOf<String>()
+    Files.newDirectoryStream(restoring).use { entries ->
+      entries.forEach { displaced ->
+        val slug = displaced.fileName.toString()
+        val target = designsDirectory.resolve(slug)
+        if (Files.exists(target)) {
+          runCatching { deleteRecursively(displaced) }
+        } else if (
+          runCatching { Files.move(displaced, target, StandardCopyOption.ATOMIC_MOVE) }.isSuccess
+        ) {
+          returned += slug
+        }
+      }
+    }
+    runCatching { Files.delete(restoring) }
+    if (returned.isNotEmpty()) forceDirectory(designsDirectory)
+    return returned
   }
 
   private fun readHeader(designDirectory: Path): StoredDesignHeaderV3 =
@@ -1684,6 +1719,12 @@ internal class FileUiBuilderDesignStore(
     const val MIGRATED_SUFFIX: String = ".migrated"
     /** Where `remove` puts a design it has deleted, until the unlink finishes. */
     const val DELETED_DIRECTORY: String = ".deleted"
+
+    /**
+     * Where [restoreFiles] holds a design's old directory while the restored one takes its slot.
+     * Not garbage by location like [DELETED_DIRECTORY]: an open settles what it finds here.
+     */
+    const val RESTORING_DIRECTORY: String = ".restoring"
     private const val LOCK_FILE = ".ui-builder-service.lock"
     private const val DOCUMENT_PART = "document"
     private const val POSITIONS_PART = "positions"

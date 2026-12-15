@@ -419,6 +419,37 @@ class PersistentUiBuilderServiceFileStoreTest {
   }
 
   @Test
+  fun `a restore stopped between its renames loses neither side`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val slot = designDirectory(root, "checkout")
+    val restoring = slot.parent.resolve(".restoring")
+    Files.createDirectories(restoring)
+
+    // Stopped after the old directory moved aside, before the restored one arrived: the slot is
+    // empty, so the next open puts the old directory back.
+    Files.move(slot, restoring.resolve(slot.fileName))
+    val reopened =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), reopened.snapshot.state.document.nodes.keys)
+    assertFalse(Files.exists(restoring))
+
+    // Stopped after the restored one arrived: what is left aside is the old side, and goes.
+    Files.createDirectories(restoring.resolve(slot.fileName))
+    Files.writeString(restoring.resolve(slot.fileName).resolve("design.json"), "stale")
+    val again =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), again.snapshot.state.document.nodes.keys)
+    assertFalse(Files.exists(restoring))
+  }
+
+  @Test
   fun `retiring a design that is neither stored nor quarantined is still false`() {
     val service = service(createTempDirectory("ui-builder-service-store"))
     assertFalse(service.adminDeleteDesign("nothing-here"))

@@ -294,7 +294,9 @@ absent from the stored tree and defaulted after.
   without a restart. Restored files are staged under `.deleted/` (which every open empties), checked
   to be one or two plain path segments (a part, or `revisions/<file>`), read in full, and only then
   swapped in by rename; anything that still does not read is refused with the reason and leaves the
-  disk as it was. A restore never replaces a design that loaded — the store diffs that design's next
+  disk as it was. The old directory waits under `.restoring/` while the new one takes its slot, not
+  under `.deleted/`: an open that finds it there puts it back if the slot is empty (the process
+  stopped between the two renames) and discards it otherwise, so no stop loses both copies. A restore never replaces a design that loaded — the store diffs that design's next
   commit against the files it read. `salvageJournal` is the repair for the failure seen in
   production, a journal shorter than its header commits to or with a record overwritten in place:
   the journal is cut back to its last whole record that verifies (records are deltas, so it stops at
