@@ -11,7 +11,8 @@ import kotlinx.serialization.json.buildJsonObject
 
 /**
  * A widget body holding a Remote Material 3 component exports as that component's call, from the
- * record this build embeds — with no host supplying one.
+ * served catalog's record ([RemoteMaterial3.records] stands in for it). The builder embeds none, so
+ * without a record the component is refused.
  */
 class RemoteMaterial3ExportTest {
   @Test
@@ -119,7 +120,37 @@ class RemoteMaterial3ExportTest {
   }
 
   @Test
-  fun `a host's own record for an id wins over the embedded one`() {
+  fun `with no catalog record a remote-m3 component is refused, not written from a built-in copy`() {
+    val result =
+      WearWidgetCodeExporter.export(widget(UiBuilderNode("body", "remote-m3/remote-card")))
+
+    val refused = assertIs<WearWidgetCodeExporter.Result.Refused>(result)
+    assertTrue(refused.reasons.any { "remote-m3/remote-card" in it }, refused.reasons.toString())
+  }
+
+  @Test
+  fun `the label button is the catalog button's label overload`() {
+    val button = RemoteMaterial3.records.getValue("remote-m3/remote-button")
+    val label =
+      mapOf("remote-m3/remote-button" to button).withLabelButton().getValue(REMOTE_LABEL_BUTTON_ID)
+
+    assertEquals(listOf(REMOTE_LABEL_BUTTON_ID), label.componentIds)
+    assertEquals(
+      listOf("onClick", "modifier", "label"),
+      label.parameters.take(3).map { it.name },
+    )
+    assertTrue(label.parameters.none { it.name == "containerPainter" }, label.toString())
+    assertTrue(label.parameters.any { it.name == "secondaryLabel" }, label.toString())
+    // A button record without that overload derives none.
+    val contentOnly = button.newBuilder().also { it.overloads = emptyList() }.build()
+    assertEquals(
+      setOf("remote-m3/remote-button"),
+      mapOf("remote-m3/remote-button" to contentOnly).withLabelButton().keys,
+    )
+  }
+
+  @Test
+  fun `a host's own record for an id is the one written`() {
     val embedded = RemoteMaterial3.records.getValue("remote-m3/remote-card")
     val hosts =
       embedded
@@ -158,7 +189,8 @@ class RemoteMaterial3ExportTest {
         .let { it as JsonObject }
         .getValue("components") as JsonObject
     RemoteMaterial3.components.forEach { component ->
-      if (component.componentId in UNPUBLISHED_REMOTE_M3_IDS) return@forEach
+      // Published as a builtin with no record row: written from the button's `label` overload.
+      if (component.componentId == REMOTE_LABEL_BUTTON_ID) return@forEach
       val row = published[component.componentId] as? JsonObject
       assertEquals(
         component.recordId,
@@ -180,7 +212,7 @@ class RemoteMaterial3ExportTest {
 
   private fun emitted(body: UiBuilderNode, vararg others: Pair<String, UiBuilderNode>): String =
     assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(widget(body, *others)),
+        WearWidgetCodeExporter.export(widget(body, *others), components = RemoteMaterial3.records),
         "${body.componentId} refused",
       )
       .source

@@ -31,8 +31,13 @@ class RemoteContainerPainterExportTest {
 
   private fun exported(document: UiBuilderDocument): String =
     assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-        (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
+        WearWidgetCodeExporter.export(
+          document,
+          packageName = "proof.draw",
+          components = RemoteMaterial3.records,
+        ),
+        (WearWidgetCodeExporter.export(document, components = RemoteMaterial3.records)
+            as? WearWidgetCodeExporter.Result.Refused)
           ?.reasons
           ?.toString(),
       )

@@ -1,6 +1,5 @@
 package ee.schimke.composeai.uibuilder.service
 
-import ee.schimke.composeai.uibuilder.export.RemoteMaterial3
 import ee.schimke.composeai.uibuilder.export.UiDrawing
 import ee.schimke.composeai.uibuilder.export.UiRemoteTheme
 import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
@@ -212,56 +211,27 @@ internal fun ComponentCapabilityV1.narrowedForRemoteAuthoring(): ComponentCapabi
     .build()
 
 /**
- * `remote-m3`'s palette shelves: Lottie under Content, then each Remote Material 3 component under
- * its published shelf. Folded over the whole status semantics because [withMenuEntry] reads the
- * menu out of them. The foundation's `remote-compose` curation uses this too.
+ * The `remote-compose` foundation's palette shelves: Lottie under Content, the hand-declared
+ * components, the Remote-only layouts and the drawing vocabulary. Folded over the whole status
+ * semantics because [withMenuEntry] reads the menu out of them. The Remote Material 3 components
+ * and their shelves are remote-m3-catalog's, which publishes its own menu; the builder lists none.
  */
 internal fun remoteM3ComponentMenu(base: JsonObject): JsonObject =
-  RemoteMaterial3.components
-    .fold(
-      REMOTE_DRAW_IDS.fold(
-        REMOTE_ONLY_LAYOUT_IDS.fold(
-          REMOTE_HAND_DECLARED_IDS.fold(
-            JsonObject(
-              base + ("componentMenu" to base.withMenuEntry("remote-m3/lottie", "Content")),
-            ),
-          ) { semantics, id ->
-            // A theme wraps a subtree, so it shelves with the layouts; the rest are content.
-            val shelf = if (id == UiRemoteTheme.ID) "Layout" else "Content"
-            JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, shelf)))
-          },
+  REMOTE_DRAW_IDS.fold(
+      REMOTE_ONLY_LAYOUT_IDS.fold(
+        REMOTE_HAND_DECLARED_IDS.fold(
+          JsonObject(
+            base + ("componentMenu" to base.withMenuEntry("remote-m3/lottie", "Content")),
+          ),
         ) { semantics, id ->
-          JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, "Layout")))
+          // A theme wraps a subtree, so it shelves with the layouts; the rest are content.
+          val shelf = if (id == UiRemoteTheme.ID) "Layout" else "Content"
+          JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, shelf)))
         },
       ) { semantics, id ->
-        JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, "Drawing")))
+        JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, "Layout")))
       },
-    ) { semantics, component ->
-      JsonObject(
-        semantics +
-          ("componentMenu" to
-            semantics.withMenuEntry(
-              component.componentId,
-              component.group,
-              REMOTE_MATERIAL_3_SHELVES,
-            )),
-      )
+    ) { semantics, id ->
+      JsonObject(semantics + ("componentMenu" to semantics.withMenuEntry(id, "Drawing")))
     }
     .getValue("componentMenu") as JsonObject
-
-/**
- * The published catalog's shelf order, so the Remote Material 3 shelves land after this catalog's
- * own and in the order wear-m3-catalog files them.
- */
-private val REMOTE_MATERIAL_3_SHELVES =
-  listOf(
-    "Content",
-    "Iconography",
-    "Containment",
-    "Buttons",
-    "Selection buttons",
-    "Edge-hugging buttons",
-    "Sliders",
-    "Steppers",
-    "Communication",
-  )

@@ -16,6 +16,25 @@ plugins {
 
 ktfmt { googleStyle() }
 
+// The remote-m3 record `RemoteMaterial3` reads, embedded as a constant (resource loading differs
+// between JVM and wasmJs). A test fixture: the builder ships no remote-m3 record, and reads the
+// served
+// catalog's.
+val embedRemoteM3RecordFixture =
+  tasks.register<EmbedComponentRecord>("embedRemoteM3RecordFixture") {
+    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-m3-record-v1.json"))
+    constantName.set("REMOTE_M3_RECORD_FIXTURE")
+    sourceDescription.set(
+      "docs/design/fixtures/ui-builder/remote-m3-record-v1.json\n" +
+        "// by :ui-builder-export-fixtures:embedRemoteM3RecordFixture",
+    )
+    output.set(
+      layout.buildDirectory.file(
+        "generated/remoteM3RecordFixture/ee/schimke/composeai/uibuilder/RemoteM3RecordFixture.kt",
+      ),
+    )
+  }
+
 kotlin {
   // `java-server`, like `:ui-builder-export`: that module's tests consume this one, so it cannot
   // target a newer JVM than they do.
@@ -28,6 +47,11 @@ kotlin {
   sourceSets {
     commonMain {
       kotlin.setSrcDirs(listOf("src/fixtures/kotlin"))
+      kotlin.srcDir(
+        embedRemoteM3RecordFixture.map {
+          layout.buildDirectory.dir("generated/remoteM3RecordFixture")
+        },
+      )
       resources.setSrcDirs(emptyList<String>())
     }
     commonMain.dependencies {

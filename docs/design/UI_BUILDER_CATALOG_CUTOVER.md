@@ -301,7 +301,9 @@ that floor — it is a copy of a catalog, and goes with the other goldens.
 ### What stays here, by design
 
 - **The emitters**: `WearScreenCodeExporter`, `WearWidgetCodeExporter`, `WearContentEmitter`,
-  `RemoteContentEmitter`, `RemoteMaterial3`, `A2uiComposeExporter`, `A2uiDocumentExporter`. A catalog
+  `RemoteContentEmitter`, `A2uiComposeExporter`, `A2uiDocumentExporter`. (`RemoteMaterial3`, the
+  embedded remote-m3 table and record, is gone: `RemoteContentEmitter` writes remote-m3 from the
+  served catalog's record, and the table survives only as a test fixture.) A catalog
   names an interpreter this build ships and never ships code to the host
   (`CatalogComposeSourceExportAdapters`). What changes is how they are *chosen*: by declaration,
   through `CatalogExportRouting`. Their Wear- and Remote-specific constants

@@ -2,24 +2,22 @@ package ee.schimke.composeai.uibuilder.export
 
 import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentRecordFile
-import ee.schimke.composeai.uibuilder.EMBEDDED_REMOTE_M3_RECORD_JSON
+import ee.schimke.composeai.uibuilder.REMOTE_M3_RECORD_FIXTURE
 import ee.schimke.composeai.uibuilder.protocol.CanvasAdapterMappingV1
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The Remote Material 3 components a widget body can hold
- * (`androidx.wear.compose.remote.material3`), under the ids `yschimke/wear-m3-catalog` publishes.
- * One table read by the built-in `remote-m3` catalog (palette), the canvas (via
- * [Component.canvasMapping]) and the export ([records], read by `RemoteContentEmitter`'s record
- * fallback).
+ * TEST FIXTURE. The Remote Material 3 table compose-ui-builder used to ship as a built-in, with the
+ * pinned remote-m3 record it read (`docs/design/fixtures/ui-builder/remote-m3-record-v1.json`).
+ * remote-m3-catalog owns these components now: the exporter, the canvas and the palette read them
+ * from the served catalog, and the builder embeds none. Tests that export or render remote-m3
+ * designs pass [records] as the catalog's, the way the server and the editor pass the served
+ * catalog's.
  *
- * Rows match wear-m3-catalog's `remote-catalog/ui-builder.policy.json`, so designs open against
- * either catalog. Hand-written cases: the page indicators (`RemotePageIndicatorState` built from
- * `pageCount`/`selectedPage`) and `remote-m3/remote-icon` (a Material icon key written as
- * `Icons.<Style>.<Name>.toRemoteImageVector()`). `m3/text` stays beside `remote-m3/remote-text` for
- * designs stored against it.
+ * The record is the catalog's `components.json` as captured, plus `RemoteButton`'s `overloads`
+ * copied from a later capture, which the label button is written from (`withLabelButton`).
  */
 public object RemoteMaterial3 {
 
@@ -132,7 +130,9 @@ public object RemoteMaterial3 {
       ),
       component(
         id = REMOTE_LABEL_BUTTON_ID,
-        record = LABEL_BUTTON_RECORD_ID,
+        // No row of its own: `withLabelButton` derives it from the button's `label` overload.
+        record =
+          "remote-catalog/androidx.wear.compose.remote.material3.RemoteButtonKt.RemoteButton#label",
         displayName = "Label button",
         group = "Buttons",
         canvas = "wear-m3/button",
@@ -334,10 +334,9 @@ public object RemoteMaterial3 {
    */
   public val records: Map<String, ComponentRecord> by
     lazy(LazyThreadSafetyMode.PUBLICATION) {
-      val embedded = embeddedRecord?.components.orEmpty()
-      val byCanonicalId =
-        (embedded + listOfNotNull(labelButtonRecord(embedded))).associateBy { it.canonicalId }
+      val byCanonicalId = embeddedRecord?.components.orEmpty().associateBy { it.canonicalId }
       components
+        .filter { it.componentId != REMOTE_LABEL_BUTTON_ID }
         .mapNotNull { component ->
           byCanonicalId[component.recordId]?.let {
             component.componentId to
@@ -345,6 +344,7 @@ public object RemoteMaterial3 {
           }
         }
         .toMap()
+        .withLabelButton()
     }
 
   /** The component with this id, or null for one this table does not offer. */
@@ -393,97 +393,12 @@ public object RemoteMaterial3 {
     )
 }
 
-/**
- * `RemoteButton`'s label overload (`label`, `secondaryLabel`, `icon` slots), assembled from the
- * record's `content` overload with slots typed as `RemoteCheckboxButton` declares them. `label` is
- * placed before the defaulted parameters so the emitter names it, selecting this overload rather
- * than a trailing lambda that matches both.
- */
-public const val REMOTE_LABEL_BUTTON_ID: String = "remote-m3/remote-label-button"
-
-/**
- * Rows the published catalog's policy does not have yet (assembled overloads); designs using them
- * open only against this built-in catalog, as with [UiTimeText] or [UiRemoteTheme].
- */
-internal val UNPUBLISHED_REMOTE_M3_IDS: Set<String> = setOf(REMOTE_LABEL_BUTTON_ID)
-
-private const val LABEL_BUTTON_RECORD_ID: String =
-  "remote-catalog/androidx.wear.compose.remote.material3.RemoteButtonKt.RemoteButton#label"
-
-private fun labelButtonRecord(embedded: List<ComponentRecord>): ComponentRecord? {
-  val button =
-    embedded.firstOrNull {
-      it.canonicalId ==
-        "remote-catalog/androidx.wear.compose.remote.material3.RemoteButtonKt.RemoteButton"
-    } ?: return null
-  val slots =
-    embedded
-      .firstOrNull {
-        it.canonicalId ==
-          "remote-catalog/androidx.wear.compose.remote.material3.RemoteCheckboxButtonKt.RemoteCheckboxButton"
-      }
-      ?.parameters
-      ?.associateBy { it.name } ?: return null
-  val own = button.parameters.associateBy { it.name }
-  val order =
-    listOf(
-      own["onClick"],
-      own["modifier"],
-      slots["label"],
-      slots["secondaryLabel"],
-      slots["icon"],
-      own["enabled"],
-      own["colors"],
-      own["border"],
-      own["borderColor"],
-      own["shape"],
-      own["contentPadding"],
-    )
-  if (order.any { it == null }) return null
-  val parameters = order.filterNotNull()
-  return button
-    .newBuilder()
-    .also {
-      it.canonicalId = LABEL_BUTTON_RECORD_ID
-      it.parameters = parameters
-    }
-    .build()
-}
-
-/**
- * The asset whose picture fills a button's or card's container (`containerPainter` overloads,
- * written `painterRemoteImageBitmap(…)`). A stated property, since the record holds the overload
- * without one.
- */
-public const val REMOTE_CONTAINER_IMAGE_PROPERTY: String = "containerImageKey"
-
-/** The components [REMOTE_CONTAINER_IMAGE_PROPERTY] is offered on. */
-public val REMOTE_CONTAINER_PAINTER_IDS: Set<String> =
-  setOf("remote-m3/remote-button", REMOTE_LABEL_BUTTON_ID, "remote-m3/remote-card")
-
-/** `RemoteIcon`, whose `imageVector` a design names by Material icon key. */
-public const val REMOTE_ICON_COMPONENT_ID: String = "remote-m3/remote-icon"
-
-/** `RemoteHorizontalPageIndicator`, written by hand: its state is built from two properties. */
-public const val REMOTE_HORIZONTAL_PAGE_INDICATOR_ID: String =
-  "remote-m3/remote-horizontal-page-indicator"
-
-/** `RemoteVerticalPageIndicator`; see [REMOTE_HORIZONTAL_PAGE_INDICATOR_ID]. */
-public const val REMOTE_VERTICAL_PAGE_INDICATOR_ID: String =
-  "remote-m3/remote-vertical-page-indicator"
-
-/**
- * The icon a `remote-m3/remote-icon` draws when its design names none: the published catalog's own
- * default for `imageVector`, so the canvas, the browser preview and the export agree on one glyph.
- */
-public const val REMOTE_ICON_DEFAULT_KEY: String = "addCircle"
-
 private val recordJson = Json { ignoreUnknownKeys = true }
 
 private val embeddedRecord: ComponentRecordFile? by
   lazy(LazyThreadSafetyMode.PUBLICATION) {
     runCatching {
-      recordJson.decodeFromString(ComponentRecordFile.serializer(), EMBEDDED_REMOTE_M3_RECORD_JSON)
+      recordJson.decodeFromString(ComponentRecordFile.serializer(), REMOTE_M3_RECORD_FIXTURE)
     }
       .getOrNull()
   }

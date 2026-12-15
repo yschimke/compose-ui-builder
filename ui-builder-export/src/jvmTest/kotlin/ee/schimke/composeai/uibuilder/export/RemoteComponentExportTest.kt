@@ -54,7 +54,11 @@ class RemoteComponentExportTest {
   @Test
   fun `components export alone, internal, with bindings as parameters`() {
     val result =
-      InlineRemoteContentExporter.exportComponents(document(), "example.remote.generated")
+      InlineRemoteContentExporter.exportComponents(
+        document(),
+        "example.remote.generated",
+        RemoteMaterial3.records,
+      )
     val emitted = assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString())
     assertEquals("KitListHeaderRemote", emitted.functionName)
     val source = emitted.source
@@ -73,7 +77,11 @@ class RemoteComponentExportTest {
   @Test
   fun `a key spelled like a generated parameter keeps the generated spelling`() {
     for (key in listOf("argument1", "capture0")) {
-      val result = InlineRemoteContentExporter.exportComponents(document(key = key))
+      val result =
+        InlineRemoteContentExporter.exportComponents(
+          document(key = key),
+          components = RemoteMaterial3.records,
+        )
       val source =
         assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
       assertTrue("argument0: " in source, source)
@@ -109,7 +117,8 @@ class RemoteComponentExportTest {
           """,
         )
         .toUiBuilderDocument()
-    val result = InlineRemoteContentExporter.exportComponents(card)
+    val result =
+      InlineRemoteContentExporter.exportComponents(card, components = RemoteMaterial3.records)
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
     proof("ActionParameter.kt", source)
@@ -162,6 +171,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -189,6 +199,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -212,6 +223,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -237,6 +249,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -262,6 +275,7 @@ class RemoteComponentExportTest {
               "strokeWidth": {"type": "binding", "value": "strokeWidth"}}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -287,6 +301,7 @@ class RemoteComponentExportTest {
               "strokeWidth": {"type": "int", "value": 8}}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -310,6 +325,7 @@ class RemoteComponentExportTest {
               "progress": {"type": "float", "value": 0.5}}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
@@ -330,6 +346,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -359,6 +376,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
@@ -378,6 +396,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -402,6 +421,7 @@ class RemoteComponentExportTest {
               "padding": {"type": "int", "value": 2}}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -429,6 +449,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -461,6 +482,7 @@ class RemoteComponentExportTest {
             "eventBindings": {"click": []}}
           """,
         ),
+        components = RemoteMaterial3.records,
       )
     val source =
       assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
@@ -473,7 +495,11 @@ class RemoteComponentExportTest {
 
   @Test
   fun `a root that is not a placement is refused`() {
-    val result = InlineRemoteContentExporter.exportComponents(document(root = "frame"))
+    val result =
+      InlineRemoteContentExporter.exportComponents(
+        document(root = "frame"),
+        components = RemoteMaterial3.records,
+      )
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
 }

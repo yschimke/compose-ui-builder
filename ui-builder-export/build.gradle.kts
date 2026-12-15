@@ -13,23 +13,6 @@ plugins {
 
 base { archivesName.set("compose-preview-" + project.name) }
 
-// The Remote Material 3 component record, embedded as a constant (resource loading differs between
-// JVM and wasmJs). See `RemoteMaterial3`.
-val embedRemoteMaterial3Record =
-  tasks.register<EmbedComponentRecord>("embedRemoteMaterial3Record") {
-    record.set(rootProject.file("docs/design/fixtures/ui-builder/remote-m3-record-v1.json"))
-    constantName.set("EMBEDDED_REMOTE_M3_RECORD_JSON")
-    sourceDescription.set(
-      "docs/design/fixtures/ui-builder/remote-m3-record-v1.json\n" +
-        "// by :ui-builder-export:embedRemoteMaterial3Record",
-    )
-    output.set(
-      layout.buildDirectory.file(
-        "generated/remoteMaterial3Record/ee/schimke/composeai/uibuilder/EmbeddedRemoteMaterial3Record.kt",
-      ),
-    )
-  }
-
 // A copy of the recipe book remote-m3-catalog publishes, for the recipe engine's tests only: the
 // catalog owns its recipes and the builder ships none (`docs/design/REMOTE_JSON_RECIPES.md`).
 val embedRemoteJsonRecipesFixture =
@@ -184,11 +167,6 @@ kotlin {
       resources.srcDir(extractProtocolSchemas.map { it.output })
       kotlin.srcDir(rootProject.tasks.named("generateMaterialIconExportSource"))
       kotlin.srcDir(rootProject.tasks.named("generateUiBuilderBuildFeatures"))
-      kotlin.srcDir(
-        embedRemoteMaterial3Record.map {
-          layout.buildDirectory.dir("generated/remoteMaterial3Record")
-        },
-      )
       kotlin.srcDir(
         embedDesignGuidelines.map { layout.buildDirectory.dir("generated/designGuidelines") },
       )
