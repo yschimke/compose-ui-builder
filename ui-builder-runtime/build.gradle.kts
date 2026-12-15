@@ -50,6 +50,9 @@ dependencies {
   // `:ui-builder-render-bundle`'s build file), and a host that renders puts that jar on its own
   // classpath; `copyTo` reads it from there. A POM edge would name a coordinate Central never got.
   testImplementation(kotlin("test"))
+  // The remote-m3 table and record tests export against, as the served catalog's
+  // (`RemoteMaterial3`).
+  testImplementation(project(":ui-builder-export-fixtures"))
   testRuntimeOnly(project(":ui-builder-render-bundle"))
 }
 

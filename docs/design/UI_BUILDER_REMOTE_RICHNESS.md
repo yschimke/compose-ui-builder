@@ -12,7 +12,7 @@ computes.
 The builder authors against the **latest released alpha**: `remote-material3` 1.0.0-alpha13
 (checked against Google Maven, 2026-10-10) for the component record, and `remote-creation-compose`
 1.0.0-alpha20 for the modifier vocabulary (alpha21 is out; `remote-modifiers-v1.json` has not been
-regenerated against it yet). The embedded `remote-m3-record-v1.json` matches alpha13's signatures; export never writes a snapshot-only parameter, so every exported widget compiles against
+regenerated against it yet). The test fixture `remote-m3-record-v1.json` matches alpha13's signatures (export itself reads the served catalog's record); export never writes a snapshot-only parameter, so every exported widget compiles against
 the alpha. The target moves with each new alpha, by refreshing the record and its goldens together.
 
 The layout containers the builder's layout nodes export as (`RemoteBox`, `RemoteColumn`,
@@ -68,12 +68,11 @@ The embedded record holds one overload per symbol, and for `RemoteButton` and `R
 the plain `content` one. The other two are offered as follows.
 
 - **Label button.** `remote-m3/remote-label-button` is `RemoteButton`'s `label` / `secondaryLabel`
-  / `icon` overload, the Wear button shape most designs want. Its record is assembled in
-  `RemoteMaterial3` from the button's own and `RemoteCheckboxButton`'s slot parameters (the same
-  types), with `label` ahead of the defaulted parameters so it is written named:
-  `RemoteButton(onClick = …) { … }` would match both overloads. The canvas draws the label in Wear's
-  button. The published catalog has no row for it yet (`UNPUBLISHED_REMOTE_M3_IDS`), so a design
-  using it opens only against the built-in catalog.
+  / `icon` overload, the Wear button shape most designs want. remote-m3-catalog publishes it as a
+  builtin with no record row; `withLabelButton` writes it from the `label` overload in the catalog's
+  `RemoteButton` record (`overloads`), with `label` ahead of the defaulted parameters so it is
+  written named: `RemoteButton(onClick = …) { … }` would match both overloads. The canvas draws the
+  label in Wear's button.
 - **Container image.** `containerImageKey` on `remote-m3/remote-button`, the label button and
   `remote-m3/remote-card` is an asset key, validated like `asset/image`'s `assetKey`. Setting it
   writes the `containerPainter` overload, `containerPainter = painterRemoteImageBitmap(…)`, with the

@@ -171,7 +171,12 @@ class AdaptiveWearWidgetTest {
     WearWidgetScaffoldSize.entries.forEach { size ->
       val rendered =
         assertIs<WearWidgetNativePreviewExporter.Result.Emitted>(
-          WearWidgetNativePreviewExporter.export(adaptive, "preview", adaptiveSize = size),
+          WearWidgetNativePreviewExporter.export(
+            adaptive,
+            "preview",
+            components = RemoteMaterial3.records,
+            adaptiveSize = size,
+          ),
         )
       assertEquals(
         size == WearWidgetScaffoldSize.Large,

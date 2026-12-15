@@ -25,13 +25,17 @@ class RemoteM3VocabularyParityTest {
   private val authoringComponents =
     catalog.components.filterNot { it.componentId.startsWith("remote-m3/widget-container-") }
 
+  /**
+   * The builder embeds no remote-m3 record: a component it has no case for is written from the
+   * catalog's record, which [RemoteMaterial3.records] stands in for here.
+   */
   @Test
-  fun `every Remote Material 3 component the export writes is in its vocabulary`() {
+  fun `every Remote Material 3 component has an emitter case or a catalog record`() {
     assertEquals(
       emptyList(),
       RemoteMaterial3.components
         .map { it.componentId }
-        .filterNot { it in REMOTE_CONTENT_COMPONENT_IDS },
+        .filterNot { it in REMOTE_CONTENT_COMPONENT_IDS || it in RemoteMaterial3.records },
     )
   }
 

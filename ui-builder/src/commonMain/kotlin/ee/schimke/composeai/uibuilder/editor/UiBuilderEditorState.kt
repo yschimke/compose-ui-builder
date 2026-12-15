@@ -2371,7 +2371,10 @@ class UiBuilderEditorReducer(
         .map { it.id }
         .sorted()
     if (hosts.isEmpty()) return this
-    val bodies = hosts.map { InlineRemoteContentExporter.export(document, it) }
+    // The served catalog's records, so record-backed components (remote-m3's) write as they export.
+    val bodies = hosts.map {
+      InlineRemoteContentExporter.export(document, it, null, recordFreeComponents)
+    }
     val emitted = bodies.filterIsInstance<InlineRemoteContentExporter.Result.Emitted>()
     val refusedBodies =
       bodies.filterIsInstance<InlineRemoteContentExporter.Result.Refused>().flatMap { it.reasons }

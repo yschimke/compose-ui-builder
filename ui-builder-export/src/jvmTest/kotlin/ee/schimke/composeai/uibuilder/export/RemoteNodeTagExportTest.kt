@@ -47,7 +47,13 @@ class RemoteNodeTagExportTest {
     )
 
   private fun exported(tagNodes: Boolean): String {
-    val result = WearWidgetCodeExporter.export(document, "proof.tags", tagNodes = tagNodes)
+    val result =
+      WearWidgetCodeExporter.export(
+        document,
+        "proof.tags",
+        components = RemoteMaterial3.records,
+        tagNodes = tagNodes,
+      )
     return assertIs<WearWidgetCodeExporter.Result.Emitted>(
         result,
         (result as? WearWidgetCodeExporter.Result.Refused)?.reasons?.toString(),
@@ -102,7 +108,11 @@ class RemoteNodeTagExportTest {
     assertEquals(
       source,
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
-          WearWidgetCodeExporter.export(document, "proof.tags"),
+          WearWidgetCodeExporter.export(
+            document,
+            "proof.tags",
+            components = RemoteMaterial3.records,
+          ),
         )
         .source,
     )
@@ -112,23 +122,37 @@ class RemoteNodeTagExportTest {
   fun `the record-free generator and the native preview lane pass tagNodes to a widget`() {
     val generated =
       assertIs<RecordFreeExport.Generated.Emitted>(
-        RecordFreeExport.generate(document, "proof.tags", tagNodes = true),
+        RecordFreeExport.generate(
+          document,
+          "proof.tags",
+          tagNodes = true,
+          packComponents = RemoteMaterial3.records,
+        ),
       )
     assertContains(generated.source, tag("play"))
     val untagged =
       assertIs<RecordFreeExport.Generated.Emitted>(
-        RecordFreeExport.generate(document, "proof.tags"),
+        RecordFreeExport.generate(document, "proof.tags", packComponents = RemoteMaterial3.records),
       )
     assertFalse(NativeNodeTags.PREFIX in untagged.source)
 
     val native =
       assertIs<WearWidgetNativePreviewExporter.Result.Emitted>(
-        WearWidgetNativePreviewExporter.export(document, "proof.tags", tagNodes = true),
+        WearWidgetNativePreviewExporter.export(
+          document,
+          "proof.tags",
+          components = RemoteMaterial3.records,
+          tagNodes = true,
+        ),
       )
     assertContains(native.source, tag("steps"))
     val plain =
       assertIs<WearWidgetNativePreviewExporter.Result.Emitted>(
-        WearWidgetNativePreviewExporter.export(document, "proof.tags"),
+        WearWidgetNativePreviewExporter.export(
+          document,
+          "proof.tags",
+          components = RemoteMaterial3.records,
+        ),
       )
     assertFalse(NativeNodeTags.PREFIX in plain.source)
   }

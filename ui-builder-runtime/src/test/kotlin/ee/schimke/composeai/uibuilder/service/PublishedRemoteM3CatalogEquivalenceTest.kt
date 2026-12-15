@@ -276,36 +276,24 @@ class PublishedRemoteM3CatalogEquivalenceTest {
   }
 
   /**
-   * Which published components `RemoteContentEmitter` has hand-written cases for, versus the record
-   * fallback. Kept separate from the export test because the two mechanisms fail differently, and a
-   * new case should be deliberate.
-   *
-   * Asserted as the exact current set. The exclusion of `RemoteMaterial3` components is taken only
-   * when the vocabulary names all of them (the pinned 3.44.0 has the record but not the
-   * vocabulary); once the pin moves past 3.44.0 this can become the literal three.
+   * Every component the published catalog offers is exportable: `RemoteContentEmitter` has a
+   * hand-written case for it, or writes it from the catalog's own record (the builder embeds none).
+   * A new component the catalog grows without a record needs a case. Asserted as the exact set.
    */
   @Test
-  fun `the emitter has a hand-written case for one of the components the catalog adds`() {
+  fun `every component the catalog offers has an emitter case or a catalog record`() {
     val offered = composed.components.map { it.componentId }
+    // Written from the catalog's record, which the builder no longer embeds.
+    val recordWritten = RemoteMaterial3.records.keys
     val inexportable =
       offered
         .filterNot { it in REMOTE_CONTENT_COMPONENT_IDS }
+        .filterNot { it in recordWritten }
         .filterNot { it.startsWith("remote-m3/widget-container-") }
         .sorted()
-    val recordWritten = RemoteMaterial3.components.map { it.componentId }.toSet()
-    val recordWrittenInVocabulary = recordWritten.filter { it in REMOTE_CONTENT_COMPONENT_IDS }
-    assertTrue(
-      recordWrittenInVocabulary.isEmpty() || recordWrittenInVocabulary.toSet() == recordWritten,
-      "the vocabulary names some of the record-written Remote Material 3 components but not " +
-        "others: ${recordWritten - recordWrittenInVocabulary.toSet()}",
-    )
+    // The theme specimen is this catalog's own preview frame, with no call to write.
     assertEquals(
-      offered
-        .filter { it.startsWith("remote-m3/") }
-        .filterNot { it.startsWith("remote-m3/widget-container-") }
-        .filterNot { it == REMOTE_TEXT_COMPONENT_ID }
-        .filterNot { it in recordWrittenInVocabulary }
-        .sorted(),
+      listOf("remote-m3/theme-specimen"),
       inexportable,
       "the set of offered-but-unexportable components has changed — if the emitter grew a case, " +
         "shorten this; if the catalog grew a component, it needs one",

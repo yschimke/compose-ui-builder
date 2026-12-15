@@ -122,7 +122,8 @@ class WearWidgetContainerCatalogTest {
       catalog.components.filter { slotAccepts(content, it) }.map { it.componentId }.toSet()
 
     assertTrue(accepted.isNotEmpty())
-    assertEquals(emptySet(), accepted - REMOTE_CONTENT_COMPONENT_IDS)
+    // A remote-m3 component the emitter has no case for is written from the catalog's record.
+    assertEquals(emptySet(), accepted - REMOTE_CONTENT_COMPONENT_IDS - RemoteMaterial3.records.keys)
     assertTrue("draw/canvas" in accepted)
     assertTrue("draw/rect" !in accepted)
     assertTrue("m3/surface" !in accepted)

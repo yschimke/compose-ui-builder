@@ -57,8 +57,9 @@ public val REMOTE_CONTENT_MODIFIERS: Set<String> =
 
 /**
  * The component ids [RemoteContentEmitter] has an authored answer for — a call, or a refusal
- * stating the reason. A `remote-m3` catalog may only offer these; `RemoteContentVocabularyTest`
- * checks each has a record or a case.
+ * stating the reason. A `remote-m3` catalog may offer these and the components it publishes a
+ * record for, which the emitter writes from that record; `RemoteContentVocabularyTest` checks each
+ * has a record or a case.
  */
 public val REMOTE_CONTENT_COMPONENT_IDS: Set<String> =
   setOf(
@@ -80,8 +81,13 @@ public val REMOTE_CONTENT_COMPONENT_IDS: Set<String> =
     REMOTE_COMPOSE_CUSTOM_COMPONENT_ID,
     REMOTE_COMPOSE_INLINE_COMPONENT_ID,
   ) +
-    // Remote Material 3 components, written from their embedded record in every lane.
-    RemoteMaterial3.components.map { it.componentId } +
+    // Remote Material 3 components the emitter writes by hand. The rest of remote-m3 is written
+    // from the served catalog's record (`components`), which the builder does not embed.
+    setOf(
+      REMOTE_HORIZONTAL_PAGE_INDICATOR_ID,
+      REMOTE_VERTICAL_PAGE_INDICATOR_ID,
+      REMOTE_ICON_COMPONENT_ID,
+    ) +
     // The drawing vocabulary: a canvas and the operations its `ops` slot holds.
     UiDrawing.COMPONENT_IDS +
     // Remote Material 3 components the record has no row for, written by hand.
@@ -190,10 +196,10 @@ internal class RemoteContentEmitter(
   private val collectedDiagnostics = mutableListOf<ExportDiagnosticV1>()
 
   /**
-   * The caller's record layered over the embedded [RemoteMaterial3.records]; the caller's wins, so
-   * built-in palette widgets export without a host-supplied record.
+   * The caller's record: the served catalog's components by id, with the label button derived from
+   * the button's `label` overload ([withLabelButton]). The builder embeds no remote-m3 record.
    */
-  private val components: Map<String, ComponentRecord> = RemoteMaterial3.records + components
+  private val components: Map<String, ComponentRecord> = components.withLabelButton()
 
   /** True once a colour or type token has been written, which only reads inside a theme. */
   var usesTheme: Boolean = false

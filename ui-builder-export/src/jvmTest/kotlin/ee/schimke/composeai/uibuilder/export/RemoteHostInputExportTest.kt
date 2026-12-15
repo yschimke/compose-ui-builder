@@ -54,6 +54,7 @@ class RemoteHostInputExportTest {
           """,
         ) as JsonObject,
       ),
+      components = RemoteMaterial3.records,
     )
   }
 

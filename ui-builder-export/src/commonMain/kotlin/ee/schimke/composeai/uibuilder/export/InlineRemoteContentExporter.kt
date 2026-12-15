@@ -59,6 +59,18 @@ public object InlineRemoteContentExporter {
     document: UiBuilderDocument,
     nodeId: String,
     packageName: String? = null,
+  ): Result = export(document, nodeId, packageName, emptyMap())
+
+  /**
+   * [export] writing record-backed components from [components], the served catalog's records by
+   * component id (remote-m3's included: the builder embeds none). An overload rather than a default
+   * argument, to keep published JVM descriptors.
+   */
+  public fun export(
+    document: UiBuilderDocument,
+    nodeId: String,
+    packageName: String?,
+    components: Map<String, ComponentRecord>,
   ): Result {
     val node =
       document.nodes[nodeId]
@@ -81,7 +93,7 @@ public object InlineRemoteContentExporter {
       functionName(document, nodeId),
       "Remote content `${nodeId.escapeComment()}` of design",
       packageName,
-      emptyMap(),
+      components,
       WidgetAssetBytes { null },
       emptyBox = true,
     )
