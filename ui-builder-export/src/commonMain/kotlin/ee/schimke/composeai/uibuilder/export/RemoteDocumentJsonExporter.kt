@@ -26,6 +26,14 @@ object RemoteDocumentJsonExporter {
   /** A node's share of its row or column, as a property. */
   private const val WEIGHT = "weight"
 
+  /** A row's main-axis arrangements, as the builder names them and the player reads them. */
+  private val ROW_ARRANGEMENTS =
+    setOf("start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly")
+
+  /** A column's main-axis arrangements. */
+  private val COLUMN_ARRANGEMENTS =
+    setOf("top", "center", "bottom", "spaceBetween", "spaceAround", "spaceEvenly")
+
   /** The most nodes one expanded document may emit, loops and component instances included. */
   private const val MAX_EXPANDED_NODES = 10_000
 
@@ -104,6 +112,13 @@ object RemoteDocumentJsonExporter {
     var usesIntegerProfile = false
     var usesStateProfile = false
     var density = 1.0
+
+    /** The captured font scale, read when canvas text first needs it. */
+    val fontScale: Double by lazy {
+      number(document.environment["fontScale"], "environment.fontScale", 1.0).also {
+        if (it <= 0) errors += "environment.fontScale: a font scale is above 0"
+      }
+    }
     /** Recipe colours by resource name, declared as the recipes use them. */
     val colors = linkedMapOf<String, JsonElement>()
     /** Root operations recipe instances declare ahead of the layout. */
@@ -331,7 +346,10 @@ object RemoteDocumentJsonExporter {
               }
               total
             }
-            else -> raw.slots["children"].orEmpty().sumOf { expandedSize(it, arguments).toLong() }
+            else ->
+              (raw.slots["children"].orEmpty() + raw.slots[UiDrawing.OPS_SLOT].orEmpty()).sumOf {
+                expandedSize(it, arguments).toLong()
+              }
           }
         return (1L + inner).coerceAtMost(MAX_EXPANDED_NODES + 1L).toInt().also {
           expandedSizes[key] = it
@@ -469,6 +487,7 @@ object RemoteDocumentJsonExporter {
       recipes[node.componentId]?.let {
         return recipe(node, it, arguments)
       }
+      if (node.componentId == UiDrawing.CANVAS) return canvas(node, arguments)
       val type =
         when (node.componentId) {
           "layout/box" -> "box"
@@ -493,8 +512,8 @@ object RemoteDocumentJsonExporter {
       val allowedProperties =
         setOf(SHOW_BY_STATE, WEIGHT) +
           when (axis) {
-            "row" -> setOf("verticalAlignment", "horizontalSpacingDp")
-            "column" -> setOf("horizontalAlignment", "verticalSpacingDp")
+            "row" -> setOf("verticalAlignment", "horizontalSpacingDp", "horizontalArrangement")
+            "column" -> setOf("horizontalAlignment", "verticalSpacingDp", "verticalArrangement")
             else -> emptySet()
           }
       node.properties.keys
@@ -524,22 +543,32 @@ object RemoteDocumentJsonExporter {
           ?: if (selection == null) children.values.toList()
           else selection(node, selection, children)
       val modifiers = authoredModifiers(node).toMutableList()
-      val spacing = if (axis == "row") "horizontalSpacingDp" else "verticalSpacingDp"
-      node.properties[spacing]?.let { value ->
-        val literal = value as? JsonObject
-        if (
-          literal?.get("type") !in listOf(JsonPrimitive("int"), JsonPrimitive("float")) ||
-            literal?.get("value") == null
-        )
-          errors += "$path.properties.$spacing: expected a numeric literal"
-        modifiers += buildJsonObject {
-          put(
-            "spacedBy",
-            number((value as? JsonObject)?.get("value"), "$path.properties.$spacing", 0.0) *
-              density,
-          )
+      val arrangement =
+        when (axis) {
+          "row" -> alignment(node, "horizontalArrangement", "start", ROW_ARRANGEMENTS)
+          "column" -> alignment(node, "verticalArrangement", "top", COLUMN_ARRANGEMENTS)
+          else -> null
         }
-      }
+      val spacing = if (axis == "row") "horizontalSpacingDp" else "verticalSpacingDp"
+      // A `space*` arrangement places its children by itself: Compose has no form for it with a
+      // gap, and the canvas and the Kotlin lane ignore the spacing there, so it is not written.
+      node.properties[spacing]
+        ?.takeUnless { arrangement?.startsWith("space") == true }
+        ?.let { value ->
+          val literal = value as? JsonObject
+          if (
+            literal?.get("type") !in listOf(JsonPrimitive("int"), JsonPrimitive("float")) ||
+              literal?.get("value") == null
+          )
+            errors += "$path.properties.$spacing: expected a numeric literal"
+          modifiers += buildJsonObject {
+            put(
+              "spacedBy",
+              number((value as? JsonObject)?.get("value"), "$path.properties.$spacing", 0.0) *
+                density,
+            )
+          }
+        }
       node.eventBindings.forEach { (event, value) ->
         if (event != "click")
           errors += "$path.eventBindings.$event: only click actions have a JSON mapping"
@@ -547,22 +576,605 @@ object RemoteDocumentJsonExporter {
       }
       return buildJsonObject {
         put("type", type)
+        // The player reads a row's horizontal and a column's vertical "alignment" as its main-axis
+        // arrangement (`start`/`center`/`end`/`top`/`bottom` and the `space*` ones).
         put(
           "horizontalAlignment",
-          alignment(node, "horizontalAlignment", "start", setOf("start", "center", "end")),
+          if (axis == "row") arrangement!!
+          else alignment(node, "horizontalAlignment", "start", setOf("start", "center", "end")),
         )
         put(
           "verticalAlignment",
-          alignment(
-            node,
-            "verticalAlignment",
-            if (axis == "row") "center" else "top",
-            setOf("top", "center", "bottom"),
-          ),
+          if (axis == "column") arrangement!!
+          else
+            alignment(
+              node,
+              "verticalAlignment",
+              if (axis == "row") "center" else "top",
+              setOf("top", "center", "bottom"),
+            ),
         )
         put("modifiers", JsonArray(modifiers))
         if (contents.isNotEmpty()) put("children", JsonArray(contents))
       }
+    }
+
+    // ---- Canvas ------------------------------------------------------------------------------
+
+    /**
+     * Where a canvas's operations draw: [unit] pixels per authored length (the density, or 1 inside
+     * a viewport, whose transform scales its units onto the canvas), and the whole drawing area in
+     * those units, a number or a player expression.
+     */
+    class DrawArea(val unit: Double, val width: JsonPrimitive, val height: JsonPrimitive)
+
+    /** The paint the player carries from operation to operation; an absent key is unknown. */
+    val carried = mutableMapOf<String, JsonElement>()
+
+    /**
+     * A `draw/canvas` as a `canvas` whose commands are its `ops`, the inverse of what
+     * [RemoteJsonImporter] reads. A viewport is a transform around them, as the Kotlin lane's
+     * `withTransform` is; each operation sets the paint it draws with, as far as the player's
+     * carried paint differs.
+     */
+    fun canvas(node: UiBuilderNode, arguments: JsonObject): JsonObject? {
+      val path = "nodes.${node.id}"
+      node.properties.keys
+        .filter { it !in setOf("viewportWidth", "viewportHeight", "viewportMode", WEIGHT) }
+        .forEach { errors += "$path.properties.$it: property lowering is not available" }
+      node.slots.keys
+        .filter { it != UiDrawing.OPS_SLOT }
+        .forEach { errors += "$path.slots.$it: unsupported slot" }
+      val viewport = UiDrawing.Viewport.of(node)
+      if (
+        viewport == null &&
+          ("viewportWidth" in node.properties || "viewportHeight" in node.properties)
+      ) {
+        errors +=
+          "$path.properties.viewportWidth: a canvas's viewport needs viewportWidth and " +
+            "viewportHeight, both literal numbers above 0"
+        return null
+      }
+      node.properties["viewportMode"]?.let {
+        if (viewport != null) choice(node, "viewportMode", UiDrawing.VIEWPORT_MODES, "fit")
+      }
+      // The canvas's own size: a stated one in pixels, else what the player measures.
+      var statedWidth: Double? = null
+      var statedHeight: Double? = null
+      node.modifiers.forEach { element ->
+        val modifier = element as? JsonObject ?: return@forEach
+        fun dp(key: String) =
+          (modifier[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+        when (modifier["type"]?.jsonPrimitive?.contentOrNull) {
+          "size" -> {
+            dp("widthDp")?.let { statedWidth = it * density }
+            dp("heightDp")?.let { statedHeight = it * density }
+          }
+          "width" -> dp("widthDp")?.let { statedWidth = it * density }
+          "height" -> dp("heightDp")?.let { statedHeight = it * density }
+        }
+      }
+      val width = statedWidth?.let(::JsonPrimitive) ?: JsonPrimitive("componentWidth()")
+      val height = statedHeight?.let(::JsonPrimitive) ?: JsonPrimitive("componentHeight()")
+      val modifiers = authoredModifiers(node).toMutableList()
+      node.eventBindings.forEach { (event, value) ->
+        if (event != "click")
+          errors += "$path.eventBindings.$event: only click actions have a JSON mapping"
+        else onClick(emptyList(), value, "$path.eventBindings.$event")?.let { modifiers += it }
+      }
+      // The player's paint is not reset between canvases: the first operation sets all it needs.
+      carried.clear()
+      val area =
+        if (viewport == null) DrawArea(density, width, height)
+        else
+          DrawArea(
+            1.0,
+            JsonPrimitive(viewport.width.toDouble()),
+            JsonPrimitive(viewport.height.toDouble()),
+          )
+      val ops = within(null) { drawOps(node, area, arguments) }
+      val commands =
+        if (viewport == null) ops
+        else {
+          val viewportWidth = JsonPrimitive(viewport.width.toDouble())
+          val viewportHeight = JsonPrimitive(viewport.height.toDouble())
+          val scaleX = divide(width, viewportWidth)
+          val scaleY = divide(height, viewportHeight)
+          val transform = buildList {
+            if (viewport.mode == "stretch") add(scale(scaleX, scaleY))
+            else {
+              val even = if (viewport.mode == "fill") max(scaleX, scaleY) else min(scaleX, scaleY)
+              // `fill` overflows the canvas on one axis; the Kotlin lane clips it to the canvas.
+              if (viewport.mode == "fill") add(clipRect(ZERO, ZERO, width, height))
+              val x = divide(minus(width, times(viewportWidth, even)), TWO)
+              val y = divide(minus(height, times(viewportHeight, even)), TWO)
+              if (x != ZERO || y != ZERO)
+                add(
+                  buildJsonObject {
+                    putJsonObject("translate") {
+                      put("dx", x)
+                      put("dy", y)
+                    }
+                  },
+                )
+              add(scale(even, even))
+            }
+          }
+          // A viewport that is the canvas's own size needs no transform.
+          val needed = transform.filter { it != scale(ONE, ONE) }
+          if (needed.isEmpty()) ops else listOf(save(needed + ops))
+        }
+      carried.clear()
+      return buildJsonObject {
+        put("type", "canvas")
+        put("modifiers", JsonArray(modifiers))
+        put("commands", JsonArray(commands))
+      }
+    }
+
+    /** [container]'s `ops`, each lowered in [area]. */
+    fun drawOps(
+      container: UiBuilderNode,
+      area: DrawArea,
+      arguments: JsonObject,
+    ): List<JsonElement> {
+      val ids = container.slots[UiDrawing.OPS_SLOT].orEmpty()
+      if (ids.size != ids.toSet().size)
+        errors +=
+          "nodes.${container.id}.slots.${UiDrawing.OPS_SLOT}: duplicate operation references"
+      return ids.flatMap { drawOp(it, area, arguments) }
+    }
+
+    fun drawOp(id: String, area: DrawArea, arguments: JsonObject): List<JsonElement> {
+      require(++emittedNodes <= MAX_EXPANDED_NODES) {
+        "nodes.$id: expanded document exceeds $MAX_EXPANDED_NODES nodes"
+      }
+      require(active.size < 128) { "nodes.$id: nesting exceeds 128 levels" }
+      val raw = document.nodes[id] ?: return emptyList()
+      if (!active.add(id)) {
+        errors += "nodes.$id: cyclic child or component reference"
+        return emptyList()
+      }
+      try {
+        val path = "nodes.$id"
+        val node =
+          raw.copy(
+            properties =
+              JsonObject(
+                raw.properties.mapValues { (name, value) ->
+                  resolve(value, arguments, "$path.properties.$name")
+                },
+              ),
+          )
+        val supported = DRAW_PROPERTIES[node.componentId]
+        if (supported == null) {
+          errors +=
+            "$path.componentId: ${node.componentId} has no Remote JSON lowering; a canvas's " +
+              "operations lower from ${DRAW_PROPERTIES.keys.joinToString()}"
+          return emptyList()
+        }
+        node.properties.keys
+          .filter { it !in supported }
+          .forEach { errors += "$path.properties.$it: property lowering is not available" }
+        node.modifiers.forEachIndexed { index, _ ->
+          errors += "$path.modifiers[$index]: a draw operation takes no modifiers"
+        }
+        node.eventBindings.keys.forEach {
+          errors += "$path.eventBindings.$it: a draw operation takes no events"
+        }
+        val container = node.componentId == UiDrawing.CLIP || node.componentId == UiDrawing.GROUP
+        node.slots.keys
+          .filter { !container || it != UiDrawing.OPS_SLOT }
+          .forEach { errors += "$path.slots.$it: unsupported slot" }
+        if (container) return listOf(drawContainer(node, area, arguments))
+        val stroked =
+          node.componentId == "draw/line" ||
+            (node.componentId != "draw/text" &&
+              choice(node, "style", listOf("fill", "stroke"), "fill") == "stroke")
+        val strokeWidth =
+          if (stroked) length(node, "strokeWidthDp", area) ?: JsonPrimitive(area.unit) else null
+        val setPaint = paint(node, area, stroked, strokeWidth)
+        // A stroke straddles the outline; a box the author did not state is inset by half of it.
+        val inset =
+          if (
+            stroked &&
+              node.componentId != "draw/line" &&
+              listOf("xDp", "yDp", "widthDp", "heightDp").none { it in node.properties }
+          )
+            divide(strokeWidth!!, TWO)
+          else null
+        fun box(): List<Pair<String, JsonPrimitive>> {
+          val x = length(node, "xDp", area) ?: inset ?: ZERO
+          val y = length(node, "yDp", area) ?: inset ?: ZERO
+          val w =
+            length(node, "widthDp", area)
+              ?: inset?.let { minus(area.width, times(it, TWO)) }
+              ?: minus(area.width, x)
+          val h =
+            length(node, "heightDp", area)
+              ?: inset?.let { minus(area.height, times(it, TWO)) }
+              ?: minus(area.height, y)
+          return listOf("left" to x, "top" to y, "right" to plus(x, w), "bottom" to plus(y, h))
+        }
+        fun command(name: String, vararg fields: Pair<String, JsonElement>) = buildJsonObject {
+          putJsonObject(name) { fields.forEach { (k, v) -> put(k, v) } }
+        }
+        val draw =
+          when (node.componentId) {
+            "draw/rect" -> {
+              val radius = length(node, "cornerRadiusDp", area)
+              if (radius == null) command("drawRect", *box().toTypedArray())
+              else command("drawRoundRect", *box().toTypedArray(), "rx" to radius, "ry" to radius)
+            }
+            "draw/oval" -> command("drawOval", *box().toTypedArray())
+            "draw/arc" -> {
+              if (flag(node, "useCenter")) {
+                errors +=
+                  "$path.properties.useCenter: the JSON drawArc has no pie-slice form; draw the " +
+                    "slice as a path"
+                return emptyList()
+              }
+              command(
+                "drawArc",
+                *box().toTypedArray(),
+                "startAngle" to (scalar(node, "startAngle") ?: ZERO),
+                "sweepAngle" to (scalar(node, "sweepAngle") ?: JsonPrimitive(360.0)),
+              )
+            }
+            "draw/circle" -> {
+              val radius =
+                length(node, "radiusDp", area)
+                  ?: min(area.width, area.height).let { whole ->
+                    val half = divide(whole, TWO)
+                    inset?.let { minus(half, it) } ?: half
+                  }
+              command(
+                "drawCircle",
+                "cx" to (length(node, "centerXDp", area) ?: divide(area.width, TWO)),
+                "cy" to (length(node, "centerYDp", area) ?: divide(area.height, TWO)),
+                "radius" to radius,
+              )
+            }
+            "draw/line" ->
+              command(
+                "drawLine",
+                "x1" to (length(node, "startXDp", area) ?: ZERO),
+                "y1" to (length(node, "startYDp", area) ?: ZERO),
+                "x2" to (length(node, "endXDp", area) ?: area.width),
+                "y2" to (length(node, "endYDp", area) ?: area.height),
+              )
+            else -> {
+              val text =
+                recipeText(node.properties["text"] ?: STRING_EMPTY, "$path.properties.text")
+                  ?: return emptyList()
+              val panX =
+                when (choice(node, "align", listOf("start", "center", "end"), "center")) {
+                  "start" -> -1
+                  "end" -> 1
+                  else -> 0
+                }
+              val panY =
+                UiDrawing.textPanY(
+                    choice(node, "verticalAlign", UiDrawing.TEXT_VERTICAL_ALIGNS, "center"),
+                  )
+                  .toInt()
+              command(
+                "drawTextAnchored",
+                "text" to JsonPrimitive(text),
+                "x" to (length(node, "xDp", area) ?: divide(area.width, TWO)),
+                "y" to (length(node, "yDp", area) ?: divide(area.height, TWO)),
+                "panX" to JsonPrimitive(panX),
+                "panY" to JsonPrimitive(panY),
+              )
+            }
+          }
+        return listOfNotNull(setPaint, draw)
+      } finally {
+        active.remove(id)
+      }
+    }
+
+    /**
+     * A clip or a transform group: a `save` holding the clip or transforms and then its own
+     * operations, so neither outlives it. Whatever paint they set is unknown after it.
+     */
+    fun drawContainer(node: UiBuilderNode, area: DrawArea, arguments: JsonObject): JsonObject {
+      val path = "nodes.${node.id}.properties"
+      val head = buildList {
+        if (node.componentId == UiDrawing.CLIP) {
+          if (flag(node, "exclude"))
+            errors +=
+              "$path.exclude: an excluding clip has no Remote JSON spelling; the player's clip " +
+                "only intersects"
+          if ("pathData" in node.properties)
+            errors += "$path.pathData: a clip to a path has no Remote JSON lowering here"
+          val x = length(node, "xDp", area)
+          val y = length(node, "yDp", area)
+          fun far(near: JsonPrimitive?, length: JsonPrimitive?, whole: JsonPrimitive) =
+            when {
+              length == null -> whole
+              near == null -> length
+              else -> plus(near, length)
+            }
+          add(
+            clipRect(
+              x ?: ZERO,
+              y ?: ZERO,
+              far(x, length(node, "widthDp", area), area.width),
+              far(y, length(node, "heightDp", area), area.height),
+            ),
+          )
+        } else {
+          val pivotX = length(node, "pivotXDp", area) ?: divide(area.width, TWO)
+          val pivotY = length(node, "pivotYDp", area) ?: divide(area.height, TWO)
+          if ("translateXDp" in node.properties || "translateYDp" in node.properties)
+            add(
+              buildJsonObject {
+                putJsonObject("translate") {
+                  put("dx", length(node, "translateXDp", area) ?: ZERO)
+                  put("dy", length(node, "translateYDp", area) ?: ZERO)
+                }
+              },
+            )
+          scalar(node, "rotate")?.let { angle ->
+            add(
+              buildJsonObject {
+                putJsonObject("rotate") {
+                  put("angle", angle)
+                  put("pivotX", pivotX)
+                  put("pivotY", pivotY)
+                }
+              },
+            )
+          }
+          val both = scalar(node, "scale")
+          val scaleX = scalar(node, "scaleX") ?: both
+          val scaleY = scalar(node, "scaleY") ?: both
+          if (scaleX != null || scaleY != null)
+            add(
+              buildJsonObject {
+                putJsonObject("scale") {
+                  put("sx", scaleX ?: ONE)
+                  put("sy", scaleY ?: ONE)
+                  put("pivotX", pivotX)
+                  put("pivotY", pivotY)
+                }
+              },
+            )
+        }
+      }
+      val ops = drawOps(node, area, arguments)
+      // Paint set inside is the player's after it too, and inside a clip it may not have been.
+      carried.clear()
+      return save(head + ops)
+    }
+
+    /**
+     * The `paint` command [node] needs, holding only what differs from the paint the player
+     * carries, or null when nothing does. Ops are written in order: a colour resets the player's
+     * alpha to its own, so an alpha follows a colour whenever it differs from the colour's.
+     */
+    fun paint(
+      node: UiBuilderNode,
+      area: DrawArea,
+      stroked: Boolean,
+      strokeWidth: JsonPrimitive?,
+    ): JsonObject? {
+      val path = "nodes.${node.id}.properties"
+      val color = color(node, "color") ?: "#FF000000"
+      val shader = gradient(node, area, color)
+      val colorAlpha = JsonPrimitive(color.drop(1).take(2).toInt(16) / 255.0)
+      val authoredAlpha = scalar(node, "alpha")?.let { it.doubleOrNull?.let(::JsonPrimitive) ?: it }
+      val wanted = linkedMapOf<String, JsonElement>()
+      wanted["color"] = JsonPrimitive(color)
+      // The player's alpha replaces the colour's, so a solid colour's is multiplied in, as the
+      // Kotlin lane's `drawColor` multiplies it; a gradient's colours carry their own alphas.
+      wanted["alpha"] =
+        when {
+          shader != null -> authoredAlpha ?: ONE
+          authoredAlpha == null -> colorAlpha
+          else -> times(colorAlpha, authoredAlpha)
+        }
+      wanted["style"] = JsonPrimitive(if (stroked) "stroke" else "fill")
+      if (stroked) {
+        wanted["strokeWidth"] = strokeWidth!!
+        wanted["strokeCap"] =
+          JsonPrimitive(choice(node, "strokeCap", listOf("butt", "round", "square"), "butt"))
+        if (node.componentId != "draw/line")
+          wanted["strokeJoin"] =
+            JsonPrimitive(choice(node, "strokeJoin", UiDrawing.STROKE_JOINS, "miter"))
+      }
+      if (node.componentId == "draw/text") {
+        // Sp, as the Kotlin lane's `drawSpPx`: the area's unit scaled by the font scale.
+        val spUnit = JsonPrimitive(fontScale * area.unit)
+        wanted["textSize"] =
+          scalar(node, "textSizeSp")?.let { times(it, spUnit) }
+            ?: JsonPrimitive(DEFAULT_TEXT_SIZE * fontScale * area.unit)
+      }
+      node.properties["blendMode"]?.let {
+        errors += "$path.blendMode: a blend mode has no Remote JSON paint spelling"
+      }
+      wanted["shader"] = shader ?: JsonPrimitive(0)
+      val ops = buildJsonArray {
+        wanted.forEach { (key, value) ->
+          if (carried[key] != value) {
+            add(
+              when {
+                key != "shader" -> buildJsonObject { put(key, value) }
+                value is JsonObject -> value
+                else -> buildJsonObject { put("shader", value) }
+              },
+            )
+            carried[key] = value
+            if (key == "color") carried["alpha"] = colorAlpha
+          }
+        }
+      }
+      return if (ops.isEmpty()) null
+      else buildJsonObject { putJsonObject("paint") { put("ops", ops) } }
+    }
+
+    /**
+     * [node]'s gradient as the paint op that sets it, its geometry in the draw area's units, or
+     * null when it has none. Its colours run from `color` to `gradientColor` (transparent when
+     * absent), or through `gradientColors`; the paint's alpha fades the whole shader, as the Kotlin
+     * lane fades each colour.
+     */
+    fun gradient(node: UiBuilderNode, area: DrawArea, from: String): JsonObject? {
+      val path = "nodes.${node.id}.properties"
+      if ("gradient" !in node.properties) {
+        listOf(
+            "gradientColor",
+            "gradientColors",
+            "gradientStops",
+            "gradientStartDp",
+            "gradientEndDp",
+            "gradientCenterXDp",
+            "gradientCenterYDp",
+            "gradientRadiusDp",
+            "gradientTileMode",
+          )
+          .filter { it in node.properties }
+          .forEach { errors += "$path.$it: a gradient property needs `gradient`" }
+        return null
+      }
+      val kind = choice(node, "gradient", UiDrawing.GRADIENTS, "horizontal")
+      val listed = UiDrawing.gradientColors(node)
+      if ("gradientColors" in node.properties && listed == null)
+        errors += "$path.gradientColors: list two or more #RRGGBB/#AARRGGBB colours"
+      val colors =
+        listed?.map { token ->
+          hex(token)
+            ?: "#00000000"
+              .also {
+                errors +=
+                  "$path.gradientColors: `$token` is not a #RRGGBB/#AARRGGBB colour; resolve " +
+                    "theme roles before JSON export"
+              }
+        } ?: listOf(from, color(node, "gradientColor") ?: "#00000000")
+      val stops = UiDrawing.gradientStops(node)
+      if (
+        stops != null && (listed?.size != stops.size || stops.any { it == null || it !in 0f..1f })
+      )
+        errors +=
+          "$path.gradientStops: one number from 0 to 1 per gradientColors entry, separated by commas"
+      val tileMode =
+        node.properties["gradientTileMode"]?.let {
+          when (choice(node, "gradientTileMode", UiDrawing.GRADIENT_TILE_MODES, "clamp")) {
+            "clamp" -> 0
+            "repeated" -> 1
+            "mirror" -> 2
+            else -> {
+              errors += "$path.gradientTileMode: the player has no decal tile mode"
+              0
+            }
+          }
+        }
+      if (kind == "sweep" && tileMode != null)
+        errors += "$path.gradientTileMode: a sweep gradient takes no tile mode"
+      val body = buildJsonObject {
+        put("colors", JsonArray(colors.map(::JsonPrimitive)))
+        stops?.let { put("stops", JsonArray(it.map { stop -> JsonPrimitive(stop ?: 0f) })) }
+        when (kind) {
+          "horizontal",
+          "vertical" -> {
+            val horizontal = kind == "horizontal"
+            val start = length(node, "gradientStartDp", area) ?: ZERO
+            val end =
+              length(node, "gradientEndDp", area) ?: if (horizontal) area.width else area.height
+            put("x1", if (horizontal) start else ZERO)
+            put("y1", if (horizontal) ZERO else start)
+            put("x2", if (horizontal) end else ZERO)
+            put("y2", if (horizontal) ZERO else end)
+          }
+          else -> {
+            put("centerX", length(node, "gradientCenterXDp", area) ?: divide(area.width, TWO))
+            put("centerY", length(node, "gradientCenterYDp", area) ?: divide(area.height, TWO))
+            if (kind == "radial") {
+              val radius =
+                length(node, "gradientRadiusDp", area) ?: divide(min(area.width, area.height), TWO)
+              if ((radius.doubleOrNull ?: 1.0) <= 0)
+                errors += "$path.gradientRadiusDp: a radial gradient's radius is above 0"
+              put("radius", radius)
+            }
+          }
+        }
+        tileMode?.let { put("tileMode", it) }
+      }
+      return buildJsonObject {
+        put("${if (kind == "horizontal" || kind == "vertical") "linear" else kind}Gradient", body)
+      }
+    }
+
+    /** A length property in the area's units: a number, or a declared float state's value. */
+    fun length(node: UiBuilderNode, name: String, area: DrawArea): JsonPrimitive? =
+      scalar(node, name)?.let { times(it, JsonPrimitive(area.unit)) }
+
+    /**
+     * A numeric property: its literal, or `@name` of a declared float state, which the player reads
+     * live. Formulas and other bindings are refused.
+     */
+    fun scalar(node: UiBuilderNode, name: String): JsonPrimitive? {
+      val value = node.properties[name] ?: return null
+      val where = "nodes.${node.id}.properties.$name"
+      val variable = TwoWayStateBinding.boundVariable(value)
+      if (variable != null) {
+        if (stateKinds[variable] == "float" && IDENTIFIER.matches(variable))
+          return JsonPrimitive("@$variable")
+        errors += "$where: a drawing reads a literal number or declared float state"
+        return ZERO
+      }
+      val wrapper = value as? JsonObject
+      val literal =
+        (if (wrapper?.get("type")?.jsonPrimitive?.contentOrNull in setOf("float", "int"))
+          wrapper?.get("value")
+        else value)
+          as? JsonPrimitive
+      val number = literal?.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
+      if (number == null) {
+        errors += "$where: a drawing reads a literal number or declared float state"
+        return ZERO
+      }
+      return JsonPrimitive(number)
+    }
+
+    /** A choice property's literal, from [allowed]; [default] when absent. */
+    fun choice(node: UiBuilderNode, name: String, allowed: List<String>, default: String): String {
+      val value = node.properties[name] ?: return default
+      val literal = ((value as? JsonObject)?.get("value") ?: value) as? JsonPrimitive
+      if (literal?.isString != true || literal.content !in allowed) {
+        errors += "nodes.${node.id}.properties.$name: expected ${allowed.joinToString()}"
+        return default
+      }
+      return literal.content
+    }
+
+    /** A Boolean property's literal; false when absent. */
+    fun flag(node: UiBuilderNode, name: String): Boolean {
+      val value = node.properties[name] ?: return false
+      val literal =
+        (((value as? JsonObject)?.get("value") ?: value) as? JsonPrimitive)
+          ?.takeUnless { it.isString }
+          ?.booleanOrNull
+      if (literal == null) {
+        errors += "nodes.${node.id}.properties.$name: expected a Boolean literal"
+        return false
+      }
+      return literal
+    }
+
+    /** A colour property as `#AARRGGBB`, or null when absent. Theme roles are refused. */
+    fun color(node: UiBuilderNode, name: String): String? {
+      val value = node.properties[name] ?: return null
+      val literal = (((value as? JsonObject)?.get("value") ?: value) as? JsonPrimitive)
+      val token = literal?.takeIf { it.isString }?.content
+      return token?.let(::hex)
+        ?: run {
+          errors +=
+            "nodes.${node.id}.properties.$name: resolve the colour to #RRGGBB or #AARRGGBB " +
+              "before JSON export"
+          null
+        }
     }
 
     fun <T> within(axis: String?, block: () -> T): T {
@@ -1197,5 +1809,172 @@ object RemoteDocumentJsonExporter {
           "string" -> value.isString
           else -> false
         }
+  }
+
+  // ---- Canvas values ---------------------------------------------------------------------------
+
+  /** The properties each draw operation lowers; anything else on it is refused. */
+  private val DRAW_PAINT =
+    setOf(
+      "color",
+      "alpha",
+      "blendMode",
+      "gradient",
+      "gradientColor",
+      "gradientColors",
+      "gradientStops",
+      "gradientStartDp",
+      "gradientEndDp",
+      "gradientCenterXDp",
+      "gradientCenterYDp",
+      "gradientRadiusDp",
+      "gradientTileMode",
+    )
+  private val DRAW_STROKE = setOf("style", "strokeWidthDp", "strokeCap", "strokeJoin")
+  private val DRAW_BOX = setOf("xDp", "yDp", "widthDp", "heightDp")
+  private val DRAW_PROPERTIES: Map<String, Set<String>> =
+    mapOf(
+      "draw/rect" to DRAW_BOX + "cornerRadiusDp" + DRAW_STROKE + DRAW_PAINT,
+      "draw/oval" to DRAW_BOX + DRAW_STROKE + DRAW_PAINT,
+      "draw/arc" to
+        DRAW_BOX + setOf("startAngle", "sweepAngle", "useCenter") + DRAW_STROKE + DRAW_PAINT,
+      "draw/circle" to setOf("centerXDp", "centerYDp", "radiusDp") + DRAW_STROKE + DRAW_PAINT,
+      "draw/line" to
+        setOf("startXDp", "startYDp", "endXDp", "endYDp", "strokeWidthDp", "strokeCap") +
+          DRAW_PAINT,
+      "draw/text" to
+        setOf("text", "xDp", "yDp", "textSizeSp", "align", "verticalAlign") + DRAW_PAINT,
+      UiDrawing.CLIP to DRAW_BOX + setOf("pathData", "exclude"),
+      UiDrawing.GROUP to
+        setOf(
+          "translateXDp",
+          "translateYDp",
+          "rotate",
+          "scale",
+          "scaleX",
+          "scaleY",
+          "pivotXDp",
+          "pivotYDp",
+        ),
+    )
+
+  /** A `draw/text`'s size when it states none, as on the canvas. */
+  private const val DEFAULT_TEXT_SIZE = 14.0
+
+  private val STRING_EMPTY = buildJsonObject {
+    put("type", "string")
+    put("value", "")
+  }
+
+  private val ZERO = JsonPrimitive(0.0)
+  private val ONE = JsonPrimitive(1.0)
+  private val TWO = JsonPrimitive(2.0)
+
+  private val HEX_COLOR = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+
+  /** `#RRGGBB`/`#AARRGGBB` as `#AARRGGBB`, `transparent` as clear, anything else null. */
+  private fun hex(token: String): String? =
+    when {
+      token == "transparent" -> "#00000000"
+      !HEX_COLOR.matches(token) -> null
+      token.length == 7 -> "#FF" + token.drop(1).uppercase()
+      else -> token.uppercase()
+    }
+
+  private fun JsonPrimitive.literal(): Double? = takeUnless { it.isString }?.doubleOrNull
+
+  /** A value as an operand of a player expression. */
+  private fun operand(value: JsonPrimitive): String {
+    val number = value.literal()
+    return when {
+      number != null -> if (number < 0) "($number)" else number.toString()
+      SIMPLE_OPERAND.matches(value.content) || isCall(value.content) -> value.content
+      else -> "(${value.content})"
+    }
+  }
+
+  /** Whether [expression] is one function call, `name(…)`, whose parentheses close at its end. */
+  private fun isCall(expression: String): Boolean {
+    val open = expression.indexOf('(')
+    if (open <= 0 || !IDENTIFIER.matches(expression.substring(0, open))) return false
+    var depth = 0
+    expression.substring(open).forEachIndexed { index, char ->
+      if (char == '(') depth++
+      if (char == ')') depth--
+      if (depth == 0) return index == expression.length - open - 1
+    }
+    return false
+  }
+
+  /** A value as a function's argument, which needs no parentheses. */
+  private fun argument(value: JsonPrimitive): String = value.literal()?.toString() ?: value.content
+
+  /** A state read or a system value, which needs no parentheses. */
+  private val SIMPLE_OPERAND = Regex("@?[A-Za-z_][A-Za-z0-9_]*(\\(\\))?")
+
+  /** [a] [op] [b], folded when both are numbers, else a player expression. */
+  private fun arithmetic(
+    a: JsonPrimitive,
+    b: JsonPrimitive,
+    op: Char,
+    fold: (Double, Double) -> Double,
+  ): JsonPrimitive {
+    val x = a.literal()
+    val y = b.literal()
+    if (x != null && y != null) return JsonPrimitive(fold(x, y))
+    when (op) {
+      '+' -> if (x == 0.0) return b else if (y == 0.0) return a
+      '-' -> if (y == 0.0) return a
+      '*' -> if (x == 1.0) return b else if (y == 1.0) return a
+      '/' -> if (y == 1.0) return a
+    }
+    return JsonPrimitive("${operand(a)} $op ${operand(b)}")
+  }
+
+  private fun plus(a: JsonPrimitive, b: JsonPrimitive) = arithmetic(a, b, '+') { x, y -> x + y }
+
+  private fun minus(a: JsonPrimitive, b: JsonPrimitive) = arithmetic(a, b, '-') { x, y -> x - y }
+
+  private fun times(a: JsonPrimitive, b: JsonPrimitive) = arithmetic(a, b, '*') { x, y -> x * y }
+
+  private fun divide(a: JsonPrimitive, b: JsonPrimitive) = arithmetic(a, b, '/') { x, y -> x / y }
+
+  private fun min(a: JsonPrimitive, b: JsonPrimitive): JsonPrimitive {
+    val x = a.literal()
+    val y = b.literal()
+    return if (x != null && y != null) JsonPrimitive(minOf(x, y))
+    else JsonPrimitive("min(${argument(a)}, ${argument(b)})")
+  }
+
+  private fun max(a: JsonPrimitive, b: JsonPrimitive): JsonPrimitive {
+    val x = a.literal()
+    val y = b.literal()
+    return if (x != null && y != null) JsonPrimitive(maxOf(x, y))
+    else JsonPrimitive("max(${argument(a)}, ${argument(b)})")
+  }
+
+  private fun save(commands: List<JsonElement>) = buildJsonObject {
+    putJsonObject("save") { put("commands", JsonArray(commands)) }
+  }
+
+  private fun scale(x: JsonPrimitive, y: JsonPrimitive) = buildJsonObject {
+    putJsonObject("scale") {
+      put("sx", x)
+      put("sy", y)
+    }
+  }
+
+  private fun clipRect(
+    left: JsonPrimitive,
+    top: JsonPrimitive,
+    right: JsonPrimitive,
+    bottom: JsonPrimitive,
+  ) = buildJsonObject {
+    putJsonObject("clipRect") {
+      put("left", left)
+      put("top", top)
+      put("right", right)
+      put("bottom", bottom)
+    }
   }
 }
