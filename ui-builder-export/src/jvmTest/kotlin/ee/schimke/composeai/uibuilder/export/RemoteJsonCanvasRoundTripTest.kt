@@ -125,12 +125,61 @@ class RemoteJsonCanvasRoundTripTest {
   }
 
   @Test
+  fun `a translucent colour under an alpha reads back as the same colour and alpha`() {
+    val document = remoteJsonCanvasFixture(extraOps = translucentOps())
+    val result =
+      RemoteJsonImporter.import(Json.parseToJsonElement(source(document)).jsonObject, "remote-m3")
+    assertEquals(emptyList(), result.gaps)
+    val imported = result.document
+    val canvas = imported.nodes.values.single { it.componentId == UiDrawing.CANVAS }
+    assertSameOperations(
+      document,
+      operations(document, document.nodes.getValue("speaker-art")),
+      imported,
+      operations(imported, canvas),
+    )
+  }
+
+  private fun translucentOps() =
+    listOf(
+      drawNode(
+        "veil",
+        "draw/rect",
+        "xDp" to 1,
+        "yDp" to 1,
+        "widthDp" to 10,
+        "heightDp" to 10,
+        "color" to "#80FF0000",
+      ),
+      drawNode(
+        "fainter",
+        "draw/rect",
+        "xDp" to 1,
+        "yDp" to 1,
+        "widthDp" to 10,
+        "heightDp" to 10,
+        "color" to "#80FF0000",
+        "alpha" to 0.5,
+      ),
+      drawNode(
+        "solid",
+        "draw/rect",
+        "xDp" to 1,
+        "yDp" to 1,
+        "widthDp" to 10,
+        "heightDp" to 10,
+        "color" to "#FF00FF00",
+      ),
+    )
+
+  @Test
   fun `canvas and arranged layouts compile with the released compiler`() {
     val output = File("build/remote-json-canvas").apply { mkdirs() }
     val documents =
       mapOf(
         "canvas" to remoteJsonCanvasFixture(),
         "canvas-dense" to remoteJsonCanvasFixture(density = 2),
+        "canvas-translucent" to remoteJsonCanvasFixture(extraOps = translucentOps()),
         "canvas-measured-fill" to
           remoteJsonCanvasFixture(canvasModifiers = listOf(FILL_MAX_SIZE), viewportMode = "fill"),
         "canvas-measured-fit" to

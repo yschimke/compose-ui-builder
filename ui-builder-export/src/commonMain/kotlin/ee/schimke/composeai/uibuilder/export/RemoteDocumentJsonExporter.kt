@@ -112,6 +112,13 @@ object RemoteDocumentJsonExporter {
     var usesIntegerProfile = false
     var usesStateProfile = false
     var density = 1.0
+
+    /** The captured font scale, read when canvas text first needs it. */
+    val fontScale: Double by lazy {
+      number(document.environment["fontScale"], "environment.fontScale", 1.0).also {
+        if (it <= 0) errors += "environment.fontScale: a font scale is above 0"
+      }
+    }
     /** Recipe colours by resource name, declared as the recipes use them. */
     val colors = linkedMapOf<String, JsonElement>()
     /** Root operations recipe instances declare ahead of the layout. */
@@ -945,7 +952,7 @@ object RemoteDocumentJsonExporter {
     /**
      * The `paint` command [node] needs, holding only what differs from the paint the player
      * carries, or null when nothing does. Ops are written in order: a colour resets the player's
-     * alpha, so an alpha other than 1 follows every colour.
+     * alpha to its own, so an alpha follows a colour whenever it differs from the colour's.
      */
     fun paint(
       node: UiBuilderNode,
@@ -955,10 +962,19 @@ object RemoteDocumentJsonExporter {
     ): JsonObject? {
       val path = "nodes.${node.id}.properties"
       val color = color(node, "color") ?: "#FF000000"
+      val shader = gradient(node, area, color)
+      val colorAlpha = JsonPrimitive(color.drop(1).take(2).toInt(16) / 255.0)
+      val authoredAlpha = scalar(node, "alpha")?.let { it.doubleOrNull?.let(::JsonPrimitive) ?: it }
       val wanted = linkedMapOf<String, JsonElement>()
       wanted["color"] = JsonPrimitive(color)
+      // The player's alpha replaces the colour's, so a solid colour's is multiplied in, as the
+      // Kotlin lane's `drawColor` multiplies it; a gradient's colours carry their own alphas.
       wanted["alpha"] =
-        scalar(node, "alpha")?.let { it.doubleOrNull?.let(::JsonPrimitive) ?: it } ?: ONE
+        when {
+          shader != null -> authoredAlpha ?: ONE
+          authoredAlpha == null -> colorAlpha
+          else -> times(colorAlpha, authoredAlpha)
+        }
       wanted["style"] = JsonPrimitive(if (stroked) "stroke" else "fill")
       if (stroked) {
         wanted["strokeWidth"] = strokeWidth!!
@@ -968,18 +984,20 @@ object RemoteDocumentJsonExporter {
           wanted["strokeJoin"] =
             JsonPrimitive(choice(node, "strokeJoin", UiDrawing.STROKE_JOINS, "miter"))
       }
-      if (node.componentId == "draw/text")
+      if (node.componentId == "draw/text") {
+        // Sp, as the Kotlin lane's `drawSpPx`: the area's unit scaled by the font scale.
+        val spUnit = JsonPrimitive(fontScale * area.unit)
         wanted["textSize"] =
-          length(node, "textSizeSp", area) ?: JsonPrimitive(DEFAULT_TEXT_SIZE * area.unit)
+          scalar(node, "textSizeSp")?.let { times(it, spUnit) }
+            ?: JsonPrimitive(DEFAULT_TEXT_SIZE * fontScale * area.unit)
+      }
       node.properties["blendMode"]?.let {
         errors += "$path.blendMode: a blend mode has no Remote JSON paint spelling"
       }
-      wanted["shader"] = gradient(node, area, color) ?: JsonPrimitive(0)
-      var colorSet = false
+      wanted["shader"] = shader ?: JsonPrimitive(0)
       val ops = buildJsonArray {
         wanted.forEach { (key, value) ->
-          val stale = carried[key] != value
-          if (stale || (key == "alpha" && colorSet && value != ONE)) {
+          if (carried[key] != value) {
             add(
               when {
                 key != "shader" -> buildJsonObject { put(key, value) }
@@ -988,7 +1006,7 @@ object RemoteDocumentJsonExporter {
               },
             )
             carried[key] = value
-            if (key == "color") colorSet = true
+            if (key == "color") carried["alpha"] = colorAlpha
           }
         }
       }

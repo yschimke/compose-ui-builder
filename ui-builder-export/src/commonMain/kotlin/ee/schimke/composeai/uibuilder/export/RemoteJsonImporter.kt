@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
 import kotlin.math.abs
+import kotlin.math.round
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -679,8 +680,10 @@ object RemoteJsonImporter {
       for ((key, value) in entries) {
         paint =
           when (key) {
+            // A colour resets the player's alpha to its own.
             "color" ->
               paint.copy(
+                alpha = null,
                 color =
                   color(resolveColor((value as JsonPrimitive).content))
                     ?.get("value")
@@ -983,6 +986,17 @@ object RemoteJsonImporter {
       val properties = geometry.toMutableMap()
       properties["color"] = color(paint.color)!!
       paint.alpha?.let { properties["alpha"] = it }
+      // The player's alpha replaced a solid colour's own, where the design multiplies the two:
+      // divide it back out, or draw the colour opaque under the player's alpha when it can't be.
+      val colorAlpha =
+        paint.color.removePrefix("#").let { if (it.length == 8) it.take(2) else "FF" }
+      if (paint.gradient == null && paint.alpha != null && colorAlpha.uppercase() != "FF") {
+        val wanted = paint.alpha["value"]?.jsonPrimitive?.takeUnless { it.isString }?.doubleOrNull
+        val own = colorAlpha.toInt(16) / 255.0
+        if (wanted != null && own > 0 && wanted <= own)
+          properties["alpha"] = float(round(wanted / own * 1e6) / 1e6)
+        else properties["color"] = color("#FF" + paint.color.takeLast(6))!!
+      }
       paint.gradient?.let { gradient ->
         properties += gradient
         val colors = paint.gradientColors

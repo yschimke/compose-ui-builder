@@ -396,7 +396,7 @@ class RemoteDocumentJsonCanvasTest {
     )
     assertEquals(
       Json.parseToJsonElement(
-        """{"paint":{"ops":[{"color":"#FF1A1B1E"},{"alpha":1.0},{"style":"fill"},
+        """{"paint":{"ops":[{"color":"#FF1A1B1E"},{"style":"fill"},
           {"linearGradient":{"colors":["#FF1A1B1E","#FF101318"],"x1":0.0,"y1":0.0,"x2":0.0,"y2":170.0}}]}}""",
       ),
       commands[0],
@@ -449,9 +449,9 @@ class RemoteDocumentJsonCanvasTest {
       Json.parseToJsonElement("""{"drawCircle":{"cx":26.0,"cy":30.0,"radius":1.5}}"""),
       clip[3],
     )
-    // After a clip the paint is unknown, so the ring sets all it needs.
+    // After a clip the paint is unknown, so the ring sets all it needs; its colour sets the alpha.
     assertEquals(
-      listOf("color", "alpha", "style", "strokeWidth", "strokeCap", "strokeJoin", "shader"),
+      listOf("color", "style", "strokeWidth", "strokeCap", "strokeJoin", "shader"),
       commands[9]["paint"]!!.jsonObject["ops"]!!.jsonArray.map { it.jsonObject.keys.single() },
     )
     assertEquals(
@@ -582,6 +582,86 @@ class RemoteDocumentJsonCanvasTest {
     val ops = commands[commands.size - 2].jsonObject["paint"]!!.jsonObject["ops"]!!.jsonArray
     assertEquals(Json.parseToJsonElement("""{"color":"#FF336699"}"""), ops[0])
     assertEquals(Json.parseToJsonElement("""{"alpha":"@level"}"""), ops[1])
+  }
+
+  @Test
+  fun `a translucent colour's alpha is multiplied by the operation's`() {
+    val document =
+      remoteJsonCanvasFixture(
+        extraOps =
+          listOf(
+            drawNode(
+              "veil",
+              "draw/rect",
+              "widthDp" to 10,
+              "heightDp" to 10,
+              "color" to "#80FF0000",
+            ),
+            drawNode(
+              "fainter",
+              "draw/rect",
+              "widthDp" to 10,
+              "heightDp" to 10,
+              "color" to "#80FF0000",
+              "alpha" to 0.5,
+            ),
+            drawNode(
+              "solid",
+              "draw/rect",
+              "widthDp" to 10,
+              "heightDp" to 10,
+              "color" to "#FF00FF00",
+            ),
+          ),
+      )
+    val paints =
+      emitted(document).canvas()["commands"]!!.jsonArray.takeLast(6).chunked(2).map {
+        it[0].jsonObject["paint"]!!.jsonObject["ops"]!!.jsonArray.toList()
+      }
+    // The colour carries its own alpha, so none follows it…
+    assertEquals(Json.parseToJsonElement("""{"color":"#80FF0000"}"""), paints[0][0])
+    assertTrue(paints[0].none { "alpha" in it.jsonObject }, "${paints[0]}")
+    // …and an authored alpha is the colour's times the operation's, as `drawColor` draws it.
+    assertEquals(listOf(buildJsonObject { put("alpha", 128 / 255.0 * 0.5) }), paints[1])
+    // An opaque colour resets the player's alpha to 1 itself.
+    assertEquals(listOf(buildJsonObject { put("color", "#FF00FF00") }), paints[2])
+  }
+
+  @Test
+  fun `canvas text is sized in sp at the captured font scale`() {
+    val fixture =
+      remoteJsonCanvasFixture(
+        density = 2,
+        extraOps = listOf(drawNode("plain", "draw/text", "text" to "A", "xDp" to 1, "yDp" to 1)),
+      )
+    val document =
+      fixture.copy(
+        environment = JsonObject(fixture.environment + ("fontScale" to JsonPrimitive(1.5))),
+      )
+    val commands =
+      emitted(document)
+        .canvas()["commands"]!!
+        .jsonArray
+        .single()
+        .jsonObject["save"]!!
+        .jsonObject["commands"]!!
+        .jsonArray
+    fun textSizes(): List<JsonElement> = commands.flatMap { command ->
+      command.jsonObject["paint"]?.jsonObject?.get("ops")?.jsonArray.orEmpty().mapNotNull {
+        it.jsonObject["textSize"]
+      }
+    }
+    // Inside the viewport a unit is a dp, scaled by the font scale as the Kotlin lane's
+    // `drawSpPx` scales it: 8sp and the default 14sp at 1.5.
+    assertEquals(listOf(JsonPrimitive(12.0), JsonPrimitive(21.0)), textSizes())
+    assertEquals(
+      listOf("environment.fontScale: a font scale is above 0"),
+      refusals(
+        fixture.copy(
+          environment = JsonObject(fixture.environment + ("fontScale" to JsonPrimitive(0))),
+        ),
+      ),
+    )
   }
 
   @Test
