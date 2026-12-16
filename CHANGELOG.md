@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.171.0](https://github.com/yschimke/compose-ui-builder/compare/v3.170.0...v3.171.0) (2026-12-16)
+
+
+### Features
+
+* **export:** lower draw/canvas and row/column arrangement to Remote JSON ([#1526](https://github.com/yschimke/compose-ui-builder/issues/1526)) ([71e0a75](https://github.com/yschimke/compose-ui-builder/commit/71e0a75c3183084e0a03de002fb4c6a9d22544d5))
+* **export:** recipe-book directives for String/Float/colour catalogs, entity states and host actions ([#1528](https://github.com/yschimke/compose-ui-builder/issues/1528)) ([f425969](https://github.com/yschimke/compose-ui-builder/commit/f425969b83f066063864159250d27ed62cad56b2))
+
+
+### Bug Fixes
+
+* **deps:** update compose-preview-contracts to 3.49.1 ([#1527](https://github.com/yschimke/compose-ui-builder/issues/1527)) ([08a847a](https://github.com/yschimke/compose-ui-builder/commit/08a847a4b30eae0b22eced4ca0a4e1718233eea5))
+
 ## [3.170.0](https://github.com/yschimke/compose-ui-builder/compare/v3.169.0...v3.170.0) (2026-12-16)
 
 
