@@ -89,6 +89,10 @@ object RemoteJsonImporter {
     val strokeJoin: String? = null,
     val alpha: JsonObject? = null,
     val textSize: JsonObject? = null,
+    /** A gradient shader's builder properties, but for its colours, which are [gradientColors]. */
+    val gradient: Map<String, JsonElement>? = null,
+    val gradientColors: List<String> = emptyList(),
+    val gradientStops: List<Double>? = null,
   )
 
   /**
@@ -691,10 +695,73 @@ object RemoteJsonImporter {
             "strokeJoin" -> paint.copy(strokeJoin = (value as JsonPrimitive).content.lowercase())
             "alpha" -> paint.copy(alpha = value(value, scope))
             "textSize" -> paint.copy(textSize = value(value, scope))
+            // A shader of 0 is none: what clears a gradient.
+            "shader" ->
+              if ((value as? JsonPrimitive)?.doubleOrNull == 0.0)
+                paint.copy(gradient = null, gradientColors = emptyList(), gradientStops = null)
+              else throw Gap("the paint's `shader` has no builder equivalent")
+            "linearGradient",
+            "radialGradient",
+            "sweepGradient" ->
+              gradient(paint, key, value as? JsonObject ?: throw Gap("not a gradient"), scope)
             else -> throw Gap("the paint's `$key` has no builder equivalent")
           }
       }
       return paint
+    }
+
+    /**
+     * A gradient shader as the builder's gradient properties: a linear one along either axis, a
+     * radial or a sweep one about its centre. Its colours are matched to the paint's when drawn.
+     */
+    fun gradient(paint: Paint, key: String, body: JsonObject, scope: Scope): Paint {
+      val colors =
+        (body["colors"] as? JsonArray)?.map { entry ->
+          (entry as? JsonPrimitive)
+            ?.contentOrNull
+            ?.let { color(resolveColor(it)) }
+            ?.get("value")
+            ?.jsonPrimitive
+            ?.content ?: throw Gap("gradient colour `$entry` is not a colour")
+        } ?: throw Gap("a gradient needs colours")
+      if (colors.size < 2) throw Gap("a gradient needs two or more colours")
+      val stops = body["stops"]?.let { numbers(it) ?: throw Gap("gradient stops are numbers") }
+      val properties = buildMap {
+        when (key) {
+          "linearGradient" -> {
+            fun at(name: String) = body[name] ?: JsonPrimitive(0)
+            val (direction, start, end) =
+              when {
+                at("y1") == at("y2") -> Triple("horizontal", at("x1"), at("x2"))
+                at("x1") == at("x2") -> Triple("vertical", at("y1"), at("y2"))
+                else -> throw Gap("a diagonal linear gradient has no builder equivalent")
+              }
+            put("gradient", enum(direction))
+            put("gradientStartDp", value(start, scope))
+            put("gradientEndDp", value(end, scope))
+          }
+          else -> {
+            if (
+              body.keys.any {
+                it !in setOf("colors", "stops", "tileMode", "centerX", "centerY", "radius")
+              }
+            )
+              throw Gap("a focal gradient has no builder equivalent")
+            put("gradient", enum(key.removeSuffix("Gradient")))
+            put("gradientCenterXDp", value(body["centerX"], scope))
+            put("gradientCenterYDp", value(body["centerY"], scope))
+            if (key == "radialGradient") put("gradientRadiusDp", value(body["radius"], scope))
+          }
+        }
+        when ((body["tileMode"] as? JsonPrimitive)?.doubleOrNull) {
+          null,
+          0.0 -> {}
+          1.0 -> put("gradientTileMode", enum("repeated"))
+          2.0 -> put("gradientTileMode", enum("mirror"))
+          else -> throw Gap("gradient tile mode `${body["tileMode"]}` is not one the builder has")
+        }
+      }
+      return paint.copy(gradient = properties, gradientColors = colors, gradientStops = stops)
     }
 
     fun variable(body: JsonObject, scope: Scope): Scope {
@@ -760,7 +827,9 @@ object RemoteJsonImporter {
           gaps += "$path.variables.$name: ${e.message}"
         }
       }
-      for (key in body.keys - setOf("floatArrays", "integers", "colors", "variables", "order")) {
+      // `type` is the typed spelling's own key, `{"type": "resources", …}`.
+      for (key in
+        body.keys - setOf("type", "floatArrays", "integers", "colors", "variables", "order")) {
         gaps += "$path.$key: resource `$key` has no builder equivalent"
       }
     }
@@ -914,6 +983,20 @@ object RemoteJsonImporter {
       val properties = geometry.toMutableMap()
       properties["color"] = color(paint.color)!!
       paint.alpha?.let { properties["alpha"] = it }
+      paint.gradient?.let { gradient ->
+        properties += gradient
+        val colors = paint.gradientColors
+        // From the paint's colour to one more is `color` → `gradientColor`; anything else is a
+        // list.
+        if (paint.gradientStops == null && colors.size == 2 && colors[0] == paint.color) {
+          properties["gradientColor"] = color(colors[1])!!
+        } else {
+          properties["gradientColors"] = string(colors.joinToString(","))
+          paint.gradientStops?.let { stops ->
+            properties["gradientStops"] = string(stops.joinToString(",") { number(it) })
+          }
+        }
+      }
       if (component == "draw/text") {
         paint.textSize?.let { properties["textSizeSp"] = it }
       } else {

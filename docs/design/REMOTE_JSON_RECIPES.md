@@ -45,6 +45,45 @@ Box, Row, Column, `layout/collapsible-row` and `layout/collapsible-column` (Andr
 column (a loop's rows and a component instance's body take the axis of the container written for
 them).
 
+A row's `horizontalArrangement` and a column's `verticalArrangement` (`start`/`top`, `center`,
+`end`/`bottom`, `spaceBetween`, `spaceAround`, `spaceEvenly`), collapsible ones included, are written
+as the main-axis value the player reads (a row's `horizontalAlignment`, a column's
+`verticalAlignment`). An aligned arrangement keeps its `horizontalSpacingDp`/`verticalSpacingDp` as
+`spacedBy`; a `space*` one places its children by itself and writes no gap, as the canvas and the
+Kotlin lane ignore it there. Any other value is refused with its path.
+
+A `draw/canvas` and its `ops` become a `canvas` and its `commands`, the inverse of
+`RemoteJsonImporter`:
+
+| Operation | Command |
+| --- | --- |
+| `draw/rect` | `drawRect`, or `drawRoundRect` with `cornerRadiusDp` |
+| `draw/oval` | `drawOval` |
+| `draw/arc` | `drawArc` (not `useCenter`: the command has no pie-slice form) |
+| `draw/circle` | `drawCircle` |
+| `draw/line` | `drawLine` |
+| `draw/text` | `drawTextAnchored`, `align`/`verticalAlign` as `panX`/`panY` |
+| `draw/clip` | `save` { `clipRect`, its ops } (not `exclude`, not `pathData`) |
+| `draw/group` | `save` { `translate`, `rotate`, `scale` about the pivot, its ops } |
+
+Each operation is preceded by the `paint` ops it needs that differ from the paint the player
+carries (it is not reset between operations or canvases): `color`, then `alpha` (a colour resets
+the player's alpha), `style`, a stroke's `strokeWidth`/`strokeCap`/`strokeJoin`, a text's
+`textSize`, and a gradient (`linearGradient` for `horizontal`/`vertical`, `radialGradient`,
+`sweepGradient`, laid across the drawing area) or `shader: 0` to clear one. After a clip or group the
+carried paint is unknown and the next operation sets all it needs. Lengths are pixels at the
+captured density; a `textSizeSp` is scaled by the density like `$dp`, not by the player's font
+scale. A canvas with a viewport draws its operations in viewport units inside a `save` that scales
+them onto the canvas (`fit` and `fill` centred, `fill` clipped to the canvas, `stretch` per axis),
+from the canvas's stated size, or `componentWidth()`/`componentHeight()` when it is measured. Absent
+geometry takes the canvas's defaults, a stroked shape with no box inset by half its stroke.
+
+A number may be a literal or a declared float state (`@name`); colours are `#RRGGBB`/`#AARRGGBB`
+literals or `transparent`; text is a literal or a declared string state. Formulas, theme colours,
+blend modes, the `decal` tile mode, and `draw/path`, `draw/polyline`, `draw/morph`,
+`draw/text-circle`, `draw/text-path`, `draw/if` and `draw/repeat` are refused with their path.
+`RemoteJsonCanvasRoundTripTest` exports canvases, imports them again and compares the operations.
+
 ## Tests here
 
 `RemoteDocumentJsonRecipesTest` runs the engine on
