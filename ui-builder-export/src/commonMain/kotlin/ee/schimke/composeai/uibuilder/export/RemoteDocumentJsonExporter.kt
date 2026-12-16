@@ -20,8 +20,13 @@ object RemoteDocumentJsonExporter {
 
   private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
+  private val INT_RANGE = Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble()
+
   /** The keys a recipe directive may carry beside its own. */
-  private val DIRECTIVE_ARGUMENTS = setOf("cases", "default")
+  private val DIRECTIVE_ARGUMENTS = setOf("cases", "default", "else", "unit", "as")
+
+  /** A colour a recipe reads from a property: `#RRGGBB` or `#AARRGGBB`. */
+  private val COLOR_LITERAL = Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
 
   /** A node's share of its row or column, as a property. */
   private const val WEIGHT = "weight"
@@ -1209,19 +1214,27 @@ object RemoteDocumentJsonExporter {
     }
 
     /** [actions] as an `onClick` modifier; the authored ones keep their indexes in [path]. */
-    fun onClick(writeBack: List<JsonObject>, actions: JsonElement?, path: String): JsonObject? {
+    fun onClick(writeBack: List<JsonObject>, actions: JsonElement?, path: String): JsonObject? =
+      onClick(lowerActions(writeBack, actions, path).orEmpty())
+
+    fun onClick(lowered: List<JsonObject>): JsonObject? =
+      if (lowered.isEmpty()) null else buildJsonObject { put("onClick", JsonArray(lowered)) }
+
+    /** [writeBack] then the authored [actions], lowered; null when [actions] is no list. */
+    fun lowerActions(
+      writeBack: List<JsonObject>,
+      actions: JsonElement?,
+      path: String,
+    ): List<JsonObject>? {
       val authored = actions as? JsonArray
       if (actions != null && authored == null) {
         errors += "$path: expected an ordered action list"
         return null
       }
-      val lowered =
-        writeBack.mapNotNull { action(it, path) } +
-          authored.orEmpty().mapIndexedNotNull { index, action ->
-            action(action as? JsonObject, "$path[$index]")
-          }
-      if (lowered.isEmpty()) return null
-      return buildJsonObject { put("onClick", JsonArray(lowered)) }
+      return writeBack.mapNotNull { action(it, path) } +
+        authored.orEmpty().mapIndexedNotNull { index, action ->
+          action(action as? JsonObject, "$path[$index]")
+        }
     }
 
     /**
@@ -1255,7 +1268,26 @@ object RemoteDocumentJsonExporter {
       do {
         local = "__rc_${expressionIndex++}"
       } while (stateKinds.keys.any { it.startsWith(local) })
-      val scope = RecipeScope(node, recipe, path, local, arguments, events)
+      val scope = RecipeScope(node, recipe, path, local, arguments, emptyMap())
+      // The recipe's own actions (a component's built-in tap) are expanded once its scope exists,
+      // after the authored ones were lowered, so a book without them names everything as before.
+      scope.events = events.mapValues { (event, authored) ->
+        if (authored == null) return@mapValues null
+        val own =
+          (recipe.events[event]?.get("actions") as? JsonArray).orEmpty().flatMapIndexed {
+            index,
+            template ->
+            val where = "$path.recipe.events.$event.actions[$index]"
+            splice(template, scope, where).mapNotNull { expanded ->
+              val action = expanded as? JsonObject
+              if (action == null) {
+                errors += "$where: expected an action object"
+                null
+              } else action(action, where)
+            }
+          }
+        onClick(own + authored)
+      }
       recipe.declare.forEachIndexed { index, template ->
         expand(template, scope, "$path.recipe.declare[$index]")?.let { declarations += it }
       }
@@ -1263,12 +1295,15 @@ object RemoteDocumentJsonExporter {
       return expand(recipe.body, scope, "$path.recipe") as? JsonObject
     }
 
-    /** Each recipe event's authored actions, led by its write back, keyed by the recipe's name. */
+    /**
+     * Each recipe event's authored actions, led by its write back, lowered and keyed by the
+     * recipe's name; null for a malformed list.
+     */
     fun recipeEvents(
       node: UiBuilderNode,
       recipe: RemoteJsonRecipeBook.Recipe,
       path: String,
-    ): Map<String, JsonObject?> {
+    ): Map<String, List<JsonObject>?> {
       val claimed = mutableSetOf<String>()
       val events =
         recipe.events.mapValues { (event, spec) ->
@@ -1291,7 +1326,7 @@ object RemoteDocumentJsonExporter {
                   put("variable", variable)
                 }
               }
-          onClick(listOfNotNull(writeBack), actions, "$path.eventBindings.$bound")
+          lowerActions(listOfNotNull(writeBack), actions, "$path.eventBindings.$bound")
         }
       node.eventBindings.keys
         .filter { it !in claimed }
@@ -1307,8 +1342,11 @@ object RemoteDocumentJsonExporter {
       val path: String,
       val local: String,
       val arguments: JsonObject,
-      val events: Map<String, JsonObject?>,
-    )
+      var events: Map<String, JsonObject?>,
+    ) {
+      /** What each property the recipe's `states` maps reads: its state, or null for itself. */
+      val bound = mutableMapOf<String, String?>()
+    }
 
     fun expand(template: JsonElement, scope: RecipeScope, path: String): JsonElement? =
       when (template) {
@@ -1381,46 +1419,74 @@ object RemoteDocumentJsonExporter {
           } else JsonPrimitive((value?.doubleOrNull ?: 0.0) * density)
         }
         "\$text" -> {
+          bound(scope, name, path) { default(template, scope, path) }
+            ?.let {
+              return JsonPrimitive("@$it")
+            }
+          if (property == null && "default" in template) return default(template, scope, path)
           val text = recipeText(property, where) ?: return null
           JsonPrimitive(text)
         }
         "\$int" -> {
           if (property == null) return default(template, scope, path)
-          val literal = (property as? JsonObject)?.takeIf { it["type"] == JsonPrimitive("int") }
+          val literal =
+            (property as? JsonObject)?.takeIf {
+              it["type"] == JsonPrimitive("int") || it["type"] == JsonPrimitive("float")
+            }
+          val number = (literal?.get("value") as? JsonPrimitive)?.takeUnless { it.isString }
+          // A float that holds a whole number is read as one: designs store some counts as 1.0.
           val value =
-            (literal?.get("value") as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+            number?.intOrNull
+              ?: number?.doubleOrNull?.takeIf { it % 1.0 == 0.0 && it in INT_RANGE }?.toInt()
           if (value == null) errors += "$where: expected an integer literal"
           value?.let(::JsonPrimitive)
         }
-        "\$fraction" ->
+        "\$number" -> number(template, scope, path, name, where)
+        "\$color" -> color(template, scope, path, property, where)
+        "\$fraction" -> {
+          bound(scope, name, path) { default(template, scope, path) }
+            ?.let {
+              return JsonPrimitive("@$it")
+            }
+          if (property == null && "default" in template) return default(template, scope, path)
           when (val read = fraction(property, where)) {
             null -> null
             is Int -> JsonPrimitive(read)
             else -> JsonPrimitive("@$read")
           }
+        }
         "\$context" ->
           contexts.reversed().firstNotNullOfOrNull { it[name] } ?: default(template, scope, path)
         "\$switch" -> {
           val cases = template["cases"] as? JsonObject ?: JsonObject(emptyMap())
           val literal = (property as? JsonObject)?.get("value") as? JsonPrimitive
+          val type = ((property as? JsonObject)?.get("type") as? JsonPrimitive)?.contentOrNull
           val case =
             when {
               property == null -> (template["default"] as? JsonPrimitive)?.contentOrNull
-              (property as? JsonObject)?.get("type") != JsonPrimitive("enum") ||
-                literal?.isString != true -> {
-                errors += "$where: expected an enum literal"
-                return null
-              }
-              else -> literal.content
+              literal == null || literal is JsonNull -> null
+              // A choice is an enum, or a string where the component's parameter is a String.
+              (type == "enum" || type == "string") && literal.isString -> literal.content
+              type == "bool" && !literal.isString && literal.booleanOrNull != null ->
+                literal.content
+              else -> null
             }
-          val chosen = case?.let { cases[it] }
-          if (chosen == null) {
-            errors +=
-              "$where: the ${node.componentId} recipe has no evidence for '$case' " +
-                "(it has ${cases.keys.joinToString()})"
+          if (property != null && case == null) {
+            errors += "$where: expected an enum, string or Boolean literal"
             return null
           }
-          expand(chosen, scope, "$path.cases.$case")
+          val chosen = case?.let { cases[it] } ?: template["else"]
+          when {
+            chosen == null -> {
+              errors +=
+                "$where: the ${node.componentId} recipe has no evidence for '$case' " +
+                  "(it has ${cases.keys.joinToString()})"
+              null
+            }
+            // A null case writes nothing: the key is left out, the array entry dropped.
+            chosen is JsonNull -> null
+            else -> expand(chosen, scope, "$path.cases.$case")
+          }
         }
         else -> {
           errors += "$path: unknown recipe directive $key"
@@ -1431,6 +1497,192 @@ object RemoteDocumentJsonExporter {
 
     fun default(template: JsonObject, scope: RecipeScope, path: String): JsonElement? =
       template["default"]?.let { expand(it, scope, "$path.default") }
+
+    /**
+     * The named state the recipe's `states` maps [property] to, or null when it maps it to none or
+     * a property its name reads (`{{string:entityId}}`) is unset or blank. The state is declared
+     * once, under that name verbatim as a document's own state is, with the property's literal (or
+     * the reading directive's [default]) as its initial value, unless the document or an earlier
+     * instance declares it. This is how a component bound by an entity id
+     * (`HaCardStatusChip(entityId = …)`) reads `<entityId>.is_on`.
+     */
+    fun bound(
+      scope: RecipeScope,
+      property: String?,
+      path: String,
+      default: () -> JsonElement?,
+    ): String? {
+      property ?: return null
+      if (property in scope.bound) return scope.bound[property]
+      val pattern = scope.recipe.states[property] ?: return null
+      val where = "nodes.${scope.node.id}.properties.$property"
+      val statePath = "${scope.path}.recipe.states.$property"
+      val blank =
+        placeholder.findAll(pattern).any { match ->
+          val (reads, read) = match.destructured
+          val value = scope.node.properties[read] as? JsonObject
+          reads in setOf("string", "json") &&
+            (value == null ||
+              value["type"] == JsonPrimitive("string") &&
+                (value["value"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.isBlank() ==
+                  true)
+        }
+      val name =
+        if (blank) null
+        else
+          interpolate(pattern, scope, statePath).let { name ->
+            val authored = scope.node.properties[property]
+            val kind =
+              when (scope.recipe.properties[property]) {
+                "string" -> "string"
+                "bool" -> "bool"
+                "int",
+                "float" -> "float"
+                else -> null
+              }
+            when {
+              !STATE_NAME.matches(name) -> {
+                errors += "$statePath: '$name' is not a state name"
+                null
+              }
+              kind == null -> {
+                errors += "$statePath: only a string, bool, int or float property follows a state"
+                null
+              }
+              TwoWayStateBinding.boundVariable(authored) != null -> {
+                errors += "$where: the recipe binds this to $name; leave it a literal"
+                null
+              }
+              stateKinds[name] != null -> {
+                if (stateKinds[name] != kind)
+                  errors += "$where: $name is ${stateKinds[name]} state, not $kind"
+                name.takeIf { stateKinds[it] == kind }
+              }
+              else -> {
+                val literal =
+                  ((authored as? JsonObject)?.get("value")
+                    ?: if (authored == null) default() else null)
+                    as? JsonPrimitive
+                val initial =
+                  when (kind) {
+                    "bool" ->
+                      literal
+                        ?.takeUnless { it.isString }
+                        ?.let { value ->
+                          value.booleanOrNull?.let(::JsonPrimitive)
+                            ?: value.intOrNull
+                              ?.takeIf { it == 0 || it == 1 }
+                              ?.let { JsonPrimitive(it == 1) }
+                        }
+                    "float" ->
+                      literal?.takeUnless { it.isString }?.doubleOrNull?.let(::JsonPrimitive)
+                    else -> literal?.takeIf { it.isString }
+                  }
+                if (initial == null) {
+                  errors += "$where: expected a $kind literal as the initial value of $name"
+                  null
+                } else {
+                  declare(
+                    name,
+                    buildJsonObject {
+                      put("valueType", kind)
+                      put("initialValue", initial)
+                    },
+                  )
+                  name.takeIf { stateKinds[it] == kind }
+                }
+              }
+            }
+          }
+      scope.bound[property] = name
+      return name
+    }
+
+    /**
+     * `$number`: a number property (`int` or `float`) as written, or in pixels with `"unit": "dp"`;
+     * a `@state` reference for a read of number state, or for the state `states` maps it to.
+     */
+    fun number(
+      template: JsonObject,
+      scope: RecipeScope,
+      path: String,
+      name: String?,
+      where: String,
+    ): JsonElement? {
+      val property = name?.let { scope.node.properties[it] }
+      val unit = (template["unit"] as? JsonPrimitive)?.contentOrNull
+      if (template["unit"] != null && unit != "dp") {
+        errors += "$path.unit: expected \"dp\""
+        return null
+      }
+      fun scaled(reference: String) =
+        JsonPrimitive(
+          if (unit == null || density == 1.0) "@$reference"
+          else "(${numberOperand(reference)}) * $density",
+        )
+      // A state holds the property's own value: a default in pixels starts it in dp.
+      bound(scope, name, path) {
+          (default(template, scope, path) as? JsonPrimitive)
+            ?.takeUnless { it.isString }
+            ?.doubleOrNull
+            ?.let { JsonPrimitive(if (unit == null) it else it / density) }
+        }
+        ?.let {
+          return scaled(it)
+        }
+      if (property == null) return default(template, scope, path)
+      TwoWayStateBinding.boundVariable(property)?.let { variable ->
+        if (stateKinds[variable] in setOf("float", "int")) return scaled(variable)
+        errors += "$where: a number reads declared int or float state"
+        return null
+      }
+      val value = property as? JsonObject
+      val literal = (value?.get("value") as? JsonPrimitive)?.takeUnless { it.isString }
+      if (
+        value?.get("type") !in listOf(JsonPrimitive("int"), JsonPrimitive("float")) ||
+          literal?.doubleOrNull?.isFinite() != true
+      ) {
+        errors += "$where: expected a number literal or a number state read"
+        return null
+      }
+      return if (unit == null) literal else JsonPrimitive(literal.double * density)
+    }
+
+    /**
+     * `$color`: a colour property, `#RRGGBB` or `#AARRGGBB` held as a `string` or `color` literal.
+     * With `"as": "reference"` it is declared as a colour resource and read as `@colors.<name>`,
+     * which is what a `colorTween` takes.
+     */
+    fun color(
+      template: JsonObject,
+      scope: RecipeScope,
+      path: String,
+      property: JsonElement?,
+      where: String,
+    ): JsonElement? {
+      val form = (template["as"] as? JsonPrimitive)?.contentOrNull
+      if (template["as"] != null && form != "reference") {
+        errors += "$path.as: expected \"reference\""
+        return null
+      }
+      if (property == null) return default(template, scope, path)
+      val value = property as? JsonObject
+      val literal = (value?.get("value") as? JsonPrimitive)?.takeIf { it.isString }?.content
+      if (
+        value?.get("type") !in listOf(JsonPrimitive("string"), JsonPrimitive("color")) ||
+          literal == null ||
+          !COLOR_LITERAL.matches(literal)
+      ) {
+        errors +=
+          "$where: expected a #RRGGBB or #AARRGGBB literal; resolve a theme colour or a binding " +
+            "before JSON export"
+        return null
+      }
+      if (form == null) return JsonPrimitive(literal)
+      val resource = "${scope.local}_${(template.getValue("\$color") as JsonPrimitive).content}"
+      colors[resource] = JsonPrimitive(literal)
+      return JsonPrimitive("@colors.$resource")
+    }
 
     /**
      * A Boolean property: `1`/`0` for a literal, or the state name a `bool` read reads. The state
@@ -1465,6 +1717,11 @@ object RemoteDocumentJsonExporter {
       val text = literal.content
       if (!text.startsWith("@") && !text.startsWith("$")) return text
       // The parser reads a leading @ or $ as a reference: intern the literal, as actions do.
+      return "@${internText(literal)}"
+    }
+
+    /** [literal] as an immutable string variable, so the parser cannot read it as a reference. */
+    fun internText(literal: JsonPrimitive): String {
       var name: String
       do {
         name = "__rc_text_${expressionIndex++}"
@@ -1475,14 +1732,18 @@ object RemoteDocumentJsonExporter {
         put("name", name)
         put("value", literal)
       }
-      return "@$name"
+      return name
     }
 
-    val placeholder = Regex("\\{\\{(color|local|fraction):([A-Za-z0-9_]+)}}")
+    val placeholder =
+      Regex("\\{\\{(color|local|fraction|string|json|number):([A-Za-z0-9_]+)(?:\\|([^}]*))?}}")
 
     fun interpolate(text: String, scope: RecipeScope, path: String): String =
       placeholder.replace(text) { match ->
-        val (kind, name) = match.destructured
+        val (kind, name, fallback) = match.destructured
+        val hasFallback = match.groups[3] != null
+        val property = scope.node.properties[name]
+        val where = "nodes.${scope.node.id}.properties.$name"
         when (kind) {
           "color" -> {
             val color = recipes.colors[name]
@@ -1495,15 +1756,66 @@ object RemoteDocumentJsonExporter {
             }
           }
           "local" -> "${scope.local}_$name"
-          else ->
-            when (
-              val read =
-                fraction(scope.node.properties[name], "nodes.${scope.node.id}.properties.$name")
-            ) {
-              null -> "0"
-              is Int -> read.toString()
-              else -> "ifElse(0, 1, ${operand(read as String)})"
+          "string",
+          "json" -> {
+            val literal =
+              ((property as? JsonObject)?.get("value") as? JsonPrimitive)?.takeIf {
+                property["type"] in listOf(JsonPrimitive("string"), JsonPrimitive("enum")) &&
+                  it.isString
+              }
+            val value =
+              when {
+                property == null && hasFallback -> fallback
+                literal == null -> {
+                  errors += "$where: expected a string literal"
+                  ""
+                }
+                else -> literal.content
+              }
+            if (kind == "json")
+              JsonPrimitive(value).toString().let { it.substring(1, it.length - 1) }
+            else value
+          }
+          "number" -> {
+            val variable =
+              bound(scope, name, path) {
+                fallback.takeIf { hasFallback }?.toDoubleOrNull()?.let(::JsonPrimitive)
+              } ?: TwoWayStateBinding.boundVariable(property)
+            val literal =
+              ((property as? JsonObject)?.get("value") as? JsonPrimitive)?.takeUnless {
+                it.isString
+              }
+            when {
+              // A state the recipe maps the property to wins over the unset property's fallback:
+              // the fallback is only its initial value.
+              variable != null && stateKinds[variable] in setOf("float", "int") ->
+                numberOperand(variable)
+              property == null && hasFallback -> fallback
+              literal?.doubleOrNull?.isFinite() == true &&
+                property["type"] in listOf(JsonPrimitive("int"), JsonPrimitive("float")) ->
+                literal.content
+              else -> {
+                errors += "$where: expected a number literal or a number state read"
+                "0"
+              }
             }
+          }
+          else -> {
+            val state =
+              bound(scope, name, path) {
+                fallback.takeIf { hasFallback }?.toIntOrNull()?.let(::JsonPrimitive)
+              }
+            when {
+              state != null -> "ifElse(0, 1, ${operand(state)})"
+              property == null && hasFallback -> fallback
+              else ->
+                when (val read = fraction(property, where)) {
+                  null -> "0"
+                  is Int -> read.toString()
+                  else -> "ifElse(0, 1, ${operand(read as String)})"
+                }
+            }
+          }
         }
       }
 
@@ -1605,6 +1917,31 @@ object RemoteDocumentJsonExporter {
     }
 
     /**
+     * Number state as a float-expression operand. The expression tokenizer reads a dotted name but
+     * ends one at a domain's `:`, so a qualified name is read through a float `variable` declared
+     * as `@name`: the parser binds that alias to the state's own id, so it follows the state. An
+     * integer state is read through [operand]'s integer alias.
+     */
+    fun numberOperand(variable: String): String {
+      if (':' !in variable) return "@$variable"
+      if (stateKinds[variable] == "int") return operand(variable)
+      val alias =
+        aliases.getOrPut(variable) {
+          var name: String
+          do {
+            name = "__rc_${expressionIndex++}"
+          } while (name in stateKinds)
+          buildJsonObject {
+            put("type", "variable")
+            put("vtype", "float")
+            put("name", name)
+            put("value", "@$variable")
+          }
+        }
+      return "@${alias["name"]!!.jsonPrimitive.content}"
+    }
+
+    /**
      * An integer state as an action-expression operand. Those expressions go to the stock parser,
      * whose tokenizer ends a name at `:` or reads `.` as part of a number, so a qualified name is
      * read through an integer-expression alias of the same value.
@@ -1628,12 +1965,7 @@ object RemoteDocumentJsonExporter {
     }
 
     fun action(action: JsonObject?, path: String): JsonObject? {
-      if (action != null && HostActions.isHostAction(action)) {
-        // The authoring JSON vocabulary this lane writes has no host-action operation; the Remote
-        // Kotlin export writes one (`hostAction(…)`).
-        errors += "$path: a host action is exported by the Remote Kotlin lane, not the JSON one"
-        return null
-      }
+      if (action != null && HostActions.isHostAction(action)) return hostAction(action, path)
       val variable = action?.get("variable")?.jsonPrimitive?.contentOrNull
       val kind = stateKinds[variable]
       if (variable == null || kind == null) {
@@ -1675,16 +2007,7 @@ object RemoteDocumentJsonExporter {
       if (kind == "string") {
         // Stock string actions interpret @/$ prefixes as references. Intern a separate immutable
         // literal, then reference its ID, so every authored String remains a literal assignment.
-        var name: String
-        do {
-          name = "__rc_text_${expressionIndex++}"
-        } while (name in stateKinds)
-        textLiterals += buildJsonObject {
-          put("type", "variable")
-          put("vtype", "string")
-          put("name", name)
-          put("value", value!!)
-        }
+        val name = internText(value!!)
         return buildJsonObject {
           put("type", "valueStringChange")
           put("target", "@$variable")
@@ -1708,6 +2031,44 @@ object RemoteDocumentJsonExporter {
             else -> value!!
           },
         )
+      }
+    }
+
+    /**
+     * A host action as the stock parser reads one: `{"type": "hostAction", "name": …, "value": …}`
+     * is `HostAction(name, STRING_TYPE, textId)`, and without a value `HostAction(name)`, the
+     * operations `hostAction(name.rs, value.rs)` and `hostAction(name.rs)` write. The parser reads
+     * the value as text only, so a number is refused rather than sent as its digits.
+     */
+    fun hostAction(action: JsonObject, path: String): JsonObject? {
+      HostActions.issue(action)?.let {
+        errors += "$path: $it"
+        return null
+      }
+      action.keys
+        .filter { it !in setOf("type", "name", "value") }
+        .forEach { errors += "$path.$it: host action field lowering is not available" }
+      val name = HostActions.name(action)!!
+      return when (val value = HostActions.value(action)) {
+        null -> HostActions.encode(name)
+        is HostActions.Value.Text ->
+          buildJsonObject {
+            put("type", HostActions.TYPE)
+            put("name", name)
+            // The parser reads a leading @ or $ as a reference: intern the literal.
+            put(
+              "value",
+              if (value.value.startsWith("@") || value.value.startsWith("$"))
+                "@${internText(JsonPrimitive(value.value))}"
+              else value.value,
+            )
+          }
+        else -> {
+          errors +=
+            "$path.value: the authoring JSON parser sends a host action's value as text only; " +
+              "send \"${value.json.content}\" or use the Remote Kotlin export"
+          null
+        }
       }
     }
 

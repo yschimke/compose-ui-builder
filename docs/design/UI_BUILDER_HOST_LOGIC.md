@@ -290,7 +290,7 @@ one reading of it every lane shares.
 | Lane | What a host action becomes |
 | --- | --- |
 | Remote Kotlin (`remote-m3`) | `hostAction("calc.key".rs, "7".rs)`, in order with any state writes in one `combinedAction` |
-| Remote authoring JSON | Refused by name: that vocabulary has no host-action operation |
+| Remote authoring JSON | `{"type": "hostAction", "name": "calc.key", "value": "7"}`, which the stock parser reads as the same named action with a text value; bare without one. A number value is refused by name: the parser reads every value as text |
 | Compose screen (`m3`) | `onHostAction("calc.key", "7")`, a callback parameter the screen's caller implements, as `onNavigatePage` is |
 | Wear Compose (`wear-m3`) | Refused by name: a Wear screen has no host feeding it |
 | Canvas | Reported, in order with the writes around it, as a `CanvasHostAction`; the editor shows what was sent and passes it to an embedding host through `onHostAction`. Nothing in the design changes |

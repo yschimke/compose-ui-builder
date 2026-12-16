@@ -23,4 +23,13 @@ class RemoteJsonRecipeCompileTest {
         assertTrue(RemoteComposeJson.compile(result.source).isNotEmpty())
       }
   }
+
+  @Test
+  fun `ha-cards shaped recipe output compiles`() {
+    haCardsFixtures().forEach { document ->
+      val result = RemoteDocumentJsonExporter.export(document, haCardsRecipeBook)
+      assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "${document.id}: $result")
+      assertTrue(RemoteComposeJson.compile(result.source).isNotEmpty(), document.id)
+    }
+  }
 }
