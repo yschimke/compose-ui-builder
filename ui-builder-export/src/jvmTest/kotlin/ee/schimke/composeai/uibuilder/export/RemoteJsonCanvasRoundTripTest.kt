@@ -140,6 +140,59 @@ class RemoteJsonCanvasRoundTripTest {
     )
   }
 
+  @Test
+  fun `a gradient under a translucent colour keeps the colour's alpha`() {
+    val document =
+      remoteJsonCanvasFixture(
+        extraOps =
+          listOf(
+            drawNode(
+              "glow",
+              "draw/rect",
+              "xDp" to 1,
+              "yDp" to 1,
+              "widthDp" to 10,
+              "heightDp" to 10,
+              "color" to "#80000000",
+              "gradient" to "horizontal",
+              "gradientColors" to "#FFFF0000,#FF0000FF",
+            ),
+          ),
+      )
+    val json = Json.parseToJsonElement(source(document)).jsonObject
+    // The exporter states the alpha a gradient draws at, even when it is 1.
+    val paint = { source: JsonObject ->
+      Regex(""""paint":\{"ops":\[\{"color":"#80000000"}[^]]*Gradient""")
+        .find(source.toString())!!
+        .value
+    }
+    assertTrue("{\"alpha\":1.0}" in paint(json), paint(json))
+    // A player paint that leaves the colour's alpha in place draws the gradient at it.
+    val implicit =
+      Json.parseToJsonElement(
+          json
+            .toString()
+            .replace("""{"color":"#80000000"},{"alpha":1.0},""", """{"color":"#80000000"},"""),
+        )
+        .jsonObject
+    val result = RemoteJsonImporter.import(implicit, "remote-m3")
+    assertEquals(emptyList(), result.gaps)
+    val glow =
+      result.document.nodes.values.single {
+        it.componentId == "draw/rect" && said(it.properties.getValue("color")) == "#80000000"
+      }
+    assertEquals((128 / 255.0).toString(), said(glow.properties.getValue("alpha")))
+    // Exported again, the colour sets that alpha itself.
+    val reread =
+      document.copy(
+        nodes =
+          document.nodes +
+            ("glow" to document.nodes.getValue("glow").copy(properties = glow.properties)),
+      )
+    val again = Json.parseToJsonElement(source(reread)).jsonObject
+    assertFalse("alpha" in paint(again), paint(again))
+  }
+
   private fun translucentOps() =
     listOf(
       drawNode(

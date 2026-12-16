@@ -990,6 +990,10 @@ object RemoteJsonImporter {
       // divide it back out, or draw the colour opaque under the player's alpha when it can't be.
       val colorAlpha =
         paint.color.removePrefix("#").let { if (it.length == 8) it.take(2) else "FF" }
+      // Over a gradient the player keeps the colour's alpha unless an `alpha` replaced it; the
+      // design fades a gradient by its `alpha` alone, so state the colour's.
+      if (paint.gradient != null && paint.alpha == null && colorAlpha.uppercase() != "FF")
+        properties["alpha"] = float(colorAlpha.toInt(16) / 255.0)
       if (paint.gradient == null && paint.alpha != null && colorAlpha.uppercase() != "FF") {
         val wanted = paint.alpha["value"]?.jsonPrimitive?.takeUnless { it.isString }?.doubleOrNull
         val own = colorAlpha.toInt(16) / 255.0
