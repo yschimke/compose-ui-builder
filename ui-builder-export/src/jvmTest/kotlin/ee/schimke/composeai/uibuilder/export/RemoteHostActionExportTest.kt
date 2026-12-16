@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import ee.schimke.composeai.remotecompose.json.RemoteComposeJson
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -123,23 +124,64 @@ class RemoteHostActionExportTest {
     )
   }
 
-  @Test
-  fun `the authoring JSON lane refuses a host action rather than dropping it`() {
-    val document =
+  private fun jsonLane(actions: String): RemoteDocumentJsonExporter.Result =
+    RemoteDocumentJsonExporter.export(
       Json.decodeFromJsonElement<UiBuilderDocument>(
         Json.parseToJsonElement(
           """
           {"schema":"ui-builder-design-v1","id":"calc","title":"Calc","revision":1,
            "catalogPin":{},"environment":{},"stateVariables":{},"roots":["key"],
            "nodes":{"key":{"id":"key","componentId":"layout/box",
-             "eventBindings":{"click":[{"type":"hostAction","name":"calc.key","value":"7"}]}}}}
+             "eventBindings":{"click":$actions}}}}
           """,
         ) as JsonObject,
-      )
+      ),
+    )
+
+  /** The `onClick` actions the JSON lane writes, after the released compiler has accepted them. */
+  private fun jsonActions(actions: String): String {
+    val source = assertIs<RemoteDocumentJsonExporter.Result.Emitted>(jsonLane(actions)).source
+    // The dump does not list a click's actions; the named action carries its name inline.
+    val bytes = RemoteComposeJson.compile(source)
+    val name =
+      Json.parseToJsonElement(actions).toString().substringAfter("\"name\":\"").substringBefore('"')
+    assertContains(String(bytes, Charsets.ISO_8859_1), name)
+    return Json.parseToJsonElement(source).toString()
+  }
+
+  @Test
+  fun `the authoring JSON lane writes a text or bare host action as the Kotlin lane does`() {
+    // The stock parser reads `hostAction` as `HostAction(name, STRING_TYPE, textId)`, the
+    // operation `hostAction(name.rs, value.rs)` writes; without a value, `hostAction(name.rs)`'s.
+    assertContains(
+      jsonActions("""[{"type":"hostAction","name":"calc.key","value":"7"}]"""),
+      """"onClick":[{"type":"hostAction","name":"calc.key","value":"7"}]""",
+    )
+    assertContains(
+      jsonActions("""[{"type":"hostAction","name":"calc.clear"}]"""),
+      """"onClick":[{"type":"hostAction","name":"calc.clear"}]""",
+    )
+    // A leading @ would be read as a reference: the text is interned and referenced.
+    val interned = jsonActions("""[{"type":"hostAction","name":"mention","value":"@home"}]""")
+    assertContains(
+      interned,
+      """{"type":"variable","vtype":"string","name":"__rc_text_0","value":"@home"}""",
+    )
+    assertContains(interned, """{"type":"hostAction","name":"mention","value":"@__rc_text_0"}""")
+  }
+
+  @Test
+  fun `the authoring JSON lane refuses a number value rather than sending its digits`() {
     val refused =
       assertIs<RemoteDocumentJsonExporter.Result.Refused>(
-        RemoteDocumentJsonExporter.export(document),
+        jsonLane("""[{"type":"hostAction","name":"calc.digit","value":7}]"""),
       )
-    assertTrue(refused.reasons.any { "host action" in it }, refused.reasons.toString())
+    assertTrue(
+      refused.reasons.single().contains("sends a host action's value as text only"),
+      refused.reasons.toString(),
+    )
+    assertIs<RemoteDocumentJsonExporter.Result.Refused>(
+      jsonLane("""[{"type":"hostAction","name":" "}]"""),
+    )
   }
 }
