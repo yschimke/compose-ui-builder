@@ -298,6 +298,38 @@ class PersistentUiBuilderServiceFileStoreTest {
   }
 
   @Test
+  fun `a salvage that drops an edit sends a client behind it a snapshot, not an empty delta`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    apply(first, "checkout", "op-2", 1, DeleteNodeMutationV1("node-1"))
+    // op-2's record is cut, op-1's survives: the document is at revision 2, the log stops at 1.
+    val journal = journalFile(root, "checkout")
+    truncate(journal, Files.size(journal) - 10)
+    val reopened = service(root)
+    assertIs<UiBuilderAdminRestore.Restored>(
+      reopened.adminRestoreStoredDesign("checkout", salvageJournal = true),
+    )
+
+    for (host in listOf(reopened, service(root))) {
+      // A client that last saw revision 1 cannot be caught up from a log that lost op-2.
+      val delta =
+        execute(host, owner, UiBuilderServiceRequest.GetDelta("checkout", afterSequence = 1, 10))
+      assertEquals(
+        ServiceErrorCodeV1.SNAPSHOT_REQUIRED,
+        assertIs<UiBuilderServiceResponse.Error>(delta).error.code,
+      )
+      val snapshot =
+        assertIs<UiBuilderServiceResponse.Snapshot>(
+          execute(host, owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+        )
+      assertEquals(2, snapshot.snapshot.state.document.revision)
+      assertEquals(emptySet(), snapshot.snapshot.state.document.nodes.keys)
+    }
+  }
+
+  @Test
   fun `a record overwritten in place is dropped with everything after it`() {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
