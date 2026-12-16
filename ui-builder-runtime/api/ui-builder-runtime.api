@@ -271,7 +271,7 @@ public final class ee/schimke/composeai/uibuilder/service/PackagedUiBuilderRende
 	public final fun requiredJavaFeatureVersion ()I
 }
 
-public final class ee/schimke/composeai/uibuilder/service/PersistentUiBuilderService : ee/schimke/composeai/uibuilder/service/UiBuilderAdminPort, ee/schimke/composeai/uibuilder/service/UiBuilderAssetPort, ee/schimke/composeai/uibuilder/service/UiBuilderBranchPort, ee/schimke/composeai/uibuilder/service/UiBuilderServiceDiagnosticsSource, ee/schimke/composeai/uibuilder/service/UiBuilderServicePort {
+public final class ee/schimke/composeai/uibuilder/service/PersistentUiBuilderService : ee/schimke/composeai/uibuilder/service/UiBuilderAdminPort, ee/schimke/composeai/uibuilder/service/UiBuilderAssetPort, ee/schimke/composeai/uibuilder/service/UiBuilderBranchPort, ee/schimke/composeai/uibuilder/service/UiBuilderServiceDiagnosticsSource, ee/schimke/composeai/uibuilder/service/UiBuilderServicePort, ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepairPort {
 	public static final field Companion Lee/schimke/composeai/uibuilder/service/PersistentUiBuilderService$Companion;
 	public fun <init> (Lee/schimke/composeai/uibuilder/service/UiBuilderDesignStateStore;Lee/schimke/composeai/uibuilder/service/UiBuilderCatalogExecutor;Lee/schimke/composeai/uibuilder/service/UiBuilderExportExecutor;Lee/schimke/composeai/uibuilder/service/UiBuilderSubscriberFailureHandler;Ljava/time/Clock;Lee/schimke/composeai/uibuilder/service/UiBuilderServiceLimits;Lee/schimke/composeai/uibuilder/service/UiBuilderAssetStore;)V
 	public synthetic fun <init> (Lee/schimke/composeai/uibuilder/service/UiBuilderDesignStateStore;Lee/schimke/composeai/uibuilder/service/UiBuilderCatalogExecutor;Lee/schimke/composeai/uibuilder/service/UiBuilderExportExecutor;Lee/schimke/composeai/uibuilder/service/UiBuilderSubscriberFailureHandler;Ljava/time/Clock;Lee/schimke/composeai/uibuilder/service/UiBuilderServiceLimits;Lee/schimke/composeai/uibuilder/service/UiBuilderAssetStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -296,6 +296,7 @@ public final class ee/schimke/composeai/uibuilder/service/PersistentUiBuilderSer
 	public fun purgeExpiredTrash ()Ljava/util/List;
 	public fun putAsset (Lee/schimke/composeai/uibuilder/service/UiBuilderAssetWrite;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun readAsset (Lee/schimke/composeai/uibuilder/service/UiBuilderAssetRead;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun repairStoredDesign (Lee/schimke/composeai/uibuilder/service/AuthenticatedUiBuilderActor;Ljava/lang/String;Z)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair;
 	public fun subscribe (Lee/schimke/composeai/uibuilder/service/UiBuilderSubscriptionCall;Lkotlin/jvm/functions/Function1;)Ljava/io/Closeable;
 }
 
@@ -1835,6 +1836,69 @@ public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignF
 	public final fun getDesignId ()Ljava/lang/String;
 	public final fun getFiles ()Ljava/util/Map;
 	public final fun getUnreadableReason ()Ljava/lang/String;
+}
+
+public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair {
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Forbidden : ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Forbidden;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Forbidden;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Forbidden;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$NotFound : ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$NotFound;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$NotFound;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$NotFound;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Rejected : ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Rejected;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Rejected;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Repaired : ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair {
+	public fun <init> (Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Repaired;
+	public static synthetic fun copy$default (Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Repaired;Ljava/lang/String;JJLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair$Repaired;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDesignId ()Ljava/lang/String;
+	public final fun getDroppedJournalBytes ()J
+	public final fun getPreviousReason ()Ljava/lang/String;
+	public final fun getRevision ()J
+	public final fun getUnusableReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepairPort {
+	public abstract fun repairStoredDesign (Lee/schimke/composeai/uibuilder/service/AuthenticatedUiBuilderActor;Ljava/lang/String;Z)Lee/schimke/composeai/uibuilder/service/UiBuilderStoredDesignRepair;
 }
 
 public abstract interface class ee/schimke/composeai/uibuilder/service/UiBuilderSubmission {

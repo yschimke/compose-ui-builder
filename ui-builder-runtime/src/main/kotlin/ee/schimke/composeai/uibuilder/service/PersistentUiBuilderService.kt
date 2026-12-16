@@ -273,7 +273,8 @@ public class PersistentUiBuilderService(
   UiBuilderServiceDiagnosticsSource,
   UiBuilderAdminPort,
   UiBuilderAssetPort,
-  UiBuilderBranchPort {
+  UiBuilderBranchPort,
+  UiBuilderStoredDesignRepairPort {
 
   /**
    * The constructor published before icon outlines existed; defaults live here to keep exactly the
@@ -4967,7 +4968,58 @@ public class PersistentUiBuilderService(
     designId: String,
     files: Map<String, ByteArray>?,
     salvageJournal: Boolean,
-  ): UiBuilderAdminRestore = writing {
+  ): UiBuilderAdminRestore = writing { restoreStoredLocked(designId, files, salvageJournal) }
+
+  /**
+   * See [UiBuilderStoredDesignRepairPort]. Who may see a quarantined design is decided exactly as
+   * [UiBuilderServiceRequest.ListDesigns] lists one, so an id that would not list answers "not
+   * found" rather than confirming it exists.
+   */
+  override fun repairStoredDesign(
+    actor: AuthenticatedUiBuilderActor,
+    designId: String,
+    salvageJournal: Boolean,
+  ): UiBuilderStoredDesignRepair = writing {
+    val record = quarantinedDesigns[designId]
+    if (
+      record == null ||
+        record.designId != designId ||
+        designId in persisted.designs ||
+        designId in trash
+    ) {
+      return UiBuilderStoredDesignRepair.NotFound(designId)
+    }
+    val header = record.header ?: return UiBuilderStoredDesignRepair.NotFound(designId)
+    if (!header.access.allowsPersonally(actor, DesignAccessActionV1.READ)) {
+      return UiBuilderStoredDesignRepair.NotFound(designId)
+    }
+    if (!header.access.ownedBy(actor) && !header.access.isDelegateOfOwner(actor)) {
+      return UiBuilderStoredDesignRepair.Forbidden(
+        designId,
+        "only the design's owner, or an agent acting for them, may repair it",
+      )
+    }
+    when (val restored = restoreStoredLocked(designId, files = null, salvageJournal)) {
+      is UiBuilderAdminRestore.Restored ->
+        UiBuilderStoredDesignRepair.Repaired(
+          designId = designId,
+          revision = restored.revision,
+          droppedJournalBytes = restored.droppedJournalBytes,
+          previousReason = restored.previousReason,
+          unusableReason = restored.unusableReason,
+        )
+      is UiBuilderAdminRestore.NotFound -> UiBuilderStoredDesignRepair.NotFound(designId)
+      is UiBuilderAdminRestore.Rejected ->
+        UiBuilderStoredDesignRepair.Rejected(designId, restored.reason)
+    }
+  }
+
+  /** [adminRestoreStoredDesign]'s body, for a caller already [writing]. */
+  private fun restoreStoredLocked(
+    designId: String,
+    files: Map<String, ByteArray>?,
+    salvageJournal: Boolean,
+  ): UiBuilderAdminRestore {
     if (designId in persisted.designs || designId in trash) {
       return UiBuilderAdminRestore.Rejected(
         "design $designId is readable; restore replaces only a design this host could not read " +
@@ -4997,7 +5049,7 @@ public class PersistentUiBuilderService(
       runtime.getOrPut(designId) { RuntimeDesign() }
       unusable = unusableReason(designId, admitted)?.also { unusableDesigns[designId] = it }
     }
-    UiBuilderAdminRestore.Restored(
+    return UiBuilderAdminRestore.Restored(
       designId = designId,
       revision = loaded.document.revision,
       droppedJournalBytes = restored.droppedJournalBytes,
