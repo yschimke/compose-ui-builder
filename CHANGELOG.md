@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.169.0](https://github.com/yschimke/compose-ui-builder/compare/v3.168.0...v3.169.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **runtime:** a salvaged journal clears the operation log, and restored subdirectories are forced ([#1521](https://github.com/yschimke/compose-ui-builder/issues/1521)) ([74bb975](https://github.com/yschimke/compose-ui-builder/commit/74bb975c57e9b491ad33fabd356d6b79bda1e883))
+
 ## [3.168.0](https://github.com/yschimke/compose-ui-builder/compare/v3.167.0...v3.168.0) (2026-12-15)
 
 
