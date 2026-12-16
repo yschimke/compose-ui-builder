@@ -593,10 +593,10 @@ class RemoteJsonRecipeDirectivesTest {
     val book =
       RemoteJsonRecipeBook.parse(
         $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/d":{
-          "body":{"type":"box","r":"componentWidth() - {{dp:12}} - {{dp:0.5}}"}}}}""",
+          "body":{"type":"box","r":"componentWidth() - {{dp:12}} - {{dp:0.5}} * {{dp:-1}}"}}}}""",
       )
     assertEquals(
-      JsonPrimitive("componentWidth() - 24.0 - 1.0"),
+      JsonPrimitive("componentWidth() - 24.0 - 1.0 * -2.0"),
       Json.parseToJsonElement(emitted(haCardsDocument(haNode("x/d"), density = 2), book).source)
         .jsonObject["root"]!!
         .jsonArray[1]

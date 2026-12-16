@@ -1831,7 +1831,7 @@ object RemoteDocumentJsonExporter {
 
     val placeholder =
       Regex(
-        "\\{\\{(color|local|fraction|string|json|number|reading|dp):([A-Za-z0-9_.]+)(?:\\|([^}]*))?}}",
+        "\\{\\{(color|local|fraction|string|json|number|reading|dp):(-?[A-Za-z0-9_.]+)(?:\\|([^}]*))?}}",
       )
 
     fun interpolate(text: String, scope: RecipeScope, path: String): String =

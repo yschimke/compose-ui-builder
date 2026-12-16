@@ -49,7 +49,7 @@ template from the node.
 | `{{string:p}}` | string `p`'s literal text |
 | `{{json:p}}` | the same, escaped for the inside of a JSON string, such as a host action's payload |
 | `{{reading:p}}` | number `p` as a reading's text: a whole number bare (`46`), any other as written (`21.5`) |
-| `{{dp:N}}` | the length `N` (a literal, `0.5` included) in pixels at the document's density, for inside a float expression |
+| `{{dp:N}}` | the length `N` (a literal, `0.5` and `-12` included) in pixels at the document's density, for inside a float expression |
 
 All but `color` and `local` take a default after `|`, written when the property is unset:
 `{{number:min|0}}`, `{{string:entityId|}}`. Without one an unset property is refused. `dp`
