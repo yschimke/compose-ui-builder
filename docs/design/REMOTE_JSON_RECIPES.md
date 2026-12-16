@@ -44,7 +44,7 @@ component's own tap), the named `states` properties follow, root `declare` opera
 | `{{color:k}}` | the resource name of the book's colour `k`, declared on use |
 | `{{local:n}}` | a name unique to this instance |
 | `{{fraction:p}}` | Boolean `p` as a 0..1 float expression |
-| `{{number:p}}` | number `p`'s literal, or `@name` for number state (not a domain-qualified name: the expression tokenizer stops at `:`) |
+| `{{number:p}}` | number `p`'s literal, or `@name` for number state (the state `states` maps `p` to wins over the `|default`). A domain-qualified name is read through a float `variable` alias, since the expression tokenizer stops at `:`; `$number` in dp scales it the same way |
 | `{{string:p}}` | string `p`'s literal text |
 | `{{json:p}}` | the same, escaped for the inside of a JSON string, such as a host action's payload |
 

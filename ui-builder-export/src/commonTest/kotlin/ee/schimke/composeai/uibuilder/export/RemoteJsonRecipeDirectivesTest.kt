@@ -374,4 +374,44 @@ class RemoteJsonRecipeDirectivesTest {
       )
     }
   }
+
+  @Test
+  fun `a bound number with an unset property reads the state, not the fallback`() {
+    val bar = haFixture("bar-meter", 2)
+    val source = emitted(bar).source
+    assertContains(
+      source,
+      """"variables":{"input_number.kitchen_speaker_volume.numeric_state":{"value":0.0,"export":true}}""",
+    )
+    assertEquals(
+      json(
+        """{"width":"120 * (@input_number.kitchen_speaker_volume.numeric_state - 0) / (100 - 0)"}""",
+      ),
+      root(bar)[1].jsonObject["children"]!!.jsonArray[0].jsonObject["modifiers"]!!.jsonArray[0],
+    )
+  }
+
+  @Test
+  fun `a domain-qualified number state is read in an expression through an alias`() {
+    val bar = root(haFixture("bar-meter", 3))
+    assertEquals(
+      json(
+        """{"type":"variable","vtype":"float","name":"__rc_1","value":"@HA:input_number.volume.numeric_state"}""",
+      ),
+      bar[1],
+    )
+    assertEquals(
+      json("""{"width":"(120 * (@__rc_1 - 0) / (100 - 0)) * 2.0"}"""),
+      bar[2].jsonObject["children"]!!.jsonArray[0].jsonObject["modifiers"]!!.jsonArray[0],
+    )
+    // `$number` in dp on the document's own qualified state is scaled through the same alias.
+    val text = root(haCardsFixtures().filter { it.id == "remote-text" }[2])
+    assertEquals(
+      json(
+        """{"type":"variable","vtype":"float","name":"__rc_1","value":"@HA:sun.sun.elevation"}""",
+      ),
+      text[1],
+    )
+    assertEquals(JsonPrimitive("(@__rc_1) * 2.0"), text[2].jsonObject["fontSize"])
+  }
 }

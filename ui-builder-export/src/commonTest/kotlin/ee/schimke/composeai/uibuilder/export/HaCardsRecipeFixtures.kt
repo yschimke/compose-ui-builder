@@ -287,6 +287,42 @@ internal fun haCardsFixtures(): List<UiBuilderDocument> =
         "max" to haLiteral("float", 100.0),
       ),
     ),
+    // An entity bound to an unset value: the meter reads the state, which starts at 0.
+    haCardsDocument(
+      haNode(
+        "ha-cards/bar-meter",
+        "entityId" to haLiteral("string", "input_number.kitchen_speaker_volume"),
+      ),
+    ),
+    // A domain-qualified entity, read in an expression through a parser-safe alias.
+    haCardsDocument(
+      haNode(
+        "ha-cards/bar-meter",
+        "value" to haLiteral("float", 40.0),
+        "entityId" to haLiteral("string", "HA:input_number.volume"),
+      ),
+      density = 2,
+    ),
+    haCardsDocument(
+      haNode(
+        "ha-cards/remote-text",
+        "text" to haLiteral("string", "Elevation"),
+        "fontSize" to
+          buildJsonObject {
+            put("type", "state")
+            put("variable", "HA:sun.sun.elevation")
+          },
+      ),
+      density = 2,
+      stateVariables =
+        buildJsonObject {
+          putJsonObject("HA:sun.sun.elevation") {
+            put("valueType", "float")
+            put("initialValue", 12.0)
+            put("persistence", "host")
+          }
+        },
+    ),
     haCardsDocument(
       haNode(
         "ha-cards/button",

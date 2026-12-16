@@ -1005,7 +1005,8 @@ object RemoteDocumentJsonExporter {
       }
       fun scaled(reference: String) =
         JsonPrimitive(
-          if (unit == null || density == 1.0) "@$reference" else "(@$reference) * $density",
+          if (unit == null || density == 1.0) "@$reference"
+          else "(${numberOperand(reference)}) * $density",
         )
       // A state holds the property's own value: a default in pixels starts it in dp.
       bound(scope, name, path) {
@@ -1173,16 +1174,11 @@ object RemoteDocumentJsonExporter {
                 it.isString
               }
             when {
-              property == null && hasFallback -> fallback
+              // A state the recipe maps the property to wins over the unset property's fallback:
+              // the fallback is only its initial value.
               variable != null && stateKinds[variable] in setOf("float", "int") ->
-                // The expression tokenizer reads a dotted name, but ends one at a domain's `:`.
-                if (':' !in variable) "@$variable"
-                else {
-                  errors +=
-                    "$where: an expression cannot read the domain-qualified state $variable; " +
-                      "use \$number"
-                  "0"
-                }
+                numberOperand(variable)
+              property == null && hasFallback -> fallback
               literal?.doubleOrNull?.isFinite() == true &&
                 property["type"] in listOf(JsonPrimitive("int"), JsonPrimitive("float")) ->
                 literal.content
@@ -1306,6 +1302,31 @@ object RemoteDocumentJsonExporter {
         }
       }
       return result
+    }
+
+    /**
+     * Number state as a float-expression operand. The expression tokenizer reads a dotted name but
+     * ends one at a domain's `:`, so a qualified name is read through a float `variable` declared
+     * as `@name`: the parser binds that alias to the state's own id, so it follows the state. An
+     * integer state is read through [operand]'s integer alias.
+     */
+    fun numberOperand(variable: String): String {
+      if (':' !in variable) return "@$variable"
+      if (stateKinds[variable] == "int") return operand(variable)
+      val alias =
+        aliases.getOrPut(variable) {
+          var name: String
+          do {
+            name = "__rc_${expressionIndex++}"
+          } while (name in stateKinds)
+          buildJsonObject {
+            put("type", "variable")
+            put("vtype", "float")
+            put("name", name)
+            put("value", "@$variable")
+          }
+        }
+      return "@${alias["name"]!!.jsonPrimitive.content}"
     }
 
     /**
