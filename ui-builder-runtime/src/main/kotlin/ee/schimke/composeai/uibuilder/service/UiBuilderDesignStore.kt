@@ -693,6 +693,10 @@ internal class FileUiBuilderDesignStore(
       designsDirectory
         .resolve(DELETED_DIRECTORY)
         .resolve("restore-$slug-${System.currentTimeMillis()}")
+    // Every directory a staged file landed in, `revisions/` included: forcing the staging directory
+    // persists only its own entries, and a restore whose revision entries were lost to a power cut
+    // would install a header that names files no longer there.
+    val stagedDirectories = linkedSetOf<Path>()
     try {
       var total = 0L
       for ((name, bytes) in source) {
@@ -709,6 +713,7 @@ internal class FileUiBuilderDesignStore(
         }
         val path = staging.resolve(relative)
         Files.createDirectories(path.parent)
+        stagedDirectories.add(path.parent)
         FileChannel.open(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
           channel ->
           val buffer = ByteBuffer.wrap(bytes)
@@ -732,6 +737,7 @@ internal class FileUiBuilderDesignStore(
         dropped = salvaged.second
       }
       val design = readDesign(staging, header)
+      stagedDirectories.filter { it != staging }.forEach(::forceDirectory)
       forceDirectory(staging)
       // Swapped by rename, the old directory moved aside first so the slot is never half of each.
       // Aside means the restoring directory, not the deleted one: every open empties the deleted
@@ -843,13 +849,22 @@ internal class FileUiBuilderDesignStore(
       kept = end + 1
     }
     if (kept.toLong() == header.journalBytes) return header to 0L
+    // What was dropped included committed operations: the document already holds them, but the
+    // replayed operation log would stop short of them while still claiming to cover the sequences
+    // before. A client catching up from there would be handed an empty delta and stay stale. So the
+    // log is cleared by a record of its own, which every later replay honours, and a client behind
+    // the current revision is sent a snapshot instead.
+    val cleared = journalLine(JournalEntryV3(historySet = emptyList()))
     FileChannel.open(path, StandardOpenOption.WRITE).use {
       it.truncate(kept.toLong())
+      it.position(kept.toLong())
+      val buffer = ByteBuffer.wrap(cleared)
+      while (buffer.hasRemaining()) it.write(buffer)
       it.force(true)
     }
     val salvaged =
       header.copy(
-        journalBytes = kept.toLong(),
+        journalBytes = kept.toLong() + cleared.size,
         journalCompactedBytes = minOf(header.journalCompactedBytes, kept.toLong()),
       )
     writeHeader(designDirectory, encodeHeader(salvaged))
