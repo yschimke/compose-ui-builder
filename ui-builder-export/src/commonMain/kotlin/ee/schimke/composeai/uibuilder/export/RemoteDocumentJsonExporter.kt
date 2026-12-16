@@ -23,7 +23,7 @@ object RemoteDocumentJsonExporter {
   private val INT_RANGE = Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble()
 
   /** The keys a recipe directive may carry beside its own. */
-  private val DIRECTIVE_ARGUMENTS = setOf("cases", "default", "else", "unit", "as")
+  private val DIRECTIVE_ARGUMENTS = setOf("cases", "default", "else", "unit", "as", "source")
 
   /** A colour a recipe reads from a property: `#RRGGBB` or `#AARRGGBB`. */
   private val COLOR_LITERAL = Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
@@ -489,8 +489,11 @@ object RemoteDocumentJsonExporter {
       expandedContents: List<JsonObject>? = null,
     ): JsonObject? {
       val path = "nodes.${node.id}"
-      recipes[node.componentId]?.let {
-        return recipe(node, it, arguments)
+      recipes[node.componentId]?.let { recipe ->
+        unwrapped(node, recipe, arguments)?.let {
+          return it
+        }
+        return recipe(node, recipe, arguments)
       }
       if (node.componentId == UiDrawing.CANVAS) return canvas(node, arguments)
       val type =
@@ -1238,6 +1241,36 @@ object RemoteDocumentJsonExporter {
     }
 
     /**
+     * The only child of [recipe]'s `unwrap` slot, lowered in [node]'s place after [node]'s authored
+     * modifiers, when it is one of the components `unwrap` names; null otherwise.
+     */
+    fun unwrapped(
+      node: UiBuilderNode,
+      recipe: RemoteJsonRecipeBook.Recipe,
+      arguments: JsonObject,
+    ): JsonObject? {
+      val unwrap = recipe.unwrap ?: return null
+      val only = node.slots[unwrap.slot]?.singleOrNull() ?: return null
+      if (document.nodes[only]?.componentId !in unwrap.components) return null
+      val path = "nodes.${node.id}"
+      node.properties.keys
+        .filter { it !in recipe.properties && it != WEIGHT }
+        .forEach {
+          errors += "$path.properties.$it: the ${node.componentId} recipe has no lowering for it"
+        }
+      node.eventBindings.keys.forEach {
+        errors += "$path.eventBindings.$it: the ${node.componentId} recipe has no lowering for it"
+      }
+      val child = node(only, arguments) ?: return null
+      val own = authoredModifiers(node)
+      if (own.isEmpty()) return child
+      return buildJsonObject {
+        child.forEach { (key, value) -> if (key != "modifiers") put(key, value) }
+        put("modifiers", JsonArray(own + (child["modifiers"] as? JsonArray).orEmpty()))
+      }
+    }
+
+    /**
      * [node] through its catalog [recipe]. Every authored property, slot and event must be one the
      * recipe reads: anything else is refused rather than dropped.
      */
@@ -1400,7 +1433,13 @@ object RemoteDocumentJsonExporter {
         }
         "\$modifiers" -> authoredModifiers(node)
         "\$event" -> listOfNotNull(scope.events[directive.value.jsonPrimitive.content])
-        else -> listOfNotNull(expand(item, scope, path))
+        else -> {
+          val expanded = expand(item, scope, path)
+          // A `$switch` whose case is an array writes several entries: a card's chrome modifiers.
+          if (expanded is JsonArray && (item as? JsonObject)?.containsKey("\$switch") == true)
+            expanded
+          else listOfNotNull(expanded)
+        }
       }
     }
 
@@ -1459,6 +1498,22 @@ object RemoteDocumentJsonExporter {
           contexts.reversed().firstNotNullOfOrNull { it[name] } ?: default(template, scope, path)
         "\$switch" -> {
           val cases = template["cases"] as? JsonObject ?: JsonObject(emptyMap())
+          if ((template["source"] as? JsonPrimitive)?.contentOrNull == "context") {
+            val provided = contexts.reversed().firstNotNullOfOrNull { it[name] }
+            val case =
+              if (provided == null) (template["default"] as? JsonPrimitive)?.contentOrNull
+              else (provided as? JsonPrimitive)?.contentOrNull
+            val chosen = case?.let { cases[it] } ?: template["else"]
+            return when {
+              chosen == null -> {
+                errors +=
+                  "$path: the ${node.componentId} recipe has no case for context $name '$case'"
+                null
+              }
+              chosen is JsonNull -> null
+              else -> expand(chosen, scope, "$path.cases.$case")
+            }
+          }
           val literal = (property as? JsonObject)?.get("value") as? JsonPrimitive
           val type = ((property as? JsonObject)?.get("type") as? JsonPrimitive)?.contentOrNull
           val case =
@@ -1533,12 +1588,18 @@ object RemoteDocumentJsonExporter {
           interpolate(pattern, scope, statePath).let { name ->
             val authored = scope.node.properties[property]
             val kind =
-              when (scope.recipe.properties[property]) {
-                "string" -> "string"
-                "bool" -> "bool"
-                "int",
-                "float" -> "float"
-                else -> null
+              when {
+                // A seeded state needs no property: the recipe's template starts it.
+                property in scope.recipe.stateInitials -> "string"
+                else -> scope.recipe.properties[property]
+              }.let {
+                when (it) {
+                  "string" -> "string"
+                  "bool" -> "bool"
+                  "int",
+                  "float" -> "float"
+                  else -> null
+                }
               }
             when {
               !STATE_NAME.matches(name) -> {
@@ -1559,10 +1620,13 @@ object RemoteDocumentJsonExporter {
                 name.takeIf { stateKinds[it] == kind }
               }
               else -> {
+                val seed = scope.recipe.stateInitials[property]
                 val literal =
-                  ((authored as? JsonObject)?.get("value")
-                    ?: if (authored == null) default() else null)
-                    as? JsonPrimitive
+                  if (seed != null) JsonPrimitive(interpolate(seed, scope, "$statePath.initial"))
+                  else
+                    ((authored as? JsonObject)?.get("value")
+                      ?: if (authored == null) default() else null)
+                      as? JsonPrimitive
                 val initial =
                   when (kind) {
                     "bool" ->
@@ -1736,7 +1800,9 @@ object RemoteDocumentJsonExporter {
     }
 
     val placeholder =
-      Regex("\\{\\{(color|local|fraction|string|json|number):([A-Za-z0-9_]+)(?:\\|([^}]*))?}}")
+      Regex(
+        "\\{\\{(color|local|fraction|string|json|number|reading|dp):([A-Za-z0-9_.]+)(?:\\|([^}]*))?}}",
+      )
 
     fun interpolate(text: String, scope: RecipeScope, path: String): String =
       placeholder.replace(text) { match ->
@@ -1756,6 +1822,13 @@ object RemoteDocumentJsonExporter {
             }
           }
           "local" -> "${scope.local}_$name"
+          // A length in dp inside an expression that also reads pixels (`componentWidth()`).
+          "dp" ->
+            name.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { (it * density).toString() }
+              ?: run {
+                errors += "$path: {{dp:$name}} is not a number"
+                "0"
+              }
           "string",
           "json" -> {
             val literal =
@@ -1775,6 +1848,27 @@ object RemoteDocumentJsonExporter {
             if (kind == "json")
               JsonPrimitive(value).toString().let { it.substring(1, it.length - 1) }
             else value
+          }
+          "reading" -> {
+            val literal =
+              ((property as? JsonObject)?.get("value") as? JsonPrimitive)?.takeUnless {
+                it.isString
+              }
+            val number =
+              literal?.doubleOrNull?.takeIf {
+                it.isFinite() &&
+                  (property as? JsonObject)?.get("type") in
+                    listOf(JsonPrimitive("int"), JsonPrimitive("float"))
+              }
+            when {
+              property == null && hasFallback -> fallback
+              number == null -> {
+                errors += "$where: expected a number literal"
+                ""
+              }
+              number % 1.0 == 0.0 && number in INT_RANGE -> number.toInt().toString()
+              else -> number.toFloat().toString()
+            }
           }
           "number" -> {
             val variable =

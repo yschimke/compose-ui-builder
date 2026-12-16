@@ -35,7 +35,8 @@ dropped or approximated. A malformed book refuses the export and names the catal
 reads by kind, its `slots` (axis, the `context` given to children, `empty` where there is no
 evidence yet), its `events` (with `writesBack` for a two-way binding and `actions` for the
 component's own tap), the named `states` properties follow, root `declare` operations such as
-`colorTween`s, and a `body` template. Placeholders and directives fill the template from the node.
+`colorTween`s, an optional `unwrap`, and a `body` template. Placeholders and directives fill the
+template from the node.
 
 ### Placeholders (inside strings)
 
@@ -47,9 +48,12 @@ component's own tap), the named `states` properties follow, root `declare` opera
 | `{{number:p}}` | number `p`'s literal, or `@name` for number state (the state `states` maps `p` to wins over the `|default`). A domain-qualified name is read through a float `variable` alias, since the expression tokenizer stops at `:`; `$number` in dp scales it the same way |
 | `{{string:p}}` | string `p`'s literal text |
 | `{{json:p}}` | the same, escaped for the inside of a JSON string, such as a host action's payload |
+| `{{reading:p}}` | number `p` as a reading's text: a whole number bare (`46`), any other as written (`21.5`) |
+| `{{dp:N}}` | the length `N` (a literal, `0.5` included) in pixels at the document's density, for inside a float expression |
 
 All but `color` and `local` take a default after `|`, written when the property is unset:
-`{{number:min|0}}`, `{{string:entityId|}}`. Without one an unset property is refused.
+`{{number:min|0}}`, `{{string:entityId|}}`. Without one an unset property is refused. `dp`
+reads no property and takes none.
 
 ### Directives (an object whose only key, beside its arguments, is the directive)
 
@@ -62,7 +66,7 @@ All but `color` and `local` take a default after `|`, written when the property 
 | `$color` | a `#RRGGBB`/`#AARRGGBB` literal held as `string` or `color`; with `"as": "reference"` declared as a colour resource and written `@colors.<name>` (what `colorTween` takes). Theme tokens and bindings are refused | `{"$color": "color", "default": "#FFFFFFFF"}` |
 | `$fraction` | a Boolean literal (`1`/`0`) or bool state (`@name`) | `{"$fraction": "isOn", "default": 0}` |
 | `$context` | what an enclosing recipe's slot provides | `{"$context": "contentColor", "default": "#FFFFFFFF"}` |
-| `$switch` | the case an `enum`, `string` or `bool` literal names (`"true"`/`"false"`); `default` names the case for an unset property, `else` is the template for a value no case names; a `null` case writes nothing (key left out, array entry dropped) | `{"$switch": "showName", "cases": {"true": {…}, "false": null}, "default": "true"}` |
+| `$switch` | the case an `enum`, `string` or `bool` literal names (`"true"`/`"false"`), or with `"source": "context"` the value the innermost enclosing slot's context gives that key; `default` names the case for an unset property, `else` is the template for a value no case names; a `null` case writes nothing (key left out, array entry dropped), and in an array a case that is an array writes its entries in its place | `{"$switch": "showName", "cases": {"true": {…}, "false": null}, "default": "true"}`, `{"$switch": "cardChrome", "source": "context", "default": "true", "cases": {"true": [{"clip": …}, {"background": …}], "false": []}}` |
 | `$slot`, `$modifiers`, `$event` | in an array: a slot's children, the authored modifiers, an event's `onClick` | `{"$event": "click"}` |
 | `$spread` | in an object: merges the object its template yields | |
 
@@ -88,6 +92,18 @@ the reading directive's `default` when the property is unset, and is reported in
 it as another kind is refused. A property the recipe maps to a state must be a literal: binding it
 to a state as well is refused. This restates components that bind state themselves, such as
 `HaCardStatusChip(entityId = …)` (`LiveValues.isOn(entity, isOn)`), without the design declaring it.
+
+A state may instead be `{"name": template, "initial": template}`: a string state the component
+seeds itself, such as `HaCardMetric`'s `"<value> <unit>"` or a gauge's reading text. It needs no
+property of its own, starts at the expanded `initial`, and is read with `$text` under its key.
+
+### Unwrapping a holder
+
+`"unwrap": {"slot": "content", "components": ["ha-cards/tile", …]}` lowers a node whose slot holds
+exactly one of those components as that child alone, with the holder's authored modifiers before the
+child's. Anything else in the slot is lowered by the recipe's `body`. This restates a holder that
+only passes a whole card through, such as a dashboard card holding a tile that draws its own
+chrome.
 
 ### A component's own tap: host actions
 

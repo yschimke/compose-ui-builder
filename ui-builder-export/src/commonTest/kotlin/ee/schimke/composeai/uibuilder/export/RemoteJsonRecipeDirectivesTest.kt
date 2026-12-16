@@ -414,4 +414,148 @@ class RemoteJsonRecipeDirectivesTest {
     )
     assertEquals(JsonPrimitive("(@__rc_1) * 2.0"), text[2].jsonObject["fontSize"])
   }
+
+  /** A card that draws a whole card as itself and a surface, which turns its children's off. */
+  private val cards =
+    RemoteJsonRecipeBook.parse(
+      $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{
+        "x/card":{"unwrap":{"slot":"content","components":["x/tile"]},
+          "slots":{"content":{"context":{"chrome":"false"}}},
+          "body":{"type":"box","modifiers":[{"$modifiers":"authored"},{"padding":12}],
+            "children":[{"$slot":"content"}]}},
+        "x/tile":{"properties":{"name":"string"},
+          "body":{"type":"text","value":"{{string:name|}}","modifiers":[
+            {"$switch":"chrome","source":"context","default":"true",
+             "cases":{"true":[{"background":"#FF000000"},{"padding":1}],"false":null}}]}},
+        "x/label":{"properties":{"name":"string"},
+          "body":{"type":"text","value":"{{string:name|}}"}}}}""",
+    )
+
+  private fun nested(parent: UiBuilderNode, vararg children: UiBuilderNode) =
+    UiBuilderDocument(
+      "ui-builder-design-v1",
+      parent.id,
+      parent.id,
+      1,
+      buildJsonObject { put("systemId", "ha-cards") },
+      buildJsonObject {
+        put("widthDp", 320)
+        put("heightDp", 160)
+        put("density", 1)
+      },
+      JsonObject(emptyMap()),
+      listOf(parent.id),
+      (listOf(parent) + children).associateBy { it.id },
+    )
+
+  private fun card(vararg children: UiBuilderNode, modifiers: JsonArray = JsonArray(emptyList())) =
+    nested(
+      UiBuilderNode(
+        "card",
+        "x/card",
+        modifiers = modifiers,
+        slots = mapOf("content" to children.map { it.id }),
+      ),
+      *children,
+    )
+
+  private fun child(id: String, component: String) =
+    UiBuilderNode(
+      id,
+      component,
+      properties = buildJsonObject { put("name", haLiteral("string", id)) },
+    )
+
+  @Test
+  fun `a card holding one whole card is that card, which keeps its own chrome`() {
+    assertEquals(
+      json(
+        """{"type":"text","value":"a","modifiers":[{"background":"#FF000000"},{"padding":1}]}""",
+      ),
+      Json.parseToJsonElement(emitted(card(child("a", "x/tile")), cards).source)
+        .jsonObject["root"]!!
+        .jsonArray[1],
+    )
+  }
+
+  @Test
+  fun `anything else sits in the card, whose context turns a tile's chrome off`() {
+    assertEquals(
+      json(
+        """{"type":"box","modifiers":[{"padding":12}],"children":[
+            {"type":"text","value":"a","modifiers":[]},
+            {"type":"text","value":"b","modifiers":[]}]}""",
+      ),
+      Json.parseToJsonElement(
+          emitted(card(child("a", "x/tile"), child("b", "x/tile")), cards).source,
+        )
+        .jsonObject["root"]!!
+        .jsonArray[1],
+    )
+    assertEquals(
+      json(
+        """{"type":"box","modifiers":[{"padding":12}],"children":[{"type":"text","value":"c"}]}""",
+      ),
+      Json.parseToJsonElement(emitted(card(child("c", "x/label")), cards).source)
+        .jsonObject["root"]!!
+        .jsonArray[1],
+    )
+  }
+
+  @Test
+  fun `an unwrapped card's own modifiers come before the whole card's`() {
+    val modifiers =
+      json("""[{"type":"padding","startDp":4,"topDp":4,"endDp":4,"bottomDp":4}]""").jsonArray
+    val root =
+      Json.parseToJsonElement(
+          emitted(card(child("a", "x/tile"), modifiers = modifiers), cards).source,
+        )
+        .jsonObject["root"]!!
+        .jsonArray[1]
+        .jsonObject
+    assertEquals(3, root["modifiers"]!!.jsonArray.size, "$root")
+    assertEquals(json("""{"background":"#FF000000"}"""), root["modifiers"]!!.jsonArray[1])
+  }
+
+  @Test
+  fun `a reading drops a whole number's fraction and a seeded state starts at its template`() {
+    // `text` is no property: a seeded state needs none.
+    val book =
+      RemoteJsonRecipeBook.parse(
+        $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/m":{
+          "properties":{"value":"float","unit":"string","entityId":"string"},
+          "states":{"text":{"name":"{{string:entityId}}.state",
+                            "initial":"{{reading:value}} {{string:unit|}}"}},
+          "body":{"type":"text","value":{"$text":"text","default":"{{reading:value}}"}}}}}""",
+      )
+    fun source(value: Double, vararg more: Pair<String, JsonObject>) =
+      emitted(haCardsDocument(haNode("x/m", "value" to haLiteral("float", value), *more)), book)
+        .source
+    assertContains(source(46.0), """"value":"46"""")
+    assertContains(source(21.5), """"value":"21.5"""")
+    val bound =
+      source(
+        21.0,
+        "unit" to haLiteral("string", "°C"),
+        "entityId" to haLiteral("string", "sensor.t"),
+      )
+    assertContains(bound, """{"type":"mutableString","name":"sensor.t.state","value":"21 °C"}""")
+    assertContains(bound, """"value":"@sensor.t.state"""")
+  }
+
+  @Test
+  fun `a dp placeholder is a length at the document's density`() {
+    val book =
+      RemoteJsonRecipeBook.parse(
+        $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/d":{
+          "body":{"type":"box","r":"componentWidth() - {{dp:12}} - {{dp:0.5}}"}}}}""",
+      )
+    assertEquals(
+      JsonPrimitive("componentWidth() - 24.0 - 1.0"),
+      Json.parseToJsonElement(emitted(haCardsDocument(haNode("x/d"), density = 2), book).source)
+        .jsonObject["root"]!!
+        .jsonArray[1]
+        .jsonObject["r"],
+    )
+  }
 }
