@@ -298,6 +298,104 @@ class PersistentUiBuilderServiceFileStoreTest {
   }
 
   @Test
+  fun `the owner's agent repairs a design whose journal was cut short, without the operator`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val journal = journalFile(root, "checkout")
+    truncate(journal, Files.size(journal) - 10)
+    val reopened = service(root)
+    val agent = AuthenticatedUiBuilderActor("agent:abc", onBehalfOfActorId = "owner")
+
+    // Without salvage the files still do not read, and nothing changes.
+    assertIs<UiBuilderStoredDesignRepair.Rejected>(
+      reopened.repairStoredDesign(agent, "checkout", salvageJournal = false),
+    )
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
+
+    val repaired =
+      assertIs<UiBuilderStoredDesignRepair.Repaired>(
+        reopened.repairStoredDesign(agent, "checkout", salvageJournal = true),
+      )
+    assertTrue(repaired.droppedJournalBytes > 0, "$repaired")
+    assertEquals(1, repaired.revision)
+    assertTrue(repaired.previousReason!!.contains("header commits to"), repaired.previousReason)
+    assertEquals(emptySet(), reopened.adminUnreadableDesigns())
+    val snapshot =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(reopened, owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
+    // Once it reads, it is no longer this door's to open.
+    assertIs<UiBuilderStoredDesignRepair.NotFound>(
+      reopened.repairStoredDesign(owner, "checkout", salvageJournal = true),
+    )
+  }
+
+  @Test
+  fun `only the owner or their agent may repair, and an outsider cannot tell the design exists`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    val editor = AuthenticatedUiBuilderActor("editor")
+    val access =
+      assertIs<UiBuilderServiceResponse.DesignAccess>(
+        execute(first, owner, UiBuilderServiceRequest.GetDesignAccess("checkout")),
+      )
+    assertIs<UiBuilderServiceResponse.DesignAccess>(
+      execute(
+        first,
+        owner,
+        UiBuilderServiceRequest.UpdateDesignAccess(
+          "checkout",
+          access.access.accessRevision,
+          listOf(
+            GrantActorAccessMutationV1(
+              editor.actorId,
+              DesignAccessRoleV1.EDITOR,
+              listOf(DesignAccessActionV1.READ, DesignAccessActionV1.WRITE),
+            ),
+          ),
+        ),
+      ),
+    )
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val journal = journalFile(root, "checkout")
+    truncate(journal, Files.size(journal) - 10)
+    val reopened = service(root)
+
+    assertIs<UiBuilderStoredDesignRepair.NotFound>(
+      reopened.repairStoredDesign(outsider, "checkout", salvageJournal = true),
+    )
+    assertIs<UiBuilderStoredDesignRepair.NotFound>(
+      reopened.repairStoredDesign(
+        AuthenticatedUiBuilderActor("agent:xyz", onBehalfOfActorId = "outsider"),
+        "checkout",
+        salvageJournal = true,
+      ),
+    )
+    assertIs<UiBuilderStoredDesignRepair.Forbidden>(
+      reopened.repairStoredDesign(editor, "checkout", salvageJournal = true),
+    )
+    assertIs<UiBuilderStoredDesignRepair.Forbidden>(
+      reopened.repairStoredDesign(
+        AuthenticatedUiBuilderActor("agent:ed", onBehalfOfActorId = editor.actorId),
+        "checkout",
+        salvageJournal = true,
+      ),
+    )
+    assertIs<UiBuilderStoredDesignRepair.NotFound>(
+      reopened.repairStoredDesign(owner, "no-such-design", salvageJournal = true),
+    )
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns(), "nobody above changed it")
+
+    assertIs<UiBuilderStoredDesignRepair.Repaired>(
+      reopened.repairStoredDesign(owner, "checkout", salvageJournal = true),
+    )
+  }
+
+  @Test
   fun `a salvage that drops an edit sends a client behind it a snapshot, not an empty delta`() {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
