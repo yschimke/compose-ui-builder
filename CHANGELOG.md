@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.170.0](https://github.com/yschimke/compose-ui-builder/compare/v3.169.0...v3.170.0) (2026-12-16)
+
+
+### Features
+
+* **runtime:** let a design's owner, or their agent, repair it when its files do not read ([#1523](https://github.com/yschimke/compose-ui-builder/issues/1523)) ([79603e7](https://github.com/yschimke/compose-ui-builder/commit/79603e7709c6da8ad14ebf3637545988621b0cbd))
+
 ## [3.169.0](https://github.com/yschimke/compose-ui-builder/compare/v3.168.0...v3.169.0) (2026-12-16)
 
 
