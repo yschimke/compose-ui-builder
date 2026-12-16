@@ -105,6 +105,10 @@ object RemoteDocumentJsonExporter {
 
   private class Emitter(val document: UiBuilderDocument, val recipes: RemoteJsonRecipeBook) {
     val errors = mutableListOf<String>()
+    /**
+     * The recipe states (scope path, property) [bound] is declaring, to refuse one reading itself.
+     */
+    val binding = mutableSetOf<Pair<String, String>>()
     val stateKinds = linkedMapOf<String, String>()
     val integers = linkedMapOf<String, JsonElement>()
     val floats = linkedMapOf<String, JsonElement>()
@@ -1576,6 +1580,28 @@ object RemoteDocumentJsonExporter {
       val pattern = scope.recipe.states[property] ?: return null
       val where = "nodes.${scope.node.id}.properties.$property"
       val statePath = "${scope.path}.recipe.states.$property"
+      // A state's name or seed that reads the state itself would expand forever.
+      val key = scope.path to property
+      if (!binding.add(key)) {
+        errors += "$statePath: the state's name or initial value reads the state itself"
+        return null
+      }
+      try {
+        return boundOnce(scope, property, pattern, where, statePath, default)
+      } finally {
+        binding -= key
+      }
+    }
+
+    /** [bound] for a state not yet declared, guarded by [binding] against reading itself. */
+    private fun boundOnce(
+      scope: RecipeScope,
+      property: String,
+      pattern: String,
+      where: String,
+      statePath: String,
+      default: () -> JsonElement?,
+    ): String? {
       val blank =
         placeholder.findAll(pattern).any { match ->
           val (reads, read) = match.destructured

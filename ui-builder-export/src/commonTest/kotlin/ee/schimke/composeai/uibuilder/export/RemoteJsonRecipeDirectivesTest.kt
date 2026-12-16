@@ -566,6 +566,29 @@ class RemoteJsonRecipeDirectivesTest {
   }
 
   @Test
+  fun `a seeded state that reads itself is refused, not expanded forever`() {
+    val book =
+      RemoteJsonRecipeBook.parse(
+        $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/s":{
+          "properties":{"value":"float","entityId":"string"},
+          "states":{"value":{"name":"{{string:entityId}}.state","initial":"{{number:value}}"}},
+          "body":{"type":"text","value":{"$text":"value"}}}}}""",
+      )
+    val reasons =
+      refusals(
+        haCardsDocument(
+          haNode(
+            "x/s",
+            "value" to haLiteral("float", 4.0),
+            "entityId" to haLiteral("string", "sensor.t"),
+          ),
+        ),
+        book,
+      )
+    assertTrue(reasons.any { "reads the state itself" in it }, "$reasons")
+  }
+
+  @Test
   fun `a dp placeholder is a length at the document's density`() {
     val book =
       RemoteJsonRecipeBook.parse(
