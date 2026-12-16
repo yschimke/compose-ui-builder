@@ -503,6 +503,28 @@ class RemoteJsonRecipeDirectivesTest {
   }
 
   @Test
+  fun `a card with content in another slot is not unwrapped, and that content is refused`() {
+    val tile = child("a", "x/tile")
+    val label = child("c", "x/label")
+    val document =
+      nested(
+        UiBuilderNode(
+          "card",
+          "x/card",
+          slots = mapOf("content" to listOf(tile.id), "footer" to listOf(label.id)),
+        ),
+        tile,
+        label,
+      )
+    assertEquals(
+      listOf("nodes.card.slots.footer: the x/card recipe has no lowering for content here"),
+      RemoteDocumentJsonExporter.export(document, cards)
+        .let { assertIs<RemoteDocumentJsonExporter.Result.Refused>(it, "$it") }
+        .reasons,
+    )
+  }
+
+  @Test
   fun `an unwrapped card's own modifiers come before the whole card's`() {
     val modifiers =
       json("""[{"type":"padding","startDp":4,"topDp":4,"endDp":4,"bottomDp":4}]""").jsonArray

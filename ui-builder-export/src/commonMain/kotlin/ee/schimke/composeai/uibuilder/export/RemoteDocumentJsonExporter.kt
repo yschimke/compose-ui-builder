@@ -1242,7 +1242,8 @@ object RemoteDocumentJsonExporter {
 
     /**
      * The only child of [recipe]'s `unwrap` slot, lowered in [node]'s place after [node]'s authored
-     * modifiers, when it is one of the components `unwrap` names; null otherwise.
+     * modifiers, when it is one of the components `unwrap` names and no other slot holds anything;
+     * null otherwise, for the recipe's body to lower (and refuse what it cannot).
      */
     fun unwrapped(
       node: UiBuilderNode,
@@ -1252,6 +1253,9 @@ object RemoteDocumentJsonExporter {
       val unwrap = recipe.unwrap ?: return null
       val only = node.slots[unwrap.slot]?.singleOrNull() ?: return null
       if (document.nodes[only]?.componentId !in unwrap.components) return null
+      if (node.slots.any { (slot, children) -> slot != unwrap.slot && children.isNotEmpty() }) {
+        return null
+      }
       val path = "nodes.${node.id}"
       node.properties.keys
         .filter { it !in recipe.properties && it != WEIGHT }
