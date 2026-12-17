@@ -43,7 +43,7 @@ fun DigitalWatchFace() {
       WatchFaceTimeText("hh:mm", 0f, 0f, 450f, 150f, fontSize = 104f, color = 0xFFFFFFFF)
     }
     // steps: complication data comes from the host as `watchface.complication.0.*`
-    WatchFaceGroup(x = 160f, y = 318f, width = 130f, height = 70f) {
+    WatchFaceGroup(x = 160f, y = 318f, width = 130f, height = 70f, clip = true) {
       WatchFacePartDraw(
         WatchFaceShape.ROUND_RECTANGLE,
         0f,

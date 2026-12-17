@@ -441,6 +441,8 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("0xFFFF0000" in source, source)
     // Text wrapped in a group inside the complication still reads slot 2's data.
     assertTrue("watchface.complication.2.text" in source, source)
+    // A complication's drawing is clipped to its slot.
+    assertTrue("clip = true" in source, source)
   }
 
   @Test
@@ -526,5 +528,31 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("angle = 30f" in source, source)
     assertTrue("angle = 60f" in source, source)
     assertTrue("angle = 90f" in source, source)
+  }
+
+  @Test
+  fun `a shape without a type is an ellipse`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("p"),
+            "p" to
+              Triple(
+                "wff/part-draw",
+                mapOf("x" to "100", "y" to "100", "width" to "250", "height" to "250"),
+                mapOf("content" to listOf("s")),
+              ),
+            "s" to
+              Triple(
+                "wff/shape",
+                mapOf("x" to "0", "y" to "0", "width" to "250", "height" to "250"),
+                mapOf("content" to listOf("f")),
+              ),
+            "f" to Triple("wff/fill", mapOf("color" to "#ffff0000"), emptyMap()),
+          ),
+        )
+        .source
+    assertTrue("WatchFaceShape.ELLIPSE" in source, source)
+    assertTrue("0xFFFF0000" in source, source)
   }
 }

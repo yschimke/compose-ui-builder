@@ -74,7 +74,7 @@ fun RemoteComposeWatchFace() {
       color = 0xFF80DEEA,
     )
     // complication: complication data comes from the host as `watchface.complication.0.*`
-    WatchFaceGroup(x = 155f, y = 288f, width = 140f, height = 60f) {
+    WatchFaceGroup(x = 155f, y = 288f, width = 140f, height = 60f, clip = true) {
       WatchFacePartDraw(
         WatchFaceShape.ROUND_RECTANGLE,
         0f,

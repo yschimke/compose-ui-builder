@@ -618,7 +618,8 @@ object WatchFaceRemoteComposeExporter {
       call0("WatchFaceGroup", groupArgs) {
         for (shapeNode in shapeNodes) {
           val s = props(shapeNode)
-          val kind = shapes[s["shape"]] ?: continue
+          // An unset shape is an ellipse, as for the shorthand form.
+          val kind = shapes[s["shape"] ?: "ellipse"] ?: continue
           val paints = children(shapeNode, "content")
           val fill = paints.firstOrNull { it.componentId == WatchFaceXmlExporter.FILL }
           val stroke = paints.firstOrNull { it.componentId == WatchFaceXmlExporter.STROKE }
@@ -785,7 +786,8 @@ object WatchFaceRemoteComposeExporter {
         call0("WatchFaceGroup", groupArgs) { placeholder(listOf(null to "0f", null to "0f")) }
         return
       }
-      call0("WatchFaceGroup", groupArgs) {
+      // A complication's drawing stays inside its slot.
+      call0("WatchFaceGroup", groupArgs + ("clip" to "true")) {
         // Nested groups and conditions keep the slot, so wrapped text still reads its data.
         within(alpha = shown.alpha, slot = slotId) { children(body, "content").forEach(::node) }
       }
