@@ -584,7 +584,7 @@ class WatchFaceRemoteComposeExporterTest {
     val source =
       emitted(
           documentOf(
-            listOf("time", "pct"),
+            listOf("time", "pct", "sec"),
             "time" to
               Triple(
                 "wff/part-text",
@@ -592,6 +592,12 @@ class WatchFaceRemoteComposeExporterTest {
                 emptyMap(),
               ),
             "pct" to Triple("wff/part-text", mapOf("text" to "100%%"), emptyMap()),
+            "sec" to
+              Triple(
+                "wff/part-text",
+                mapOf("text" to "%d s %s", "parameters" to "[SECOND]\n[SECOND_Z]"),
+                emptyMap(),
+              ),
           ),
         )
         .source
@@ -599,5 +605,8 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceTime.digits(WatchFaceTime.minute(), 2)" in source, source)
     assertFalse("%02d" in source, source)
     assertTrue("\"100%\"" in source, source)
+    // [SECOND] is unpadded; [SECOND_Z] is two digits.
+    assertTrue("WatchFaceTime.digits(WatchFaceTime.second(), 1)" in source, source)
+    assertTrue("WatchFaceTime.digits(WatchFaceTime.second(), 2)" in source, source)
   }
 }

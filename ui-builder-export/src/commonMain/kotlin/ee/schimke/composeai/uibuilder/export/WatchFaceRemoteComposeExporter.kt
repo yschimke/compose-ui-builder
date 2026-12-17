@@ -952,10 +952,15 @@ object WatchFaceRemoteComposeExporter {
         return value
       }
       return when (expression) {
+        // Plain sources are unpadded numbers; the _Z sources are two digits, as the canvas reads.
         "[HOUR_0_23]" -> num("hour24", 1)
+        "[HOUR_0_23_Z]" -> num("hour24", 2)
         "[HOUR_1_12]" -> num("hour12", 1)
-        "[MINUTE]" -> num("minute", 2)
-        "[SECOND]" -> num("second", 2)
+        "[HOUR_1_12_Z]" -> num("hour12", 2)
+        "[MINUTE]" -> num("minute", 1)
+        "[MINUTE_Z]" -> num("minute", 2)
+        "[SECOND]" -> num("second", 1)
+        "[SECOND_Z]" -> num("second", 2)
         "[DAY]" -> num("dayOfMonth", 1)
         "[DAY_OF_WEEK_S]" -> text("WatchFaceTime.dayOfWeekShort()".also { lib("WatchFaceTime") })
         "[COMPLICATION.TEXT]",
