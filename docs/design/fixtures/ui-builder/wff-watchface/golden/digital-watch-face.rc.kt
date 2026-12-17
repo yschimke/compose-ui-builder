@@ -20,11 +20,11 @@ import ee.schimke.watchface.remote.WatchFaceTimeText
 @RemoteComposable
 fun DigitalWatchFace() {
   RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
-    WatchFaceGroup(hiddenInAmbient = true) {
+    WatchFaceGroup(x = 15f, y = 15f, width = 420f, height = 420f, hiddenInAmbient = true) {
       WatchFacePartDraw(
         WatchFaceShape.ELLIPSE,
-        15f,
-        15f,
+        0f,
+        0f,
         420f,
         420f,
         stroke = WatchFacePaint.stroke(0xFF4285F4, 6f),

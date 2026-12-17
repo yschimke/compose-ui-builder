@@ -111,4 +111,111 @@ class WatchFaceRemoteComposeExporterTest {
     assertEquals("WatchFace24h", WatchFaceRemoteComposeExporter.functionName("24h"))
     assertEquals("WatchFace", WatchFaceRemoteComposeExporter.functionName("—"))
   }
+
+  /** The digital template's scene holding only [nodes] (id to component and properties). */
+  private fun sceneWith(vararg nodes: Triple<String, String, Map<String, Any>>): UiBuilderDocument {
+    val base =
+      Json.parseToJsonElement(
+          File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
+        )
+        .let { it as JsonObject }
+    val scene = (base["nodes"] as JsonObject)["scene"] as JsonObject
+    fun node(id: String, component: String, properties: Map<String, Any>) =
+      JsonObject(
+        mapOf(
+          "id" to JsonPrimitive(id),
+          "componentId" to JsonPrimitive(component),
+          "properties" to
+            JsonObject(
+              properties.mapValues { (_, v) ->
+                JsonObject(
+                  mapOf(
+                    "type" to JsonPrimitive(if (v is String) "string" else "float"),
+                    "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+                  ),
+                )
+              },
+            ),
+          "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+          "slots" to JsonObject(emptyMap()),
+        ),
+      )
+    val newScene =
+      JsonObject(
+        scene +
+          ("slots" to
+            JsonObject(
+              mapOf(
+                "content" to
+                  kotlinx.serialization.json.JsonArray(nodes.map { JsonPrimitive(it.first) }),
+              ),
+            )),
+      )
+    val allNodes =
+      mapOf("scene" to newScene) + nodes.associate { (id, c, p) -> id to node(id, c, p) }
+    return Json.decodeFromJsonElement(
+      UiBuilderDocument.serializer(),
+      JsonObject(base + ("nodes" to JsonObject(allNodes))),
+    )
+  }
+
+  @Test
+  fun `parts keep their own pivot, size, arc direction and hand anchor`() {
+    val source =
+      emitted(
+          sceneWith(
+            Triple(
+              "bar",
+              "wff/part-draw",
+              mapOf(
+                "x" to 300,
+                "y" to 200,
+                "width" to 100,
+                "height" to 20,
+                "angle" to 90,
+                "shape" to "rectangle",
+                "fillColor" to "#ffff0000",
+              ),
+            ),
+            Triple(
+              "fill",
+              "wff/part-draw",
+              mapOf("shape" to "rectangle", "fillColor" to "#ff00ff00"),
+            ),
+            Triple(
+              "arc",
+              "wff/part-draw",
+              mapOf(
+                "x" to 25,
+                "y" to 25,
+                "width" to 400,
+                "height" to 400,
+                "shape" to "arc",
+                "endAngle" to 90,
+                "direction" to "COUNTER_CLOCKWISE",
+                "strokeColor" to "#ffff0000",
+              ),
+            ),
+            Triple(
+              "hand",
+              "wff/clock-hand",
+              mapOf(
+                "type" to "hour",
+                "x" to 219,
+                "y" to 105,
+                "width" to 12,
+                "height" to 120,
+                "pivotY" to 1,
+              ),
+            ),
+          ),
+        )
+        .source
+    // A turned part is drawn at (0, 0) of a group at the part, turning on the part's own centre.
+    assertTrue("x = 300f, y = 200f, width = 100f, height = 20f, angle = 90f" in source, source)
+    // A part with no size takes its enclosing box's.
+    assertTrue("Float.NaN" in source, source)
+    assertTrue("clockwise = false" in source, source)
+    assertTrue("pivotY = 1f" in source, source)
+  }
 }

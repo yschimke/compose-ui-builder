@@ -133,7 +133,7 @@ object WatchFaceRemoteComposeExporter {
 
   private class Writer(val document: UiBuilderDocument, val configurations: Configurations) {
     /** Fully qualified names the generated file imports. */
-    val imports = sortedSetOf<String>()
+    val imports = mutableSetOf<String>()
 
     private fun lib(symbol: String) {
       imports += "$LIBRARY_PACKAGE.$symbol"
@@ -259,6 +259,48 @@ object WatchFaceRemoteComposeExporter {
       return Motion(rotation, hidden)
     }
 
+    /**
+     * A part with its own transforms: its static `angle` and scale and any `<Transform>` turn it
+     * around its own pivot (fractions of its box), so it is drawn at (0, 0) of a group placed at
+     * the part. [content] draws the part in the box it is handed.
+     */
+    private fun part(
+      node: UiBuilderNode,
+      p: Map<String, String>,
+      content: (List<Pair<String?, String>>) -> Unit,
+    ) {
+      val m = motion(node)
+      val angle = p.float("angle")?.takeIf { it != "0f" }
+      val scaleX = p.float("scaleX")?.takeIf { it != "1f" }
+      val scaleY = p.float("scaleY")?.takeIf { it != "1f" }
+      if (
+        m.rotation == null &&
+          !m.hiddenInAmbient &&
+          angle == null &&
+          scaleX == null &&
+          scaleY == null
+      ) {
+        return content(box(p))
+      }
+      val (x, y, w, h) = box(p).map { it.second }
+      val args = buildList {
+        add("x" to x)
+        add("y" to y)
+        add("width" to w)
+        add("height" to h)
+        angle?.let { add("angle" to it) }
+        m.rotation?.let { add("rotation" to it) }
+        p.float("pivotX")?.takeIf { it != "0.5f" }?.let { add("pivotX" to it) }
+        p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
+        scaleX?.let { add("scaleX" to it) }
+        scaleY?.let { add("scaleY" to it) }
+        if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+      }
+      call0("WatchFaceGroup", args) {
+        content(listOf(null to "0f", null to "0f", null to w, null to h))
+      }
+    }
+
     /** Wraps [content] in a group when the node's own transforms or variants move or hide it. */
     private fun moving(node: UiBuilderNode, content: () -> Unit) {
       val m = motion(node)
@@ -316,9 +358,9 @@ object WatchFaceRemoteComposeExporter {
             emit()
           }
         }
-        WatchFaceXmlExporter.PART_DRAW -> moving(node) { partDraw(node, p) }
+        WatchFaceXmlExporter.PART_DRAW -> part(node, p) { partDraw(node, p, it) }
         WatchFaceXmlExporter.PART_TEXT ->
-          moving(node) { partText(node, p, complicationSlot = null) }
+          part(node, p) { partText(node, p, it, complicationSlot = null) }
         WatchFaceXmlExporter.CLOCK_HAND -> {
           lib("WatchFaceHand")
           val hand =
@@ -339,6 +381,10 @@ object WatchFaceRemoteComposeExporter {
               null to (p.float("height") ?: "200f"),
               "color" to (color(node, p["tintColor"]) ?: "0xFFFFFFFF"),
             ) +
+              listOfNotNull(
+                p.float("pivotX")?.takeIf { it != "0.5f" }?.let { "pivotX" to it },
+                p.float("pivotY")?.takeIf { it != "0.5f" }?.let { "pivotY" to it },
+              ) +
               if (motion(node).hiddenInAmbient) listOf("hiddenInAmbient" to "true")
               else emptyList(),
           )
@@ -348,12 +394,14 @@ object WatchFaceRemoteComposeExporter {
           note(node, "the bitmap `${p["resource"]}` is not carried; its bounds are outlined")
           lib("WatchFaceShape")
           lib("WatchFacePaint")
-          call(
-            "WatchFacePartDraw",
-            listOf(null to "WatchFaceShape.RECTANGLE") +
-              box(p) +
-              listOf("stroke" to "WatchFacePaint.stroke(0x66FFFFFF, 2f)"),
-          )
+          part(node, p) { box ->
+            call(
+              "WatchFacePartDraw",
+              listOf(null to "WatchFaceShape.RECTANGLE") +
+                box +
+                listOf("stroke" to "WatchFacePaint.stroke(0x66FFFFFF, 2f)"),
+            )
+          }
         }
         WatchFaceXmlExporter.SCENE_BOOLEAN_CONFIGURATION,
         WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> {
@@ -388,13 +436,21 @@ object WatchFaceRemoteComposeExporter {
       }
     }
 
+    /**
+     * A part's box; a missing width or height is NaN, which the library reads as its enclosing
+     * box's.
+     */
     private fun box(p: Map<String, String>): List<Pair<String?, String>> =
       listOf(
         null to (p.float("x") ?: "0f"),
         null to (p.float("y") ?: "0f"),
-        null to (p.float("width") ?: "0f"),
-        null to (p.float("height") ?: "0f"),
+        null to (p.float("width") ?: "Float.NaN"),
+        null to (p.float("height") ?: "Float.NaN"),
       )
+
+    /** `clockwise = false` for an arc whose WFF `direction` is counter-clockwise. */
+    private fun direction(p: Map<String, String>): List<Pair<String?, String>> =
+      if (p["direction"] == "COUNTER_CLOCKWISE") listOf("clockwise" to "false") else emptyList()
 
     private val shapes =
       mapOf(
@@ -405,7 +461,11 @@ object WatchFaceRemoteComposeExporter {
         "line" to "LINE",
       )
 
-    private fun partDraw(node: UiBuilderNode, p: Map<String, String>) {
+    private fun partDraw(
+      node: UiBuilderNode,
+      p: Map<String, String>,
+      box: List<Pair<String?, String>>,
+    ) {
       lib("WatchFaceShape")
       val shapeNodes =
         children(node, "content").filter { it.componentId == WatchFaceXmlExporter.SHAPE }
@@ -413,7 +473,7 @@ object WatchFaceRemoteComposeExporter {
         val args =
           buildList<Pair<String?, String>> {
             add(null to "WatchFaceShape.${shapes[p["shape"] ?: "ellipse"] ?: "ELLIPSE"}")
-            addAll(box(p))
+            addAll(box)
             color(node, p["fillColor"])?.let { add("fill" to "WatchFacePaint.fill($it)") }
             color(node, p["strokeColor"])?.let {
               add("stroke" to "WatchFacePaint.stroke($it, ${p.float("strokeWidth") ?: "1f"})")
@@ -424,18 +484,16 @@ object WatchFaceRemoteComposeExporter {
               ?.let { add("cornerRadiusY" to it) }
             p.float("startAngle")?.let { add("startAngle" to it) }
             p.float("endAngle")?.let { add("endAngle" to it) }
+            addAll(direction(p))
           }
         if (args.any { it.first == "fill" || it.first == "stroke" }) lib("WatchFacePaint")
         call("WatchFacePartDraw", args)
         return
       }
       val groupArgs =
-        listOfNotNull(
-          p.float("x")?.let { "x" to it },
-          p.float("y")?.let { "y" to it },
-          p.float("width")?.let { "width" to it },
-          p.float("height")?.let { "height" to it },
-        )
+        box.zip(listOf("x", "y", "width", "height")).mapNotNull { (v, k) ->
+          v.second.takeIf { it != "Float.NaN" }?.let { k to it }
+        }
       call0("WatchFaceGroup", groupArgs) {
         for (shapeNode in shapeNodes) {
           val s = props(shapeNode)
@@ -463,8 +521,8 @@ object WatchFaceRemoteComposeExporter {
               listOf(
                 null to (s.float("x") ?: "0f"),
                 null to (s.float("y") ?: "0f"),
-                null to (s.float("width") ?: p.float("width") ?: "0f"),
-                null to (s.float("height") ?: p.float("height") ?: "0f"),
+                null to (s.float("width") ?: p.float("width") ?: "Float.NaN"),
+                null to (s.float("height") ?: p.float("height") ?: "Float.NaN"),
               )
             }
           val args =
@@ -493,6 +551,7 @@ object WatchFaceRemoteComposeExporter {
               s.float("startY")?.let { add("startY" to it) }
               s.float("endX")?.let { add("endX" to it) }
               s.float("endY")?.let { add("endY" to it) }
+              addAll(direction(s))
             }
           if (args.any { it.first == "fill" || it.first == "stroke" }) lib("WatchFacePaint")
           call("WatchFacePartDraw", args)
@@ -507,12 +566,17 @@ object WatchFaceRemoteComposeExporter {
       return listOf("align" to "WatchFaceTextAlign.$a")
     }
 
-    private fun partText(node: UiBuilderNode, p: Map<String, String>, complicationSlot: Int?) {
+    private fun partText(
+      node: UiBuilderNode,
+      p: Map<String, String>,
+      box: List<Pair<String?, String>>,
+      complicationSlot: Int?,
+    ) {
       val text = template(node, p["text"] ?: "", p["parameters"], complicationSlot)
       call(
         "WatchFaceText",
         listOf(null to text) +
-          box(p) +
+          box +
           listOf(
             "fontSize" to (p.float("fontSize") ?: "32f"),
             "color" to (color(node, p["color"]) ?: "0xFFFFFFFF"),
@@ -557,7 +621,7 @@ object WatchFaceRemoteComposeExporter {
       ) {
         for (child in children(body, "content")) {
           if (child.componentId == WatchFaceXmlExporter.PART_TEXT)
-            partText(child, props(child), slotId)
+            props(child).let { cp -> part(child, cp) { partText(child, cp, it, slotId) } }
           else node(child)
         }
       }
