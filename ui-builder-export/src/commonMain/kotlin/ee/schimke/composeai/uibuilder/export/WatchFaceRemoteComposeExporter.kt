@@ -484,6 +484,10 @@ object WatchFaceRemoteComposeExporter {
               ?.let { add("cornerRadiusY" to it) }
             p.float("startAngle")?.let { add("startAngle" to it) }
             p.float("endAngle")?.let { add("endAngle" to it) }
+            p.float("startX")?.let { add("startX" to it) }
+            p.float("startY")?.let { add("startY" to it) }
+            p.float("endX")?.let { add("endX" to it) }
+            p.float("endY")?.let { add("endY" to it) }
             addAll(direction(p))
           }
         if (args.any { it.first == "fill" || it.first == "stroke" }) lib("WatchFacePaint")

@@ -197,6 +197,22 @@ class WatchFaceRemoteComposeExporterTest {
               ),
             ),
             Triple(
+              "line",
+              "wff/part-draw",
+              mapOf(
+                "x" to 0,
+                "y" to 0,
+                "width" to 450,
+                "height" to 450,
+                "shape" to "line",
+                "startX" to 225,
+                "startY" to 40,
+                "endX" to 225,
+                "endY" to 90,
+                "strokeColor" to "#ffffffff",
+              ),
+            ),
+            Triple(
               "hand",
               "wff/clock-hand",
               mapOf(
@@ -217,5 +233,9 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("Float.NaN" in source, source)
     assertTrue("clockwise = false" in source, source)
     assertTrue("pivotY = 1f" in source, source)
+    // A shorthand line keeps its own endpoints.
+    for (end in listOf("startX = 225f", "startY = 40f", "endX = 225f", "endY = 90f")) {
+      assertTrue(end in source, source)
+    }
   }
 }
