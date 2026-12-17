@@ -727,7 +727,17 @@ class WatchFaceRemoteComposeExporterTest {
               ),
             "shaped" to Triple("wff/part-draw", emptyMap(), mapOf("content" to listOf("s"))),
             "s" to
-              Triple("wff/shape", mapOf("shape" to "ellipse"), mapOf("content" to listOf("f"))),
+              Triple(
+                "wff/shape",
+                mapOf("shape" to "ellipse"),
+                mapOf("content" to listOf("f", "endTurn")),
+              ),
+            "endTurn" to
+              Triple(
+                "wff/raw",
+                mapOf("xml" to """<Transform target="endAngle" value="[SECOND] * 6"/>"""),
+                emptyMap(),
+              ),
             "f" to
               Triple("wff/fill", mapOf("color" to "#ff00ff00"), mapOf("content" to listOf("g"))),
             "g" to Triple("wff/raw", mapOf("xml" to "<LinearGradient/>"), emptyMap()),
@@ -739,5 +749,6 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceAnalogClock(width = 250f, height = 250f)" in source, source)
     assertFalse("0xFF123456" in source, source)
     assertTrue("a gradient in this paint" in source, source)
+    assertTrue("a wff/raw inside a shape is exported at its static value" in source, source)
   }
 }

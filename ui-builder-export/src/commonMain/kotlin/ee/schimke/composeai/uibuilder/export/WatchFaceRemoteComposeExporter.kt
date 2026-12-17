@@ -639,6 +639,15 @@ object WatchFaceRemoteComposeExporter {
           // An unset shape is an ellipse, as for the shorthand form.
           val kind = shapes[s["shape"] ?: "ellipse"] ?: continue
           val paints = children(shapeNode, "content")
+          // A shape's own transforms (an arc's `endAngle` following the time, say) are dropped.
+          for (other in allChildren(shapeNode)) {
+            if (
+              other.componentId != WatchFaceXmlExporter.FILL &&
+                other.componentId != WatchFaceXmlExporter.STROKE
+            ) {
+              note(other, "a ${other.componentId} inside a shape is exported at its static value")
+            }
+          }
           for (paint in paints) {
             if (allChildren(paint).isNotEmpty()) {
               note(
