@@ -230,13 +230,36 @@ object WatchFaceRemoteComposeExporter {
      */
     private class Visibility(val drawn: Boolean, val shownOnlyInAmbient: Boolean, val alpha: Float)
 
+    /** The opacity (0..1) the enclosing groups are drawn at; WFF multiplies it into each child. */
+    private var inheritedAlpha = 1f
+
+    /** The slot whose data `[COMPLICATION.*]` reads, inside a complication's drawing. */
+    private var complicationSlot: Int? = null
+
+    private fun <T> within(
+      alpha: Float = inheritedAlpha,
+      slot: Int? = complicationSlot,
+      body: () -> T,
+    ): T {
+      val (savedAlpha, savedSlot) = inheritedAlpha to complicationSlot
+      inheritedAlpha = alpha
+      complicationSlot = slot
+      try {
+        return body()
+      } finally {
+        inheritedAlpha = savedAlpha
+        complicationSlot = savedSlot
+      }
+    }
+
     private fun visibility(p: Map<String, String>, m: Motion): Visibility {
       val static = alpha(p)
       val ambient = m.ambientAlpha
       return when {
-        static == 0f && ambient != null && ambient > 0f -> Visibility(true, true, ambient)
+        static == 0f && ambient != null && ambient > 0f ->
+          Visibility(true, true, ambient * inheritedAlpha)
         static == 0f -> Visibility(false, false, 0f)
-        else -> Visibility(true, false, static)
+        else -> Visibility(true, false, static * inheritedAlpha)
       }
     }
 
@@ -355,6 +378,9 @@ object WatchFaceRemoteComposeExporter {
 
     private fun node(node: UiBuilderNode) {
       val p = props(node)
+      if (node.componentId.startsWith("rc/") && inheritedAlpha < 1f) {
+        note(node, "an enclosing group's partial alpha is not applied to rc/ components")
+      }
       when (node.componentId) {
         WatchFaceXmlExporter.GROUP,
         WatchFaceXmlExporter.ANALOG_CLOCK,
@@ -389,14 +415,17 @@ object WatchFaceRemoteComposeExporter {
           }
           val emit = {
             call0(name, groupArgs) {
-              if (node.componentId == WatchFaceXmlExporter.DIGITAL_CLOCK) {
-                // NaN: the box the clock's group resolved, its parent's when it names none.
-                val w = p.float("width") ?: "Float.NaN"
-                val h = p.float("height") ?: "Float.NaN"
-                children(node, "texts").forEach { timeText(it, w, h) }
+              // Its children are drawn at the group's opacity.
+              within(alpha = shown.alpha) {
+                if (node.componentId == WatchFaceXmlExporter.DIGITAL_CLOCK) {
+                  // NaN: the box the clock's group resolved, its parent's when it names none.
+                  val w = p.float("width") ?: "Float.NaN"
+                  val h = p.float("height") ?: "Float.NaN"
+                  children(node, "texts").forEach { timeText(it, w, h) }
+                }
+                children(node, "content").forEach(::node)
+                children(node, "hands").forEach(::node)
               }
-              children(node, "content").forEach(::node)
-              children(node, "hands").forEach(::node)
             }
           }
           // Clocks take no rotation of their own: wrap them when their variants move them.
@@ -411,7 +440,7 @@ object WatchFaceRemoteComposeExporter {
         }
         WatchFaceXmlExporter.PART_DRAW -> part(node, p) { box, drawn -> partDraw(node, drawn, box) }
         WatchFaceXmlExporter.PART_TEXT ->
-          part(node, p) { box, drawn -> partText(node, drawn, box, complicationSlot = null) }
+          part(node, p) { box, drawn -> partText(node, drawn, box, complicationSlot) }
         WatchFaceXmlExporter.CLOCK_HAND -> {
           lib("WatchFaceHand")
           val hand =
@@ -710,13 +739,8 @@ object WatchFaceRemoteComposeExporter {
         "WatchFaceGroup",
         box(p).zip(listOf("x", "y", "width", "height")).map { (v, k) -> k to v.second },
       ) {
-        for (child in children(body, "content")) {
-          if (child.componentId == WatchFaceXmlExporter.PART_TEXT)
-            props(child).let { cp ->
-              part(child, cp) { box, drawn -> partText(child, drawn, box, slotId) }
-            }
-          else node(child)
-        }
+        // Nested groups and conditions keep the slot, so wrapped text still reads its data.
+        within(slot = slotId) { children(body, "content").forEach(::node) }
       }
     }
 

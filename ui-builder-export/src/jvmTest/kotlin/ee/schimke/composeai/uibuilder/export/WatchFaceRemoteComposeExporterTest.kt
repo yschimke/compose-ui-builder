@@ -353,4 +353,93 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("\"AMBIENT\"" in source, source)
     assertFalse("0xFFFF0000" in source, source)
   }
+
+  /** A digital-template document whose scene content is [content], drawn from [nodes]. */
+  private fun documentOf(
+    content: List<String>,
+    vararg nodes: Pair<String, Triple<String, Map<String, String>, Map<String, List<String>>>>,
+  ): UiBuilderDocument {
+    val json =
+      Json.parseToJsonElement(
+        File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
+      ) as JsonObject
+    fun ids(list: List<String>) = kotlinx.serialization.json.JsonArray(list.map(::JsonPrimitive))
+    val scene = (json["nodes"] as JsonObject)["scene"] as JsonObject
+    val all =
+      mapOf(
+        "scene" to JsonObject(scene + ("slots" to JsonObject(mapOf("content" to ids(content))))),
+      ) +
+        nodes.associate { (id, n) ->
+          val (component, props, slots) = n
+          id to
+            JsonObject(
+              mapOf(
+                "id" to JsonPrimitive(id),
+                "componentId" to JsonPrimitive(component),
+                "properties" to
+                  JsonObject(
+                    props.mapValues { (_, v) ->
+                      JsonObject(
+                        mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(v)),
+                      )
+                    },
+                  ),
+                "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+                "slots" to JsonObject(slots.mapValues { ids(it.value) }),
+              ),
+            )
+        }
+    return Json.decodeFromJsonElement(
+      UiBuilderDocument.serializer(),
+      JsonObject(json + ("nodes" to JsonObject(all))),
+    )
+  }
+
+  @Test
+  fun `a group's alpha fades its children and a complication's slot reaches nested text`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("half", "slot"),
+            "half" to
+              Triple(
+                "wff/group",
+                mapOf("alpha" to "128"),
+                mapOf("content" to listOf("red")),
+              ),
+            "red" to
+              Triple(
+                "wff/part-draw",
+                mapOf("shape" to "rectangle", "fillColor" to "#ffff0000"),
+                emptyMap(),
+              ),
+            "slot" to
+              Triple(
+                "wff/complication-slot",
+                mapOf(
+                  "slotId" to "2",
+                  "x" to "100",
+                  "y" to "100",
+                  "width" to "100",
+                  "height" to "50",
+                ),
+                mapOf("variants" to listOf("short")),
+              ),
+            "short" to Triple("wff/complication", emptyMap(), mapOf("content" to listOf("wrap"))),
+            "wrap" to Triple("wff/group", emptyMap(), mapOf("content" to listOf("label"))),
+            "label" to
+              Triple(
+                "wff/part-text",
+                mapOf("text" to "%s", "parameters" to "[COMPLICATION.TEXT]"),
+                emptyMap(),
+              ),
+          ),
+        )
+        .source
+    // Opaque red inside a group at alpha 128 is drawn at half alpha.
+    assertTrue("0x80FF0000" in source, source)
+    assertFalse("0xFFFF0000" in source, source)
+    // Text wrapped in a group inside the complication still reads slot 2's data.
+    assertTrue("watchface.complication.2.text" in source, source)
+  }
 }
