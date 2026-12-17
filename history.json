@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "e36dd8261e53265970a3234157e43b18043dc191",
+    "generatedFrom": "2011d4ff9509e9585ba672f0f91c9e1905131ae2",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2645,17 +2645,19 @@
             "path": "renders/ui-builder/UiBuilderBesideRefusalPreview-9f4ae0af.png",
             "versions": [
                 {
+                    "blob": "e31f11f59226c1692134ce0630e2ba7e24965c3a",
+                    "commit": "2011d4ff9509e9585ba672f0f91c9e1905131ae2",
+                    "date": "2026-12-17T17:25:48Z",
+                    "sourceSha": "7e045737",
+                    "sinceCommit": "e717ec61daedcd85b9355ca46f1598f9e85ce3ab",
+                    "commits": 2,
+                    "occurrences": 2
+                },
+                {
                     "blob": "bf63cac65d0353c7e9a2a0d6c776add5ea38b73d",
                     "commit": "6a4a2c9cd1ab561c280a0aa012b4dc16516bab6c",
                     "date": "2026-12-04T00:42:04Z",
                     "sourceSha": "760a9cdd",
-                    "commits": 1
-                },
-                {
-                    "blob": "e31f11f59226c1692134ce0630e2ba7e24965c3a",
-                    "commit": "e717ec61daedcd85b9355ca46f1598f9e85ce3ab",
-                    "date": "2026-10-14T21:15:26Z",
-                    "sourceSha": "de6ae70f",
                     "commits": 1
                 },
                 {
@@ -2670,20 +2672,15 @@
                     "commit": "73fc9e33a4aa17ef44cb1360e59538963b104432",
                     "date": "2026-10-03T16:27:49Z",
                     "sourceSha": "1e4f107a",
-                    "commits": 1
+                    "sinceCommit": "ed8bbfc34215959f89c00fbd60959828a897e971",
+                    "commits": 2,
+                    "occurrences": 2
                 },
                 {
                     "blob": "f0ae984255997246532044e1762afe9a2081c4c8",
                     "commit": "6b71fbee3d504dc71303fdd76b1158b477113827",
                     "date": "2026-10-03T13:41:12Z",
                     "sourceSha": "e77a38eb",
-                    "commits": 1
-                },
-                {
-                    "blob": "4aae3aa86eec89501263bc174df2459ee4c2f23c",
-                    "commit": "ed8bbfc34215959f89c00fbd60959828a897e971",
-                    "date": "2026-09-30T20:54:53Z",
-                    "sourceSha": "d5b3c9ea",
                     "commits": 1
                 },
                 {
@@ -2722,9 +2719,9 @@
                     "commits": 1
                 }
             ],
-            "observations": 11,
-            "unstable": false,
-            "flapCount": 1
+            "observations": 12,
+            "unstable": true,
+            "flapCount": 2
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderBoardBeforePreview": {
             "path": "renders/ui-builder/UiBuilderBoardBeforePreview-009f1e6e.png",
