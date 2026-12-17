@@ -892,27 +892,72 @@ object WatchFaceRemoteComposeExporter {
       complicationSlot: Int?,
     ): String {
       val params = parameters?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-      val parts = Regex("%[sd]").split(text)
-      if (parts.size == 1) return kotlinString(text)
-      val pieces = mutableListOf<String>()
-      parts.forEachIndexed { index, literal ->
-        if (literal.isNotEmpty()) pieces += "${kotlinString(literal)}.rs".also { state("rs") }
-        if (index < parts.size - 1)
-          pieces += source(node, params.getOrNull(index), complicationSlot)
+      // `%[0][width][.precision](s|d|f|%)`, as the canvas's fillWffTemplate reads it.
+      val matches = TEMPLATE_SPECIFIER.findAll(text).toList()
+      if (matches.all { it.groupValues[4] == "%" }) {
+        return kotlinString(TEMPLATE_SPECIFIER.replace(text) { "%" })
       }
+      val pieces = mutableListOf<String>()
+      val literal = StringBuilder()
+      fun flush() {
+        if (literal.isNotEmpty())
+          pieces += "${kotlinString(literal.toString())}.rs".also { state("rs") }
+        literal.clear()
+      }
+      var next = 0
+      var last = 0
+      for (match in matches) {
+        literal.append(text, last, match.range.first)
+        last = match.range.last + 1
+        val (zero, width, precision, kind) = match.destructured
+        if (kind == "%") {
+          literal.append('%')
+          continue
+        }
+        flush()
+        pieces +=
+          source(
+            node,
+            params.getOrNull(next++),
+            complicationSlot,
+            zeroPad = zero.isNotEmpty(),
+            width = width.toIntOrNull() ?: 0,
+            precision = precision.toIntOrNull(),
+          )
+      }
+      literal.append(text, last, text.length)
+      flush()
       return pieces.joinToString(" + ").ifEmpty { "\"\".rs".also { state("rs") } }
     }
 
-    private fun source(node: UiBuilderNode, expression: String?, complicationSlot: Int?): String {
-      fun num(fn: String, pad: Int) =
-        "WatchFaceTime.digits(WatchFaceTime.$fn(), $pad)".also { lib("WatchFaceTime") }
+    private fun source(
+      node: UiBuilderNode,
+      expression: String?,
+      complicationSlot: Int?,
+      zeroPad: Boolean = false,
+      width: Int = 0,
+      precision: Int? = null,
+    ): String {
+      fun num(fn: String, natural: Int): String {
+        if (precision != null)
+          note(node, "a template precision (.$precision) is exported as a whole number")
+        if (width > 0 && !zeroPad) note(node, "space padding to $width is not exported; unpadded")
+        val pad = if (zeroPad) maxOf(width, natural) else natural
+        return "WatchFaceTime.digits(WatchFaceTime.$fn(), $pad)".also { lib("WatchFaceTime") }
+      }
+      fun text(value: String): String {
+        if (width > 0 || precision != null) {
+          note(node, "a width or precision on text source $expression is not exported")
+        }
+        return value
+      }
       return when (expression) {
         "[HOUR_0_23]" -> num("hour24", 1)
         "[HOUR_1_12]" -> num("hour12", 1)
         "[MINUTE]" -> num("minute", 2)
         "[SECOND]" -> num("second", 2)
         "[DAY]" -> num("dayOfMonth", 1)
-        "[DAY_OF_WEEK_S]" -> "WatchFaceTime.dayOfWeekShort()".also { lib("WatchFaceTime") }
+        "[DAY_OF_WEEK_S]" -> text("WatchFaceTime.dayOfWeekShort()".also { lib("WatchFaceTime") })
         "[COMPLICATION.TEXT]",
         "[COMPLICATION.TITLE]" -> {
           val suffix = if (expression == "[COMPLICATION.TEXT]") "text" else "title"
@@ -921,8 +966,10 @@ object WatchFaceRemoteComposeExporter {
             state("rs")
             "\"--\".rs"
           } else {
-            "RemoteString.createNamedRemoteString(\"watchface.complication.$complicationSlot.$suffix\", \"--\")"
-              .also { state("RemoteString") }
+            text(
+              "RemoteString.createNamedRemoteString(\"watchface.complication.$complicationSlot.$suffix\", \"--\")"
+                .also { state("RemoteString") },
+            )
           }
         }
         null -> "\"\".rs".also { state("rs") }
@@ -952,6 +999,9 @@ object WatchFaceRemoteComposeExporter {
         }
     }
   }
+
+  /** A `%[0][width][.precision](s|d|f|%)` template specifier. */
+  private val TEMPLATE_SPECIFIER = Regex("%(0?)(\\d*)(?:\\.(\\d+))?([sdf%])")
 
   /** WFF's `alpha`, 0..255, as a fraction; opaque when unset. */
   private fun alpha(p: Map<String, String>): Float =

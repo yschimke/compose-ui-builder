@@ -578,4 +578,26 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("hiddenInAmbient = true" in source, source)
     assertTrue("WatchFaceTime.minute()" in source, source)
   }
+
+  @Test
+  fun `formatted and escaped template specifiers are filled`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("time", "pct"),
+            "time" to
+              Triple(
+                "wff/part-text",
+                mapOf("text" to "%02d:%02d", "parameters" to "[HOUR_0_23]\n[MINUTE]"),
+                emptyMap(),
+              ),
+            "pct" to Triple("wff/part-text", mapOf("text" to "100%%"), emptyMap()),
+          ),
+        )
+        .source
+    assertTrue("WatchFaceTime.digits(WatchFaceTime.hour24(), 2)" in source, source)
+    assertTrue("WatchFaceTime.digits(WatchFaceTime.minute(), 2)" in source, source)
+    assertFalse("%02d" in source, source)
+    assertTrue("\"100%\"" in source, source)
+  }
 }
