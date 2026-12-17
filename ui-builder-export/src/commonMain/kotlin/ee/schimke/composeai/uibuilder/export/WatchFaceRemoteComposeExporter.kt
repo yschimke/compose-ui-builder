@@ -184,7 +184,8 @@ object WatchFaceRemoteComposeExporter {
     private fun props(node: UiBuilderNode): Map<String, String> {
       val own =
         node.properties.mapNotNull { (k, v) -> node.properties.text(k)?.let { k to it } }.toMap()
-      return own + extras(own["wffExtras"])
+      // Imported extras are fallbacks: a property the design sets wins.
+      return extras(own["wffExtras"]) + own
     }
 
     private fun children(node: UiBuilderNode, slot: String): List<UiBuilderNode> =
@@ -269,6 +270,10 @@ object WatchFaceRemoteComposeExporter {
       p: Map<String, String>,
       content: (List<Pair<String?, String>>) -> Unit,
     ) {
+      if (alpha(p) == 0f) {
+        line("// ${node.id}: alpha 0, not drawn")
+        return
+      }
       val m = motion(node)
       val angle = p.float("angle")?.takeIf { it != "0f" }
       val scaleX = p.float("scaleX")?.takeIf { it != "1f" }
@@ -472,11 +477,17 @@ object WatchFaceRemoteComposeExporter {
       if (shapeNodes.isEmpty()) {
         val args =
           buildList<Pair<String?, String>> {
-            add(null to "WatchFaceShape.${shapes[p["shape"] ?: "ellipse"] ?: "ELLIPSE"}")
-            addAll(box)
-            color(node, p["fillColor"])?.let { add("fill" to "WatchFacePaint.fill($it)") }
+            val kind = shapes[p["shape"] ?: "ellipse"] ?: "ELLIPSE"
+            add(null to "WatchFaceShape.$kind")
+            addAll(inlineArcBox(kind, p, box) ?: box)
+            color(node, p["fillColor"])?.let {
+              add("fill" to "WatchFacePaint.fill(${fade(it, p)})")
+            }
             color(node, p["strokeColor"])?.let {
-              add("stroke" to "WatchFacePaint.stroke($it, ${p.float("strokeWidth") ?: "1f"})")
+              add(
+                "stroke" to
+                  "WatchFacePaint.stroke(${fade(it, p)}, ${p.float("strokeWidth") ?: "1f"})",
+              )
             }
             p.float("cornerRadiusX")?.let { add("cornerRadiusX" to it) }
             p.float("cornerRadiusY")
@@ -535,13 +546,14 @@ object WatchFaceRemoteComposeExporter {
               addAll(position)
               fill
                 ?.let { color(it, props(it)["color"]) }
-                ?.let { add("fill" to "WatchFacePaint.fill($it)") }
+                ?.let { add("fill" to "WatchFacePaint.fill(${fade(it, p)})") }
               stroke?.let { node ->
                 val sp = props(node)
                 color(node, sp["color"])?.let {
                   val cap = if (sp["cap"] == "ROUND") ", roundCap = true" else ""
                   add(
-                    "stroke" to "WatchFacePaint.stroke($it, ${sp.float("thickness") ?: "1f"}$cap)",
+                    "stroke" to
+                      "WatchFacePaint.stroke(${fade(it, p)}, ${sp.float("thickness") ?: "1f"}$cap)",
                   )
                 }
               }
@@ -583,7 +595,7 @@ object WatchFaceRemoteComposeExporter {
           box +
           listOf(
             "fontSize" to (p.float("fontSize") ?: "32f"),
-            "color" to (color(node, p["color"]) ?: "0xFFFFFFFF"),
+            "color" to fade(color(node, p["color"]) ?: "0xFFFFFFFF", p),
           ) +
           align(p),
       )
@@ -595,7 +607,7 @@ object WatchFaceRemoteComposeExporter {
         call(
           "WatchFaceTimeText",
           listOf(
-            null to kotlinString(p["format"] ?: "hh:mm"),
+            null to kotlinString(withHourFormat(p["format"] ?: "hh:mm", p["hourFormat"])),
             null to (p.float("x") ?: "0f"),
             null to (p.float("y") ?: "0f"),
             null to (p.float("width") ?: clockWidth),
@@ -782,6 +794,58 @@ object WatchFaceRemoteComposeExporter {
           note(node, "`$value` is not a colour; left out")
           null
         }
+    }
+  }
+
+  /** WFF's `alpha`, 0..255, as a fraction; opaque when unset. */
+  private fun alpha(p: Map<String, String>): Float =
+    ((p["alpha"]?.trim()?.toFloatOrNull() ?: 255f) / 255f).coerceIn(0f, 1f)
+
+  /** A `0xAARRGGBB` literal with its alpha scaled by the part's own `alpha`. */
+  private fun fade(literal: String, p: Map<String, String>): String {
+    val alpha = alpha(p)
+    if (alpha >= 1f) return literal
+    val color = literal.removePrefix("0x").toLongOrNull(16) ?: return literal
+    val a = (((color ushr 24) and 0xFF).toFloat() * alpha).toLong().coerceIn(0L, 255L)
+    val faded = (a shl 24) or (color and 0xFFFFFFL)
+    return "0x" + faded.toString(16).uppercase().padStart(8, '0')
+  }
+
+  /** As watchface-remote's `WatchFaceTime.withHourFormat`: WFF's `hourFormat` forces the hours. */
+  private fun withHourFormat(pattern: String, hourFormat: String?): String {
+    val (from, to) =
+      when (hourFormat) {
+        "24" -> 'h' to 'H'
+        "12" -> 'H' to 'h'
+        else -> return pattern
+      }
+    var quoted = false
+    return buildString {
+      for (c in pattern) {
+        if (c == '\'') quoted = !quoted
+        append(if (!quoted && c == from) to else c)
+      }
+    }
+  }
+
+  /**
+   * An inline arc's own box, `shapeWidth` x `shapeHeight` around (`centerX`, `centerY`) inside the
+   * part at [box]; null when the arc has none and fills the part.
+   */
+  private fun inlineArcBox(
+    kind: String,
+    p: Map<String, String>,
+    box: List<Pair<String?, String>>,
+  ): List<Pair<String?, String>>? {
+    if (kind != "ARC") return null
+    val w = p["shapeWidth"]?.toFloatOrNull() ?: return null
+    val h = p["shapeHeight"]?.toFloatOrNull() ?: return null
+    val x = box[0].second.removeSuffix("f").toFloatOrNull() ?: 0f
+    val y = box[1].second.removeSuffix("f").toFloatOrNull() ?: 0f
+    val cx = p["centerX"]?.toFloatOrNull() ?: 0f
+    val cy = p["centerY"]?.toFloatOrNull() ?: 0f
+    return listOf(x + cx - w / 2f, y + cy - h / 2f, w, h).map {
+      null to floatLiteral(it.toString())
     }
   }
 

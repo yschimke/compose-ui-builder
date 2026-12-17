@@ -213,6 +213,32 @@ class WatchFaceRemoteComposeExporterTest {
               ),
             ),
             Triple(
+              "ghost",
+              "wff/part-draw",
+              mapOf("shape" to "rectangle", "alpha" to 0, "fillColor" to "#ff123456"),
+            ),
+            Triple(
+              "half",
+              "wff/part-text",
+              mapOf("text" to "HALF", "alpha" to 128, "color" to "#ffffffff"),
+            ),
+            Triple(
+              "dial",
+              "wff/part-draw",
+              mapOf(
+                "x" to 100,
+                "y" to 100,
+                "width" to 300,
+                "height" to 300,
+                "shape" to "arc",
+                "centerX" to 50,
+                "centerY" to 60,
+                "shapeWidth" to 40,
+                "shapeHeight" to 20,
+                "strokeColor" to "#ff00ff00",
+              ),
+            ),
+            Triple(
               "hand",
               "wff/clock-hand",
               mapOf(
@@ -233,6 +259,11 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("Float.NaN" in source, source)
     assertTrue("clockwise = false" in source, source)
     assertTrue("pivotY = 1f" in source, source)
+    // Alpha: 0 is not drawn, 128 halves the colour's alpha.
+    assertTrue("0xFF123456" !in source, source)
+    assertTrue("0x80FFFFFF" in source, source)
+    // An inline arc in its own box: centred at (150, 160), 40 x 20.
+    for (v in listOf("130f", "150f", "40f", "20f")) assertTrue(v in source, source)
     // A shorthand line keeps its own endpoints.
     for (end in listOf("startX = 225f", "startY = 40f", "endX = 225f", "endY = 90f")) {
       assertTrue(end in source, source)
