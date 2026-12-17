@@ -688,20 +688,30 @@ object WatchFaceRemoteComposeExporter {
           val stroke = paints.firstOrNull { it.componentId == WatchFaceXmlExporter.STROKE }
           val position =
             if (kind == "ARC") {
-              val w = s.float("width") ?: p.float("width") ?: "0f"
-              val h = s.float("height") ?: p.float("height") ?: "0f"
-              val cx =
-                s.number("centerX") ?: ((p.number("width")?.toFloatOrNull() ?: 0f) / 2f).toString()
-              val cy =
-                s.number("centerY") ?: ((p.number("height")?.toFloatOrNull() ?: 0f) / 2f).toString()
-              listOf(
-                null to
-                  floatLiteral((cx.toFloat() - w.removeSuffix("f").toFloat() / 2f).toString()),
-                null to
-                  floatLiteral((cy.toFloat() - h.removeSuffix("f").toFloat() / 2f).toString()),
-                null to w,
-                null to h,
-              )
+              // An arc's box is its size (else the part's) around its centre (else the part's).
+              // With both inherited it fills the enclosing box (NaN); a stated size or centre in
+              // an inherited box has no literal position.
+              fun axis(size: String, center: String): Pair<String, String> {
+                val partSize = p.number(size)?.toFloat()
+                val extent = s.number(size)?.toFloat() ?: partSize
+                val middle = s.number(center)?.toFloat() ?: partSize?.div(2f)
+                return when {
+                  extent != null && middle != null ->
+                    floatLiteral((middle - extent / 2f).toString()) to
+                      floatLiteral(extent.toString())
+                  extent == null && middle == null -> "0f" to "Float.NaN"
+                  else -> {
+                    note(
+                      shapeNode,
+                      "an arc's `$size` / `$center` in an inherited box is placed at its origin",
+                    )
+                    "0f" to (extent?.let { floatLiteral(it.toString()) } ?: "Float.NaN")
+                  }
+                }
+              }
+              val (x, w) = axis("width", "centerX")
+              val (y, h) = axis("height", "centerY")
+              listOf(null to x, null to y, null to w, null to h)
             } else {
               listOf(
                 null to (s.float("x") ?: "0f"),

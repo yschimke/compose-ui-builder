@@ -683,6 +683,42 @@ class WatchFaceRemoteComposeExporterTest {
   }
 
   @Test
+  fun `an arc without a size in a part without one fills the enclosing box`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("group"),
+            "group" to
+              Triple(
+                "wff/group",
+                mapOf("x" to "50", "y" to "50", "width" to "200", "height" to "200"),
+                mapOf("content" to listOf("part")),
+              ),
+            "part" to Triple("wff/part-draw", emptyMap(), mapOf("content" to listOf("arc"))),
+            "arc" to
+              Triple(
+                "wff/shape",
+                mapOf("shape" to "arc", "startAngle" to "0", "endAngle" to "90"),
+                mapOf("content" to listOf("stroke")),
+              ),
+            "stroke" to
+              Triple(
+                "wff/stroke",
+                mapOf("color" to "#ffff0000", "thickness" to "10"),
+                emptyMap(),
+              ),
+          ),
+        )
+        .source
+    // The arc fills the part, which fills the group: its box is the enclosing one, not 0 x 0.
+    assertTrue(
+      Regex("""WatchFaceShape\.ARC,\s*0f,\s*0f,\s*Float\.NaN,\s*Float\.NaN,""")
+        .containsMatchIn(source),
+      source,
+    )
+  }
+
+  @Test
   fun `a shape without a type is an ellipse`() {
     val source =
       emitted(
