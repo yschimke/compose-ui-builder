@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.172.0](https://github.com/yschimke/compose-ui-builder/compare/v3.171.0...v3.172.0) (2026-12-17)
+
+
+### Features
+
+* **export:** recipe unwrapping, slot-context switches and seeded states ([#1530](https://github.com/yschimke/compose-ui-builder/issues/1530)) ([5716089](https://github.com/yschimke/compose-ui-builder/commit/5716089f62944dffa8575d0bc2f094cdb595baa3))
+
 ## [3.171.0](https://github.com/yschimke/compose-ui-builder/compare/v3.170.0...v3.171.0) (2026-12-16)
 
 
