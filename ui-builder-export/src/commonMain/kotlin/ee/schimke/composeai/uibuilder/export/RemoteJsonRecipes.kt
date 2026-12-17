@@ -26,9 +26,13 @@ import kotlinx.serialization.json.jsonObject
  *   for a float expression.
  * - `{{string:<property>}}`: a string property's literal text; `{{json:<property>}}` the same,
  *   escaped for the inside of a JSON string (a host action's payload).
+ * - `{{dp:<number>}}`: a length in dp as pixels at the document's density, for an expression that
+ *   also reads pixels (`min(componentHeight() - {{dp:12}}, componentWidth() / 2.0)`).
+ * - `{{reading:<property>}}`: a number literal as Home Assistant shows a reading, as text: a whole
+ *   number without its fraction (`46.0` reads `46`), any other as written (`21.5`).
  *
- * Any but `color` and `local` may end in `|<default>`, the text written when the property is unset
- * (`{{string:entityId|}}`, `{{number:min|0}}`); without one an unset property is refused.
+ * Any but `color`, `local` and `dp` may end in `|<default>`, the text written when the property is
+ * unset (`{{string:entityId|}}`, `{{number:min|0}}`); without one an unset property is refused.
  *
  * An object with one of these keys is replaced by its value:
  * - `$dp`: a length, or a float expression, in dp, scaled to the document's pixels.
@@ -44,7 +48,10 @@ import kotlinx.serialization.json.jsonObject
  * - `$context`: a value an enclosing recipe's slot provides, else `default`; dropped when neither.
  * - `$switch`: the `cases` entry an `enum`, `string` or `bool` (`"true"`/`"false"`) literal names;
  *   the `default` case when the property is unset, and `else` for a value no case names. A `null`
- *   case writes nothing: its key is left out, its array entry dropped.
+ *   case writes nothing: its key is left out, its array entry dropped; in an array, an array case
+ *   writes each of its entries. With `"source": "context"` it reads the value an enclosing recipe's
+ *   slot provides under that name instead (a string or Boolean), and `default` names the case
+ *   outside any such slot.
  *
  * `states` maps a property to a state name template (`"isOn": "{{string:entityId}}.is_on"`): while
  * every property that name reads is set and not blank, `$text`, `$fraction`, `$number`,
@@ -53,7 +60,13 @@ import kotlinx.serialization.json.jsonObject
  * of the property's kind (`string`, `bool`, or `float` for `int` and `float`), starting at the
  * property's literal or the reading directive's `default`; a document that declares it already
  * keeps its own. So a component that binds `<entityId>.is_on` itself, as `HaCardStatusChip(entityId
- * = …)` does, is restated without the design declaring the state.
+ * = …)` does, is restated without the design declaring the state. Written as `{"name": "…",
+ * "initial": "…"}`, the state starts at the `initial` template instead, for a component that seeds
+ * it with text it formats from several properties (`"{{reading:value}} {{string:unit}}"`).
+ *
+ * `unwrap` (`{"slot": "content", "components": […]}`) lowers the slot's only child in the node's
+ * place, after the node's authored modifiers, when it is one of those components: a dashboard card
+ * that holding one whole card is that card, and draws its own surface around anything else.
  *
  * In an array, `{"$slot": name}` is the slot's lowered children, `{"$modifiers": "authored"}` the
  * node's own modifiers and `{"$event": name}` its `onClick`: the event's own `actions` (templates,
@@ -83,6 +96,12 @@ class RemoteJsonRecipeBook(source: JsonObject) {
    *   component's own tap runs.
    * @property states the state name template each property follows while the properties it reads
    *   are set (`"isOn": "{{string:entityId}}.is_on"`).
+   * @property stateInitials the template a state starts at, where the component seeds it with text
+   *   built from several properties (`"{{reading:value}} {{string:unit}}"`) rather than the
+   *   property's own literal: `"value": {"name": "…", "initial": "…"}` in `states`.
+   * @property unwrap a slot and the components that, as that slot's only child, are lowered in the
+   *   node's place (the node's authored modifiers first): a wrapper that draws a whole card as
+   *   itself and anything else inside its own surface.
    */
   class Recipe(
     val componentId: String,
@@ -93,7 +112,34 @@ class RemoteJsonRecipeBook(source: JsonObject) {
     val declare: List<JsonElement>,
     val body: JsonObject,
     val states: Map<String, String>,
+    val stateInitials: Map<String, String>,
+    val unwrap: Unwrap?,
   ) {
+    /** The only child of [slot] whose component is one of [components] is drawn as the node. */
+    class Unwrap(val slot: String, val components: Set<String>)
+
+    constructor(
+      componentId: String,
+      component: String,
+      properties: Map<String, String>,
+      slots: Map<String, JsonObject>,
+      events: Map<String, JsonObject>,
+      declare: List<JsonElement>,
+      body: JsonObject,
+      states: Map<String, String>,
+    ) : this(
+      componentId,
+      component,
+      properties,
+      slots,
+      events,
+      declare,
+      body,
+      states,
+      emptyMap(),
+      null,
+    )
+
     constructor(
       componentId: String,
       component: String,
@@ -138,9 +184,37 @@ class RemoteJsonRecipeBook(source: JsonObject) {
         body = requireNotNull(recipe["body"] as? JsonObject) { "recipes.$id.body" },
         states =
           (recipe["states"] as? JsonObject).orEmpty().mapValues {
-            requireNotNull((it.value as? JsonPrimitive)?.takeIf { p -> p.isString }?.content) {
+            val name = (it.value as? JsonObject)?.get("name") ?: it.value
+            requireNotNull((name as? JsonPrimitive)?.takeIf { p -> p.isString }?.content) {
               "recipes.$id.states.${it.key}"
             }
+          },
+        stateInitials =
+          (recipe["states"] as? JsonObject)
+            .orEmpty()
+            .mapNotNull { (property, value) ->
+              val initial = (value as? JsonObject)?.get("initial") ?: return@mapNotNull null
+              property to
+                requireNotNull((initial as? JsonPrimitive)?.takeIf { it.isString }?.content) {
+                  "recipes.$id.states.$property.initial"
+                }
+            }
+            .toMap(),
+        unwrap =
+          (recipe["unwrap"] as? JsonObject)?.let { unwrap ->
+            Recipe.Unwrap(
+              requireNotNull((unwrap["slot"] as? JsonPrimitive)?.contentOrNull) {
+                "recipes.$id.unwrap.slot"
+              },
+              (unwrap["components"] as? JsonArray)
+                .orEmpty()
+                .map {
+                  requireNotNull((it as? JsonPrimitive)?.contentOrNull) {
+                    "recipes.$id.unwrap.components"
+                  }
+                }
+                .toSet(),
+            )
           },
       )
     }
