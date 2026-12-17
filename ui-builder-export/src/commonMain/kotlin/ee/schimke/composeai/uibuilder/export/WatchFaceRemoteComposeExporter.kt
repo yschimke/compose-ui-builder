@@ -219,9 +219,18 @@ object WatchFaceRemoteComposeExporter {
     }
 
     /** A node's `<Transform>` rotation and its ambient opacity, 0..1, from an AMBIENT variant. */
-    private class Motion(val rotation: String?, val ambientAlpha: Float?) {
+    private class Motion(
+      val rotation: String?,
+      val ambientAlpha: Float?,
+      /** A transform with `mode="BY"` adds to the static angle; the default, TO, replaces it. */
+      val rotationAddsToAngle: Boolean = false,
+    ) {
       val hiddenInAmbient: Boolean
         get() = ambientAlpha == 0f
+
+      /** The static angle literal kept under [rotation]: with `mode="BY"`, else none. */
+      fun angle(static: String?): String? =
+        if (rotation != null && !rotationAddsToAngle) null else static?.takeIf { it != "0f" }
     }
 
     /**
@@ -266,6 +275,7 @@ object WatchFaceRemoteComposeExporter {
     private fun motion(node: UiBuilderNode): Motion {
       var rotation: String? = null
       var ambientAlpha: Float? = null
+      var rotationAddsToAngle = false
       val staticAlpha = alpha(props(node))
       for (child in allChildren(node)) {
         val p = props(child)
@@ -283,6 +293,7 @@ object WatchFaceRemoteComposeExporter {
                     null
                   }
                 }
+              rotationAddsToAngle = p["mode"] == "BY"
               if (rotation != null) lib("WatchFaceTime")
             } else {
               note(child, "a transform of `${p["target"]}` is exported at its static value")
@@ -306,7 +317,7 @@ object WatchFaceRemoteComposeExporter {
             note(child, "Remote Compose has no wrist tilt; exported untilted")
         }
       }
-      return Motion(rotation, ambientAlpha)
+      return Motion(rotation, ambientAlpha, rotationAddsToAngle)
     }
 
     /**
@@ -327,7 +338,7 @@ object WatchFaceRemoteComposeExporter {
       }
       // The props the part draws with carry the opacity it is shown at.
       val drawn = p + ("alpha" to (shown.alpha * 255f).toString())
-      val angle = p.float("angle")?.takeIf { it != "0f" }
+      val angle = m.angle(p.float("angle"))
       val scaleX = p.float("scaleX")?.takeIf { it != "1f" }
       val scaleY = p.float("scaleY")?.takeIf { it != "1f" }
       if (
@@ -403,7 +414,7 @@ object WatchFaceRemoteComposeExporter {
             p.float("width")?.let { add("width" to it) }
             p.float("height")?.let { add("height" to it) }
             if (name == "WatchFaceGroup") {
-              p.float("angle")?.takeIf { it != "0f" }?.let { add("angle" to it) }
+              m.angle(p.float("angle"))?.let { add("angle" to it) }
               m.rotation?.let { add("rotation" to it) }
               p.float("pivotX")?.takeIf { it != "0.5f" }?.let { add("pivotX" to it) }
               p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
@@ -755,13 +766,17 @@ object WatchFaceRemoteComposeExporter {
               emptyList()
             },
         )
-      if (body == null && m.rotation == null && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
+      val turned = m.rotation != null || m.angle(p.float("angle")) != null
+      if (body == null && !turned && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
         placeholder(box(p).take(2))
         return
       }
       val groupArgs = buildList {
         addAll(box(p).zip(listOf("x", "y", "width", "height")).map { (v, k) -> k to v.second })
+        m.angle(p.float("angle"))?.let { add("angle" to it) }
         m.rotation?.let { add("rotation" to it) }
+        p.float("pivotX")?.takeIf { it != "0.5f" }?.let { add("pivotX" to it) }
+        p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
         if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
         if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
       }

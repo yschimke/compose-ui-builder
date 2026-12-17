@@ -470,4 +470,61 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("shownOnlyInAmbient = true" in source, source)
     assertFalse("WatchFaceComplicationSlot(\n      1," in source, source)
   }
+
+  @Test
+  fun `a rotation replaces the static angle unless BY, and a slot keeps its own angle`() {
+    fun bar(id: String, transform: String) =
+      id to
+        Triple(
+          "wff/part-draw",
+          mapOf(
+            "x" to "220",
+            "y" to "25",
+            "width" to "10",
+            "height" to "200",
+            "angle" to if (id == "to") "30" else "60",
+            "shape" to "rectangle",
+            "fillColor" to "#ffff0000",
+          ),
+          mapOf("content" to listOf(transform)),
+        )
+    fun transform(id: String, mode: String?) =
+      id to
+        Triple(
+          "wff/transform",
+          buildMap {
+            put("target", "angle")
+            put("rotateWith", "second-ticking")
+            mode?.let { put("mode", it) }
+          },
+          emptyMap<String, List<String>>(),
+        )
+    val source =
+      emitted(
+          documentOf(
+            listOf("to", "by", "slot"),
+            bar("to", "tTo"),
+            bar("by", "tBy"),
+            transform("tTo", null),
+            transform("tBy", "BY"),
+            "slot" to
+              Triple(
+                "wff/complication-slot",
+                mapOf(
+                  "slotId" to "1",
+                  "x" to "100",
+                  "y" to "200",
+                  "width" to "250",
+                  "height" to "50",
+                  "angle" to "90",
+                ),
+                emptyMap(),
+              ),
+          ),
+        )
+        .source
+    assertFalse("angle = 30f" in source, source)
+    assertTrue("angle = 60f" in source, source)
+    assertTrue("angle = 90f" in source, source)
+  }
 }
