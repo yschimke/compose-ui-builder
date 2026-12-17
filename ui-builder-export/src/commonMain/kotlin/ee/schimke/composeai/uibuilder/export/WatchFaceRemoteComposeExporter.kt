@@ -726,21 +726,53 @@ object WatchFaceRemoteComposeExporter {
 
     private fun complicationSlot(node: UiBuilderNode, p: Map<String, String>) {
       val slotId = p["slotId"]?.toFloatOrNull()?.toInt() ?: 0
+      // The slot's own alpha and ambient variants hide or fade everything it draws.
+      val m = motion(node)
+      val shown = visibility(p, m)
+      if (!shown.drawn) {
+        line("// ${node.id}: alpha 0, not drawn")
+        return
+      }
       val body =
         children(node, "variants").firstOrNull {
           it.componentId == WatchFaceXmlExporter.COMPLICATION
         }
       note(node, "complication data comes from the host as `watchface.complication.$slotId.*`")
-      if (body == null) {
-        call("WatchFaceComplicationSlot", listOf(null to slotId.toString()) + box(p))
+      val opacity = mapOf("alpha" to (shown.alpha * 255f).toString())
+      // The host-filled placeholder, at [origin] in its box, faded with the slot.
+      fun placeholder(origin: List<Pair<String?, String>>) =
+        call(
+          "WatchFaceComplicationSlot",
+          listOf(null to slotId.toString()) +
+            origin +
+            box(p).drop(2) +
+            if (shown.alpha < 1f) {
+              listOf(
+                "backgroundColor" to fade("0x26FFFFFF", opacity),
+                "textColor" to fade("0xFFFFFFFF", opacity),
+              )
+            } else {
+              emptyList()
+            },
+        )
+      if (body == null && m.rotation == null && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
+        placeholder(box(p).take(2))
         return
       }
-      call0(
-        "WatchFaceGroup",
-        box(p).zip(listOf("x", "y", "width", "height")).map { (v, k) -> k to v.second },
-      ) {
+      val groupArgs = buildList {
+        addAll(box(p).zip(listOf("x", "y", "width", "height")).map { (v, k) -> k to v.second })
+        m.rotation?.let { add("rotation" to it) }
+        if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+        if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
+      }
+      if (body == null) {
+        // Placed by the group: drawn at (0, 0) of its box.
+        call0("WatchFaceGroup", groupArgs) { placeholder(listOf(null to "0f", null to "0f")) }
+        return
+      }
+      call0("WatchFaceGroup", groupArgs) {
         // Nested groups and conditions keep the slot, so wrapped text still reads its data.
-        within(slot = slotId) { children(body, "content").forEach(::node) }
+        within(alpha = shown.alpha, slot = slotId) { children(body, "content").forEach(::node) }
       }
     }
 

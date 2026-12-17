@@ -442,4 +442,32 @@ class WatchFaceRemoteComposeExporterTest {
     // Text wrapped in a group inside the complication still reads slot 2's data.
     assertTrue("watchface.complication.2.text" in source, source)
   }
+
+  @Test
+  fun `a complication slot's own alpha and ambient variant hide what it draws`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("hidden", "ambient"),
+            "hidden" to
+              Triple("wff/complication-slot", mapOf("slotId" to "1", "alpha" to "0"), emptyMap()),
+            "ambient" to
+              Triple(
+                "wff/complication-slot",
+                mapOf("slotId" to "2", "alpha" to "0"),
+                mapOf("content" to listOf("v")),
+              ),
+            "v" to
+              Triple(
+                "wff/variant",
+                mapOf("mode" to "AMBIENT", "target" to "alpha", "value" to "255"),
+                emptyMap(),
+              ),
+          ),
+        )
+        .source
+    assertTrue("hidden: alpha 0, not drawn" in source, source)
+    assertTrue("shownOnlyInAmbient = true" in source, source)
+    assertFalse("WatchFaceComplicationSlot(\n      1," in source, source)
+  }
 }
