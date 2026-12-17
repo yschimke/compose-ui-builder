@@ -1127,8 +1127,8 @@ internal class RemoteContentEmitter(
           val bitmap =
             imageBitmap(node, key, "the container image of `${node.id}`") ?: return emptyList()
           usedComponentImports +=
-            "androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap"
-          arguments += "containerPainter = painterRemoteImageBitmap($bitmap)"
+            "androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter"
+          arguments += "containerPainter = RemoteImageBitmapPainter($bitmap)"
         }
     }
     usedComponentImports += record.symbol.callable
@@ -1508,7 +1508,7 @@ internal class RemoteContentEmitter(
       val type = remoteTypeName(expectedType)
       stateWrites.getOrPut(variable) {
         "val $target = Remote$type.createNamedRemote$type(\"${variable.escaped()}\", " +
-          "${remoteInitial(expectedType, initial)}, RemoteState.Domain.User)"
+          "${remoteInitial(expectedType, initial)}, RemoteValue.Domain.User)"
       }
       return target
     }
@@ -1592,8 +1592,8 @@ internal class RemoteContentEmitter(
       ordinal = local
     }
     val branch = selectionName()
-    val positions = (0..selection.cases.size).joinToString(", ")
-    lines += "$pad${INDENT}RemoteStateLayout($ordinal, $positions) { $branch ->"
+    lines +=
+      "$pad${INDENT}RemoteAllStatesLayout($ordinal, ${selection.cases.size + 1}) { $branch ->"
     lines += "$pad${INDENT.repeat(2)}when ($branch) {"
     val enclosing = scope
     scope = "RemoteBox"
@@ -2482,7 +2482,11 @@ internal class RemoteContentEmitter(
         val (topLeft, size) = box()
         val radius = node.drawPx("cornerRadiusDp")
         if (radius == null) draw("drawRect", paint, topLeft, size)
-        else draw("drawRoundRect", paint, topLeft, size, "RemoteOffset($radius, $radius)")
+        else {
+          usedComponentImports +=
+            "androidx.compose.remote.creation.compose.layout.RemoteCornerRadius"
+          draw("drawRoundRect", paint, topLeft, size, "RemoteCornerRadius($radius, $radius)")
+        }
       }
       "draw/oval" -> {
         val (topLeft, size) = box()
@@ -2604,11 +2608,12 @@ internal class RemoteContentEmitter(
           node.drawPx("radiusDp")
             ?: ("(min(${extent.width}, ${extent.height}) / 2.rf - " +
               "${node.drawSpPx("textSizeSp") ?: 14f.spLiteral() + ".toPx()"})")
+        val centerX = node.drawPx("centerXDp") ?: extent.centerX
+        val centerY = node.drawPx("centerYDp") ?: extent.centerY
         draw(
           "drawTextOnCircle",
           text,
-          node.drawPx("centerXDp") ?: extent.centerX,
-          node.drawPx("centerYDp") ?: extent.centerY,
+          "RemoteOffset($centerX, $centerY)",
           radius,
           node.drawFloat("angle") ?: 270f.floatLiteral(),
           "0.rf",
@@ -2893,8 +2898,10 @@ internal class RemoteContentEmitter(
     }
     val name = localName("drag${drags.size}")
     val float = { value: Float -> if (value % 1f == 0f) "${value.toInt()}f" else "${value}f" }
+    usedComponentImports += "$REMOTE_STATE_PACKAGE.creationState"
+    usedComponentImports += "androidx.compose.remote.creation.compose.capture.writer"
     drags[key] =
-      "@Suppress(\"RestrictedApi\") val $name = $REMOTE_FLOAT_FQN(document.addTouch(" +
+      "@Suppress(\"RestrictedApi\") val $name = $REMOTE_FLOAT_FQN(creationState.writer.addTouch(" +
         "${float(default)}, ${float(min)}, ${float(max)}, 0, Float.NaN, 0, null, null, " +
         "$REMOTE_CONTEXT_FQN.FLOAT_TOUCH_POS_$axis, ${float(perDp)}, $FLOAT_EXPRESSION_FQN.MUL, " +
         "$REMOTE_CONTEXT_FQN.FLOAT_DENSITY, $FLOAT_EXPRESSION_FQN.DIV))"
@@ -3163,8 +3170,8 @@ internal class RemoteContentEmitter(
     val value = properties[name] ?: return null
     if (value.isDrawComputed()) {
       val expression = computed(value, UiValueKind.FLOAT, "nodes.$id.$name") ?: return null
-      usedComponentImports += "$REMOTE_STATE_PACKAGE.asRemoteDp"
-      return "$expression.asRemoteDp().toPx()"
+      usedComponentImports += "$REMOTE_STATE_PACKAGE.RemoteDp"
+      return "RemoteDp($expression).toPx()"
     }
     return value.numberOrNull()?.let { "${it.dpLiteral()}.toPx()" }
   }
@@ -3571,31 +3578,48 @@ internal class RemoteContentEmitter(
   private fun fitBoxArguments(node: UiBuilderNode, pad: String): List<String> {
     val arguments = mutableListOf<String>()
     node.modifierExpression(pad)?.let { arguments += "modifier = $it" }
-    when (val horizontal = node.properties["horizontalAlignment"]?.stringOrNull()) {
-      null,
-      "",
-      "center" -> Unit
-      else -> {
-        usesAlignment = true
-        arguments += "horizontalAlignment = RemoteAlignment.${horizontal.remoteHorizontal()}"
+    val horizontal =
+      when (val raw = node.properties["horizontalAlignment"]?.stringOrNull()) {
+        null,
+        "",
+        "center" -> "Center"
+        else ->
+          when (raw.remoteHorizontal()) {
+            "Start" -> "Start"
+            "End" -> "End"
+            else -> "Center"
+          }
       }
-    }
-    when (val vertical = node.properties["verticalArrangement"]?.stringOrNull()) {
-      null,
-      "",
-      "center" -> Unit
-      "top" -> {
-        usesArrangement = true
-        arguments += "verticalArrangement = RemoteArrangement.Top"
+    val vertical =
+      when (val raw = node.properties["verticalArrangement"]?.stringOrNull()) {
+        null,
+        "",
+        "center" -> "Center"
+        "top" -> "Top"
+        "bottom" -> "Bottom"
+        else -> {
+          refusals +=
+            "the fit box `${node.id}` arranges its child `$raw`; a RemoteFitBox shows ONE " +
+              "child, so it takes top, center or bottom"
+          "Center"
+        }
       }
-      "bottom" -> {
-        usesArrangement = true
-        arguments += "verticalArrangement = RemoteArrangement.Bottom"
+    val combined =
+      when (vertical to horizontal) {
+        "Center" to "Center" -> null
+        "Top" to "Start" -> "TopStart"
+        "Top" to "Center" -> "TopCenter"
+        "Top" to "End" -> "TopEnd"
+        "Center" to "Start" -> "CenterStart"
+        "Center" to "End" -> "CenterEnd"
+        "Bottom" to "Start" -> "BottomStart"
+        "Bottom" to "Center" -> "BottomCenter"
+        "Bottom" to "End" -> "BottomEnd"
+        else -> null
       }
-      else ->
-        refusals +=
-          "the fit box `${node.id}` arranges its child `$vertical`; a RemoteFitBox shows ONE " +
-            "child, so it takes top, center or bottom"
+    if (combined != null) {
+      usesAlignment = true
+      arguments += "contentAlignment = RemoteAlignment.$combined"
     }
     return arguments
   }
@@ -4272,7 +4296,7 @@ internal class RemoteContentEmitter(
     if (widget is WidgetSourceShape.Exported) imports += "android.content.Context"
     if (usesBox) imports += "androidx.compose.remote.creation.compose.layout.RemoteBox"
     if (usesStateLayout)
-      imports += "androidx.compose.remote.creation.compose.layout.RemoteStateLayout"
+      imports += "androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout"
     if (usesColumn) imports += "androidx.compose.remote.creation.compose.layout.RemoteColumn"
     if (usesCollapsibleColumn)
       imports += "androidx.compose.remote.creation.compose.layout.RemoteCollapsibleColumn"
@@ -4304,10 +4328,10 @@ internal class RemoteContentEmitter(
         val factory =
           declaration.substringAfter("= ").removePrefix("remember { ").substringBefore('(')
         if ('.' in factory) {
-          // `RemoteString.createNamedRemoteString(…, RemoteState.Domain.User)`: a host input.
+          // `RemoteString.createNamedRemoteString(…, RemoteValue.Domain.User)`: a host input.
           val type = factory.substringBefore('.')
           imports += "androidx.compose.remote.creation.compose.state.$type"
-          imports += "androidx.compose.remote.creation.compose.state.RemoteState"
+          imports += "androidx.compose.remote.creation.compose.state.RemoteValue"
         } else {
           imports += "androidx.compose.remote.creation.compose.state.$factory"
           imports += "androidx.compose.runtime.remember"
@@ -4339,7 +4363,7 @@ internal class RemoteContentEmitter(
     }
     if (usesSp) imports += "androidx.compose.remote.creation.compose.state.rsp"
     if (usesFractionalSp) {
-      imports += "androidx.compose.remote.creation.compose.state.asRemoteTextUnit"
+      imports += "androidx.compose.remote.creation.compose.state.toRemoteTextUnit"
       imports += "androidx.compose.ui.unit.sp"
     }
     imports += "androidx.compose.runtime.Composable"
@@ -4364,10 +4388,11 @@ internal class RemoteContentEmitter(
       if (usesHorizontalGradient) imports += "androidx.glance.wear.horizontalGradient"
       if (usesVerticalGradient) imports += "androidx.glance.wear.verticalGradient"
       imports += "androidx.glance.wear.core.WearWidgetParams"
-      // Inlined bytes decode via Android's `Bitmap` before becoming the `ImageBitmap` `.rb` wraps.
+      // Inlined bytes decode via Android's `Bitmap` before `RemoteImageBitmap` wraps the
+      // `ImageBitmap`.
       if (inlineAssets.isNotEmpty() || usesBundledBitmap) {
         imports += "android.graphics.BitmapFactory"
-        imports += "androidx.compose.remote.creation.compose.state.rb"
+        imports += "androidx.compose.remote.creation.compose.state.RemoteImageBitmap"
         imports += "androidx.compose.ui.graphics.asImageBitmap"
       }
       // The one import that separates the lanes: a bundled picture is read from the byte
@@ -4382,7 +4407,7 @@ internal class RemoteContentEmitter(
       // The blank placeholder the generated widget class defaults an image parameter to, so the
       // `@Preview` beside it compiles without a bitmap only the application has.
       if (usesRemoteImage) {
-        imports += "androidx.compose.remote.creation.compose.state.rb"
+        imports += "androidx.compose.remote.creation.compose.state.RemoteImageBitmap"
         imports += "androidx.compose.ui.graphics.ImageBitmap"
       }
       widget.previewParamsProviders.forEach {
@@ -4756,8 +4781,8 @@ internal class RemoteContentEmitter(
         }
       val expression = computed(value, kind, where) ?: return null
       return if (parameter.kind == "dp") {
-        usedComponentImports += "$REMOTE_STATE_PACKAGE.asRemoteDp"
-        "$expression.asRemoteDp()"
+        usedComponentImports += "$REMOTE_STATE_PACKAGE.RemoteDp"
+        "RemoteDp($expression)"
       } else expression
     }
     val literal = (value as? JsonObject)?.get("value") as? JsonPrimitive
@@ -4937,8 +4962,8 @@ internal class RemoteContentEmitter(
     val value = this[name]
     if (UiExpressions.isComputed(value)) {
       computed(value!!, UiValueKind.FLOAT, "modifiers.${plainString("type")}.$name")?.let {
-        usedComponentImports += "$REMOTE_STATE_PACKAGE.asRemoteDp"
-        return "$it.asRemoteDp()"
+        usedComponentImports += "$REMOTE_STATE_PACKAGE.RemoteDp"
+        return "RemoteDp($it)"
       }
     }
     return (value?.numberValue() ?: fallback).dpLiteral()
@@ -5002,7 +5027,7 @@ internal class RemoteContentEmitter(
    */
   private fun Float.spLiteral(): String =
     if (this % 1f == 0f) "${toInt()}.rsp".also { usesSp = true }
-    else "${this}f.sp.asRemoteTextUnit()".also { usesFractionalSp = true }
+    else "${this}f.sp.toRemoteTextUnit()".also { usesFractionalSp = true }
 
   /**
    * [spLiteral] for a value that may be negative. `RemoteTextUnit` has no unary minus, so a
@@ -5010,7 +5035,7 @@ internal class RemoteContentEmitter(
    */
   private fun Float.signedSpLiteral(): String =
     if (this >= 0f) spLiteral()
-    else "(${this}f).sp.asRemoteTextUnit()".also { usesFractionalSp = true }
+    else "(${this}f).sp.toRemoteTextUnit()".also { usesFractionalSp = true }
 
   /**
    * A text's family as Remote Compose names one: the generic families by their own members, any
@@ -5154,7 +5179,7 @@ internal const val HOST_PERSISTENCE = "host"
 
 /** The types a host input's declaration names (`RemoteString.createNamedRemoteString(…)`). */
 private val NAMED_STATE_TYPES =
-  setOf("RemoteState", "RemoteString", "RemoteInt", "RemoteFloat", "RemoteBoolean")
+  setOf("RemoteValue", "RemoteString", "RemoteInt", "RemoteFloat", "RemoteBoolean")
 
 /** Escaped for a Kotlin `"…"` literal. `$` matters for Lottie JSON, which is arbitrary text. */
 private fun String.escaped(): String =

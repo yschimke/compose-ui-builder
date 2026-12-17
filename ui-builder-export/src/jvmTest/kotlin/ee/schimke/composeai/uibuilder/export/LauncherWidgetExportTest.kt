@@ -39,7 +39,10 @@ class LauncherWidgetExportTest {
     assertContains(source, "class CounterWidget : RemoteComposeWidget() {")
     assertContains(source, "override fun Content(context: Context, widgetId: Int) {")
     assertContains(source, "import androidx.compose.remote.creation.compose.layout.RemoteText")
-    assertContains(source, "RemoteContentPreview(profile = RcPlatformProfiles.WIDGETS_V6)")
+    assertContains(
+      source,
+      "RemoteContentPreview(profile = RcPlatformProfiles.WIDGETS_V6.toRemoteProfile())",
+    )
     assertFalse("androidx.wear" in source, source)
     assertFalse("androidx.glance" in source, source)
     assertFalse("RemoteMaterialTheme" in source, source)

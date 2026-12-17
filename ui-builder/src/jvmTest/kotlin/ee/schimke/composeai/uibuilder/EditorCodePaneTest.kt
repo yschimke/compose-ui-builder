@@ -72,7 +72,7 @@ class EditorCodePaneTest {
       assertIs<EditorGeneratedCode.Source>(
         UiBuilderEditorReducer(remoteCatalog).generatedCode(document),
       )
-    assertTrue("RemoteStateLayout" in code.kotlin, code.kotlin)
+    assertTrue("RemoteAllStatesLayout" in code.kotlin, code.kotlin)
     assertTrue(".clickable(valueChangeAction(page, 20.ri))" in code.kotlin, code.kotlin)
     assertFalse("WearWidget" in code.kotlin, code.kotlin)
   }

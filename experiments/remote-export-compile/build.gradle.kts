@@ -7,26 +7,23 @@ plugins {
 }
 
 // `-Pcomposeai.remoteCompose=snapshot` (see settings.gradle.kts) resolves all three groups from one
-// androidx.dev build, as `1.0.0-SNAPSHOT`; the release defaults are the versions remote-m3-catalog,
-// the builder's Remote consumer, pins. The exporter writes alpha24 spellings, which only the
-// snapshot lane carries until 1.0.0-alpha24 is released.
-// TODO(alpha24): move these defaults to 1.0.0-alpha24 (and its wear-compose-remote / glance-wear
-// pair) when it ships, and compile CI on the release lane again.
+// androidx.dev build, as `1.0.0-SNAPSHOT`; the release defaults track the latest released AndroidX
+// Remote Compose / Wear Remote Material 3 / Glance Wear alpha set.
 val snapshotLane =
   providers.gradleProperty("composeai.remoteCompose").orNull?.trim()?.lowercase() == "snapshot"
 val composeRemote =
   if (snapshotLane) providers.provider { "1.0.0-SNAPSHOT" }
-  else providers.gradleProperty("composeRemote").orElse("1.0.0-alpha21")
+  else providers.gradleProperty("composeRemote").orElse("1.0.0-alpha26")
 val wearComposeRemote =
   if (snapshotLane) providers.provider { "1.0.0-SNAPSHOT" }
-  else providers.gradleProperty("wearComposeRemote").orElse("1.0.0-alpha13")
+  else providers.gradleProperty("wearComposeRemote").orElse("1.0.0-alpha18")
 val glanceWear =
   if (snapshotLane) providers.provider { "1.0.0-SNAPSHOT" }
-  else providers.gradleProperty("glanceWear").orElse("1.0.0-alpha20")
+  else providers.gradleProperty("glanceWear").orElse("1.0.0-alpha25")
 
 android {
   namespace = "proof.export"
-  compileSdk = providers.gradleProperty("compileSdk").orElse("36").get().toInt()
+  compileSdk = providers.gradleProperty("compileSdk").orElse("37").get().toInt()
   defaultConfig { minSdk = 26 }
   buildFeatures { compose = true }
 }
@@ -38,9 +35,7 @@ dependencies {
   // After alpha23 the state types (`RemoteFloat`, `MutableRemoteInt`, `rf`, `lerp`, …) moved into
   // their own artifact. remote-creation-compose depends on it, but the export imports from it
   // directly, so it is named.
-  if (snapshotLane) {
-    implementation("androidx.compose.remote:remote-creation-expression:${composeRemote.get()}")
-  }
+  implementation("androidx.compose.remote:remote-creation-expression:${composeRemote.get()}")
   // A launcher widget's preview is `RemoteContentPreview`.
   implementation("androidx.compose.remote:remote-tooling-preview:${composeRemote.get()}")
   implementation("androidx.wear.compose.remote:remote-material3:${wearComposeRemote.get()}")

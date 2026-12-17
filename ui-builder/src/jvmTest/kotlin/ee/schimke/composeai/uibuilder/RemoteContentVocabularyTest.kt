@@ -141,7 +141,10 @@ class RemoteContentVocabularyTest {
     assertTrue("contentDescription = \"Album art\".rs" in source, source)
     assertTrue("contentScale = RemoteContentScale.Crop" in source, source)
     assertTrue("fun HelloWidgetContent(albumArt: RemoteImageBitmap)" in source, source)
-    assertTrue("private val albumArt: RemoteImageBitmap = ImageBitmap(1, 1).rb," in source, source)
+    assertTrue(
+      "private val albumArt: RemoteImageBitmap = RemoteImageBitmap(ImageBitmap(1, 1))," in source,
+      source,
+    )
     assertTrue("HelloWidgetContent(albumArt = albumArt)" in source, source)
     assertTrue(
       "import androidx.compose.remote.creation.compose.layout.RemoteImage" in source,
@@ -276,12 +279,12 @@ class RemoteContentVocabularyTest {
 
     Files.createDirectories(GENERATED)
     Files.writeString(GENERATED.resolve("FitBoxStateWidget.kt"), source)
-    assertTrue("RemoteFitBox(verticalArrangement = RemoteArrangement.Top)" in source, source)
+    assertTrue("RemoteFitBox(contentAlignment = RemoteAlignment.TopCenter)" in source, source)
     assertTrue(
       "import androidx.compose.remote.creation.compose.layout.RemoteFitBox" in source,
       source,
     )
-    assertEquals(stateLayout, "RemoteStateLayout(" in source, source)
+    assertEquals(stateLayout, "RemoteAllStatesLayout(" in source, source)
     assertEquals(
       2,
       Regex("animationSpec\\(3, true\\)").findAll(source).count(),

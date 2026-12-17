@@ -180,7 +180,7 @@ def generate(document, remote, profile="repetition"):
                     name = f"selection{i}"
                     line(depth + 1, f"val {name} = ({state} and 65535.ri).isEqualTo({n & 65535}.ri).and(({state} shr 16.ri).isEqualTo({n >> 16}.ri)).select({i}.ri, {index}).createReference()")
                     index = name
-                line(depth + 1, f"RemoteStateLayout({index}, " + ", ".join(str(i) for i in range(len(cases) + 1)) + ") { selected ->")
+                line(depth + 1, f"RemoteAllStatesLayout({index}, {len(cases) + 1}) {{ selected ->")
                 line(depth + 2, "when (selected) {")
                 for i, (child, _) in enumerate(cases + [(fallback, None)]):
                     line(depth + 3, f"{i} -> RemoteBox {{")

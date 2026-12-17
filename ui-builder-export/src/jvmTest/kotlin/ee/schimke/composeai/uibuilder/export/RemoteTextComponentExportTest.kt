@@ -113,11 +113,11 @@ class RemoteTextComponentExportTest {
     val source = emitter.emit("label", 1).joinToString("\n")
 
     assertTrue(refusals.isEmpty(), refusals.toString())
-    assertContains(source, "fontSize = 14.5f.sp.asRemoteTextUnit()")
+    assertContains(source, "fontSize = 14.5f.sp.toRemoteTextUnit()")
     assertFalse("14.5f.rsp" in source, source)
     assertContains(
       emitter.imports(null),
-      "androidx.compose.remote.creation.compose.state.asRemoteTextUnit",
+      "androidx.compose.remote.creation.compose.state.toRemoteTextUnit",
     )
     assertContains(emitter.imports(null), "androidx.compose.ui.unit.sp")
   }

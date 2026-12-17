@@ -65,11 +65,15 @@ class RemoteDrawingDragExportTest {
       .resolve("DragWidget.kt")
       .writeText(source.replace("SlidersWidget", "DragWidget"))
 
-    assertEquals(1, Regex("document\\.addTouch\\(").findAll(source).count(), source)
+    assertEquals(
+      1,
+      Regex("creationState\\.writer\\.addTouch\\(").findAll(source).count(),
+      source,
+    )
     assertContains(
       source,
       "@Suppress(\"RestrictedApi\") val drag0 = androidx.compose.remote.creation.compose.state." +
-        "RemoteFloat(document.addTouch(48f, 8f, 88f, 0, Float.NaN, 0, null, null, " +
+        "RemoteFloat(creationState.writer.addTouch(48f, 8f, 88f, 0, Float.NaN, 0, null, null, " +
         "androidx.compose.remote.core.RemoteContext.FLOAT_TOUCH_POS_X, 1f, " +
         "androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression.MUL, " +
         "androidx.compose.remote.core.RemoteContext.FLOAT_DENSITY, " +
@@ -126,6 +130,6 @@ class RemoteDrawingDragExportTest {
           WearWidgetCodeExporter.export(document(formula("dragX(120, 8, 88, 1)"))),
         )
         .source
-    assertContains(source, "document.addTouch(88f, 8f, 88f, 0,")
+    assertContains(source, "creationState.writer.addTouch(88f, 8f, 88f, 0,")
   }
 }

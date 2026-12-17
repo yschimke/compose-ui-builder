@@ -379,7 +379,7 @@ object WearWidgetCodeExporter {
       parameters.map { parameter ->
         val fallback =
           parameter.bundled?.let { "context.bundledBitmap(\"${it.path}\")" }
-            ?: "ImageBitmap(1, 1).rb"
+            ?: "RemoteImageBitmap(ImageBitmap(1, 1))"
         "val ${parameter.identifier} = ${parameter.identifier} ?: $fallback"
       }
   }
@@ -390,9 +390,11 @@ object WearWidgetCodeExporter {
     return buildString {
       appendLine("/** A picture this widget's bundle ships, under the module's `assets/`. */")
       appendLine("private fun Context.bundledBitmap(path: String): RemoteImageBitmap =")
-      appendLine("${INDENT}assets.open(path).use { BitmapFactory.decodeStream(it) }")
-      appendLine("$INDENT$INDENT.asImageBitmap()")
-      append("$INDENT$INDENT.rb")
+      appendLine("${INDENT}RemoteImageBitmap(")
+      appendLine(
+        "$INDENT${INDENT}assets.open(path).use { BitmapFactory.decodeStream(it) }.asImageBitmap(),",
+      )
+      append("$INDENT)")
     }
   }
 
@@ -477,7 +479,7 @@ object WearWidgetCodeExporter {
           appendLine("${INDENT}private val ${it.identifier}: RemoteImageBitmap? = null,")
         } else {
           appendLine(
-            "${INDENT}private val ${it.identifier}: RemoteImageBitmap = ImageBitmap(1, 1).rb,",
+            "${INDENT}private val ${it.identifier}: RemoteImageBitmap = RemoteImageBitmap(ImageBitmap(1, 1)),",
           )
         }
       }

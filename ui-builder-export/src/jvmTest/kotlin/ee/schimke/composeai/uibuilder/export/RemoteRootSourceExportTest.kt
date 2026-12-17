@@ -32,7 +32,7 @@ class RemoteRootSourceExportTest {
           "generated.uibuilder",
         ),
       )
-    assertTrue("RemoteStateLayout" in result.source, result.source)
+    assertTrue("RemoteAllStatesLayout" in result.source, result.source)
     assertTrue("valueChange" in result.source, result.source)
     assertFalse("WearWidget" in result.source, result.source)
     assertEquals("StatefulPreviewRemoteContent", result.composableName)

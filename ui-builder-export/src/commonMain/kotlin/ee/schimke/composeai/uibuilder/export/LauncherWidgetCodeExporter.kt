@@ -146,6 +146,7 @@ object LauncherWidgetCodeExporter {
               .takeIf { background != null },
             "androidx.compose.remote.creation.compose.state.rc".takeIf { background != null },
             "androidx.compose.ui.graphics.Color".takeIf { background != null },
+            "androidx.compose.remote.creation.compose.capture.toRemoteProfile",
             "androidx.compose.remote.creation.compose.widgets.RemoteComposeWidget",
             "androidx.compose.remote.creation.profile.RcPlatformProfiles",
             "androidx.compose.remote.tooling.preview.RemoteContentPreview",
@@ -178,7 +179,9 @@ object LauncherWidgetCodeExporter {
       )
       appendLine("@Composable")
       appendLine("fun ${name}Preview() =")
-      appendLine("${INDENT}RemoteContentPreview(profile = RcPlatformProfiles.WIDGETS_V6) {")
+      appendLine(
+        "${INDENT}RemoteContentPreview(profile = RcPlatformProfiles.WIDGETS_V6.toRemoteProfile()) {",
+      )
       appendLine("$INDENT$INDENT$name().Content(LocalContext.current, 0)")
       appendLine("$INDENT}")
       emitter.declarations.distinct().forEach {

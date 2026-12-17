@@ -17,7 +17,7 @@ class RemoteLayoutSignaturesTest {
       "RemoteBox" to listOf("modifier", "contentAlignment"),
       "RemoteColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
       "RemoteRow" to listOf("modifier", "horizontalArrangement", "verticalAlignment"),
-      "RemoteFitBox" to listOf("modifier", "horizontalAlignment", "verticalArrangement"),
+      "RemoteFitBox" to listOf("modifier", "contentAlignment"),
       "RemoteFlowRow" to
         listOf("modifier", "horizontalArrangement", "verticalArrangement", "maxItemsInEachRow"),
       "RemoteCollapsibleColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
@@ -44,7 +44,7 @@ class RemoteLayoutSignaturesTest {
   }
 
   @Test
-  fun `only the spacer box and the fit box may be written without content`() {
+  fun `only the spacer box may be written without content`() {
     assertTrue(RemoteLayoutSignatures.contentLambdaOptional("RemoteBox", emptyList()))
     assertTrue(RemoteLayoutSignatures.contentLambdaOptional("RemoteBox", listOf("modifier")))
     assertFalse(
@@ -56,13 +56,14 @@ class RemoteLayoutSignaturesTest {
         listOf("modifier", "contentAlignment"),
       ),
     )
-    assertTrue(
+    assertFalse(
       RemoteLayoutSignatures.contentLambdaOptional(
         "RemoteFitBox",
-        listOf("modifier", "verticalArrangement"),
+        listOf("modifier", "contentAlignment"),
       ),
     )
     listOf(
+        "RemoteFitBox",
         "RemoteColumn",
         "RemoteRow",
         "RemoteFlowRow",

@@ -5,9 +5,9 @@
 package generated.uibuilder
 
 import androidx.compose.remote.creation.compose.action.valueChangeAction
+import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.compose.layout.RemoteStateLayout
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.clickable
@@ -34,7 +34,7 @@ fun StatefulPreviewRemoteContent() {
             (page and 65535.ri).isEqualTo(10.ri)
                 .and((page shr 16.ri).isEqualTo(0.ri))
                 .select(0.ri, selectionIndex0).createReference()
-        RemoteStateLayout(selectionIndex1, 0, 1, 2) { selectionIndex2 ->
+        RemoteAllStatesLayout(selectionIndex1, 3) { selectionIndex2 ->
             when (selectionIndex2) {
                 0 -> RemoteBox {
                     RemoteBox(
