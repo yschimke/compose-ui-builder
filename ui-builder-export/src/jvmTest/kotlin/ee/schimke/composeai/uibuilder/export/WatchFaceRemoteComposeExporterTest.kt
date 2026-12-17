@@ -358,6 +358,7 @@ class WatchFaceRemoteComposeExporterTest {
   private fun documentOf(
     content: List<String>,
     vararg nodes: Pair<String, Triple<String, Map<String, String>, Map<String, List<String>>>>,
+    configurations: List<String> = emptyList(),
   ): UiBuilderDocument {
     val json =
       Json.parseToJsonElement(
@@ -367,7 +368,16 @@ class WatchFaceRemoteComposeExporterTest {
     val scene = (json["nodes"] as JsonObject)["scene"] as JsonObject
     val all =
       mapOf(
-        "scene" to JsonObject(scene + ("slots" to JsonObject(mapOf("content" to ids(content))))),
+        "scene" to
+          JsonObject(
+            scene +
+              ("slots" to
+                JsonObject(
+                  mapOf("content" to ids(content)) +
+                    if (configurations.isEmpty()) emptyMap()
+                    else mapOf("configurations" to ids(configurations)),
+                )),
+          ),
       ) +
         nodes.associate { (id, n) ->
           val (component, props, slots) = n
@@ -619,6 +629,57 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("0xFFFF0000" in short, short)
     val empty = source("EMPTY")
     assertTrue("0xFFFF0000" in empty && "0xFF00FF00" !in empty, empty)
+  }
+
+  @Test
+  fun `an omitted configuration default is resolved from its declaration`() {
+    fun fill(id: String, color: String) =
+      id to
+        Triple(
+          "wff/part-draw",
+          mapOf("shape" to "rectangle", "fillColor" to color),
+          emptyMap<String, List<String>>(),
+        )
+    fun branch(component: String, id: String) =
+      "b-$id" to Triple(component, mapOf("id" to id), mapOf("content" to listOf("f-$id")))
+    val source =
+      emitted(
+          documentOf(
+            listOf("flagged", "styled"),
+            "flagged" to
+              Triple(
+                "wff/scene-boolean-configuration",
+                mapOf("id" to "flag"),
+                mapOf("options" to listOf("b-FALSE")),
+              ),
+            branch("wff/scene-boolean-option", "FALSE"),
+            fill("f-FALSE", "#ff123456"),
+            "flag" to Triple("wff/boolean-configuration", mapOf("id" to "flag"), emptyMap()),
+            "styled" to
+              Triple(
+                "wff/scene-list-configuration",
+                mapOf("id" to "style"),
+                mapOf("options" to listOf("b-loud", "b-plain")),
+              ),
+            branch("wff/scene-list-option", "loud"),
+            branch("wff/scene-list-option", "plain"),
+            fill("f-loud", "#ffff0000"),
+            fill("f-plain", "#ff00ff00"),
+            "style" to
+              Triple(
+                "wff/list-configuration",
+                mapOf("id" to "style"),
+                mapOf("options" to listOf("o-plain", "o-loud")),
+              ),
+            "o-plain" to Triple("wff/list-option", mapOf("id" to "plain"), emptyMap()),
+            "o-loud" to Triple("wff/list-option", mapOf("id" to "loud"), emptyMap()),
+            configurations = listOf("flag", "style"),
+          ),
+        )
+        .source
+    // The boolean defaults to TRUE, which has no branch; the list to its first option, `plain`.
+    assertFalse("0xFF123456" in source, source)
+    assertTrue("0xFF00FF00" in source && "0xFFFF0000" !in source, source)
   }
 
   @Test

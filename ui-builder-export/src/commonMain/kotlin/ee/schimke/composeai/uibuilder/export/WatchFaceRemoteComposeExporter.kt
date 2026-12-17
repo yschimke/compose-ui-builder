@@ -114,7 +114,21 @@ object WatchFaceRemoteComposeExporter {
           val node = document.nodes[id] ?: return
           val p = node.properties
           val own = p.text("id")
-          val default = p.text("defaultValue")
+          // An omitted default is TRUE for a boolean and the first option for a list, as the
+          // editor resolves it.
+          val default =
+            p.text("defaultValue")?.takeIf { it.isNotBlank() }
+              ?: when (node.componentId) {
+                WatchFaceXmlExporter.BOOLEAN_CONFIGURATION -> "TRUE"
+                WatchFaceXmlExporter.LIST_CONFIGURATION ->
+                  node.slots["options"]
+                    .orEmpty()
+                    .mapNotNull(document.nodes::get)
+                    .firstOrNull { it.componentId == WatchFaceXmlExporter.LIST_OPTION }
+                    ?.properties
+                    ?.text("id")
+                else -> null
+              }
           if (own != null && default != null) defaults[own] = default
           if (node.componentId == WatchFaceXmlExporter.COLOR_CONFIGURATION && own != null) {
             val options = node.slots["options"].orEmpty().mapNotNull(document.nodes::get)
@@ -527,8 +541,8 @@ object WatchFaceRemoteComposeExporter {
         WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> {
           val options = children(node, "options")
           val default = p["id"]?.let(configurations::default)
-          // The default's branch; with no default, the first. A default with no branch draws
-          // nothing.
+          // The declared configuration's default branch (an omitted default resolved from its
+          // declaration); for an undeclared one, the first. A default with no branch draws nothing.
           val chosen =
             if (default != null) options.firstOrNull { props(it)["id"] == default }
             else options.firstOrNull()
