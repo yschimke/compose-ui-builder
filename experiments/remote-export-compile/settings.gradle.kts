@@ -12,10 +12,10 @@ pluginManagement {
 // androidx-main build named by `androidxSnapshotBuildId`. The three move together: they share
 // `remote-creation*`.
 //
-// The exporter writes the alpha24 spellings (`RemoteTextAlign`, `valueChangeAction`, `lerp`, …),
-// which no released line carries yet, so CI compiles the export on the snapshot lane.
-// TODO(alpha24): once 1.0.0-alpha24 is on google(), point the release defaults in build.gradle.kts
-// at it, compile CI on the release lane again and keep the snapshot lane as the opt-in it was.
+// The exporter writes the alpha26 spellings (`RemoteAllStatesLayout`, `RemoteValue.Domain`,
+// `RemoteDp(...)`, `RemoteProfile`, `valueChangeAction`, …), which the release defaults in
+// build.gradle.kts carry. The snapshot lane remains opt-in for tracking androidx-main ahead of a
+// release.
 val remoteComposeLine =
   providers.gradleProperty("composeai.remoteCompose").orElse("release").get().trim().lowercase()
 

@@ -118,7 +118,7 @@ class RemoteDrawingExportTest {
         .source
 
     assertContains(source, "textSize = 16.rsp.toPx()")
-    assertContains(source, "textSize = 14.5f.sp.asRemoteTextUnit().toPx()")
+    assertContains(source, "textSize = 14.5f.sp.toRemoteTextUnit().toPx()")
     assertContains(source, "textSize = ((progress * 20.rf)) * 1.rsp.toPx()")
     assertContains(source, "color = Color(0x00000000).rc")
     assertTrue("colorScheme.transparent" !in source, source)
@@ -287,14 +287,14 @@ class RemoteDrawingExportTest {
         .also { File("build/draw-proof").apply { mkdirs() }.resolve(file).writeText(it) }
 
     val stated = emitted(needleTo("canvas.width / 2"), "CanvasSizeWidget.kt")
-    assertContains(stated, "end = RemoteOffset((96.rf / 2.rf).asRemoteDp().toPx(), 12.rdp.toPx())")
+    assertContains(stated, "end = RemoteOffset(RemoteDp((96.rf / 2.rf)).toPx(), 12.rdp.toPx())")
 
     val measured =
       emitted(
         needleTo("canvas.height - 4", canvasModifiers = """[{"type":"fillMaxSize"}]"""),
         "MeasuredWidget.kt",
       )
-    assertContains(measured, "((size.height / 1.rdp.toPx()) - 4.rf).asRemoteDp().toPx()")
+    assertContains(measured, "RemoteDp(((size.height / 1.rdp.toPx()) - 4.rf)).toPx()")
   }
 
   @Test

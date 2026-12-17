@@ -16,17 +16,14 @@ kotlin {
 }
 
 // `-Pcomposeai.remoteCompose=snapshot` (see settings.gradle.kts) resolves Remote Compose from one
-// androidx.dev build. The export writes alpha24 spellings, which only that lane carries until
-// 1.0.0-alpha24 is released. TODO(alpha24): move the release version to 1.0.0-alpha24.
+// androidx.dev build; the release default tracks the latest released AndroidX Remote Compose alpha.
 val snapshotLane =
   providers.gradleProperty("composeai.remoteCompose").orNull?.trim()?.lowercase() == "snapshot"
-val composeRemote = if (snapshotLane) "1.0.0-SNAPSHOT" else "1.0.0-alpha23"
+val composeRemote = if (snapshotLane) "1.0.0-SNAPSHOT" else "1.0.0-alpha26"
 
 dependencies {
   implementation("androidx.compose.remote:remote-creation-compose:$composeRemote")
-  if (snapshotLane) {
-    implementation("androidx.compose.remote:remote-creation-expression:$composeRemote")
-  }
+  implementation("androidx.compose.remote:remote-creation-expression:$composeRemote")
   testImplementation("androidx.compose.remote:remote-player-view:$composeRemote")
   testImplementation("androidx.compose.remote:remote-core:$composeRemote")
   testImplementation("androidx.compose.remote:remote-player-core:$composeRemote")

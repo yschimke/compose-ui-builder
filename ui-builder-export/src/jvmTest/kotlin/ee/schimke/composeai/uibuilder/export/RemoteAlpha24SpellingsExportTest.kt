@@ -58,7 +58,7 @@ class RemoteAlpha24SpellingsExportTest {
         "TextSpellingsWidget.kt",
       )
 
-    assertContains(source, "fontSize = 14.5f.sp.asRemoteTextUnit()")
+    assertContains(source, "fontSize = 14.5f.sp.toRemoteTextUnit()")
     assertContains(source, "textAlign = RemoteTextAlign.Center")
     assertContains(source, "overflow = RemoteTextOverflow.Ellipsis")
     assertContains(

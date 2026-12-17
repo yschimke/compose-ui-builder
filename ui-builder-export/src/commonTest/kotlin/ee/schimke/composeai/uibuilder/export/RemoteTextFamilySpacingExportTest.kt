@@ -31,7 +31,7 @@ class RemoteTextFamilySpacingExportTest {
   fun `spacing merges into the ambient style when no role is set`() {
     val source = source(text(letterSpacing = 0.5, lineHeight = 20.0))
     assertTrue(
-      "style = LocalRemoteTextStyle.current.merge(letterSpacing = 0.5f.sp.asRemoteTextUnit(), " +
+      "style = LocalRemoteTextStyle.current.merge(letterSpacing = 0.5f.sp.toRemoteTextUnit(), " +
         "lineHeight = 20.rsp)" in source,
       source,
     )
@@ -43,7 +43,7 @@ class RemoteTextFamilySpacingExportTest {
     val source = source(text(style = "titleMedium", letterSpacing = -1.0, features = "tnum"))
     assertTrue(
       "style = RemoteMaterialTheme.typography.titleMedium.merge(" +
-        "letterSpacing = (-1.0f).sp.asRemoteTextUnit(), fontFeatureSettings = \"tnum\")" in source,
+        "letterSpacing = (-1.0f).sp.toRemoteTextUnit(), fontFeatureSettings = \"tnum\")" in source,
       source,
     )
   }
@@ -63,7 +63,7 @@ class RemoteTextFamilySpacingExportTest {
       )
     val source = source(label)
     assertTrue(
-      "merge(letterSpacing = 2.rsp, lineHeight = 18.5f.sp.asRemoteTextUnit())" in source,
+      "merge(letterSpacing = 2.rsp, lineHeight = 18.5f.sp.toRemoteTextUnit())" in source,
       source,
     )
   }

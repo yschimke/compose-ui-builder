@@ -34,9 +34,11 @@ internal fun inlineBitmapDeclarations(
   blocks += buildString {
     appendLine("private fun decodeInlineBitmap(encoded: String): RemoteImageBitmap {")
     appendLine("${INLINE_BITMAP_INDENT}val bytes = Base64.decode(encoded, Base64.NO_WRAP)")
-    appendLine("${INLINE_BITMAP_INDENT}return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)")
-    appendLine("$INLINE_BITMAP_INDENT$INLINE_BITMAP_INDENT.asImageBitmap()")
-    appendLine("$INLINE_BITMAP_INDENT$INLINE_BITMAP_INDENT.rb")
+    appendLine("${INLINE_BITMAP_INDENT}return RemoteImageBitmap(")
+    appendLine(
+      "$INLINE_BITMAP_INDENT${INLINE_BITMAP_INDENT}BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap(),",
+    )
+    appendLine("$INLINE_BITMAP_INDENT)")
     append("}")
   }
   return blocks

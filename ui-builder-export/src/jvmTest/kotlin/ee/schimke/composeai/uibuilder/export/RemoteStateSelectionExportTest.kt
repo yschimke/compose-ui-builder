@@ -120,7 +120,7 @@ class RemoteStateSelectionExportTest {
             "proof.generated",
           ),
         )
-      assertContains(emitted.source, "RemoteStateLayout(")
+      assertContains(emitted.source, "RemoteAllStatesLayout(")
       assertContains(emitted.source, "val page = remember { MutableRemote")
       assertContains(emitted.source, "RemoteModifier.padding(")
       assertContains(emitted.source, ".createReference()")

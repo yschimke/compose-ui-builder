@@ -3,7 +3,7 @@
   "source": {
     "group": "androidx.compose.remote",
     "artifact": "remote-creation-compose",
-    "version": "1.0.0-alpha21"
+    "version": "1.0.0-alpha26"
   },
   "layouts": [
     {
@@ -26,7 +26,7 @@
             },
             {
               "name": "content",
-              "type": "() -> Unit",
+              "type": "RemoteBoxScope.() -> Unit",
               "optional": false,
               "composableSlot": true
             }
@@ -159,21 +159,15 @@
               "composableSlot": false
             },
             {
-              "name": "horizontalAlignment",
-              "type": "RemoteAlignment.Horizontal",
-              "optional": true,
-              "composableSlot": false
-            },
-            {
-              "name": "verticalArrangement",
-              "type": "RemoteArrangement.Vertical",
+              "name": "contentAlignment",
+              "type": "RemoteAlignment",
               "optional": true,
               "composableSlot": false
             },
             {
               "name": "content",
-              "type": "() -> Unit",
-              "optional": true,
+              "type": "RemoteBoxScope.() -> Unit",
+              "optional": false,
               "composableSlot": true
             }
           ]

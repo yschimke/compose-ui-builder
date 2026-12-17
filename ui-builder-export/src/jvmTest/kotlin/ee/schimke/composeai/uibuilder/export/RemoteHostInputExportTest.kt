@@ -66,14 +66,14 @@ class RemoteHostInputExportTest {
     assertContains(
       source,
       "val light_s0_name = RemoteString.createNamedRemoteString(\"light.s0.name\", \"Kitchen\", " +
-        "RemoteState.Domain.User)",
+        "RemoteValue.Domain.User)",
     )
     assertContains(
       source,
       "val light_s0_is_on = RemoteBoolean.createNamedRemoteBoolean(\"light.s0.is_on\", true, " +
-        "RemoteState.Domain.User)",
+        "RemoteValue.Domain.User)",
     )
-    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteState")
+    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteValue")
     assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteString")
     assertFalse("MutableRemoteString" in source, source)
   }
@@ -89,10 +89,10 @@ class RemoteHostInputExportTest {
   @Test
   fun `a local cannot shadow the types a host input is declared through`() {
     val refused =
-      assertIs<WearWidgetCodeExporter.Result.Refused>(export(nameVariable = "RemoteState"))
+      assertIs<WearWidgetCodeExporter.Result.Refused>(export(nameVariable = "RemoteValue"))
 
     assertTrue(
-      refused.reasons.any { "`RemoteState` conflicts with a generated Kotlin identifier" in it },
+      refused.reasons.any { "`RemoteValue` conflicts with a generated Kotlin identifier" in it },
       refused.reasons.toString(),
     )
   }

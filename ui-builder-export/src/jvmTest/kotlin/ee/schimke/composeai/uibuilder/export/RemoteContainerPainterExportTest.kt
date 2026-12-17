@@ -56,9 +56,9 @@ class RemoteContainerPainterExportTest {
 
     assertContains(
       source,
-      "import androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap",
+      "import androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter",
     )
-    assertContains(source, "containerPainter = painterRemoteImageBitmap(")
+    assertContains(source, "containerPainter = RemoteImageBitmapPainter(")
     assertContains(source, "RemoteCard(")
   }
 
@@ -72,7 +72,7 @@ class RemoteContainerPainterExportTest {
         ),
       )
 
-    assertContains(source, "containerPainter = painterRemoteImageBitmap(")
+    assertContains(source, "containerPainter = RemoteImageBitmapPainter(")
   }
 
   @Test
