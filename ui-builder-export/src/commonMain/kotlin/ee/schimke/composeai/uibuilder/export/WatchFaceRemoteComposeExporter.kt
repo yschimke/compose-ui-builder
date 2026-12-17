@@ -390,8 +390,9 @@ object WatchFaceRemoteComposeExporter {
           val emit = {
             call0(name, groupArgs) {
               if (node.componentId == WatchFaceXmlExporter.DIGITAL_CLOCK) {
-                val w = p.float("width") ?: "450f"
-                val h = p.float("height") ?: "450f"
+                // NaN: the box the clock's group resolved, its parent's when it names none.
+                val w = p.float("width") ?: "Float.NaN"
+                val h = p.float("height") ?: "Float.NaN"
                 children(node, "texts").forEach { timeText(it, w, h) }
               }
               children(node, "content").forEach(::node)
@@ -420,24 +421,40 @@ object WatchFaceRemoteComposeExporter {
               else -> "WatchFaceHand.SECOND"
             }
           note(node, "the bitmap `${p["resource"]}` is drawn as a rounded bar")
+          val m = motion(node)
+          val shown = visibility(p, m)
+          if (!shown.drawn) {
+            line("// ${node.id}: alpha 0, not drawn")
+            return
+          }
           val width = p.float("width") ?: "12f"
-          call(
-            "WatchFaceClockHand",
-            listOf(
-              null to hand,
-              null to (p.float("x") ?: "0f"),
-              null to (p.float("y") ?: "0f"),
-              null to width,
-              null to (p.float("height") ?: "200f"),
-              "color" to (color(node, p["tintColor"]) ?: "0xFFFFFFFF"),
-            ) +
-              listOfNotNull(
-                p.float("pivotX")?.takeIf { it != "0.5f" }?.let { "pivotX" to it },
-                p.float("pivotY")?.takeIf { it != "0.5f" }?.let { "pivotY" to it },
+          val emitHand = {
+            call(
+              "WatchFaceClockHand",
+              listOf(
+                null to hand,
+                null to (p.float("x") ?: "0f"),
+                null to (p.float("y") ?: "0f"),
+                null to width,
+                null to (p.float("height") ?: "200f"),
+                "color" to
+                  fade(
+                    color(node, p["tintColor"]) ?: "0xFFFFFFFF",
+                    mapOf("alpha" to (shown.alpha * 255f).toString()),
+                  ),
               ) +
-              if (motion(node).hiddenInAmbient) listOf("hiddenInAmbient" to "true")
-              else emptyList(),
-          )
+                listOfNotNull(
+                  p.float("pivotX")?.takeIf { it != "0.5f" }?.let { "pivotX" to it },
+                  p.float("pivotY")?.takeIf { it != "0.5f" }?.let { "pivotY" to it },
+                ) +
+                if (m.hiddenInAmbient) listOf("hiddenInAmbient" to "true") else emptyList(),
+            )
+          }
+          if (shown.shownOnlyInAmbient) {
+            call0("WatchFaceGroup", listOf("shownOnlyInAmbient" to "true")) { emitHand() }
+          } else {
+            emitHand()
+          }
         }
         WatchFaceXmlExporter.COMPLICATION_SLOT -> complicationSlot(node, p)
         WatchFaceXmlExporter.PART_IMAGE -> {
