@@ -571,7 +571,10 @@ class WearWidgetCodeExporterTest {
         )
         .bundle
 
-    assertTrue("val albumArt = albumArt ?: ImageBitmap(1, 1).rb" in bundle.source, bundle.source)
+    assertTrue(
+      "val albumArt = albumArt ?: RemoteImageBitmap(ImageBitmap(1, 1))" in bundle.source,
+      bundle.source,
+    )
     assertEquals(emptyList(), bundle.files)
   }
 
