@@ -790,7 +790,11 @@ class WatchFaceRemoteComposeExporterTest {
             "s" to
               Triple(
                 "wff/shape",
-                mapOf("shape" to "ellipse"),
+                mapOf(
+                  "shape" to "ellipse",
+                  "endAngle" to
+                    "[COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] * 360",
+                ),
                 mapOf("content" to listOf("f", "endTurn")),
               ),
             "endTurn" to
@@ -811,5 +815,6 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("0xFF123456" in source, source)
     assertTrue("a gradient in this paint" in source, source)
     assertTrue("a wff/raw inside a shape is exported at its static value" in source, source)
+    assertTrue("`endAngle` is the expression" in source, source)
   }
 }

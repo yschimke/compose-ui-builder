@@ -409,8 +409,20 @@ object WatchFaceRemoteComposeExporter {
       call0("WatchFaceGroup", args, content)
     }
 
+    /** Notes each numeric attribute of [node] written as an expression, which is not translated. */
+    private fun expressions(node: UiBuilderNode, p: Map<String, String> = props(node)) {
+      if (!node.componentId.startsWith("wff/")) return
+      for (name in NUMERIC_ATTRIBUTES) {
+        val value = p[name]?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+        if (value.toDoubleOrNull() == null) {
+          note(node, "`$name` is the expression `$value`, exported at its default")
+        }
+      }
+    }
+
     private fun node(node: UiBuilderNode) {
       val p = props(node)
+      expressions(node, p)
       if (node.componentId.startsWith("rc/") && inheritedAlpha < 1f) {
         note(node, "an enclosing group's partial alpha is not applied to rc/ components")
       }
@@ -653,6 +665,8 @@ object WatchFaceRemoteComposeExporter {
           // An unset shape is an ellipse, as for the shorthand form.
           val kind = shapes[s["shape"] ?: "ellipse"] ?: continue
           val paints = children(shapeNode, "content")
+          expressions(shapeNode, s)
+          paints.forEach { expressions(it) }
           // A shape's own transforms (an arc's `endAngle` following the time, say) are dropped.
           for (other in allChildren(shapeNode)) {
             if (
@@ -1153,6 +1167,33 @@ object WatchFaceRemoteComposeExporter {
       is JsonPrimitive -> property.contentOrNull
       else -> null
     }
+
+  /** The WFF attributes read as numbers; a design may author any of them as an expression. */
+  private val NUMERIC_ATTRIBUTES =
+    listOf(
+      "x",
+      "y",
+      "width",
+      "height",
+      "angle",
+      "pivotX",
+      "pivotY",
+      "scaleX",
+      "scaleY",
+      "alpha",
+      "centerX",
+      "centerY",
+      "startAngle",
+      "endAngle",
+      "startX",
+      "startY",
+      "endX",
+      "endY",
+      "cornerRadiusX",
+      "cornerRadiusY",
+      "thickness",
+      "fontSize",
+    )
 
   private fun Map<String, String>.number(name: String): String? =
     this[name]?.trim()?.takeIf { it.toDoubleOrNull() != null }
