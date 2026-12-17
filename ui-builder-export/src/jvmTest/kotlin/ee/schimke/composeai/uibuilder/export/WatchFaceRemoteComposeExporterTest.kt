@@ -609,4 +609,44 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceTime.digits(WatchFaceTime.second(), 1)" in source, source)
     assertTrue("WatchFaceTime.digits(WatchFaceTime.second(), 2)" in source, source)
   }
+
+  @Test
+  fun `a turned clock is wrapped, a none shape draws nothing and a gradient is noted`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("clock", "blank", "shaped"),
+            "clock" to
+              Triple(
+                "wff/analog-clock",
+                mapOf(
+                  "x" to "100",
+                  "y" to "100",
+                  "width" to "250",
+                  "height" to "250",
+                  "angle" to "30",
+                ),
+                emptyMap(),
+              ),
+            "blank" to
+              Triple(
+                "wff/part-draw",
+                mapOf("shape" to "none", "fillColor" to "#ff123456"),
+                emptyMap(),
+              ),
+            "shaped" to Triple("wff/part-draw", emptyMap(), mapOf("content" to listOf("s"))),
+            "s" to
+              Triple("wff/shape", mapOf("shape" to "ellipse"), mapOf("content" to listOf("f"))),
+            "f" to
+              Triple("wff/fill", mapOf("color" to "#ff00ff00"), mapOf("content" to listOf("g"))),
+            "g" to Triple("wff/raw", mapOf("xml" to "<LinearGradient/>"), emptyMap()),
+          ),
+        )
+        .source
+    // The clock sits at (0, 0) of a group at its own bounds that turns it by 30 degrees.
+    assertTrue("x = 100f, y = 100f, width = 250f, height = 250f, angle = 30f" in source, source)
+    assertTrue("WatchFaceAnalogClock(width = 250f, height = 250f)" in source, source)
+    assertFalse("0xFF123456" in source, source)
+    assertTrue("a gradient in this paint" in source, source)
+  }
 }

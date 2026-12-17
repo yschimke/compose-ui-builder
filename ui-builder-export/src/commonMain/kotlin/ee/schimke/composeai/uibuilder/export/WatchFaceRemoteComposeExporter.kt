@@ -408,22 +408,31 @@ object WatchFaceRemoteComposeExporter {
               WatchFaceXmlExporter.DIGITAL_CLOCK -> "WatchFaceDigitalClock"
               else -> "WatchFaceGroup"
             }
-          val groupArgs = buildList {
+          val bounds = buildList {
             p.float("x")?.let { add("x" to it) }
             p.float("y")?.let { add("y" to it) }
             p.float("width")?.let { add("width" to it) }
             p.float("height")?.let { add("height" to it) }
-            if (name == "WatchFaceGroup") {
-              m.angle(p.float("angle"))?.let { add("angle" to it) }
-              m.rotation?.let { add("rotation" to it) }
-              p.float("pivotX")?.takeIf { it != "0.5f" }?.let { add("pivotX" to it) }
-              p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
-              p.float("scaleX")?.takeIf { it != "1f" }?.let { add("scaleX" to it) }
-              p.float("scaleY")?.takeIf { it != "1f" }?.let { add("scaleY" to it) }
-              if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
-              if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
-            }
           }
+          val transforms = buildList {
+            m.angle(p.float("angle"))?.let { add("angle" to it) }
+            m.rotation?.let { add("rotation" to it) }
+            p.float("pivotX")?.takeIf { it != "0.5f" }?.let { add("pivotX" to it) }
+            p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
+            p.float("scaleX")?.takeIf { it != "1f" }?.let { add("scaleX" to it) }
+            p.float("scaleY")?.takeIf { it != "1f" }?.let { add("scaleY" to it) }
+            if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+            if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
+          }
+          // A clock takes only its bounds: a transformed clock sits at (0, 0) of a group at its
+          // own bounds that turns, scales or hides it around the clock's pivot.
+          val wrapped = name != "WatchFaceGroup" && transforms.isNotEmpty()
+          val groupArgs =
+            when {
+              name == "WatchFaceGroup" -> bounds + transforms
+              wrapped -> bounds.filter { it.first == "width" || it.first == "height" }
+              else -> bounds
+            }
           val emit = {
             call0(name, groupArgs) {
               // Its children are drawn at the group's opacity.
@@ -443,15 +452,7 @@ object WatchFaceRemoteComposeExporter {
               }
             }
           }
-          // Clocks take no rotation of their own: wrap them when their variants move them.
-          if (
-            name != "WatchFaceGroup" &&
-              (m.rotation != null || m.hiddenInAmbient || shown.shownOnlyInAmbient)
-          ) {
-            moving(node, shown.shownOnlyInAmbient, emit)
-          } else {
-            emit()
-          }
+          if (wrapped) call0("WatchFaceGroup", bounds + transforms, emit) else emit()
         }
         WatchFaceXmlExporter.PART_DRAW -> part(node, p) { box, drawn -> partDraw(node, drawn, box) }
         WatchFaceXmlExporter.PART_TEXT ->
@@ -585,6 +586,11 @@ object WatchFaceRemoteComposeExporter {
       val shapeNodes =
         children(node, "content").filter { it.componentId == WatchFaceXmlExporter.SHAPE }
       if (shapeNodes.isEmpty()) {
+        // `none` draws nothing: paints left behind by a shape change in the editor stay unused.
+        if (p["shape"] == "none") {
+          line("// ${node.id}: shape none, not drawn")
+          return
+        }
         val args =
           buildList<Pair<String?, String>> {
             val kind = shapes[p["shape"] ?: "ellipse"] ?: "ELLIPSE"
@@ -625,6 +631,14 @@ object WatchFaceRemoteComposeExporter {
           // An unset shape is an ellipse, as for the shorthand form.
           val kind = shapes[s["shape"] ?: "ellipse"] ?: continue
           val paints = children(shapeNode, "content")
+          for (paint in paints) {
+            if (allChildren(paint).isNotEmpty()) {
+              note(
+                paint,
+                "a gradient in this paint has no Remote Compose form; its flat colour is used",
+              )
+            }
+          }
           val fill = paints.firstOrNull { it.componentId == WatchFaceXmlExporter.FILL }
           val stroke = paints.firstOrNull { it.componentId == WatchFaceXmlExporter.STROKE }
           val position =
