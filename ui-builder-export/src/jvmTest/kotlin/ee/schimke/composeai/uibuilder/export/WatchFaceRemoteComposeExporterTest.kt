@@ -269,4 +269,88 @@ class WatchFaceRemoteComposeExporterTest {
       assertTrue(end in source, source)
     }
   }
+
+  @Test
+  fun `ambient-only content plays only in ambient, and a missing configuration branch draws nothing`() {
+    val json =
+      Json.parseToJsonElement(
+        File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
+      ) as JsonObject
+    fun value(v: String) =
+      JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(v)))
+    fun node(
+      id: String,
+      component: String,
+      props: Map<String, String>,
+      slots: Map<String, List<String>> = emptyMap(),
+    ) =
+      id to
+        JsonObject(
+          mapOf(
+            "id" to JsonPrimitive(id),
+            "componentId" to JsonPrimitive(component),
+            "properties" to JsonObject(props.mapValues { value(it.value) }),
+            "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+            "slots" to
+              JsonObject(
+                slots.mapValues { (_, ids) ->
+                  kotlinx.serialization.json.JsonArray(ids.map(::JsonPrimitive))
+                },
+              ),
+          ),
+        )
+    val scene = ((json["nodes"] as JsonObject)["scene"] as JsonObject)
+    val nodes =
+      mapOf(
+        "scene" to
+          JsonObject(
+            scene +
+              ("slots" to
+                JsonObject(
+                  mapOf(
+                    "content" to
+                      kotlinx.serialization.json.JsonArray(
+                        listOf(JsonPrimitive("ambient-text"), JsonPrimitive("cfg")),
+                      ),
+                    "configurations" to
+                      kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("setting"))),
+                  ),
+                )),
+          ),
+        node(
+          "ambient-text",
+          "wff/part-text",
+          mapOf("text" to "AMBIENT", "alpha" to "0", "color" to "#ffffffff"),
+          mapOf("content" to listOf("v")),
+        ),
+        node("v", "wff/variant", mapOf("mode" to "AMBIENT", "target" to "alpha", "value" to "255")),
+        node(
+          "setting",
+          "wff/boolean-configuration",
+          mapOf("id" to "showRed", "defaultValue" to "FALSE"),
+        ),
+        node(
+          "cfg",
+          "wff/scene-boolean-configuration",
+          mapOf("id" to "showRed"),
+          mapOf("options" to listOf("t")),
+        ),
+        node(
+          "t",
+          "wff/scene-boolean-option",
+          mapOf("id" to "TRUE"),
+          mapOf("content" to listOf("red")),
+        ),
+        node("red", "wff/part-draw", mapOf("shape" to "rectangle", "fillColor" to "#ffff0000")),
+      )
+    val document =
+      Json.decodeFromJsonElement(
+        UiBuilderDocument.serializer(),
+        JsonObject(json + ("nodes" to JsonObject(nodes))),
+      )
+    val source = emitted(document).source
+    assertTrue("shownOnlyInAmbient = true" in source, source)
+    assertTrue("\"AMBIENT\"" in source, source)
+    assertFalse("0xFFFF0000" in source, source)
+  }
 }

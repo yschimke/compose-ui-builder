@@ -218,11 +218,32 @@ object WatchFaceRemoteComposeExporter {
       block("$name(${defaults.joinToString(", ") { "${it.first} = ${it.second}" }})", content)
     }
 
-    private class Motion(val rotation: String?, val hiddenInAmbient: Boolean)
+    /** A node's `<Transform>` rotation and its ambient opacity, 0..1, from an AMBIENT variant. */
+    private class Motion(val rotation: String?, val ambientAlpha: Float?) {
+      val hiddenInAmbient: Boolean
+        get() = ambientAlpha == 0f
+    }
+
+    /**
+     * Whether a node draws, only in ambient mode, and at what opacity: WFF writes ambient-only
+     * content as `alpha="0"` with an ambient variant raising it (as watchface-remote reads it).
+     */
+    private class Visibility(val drawn: Boolean, val shownOnlyInAmbient: Boolean, val alpha: Float)
+
+    private fun visibility(p: Map<String, String>, m: Motion): Visibility {
+      val static = alpha(p)
+      val ambient = m.ambientAlpha
+      return when {
+        static == 0f && ambient != null && ambient > 0f -> Visibility(true, true, ambient)
+        static == 0f -> Visibility(false, false, 0f)
+        else -> Visibility(true, false, static)
+      }
+    }
 
     private fun motion(node: UiBuilderNode): Motion {
       var rotation: String? = null
-      var hidden = false
+      var ambientAlpha: Float? = null
+      val staticAlpha = alpha(props(node))
       for (child in allChildren(node)) {
         val p = props(child)
         when (child.componentId) {
@@ -243,21 +264,26 @@ object WatchFaceRemoteComposeExporter {
             } else {
               note(child, "a transform of `${p["target"]}` is exported at its static value")
             }
-          WatchFaceXmlExporter.VARIANT ->
-            if (
-              (p["mode"] ?: "AMBIENT") == "AMBIENT" &&
-                p["target"] == "alpha" &&
-                p["value"]?.toFloatOrNull() == 0f
-            ) {
-              hidden = true
+          WatchFaceXmlExporter.VARIANT -> {
+            val value = p["value"]?.toFloatOrNull()
+            if ((p["mode"] ?: "AMBIENT") == "AMBIENT" && p["target"] == "alpha" && value != null) {
+              val fraction = (value / 255f).coerceIn(0f, 1f)
+              // Exported when it hides (0) or reveals an element hidden otherwise (alpha 0).
+              if (fraction == 0f || staticAlpha == 0f) ambientAlpha = fraction
+              else
+                note(
+                  child,
+                  "an ambient alpha of `${p["value"]}` is exported at the interactive alpha",
+                )
             } else {
-              note(child, "only an ambient variant that hides (alpha 0) has a Remote Compose form")
+              note(child, "only an ambient alpha variant has a Remote Compose form")
             }
+          }
           WatchFaceXmlExporter.GYRO ->
             note(child, "Remote Compose has no wrist tilt; exported untilted")
         }
       }
-      return Motion(rotation, hidden)
+      return Motion(rotation, ambientAlpha)
     }
 
     /**
@@ -268,24 +294,28 @@ object WatchFaceRemoteComposeExporter {
     private fun part(
       node: UiBuilderNode,
       p: Map<String, String>,
-      content: (List<Pair<String?, String>>) -> Unit,
+      content: (List<Pair<String?, String>>, Map<String, String>) -> Unit,
     ) {
-      if (alpha(p) == 0f) {
+      val m = motion(node)
+      val shown = visibility(p, m)
+      if (!shown.drawn) {
         line("// ${node.id}: alpha 0, not drawn")
         return
       }
-      val m = motion(node)
+      // The props the part draws with carry the opacity it is shown at.
+      val drawn = p + ("alpha" to (shown.alpha * 255f).toString())
       val angle = p.float("angle")?.takeIf { it != "0f" }
       val scaleX = p.float("scaleX")?.takeIf { it != "1f" }
       val scaleY = p.float("scaleY")?.takeIf { it != "1f" }
       if (
         m.rotation == null &&
           !m.hiddenInAmbient &&
+          !shown.shownOnlyInAmbient &&
           angle == null &&
           scaleX == null &&
           scaleY == null
       ) {
-        return content(box(p))
+        return content(box(p), drawn)
       }
       val (x, y, w, h) = box(p).map { it.second }
       val args = buildList {
@@ -300,19 +330,25 @@ object WatchFaceRemoteComposeExporter {
         scaleX?.let { add("scaleX" to it) }
         scaleY?.let { add("scaleY" to it) }
         if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+        if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
       }
       call0("WatchFaceGroup", args) {
-        content(listOf(null to "0f", null to "0f", null to w, null to h))
+        content(listOf(null to "0f", null to "0f", null to w, null to h), drawn)
       }
     }
 
     /** Wraps [content] in a group when the node's own transforms or variants move or hide it. */
-    private fun moving(node: UiBuilderNode, content: () -> Unit) {
+    private fun moving(
+      node: UiBuilderNode,
+      shownOnlyInAmbient: Boolean = false,
+      content: () -> Unit,
+    ) {
       val m = motion(node)
-      if (m.rotation == null && !m.hiddenInAmbient) return content()
+      if (m.rotation == null && !m.hiddenInAmbient && !shownOnlyInAmbient) return content()
       val args = buildList {
         m.rotation?.let { add("rotation" to it) }
         if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+        if (shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
       }
       call0("WatchFaceGroup", args, content)
     }
@@ -324,6 +360,11 @@ object WatchFaceRemoteComposeExporter {
         WatchFaceXmlExporter.ANALOG_CLOCK,
         WatchFaceXmlExporter.DIGITAL_CLOCK -> {
           val m = motion(node)
+          val shown = visibility(p, m)
+          if (!shown.drawn) {
+            line("// ${node.id}: alpha 0, not drawn")
+            return
+          }
           val name =
             when (node.componentId) {
               WatchFaceXmlExporter.ANALOG_CLOCK -> "WatchFaceAnalogClock"
@@ -343,6 +384,7 @@ object WatchFaceRemoteComposeExporter {
               p.float("scaleX")?.takeIf { it != "1f" }?.let { add("scaleX" to it) }
               p.float("scaleY")?.takeIf { it != "1f" }?.let { add("scaleY" to it) }
               if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
+              if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
             }
           }
           val emit = {
@@ -357,15 +399,18 @@ object WatchFaceRemoteComposeExporter {
             }
           }
           // Clocks take no rotation of their own: wrap them when their variants move them.
-          if (name != "WatchFaceGroup" && (m.rotation != null || m.hiddenInAmbient)) {
-            moving(node, emit)
+          if (
+            name != "WatchFaceGroup" &&
+              (m.rotation != null || m.hiddenInAmbient || shown.shownOnlyInAmbient)
+          ) {
+            moving(node, shown.shownOnlyInAmbient, emit)
           } else {
             emit()
           }
         }
-        WatchFaceXmlExporter.PART_DRAW -> part(node, p) { partDraw(node, p, it) }
+        WatchFaceXmlExporter.PART_DRAW -> part(node, p) { box, drawn -> partDraw(node, drawn, box) }
         WatchFaceXmlExporter.PART_TEXT ->
-          part(node, p) { partText(node, p, it, complicationSlot = null) }
+          part(node, p) { box, drawn -> partText(node, drawn, box, complicationSlot = null) }
         WatchFaceXmlExporter.CLOCK_HAND -> {
           lib("WatchFaceHand")
           val hand =
@@ -399,7 +444,7 @@ object WatchFaceRemoteComposeExporter {
           note(node, "the bitmap `${p["resource"]}` is not carried; its bounds are outlined")
           lib("WatchFaceShape")
           lib("WatchFacePaint")
-          part(node, p) { box ->
+          part(node, p) { box, _ ->
             call(
               "WatchFacePartDraw",
               listOf(null to "WatchFaceShape.RECTANGLE") +
@@ -412,7 +457,11 @@ object WatchFaceRemoteComposeExporter {
         WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> {
           val options = children(node, "options")
           val default = p["id"]?.let(configurations::default)
-          val chosen = options.firstOrNull { props(it)["id"] == default } ?: options.firstOrNull()
+          // The default's branch; with no default, the first. A default with no branch draws
+          // nothing.
+          val chosen =
+            if (default != null) options.firstOrNull { props(it)["id"] == default }
+            else options.firstOrNull()
           if (chosen != null) {
             line(
               "// ${node.id}: the default branch `${props(chosen)["id"]}` of configuration `${p["id"]}`",
@@ -603,6 +652,11 @@ object WatchFaceRemoteComposeExporter {
 
     private fun timeText(node: UiBuilderNode, clockWidth: String, clockHeight: String) {
       val p = props(node)
+      val shown = visibility(p, motion(node))
+      if (!shown.drawn) {
+        line("// ${node.id}: alpha 0, not drawn")
+        return
+      }
       val emit = {
         call(
           "WatchFaceTimeText",
@@ -613,11 +667,15 @@ object WatchFaceRemoteComposeExporter {
             null to (p.float("width") ?: clockWidth),
             null to (p.float("height") ?: clockHeight),
             "fontSize" to (p.float("fontSize") ?: "48f"),
-            "color" to (color(node, p["color"]) ?: "0xFFFFFFFF"),
+            "color" to
+              fade(
+                color(node, p["color"]) ?: "0xFFFFFFFF",
+                mapOf("alpha" to (shown.alpha * 255f).toString()),
+              ),
           ) + align(p),
         )
       }
-      moving(node, emit)
+      moving(node, shown.shownOnlyInAmbient, emit)
     }
 
     private fun complicationSlot(node: UiBuilderNode, p: Map<String, String>) {
@@ -637,7 +695,9 @@ object WatchFaceRemoteComposeExporter {
       ) {
         for (child in children(body, "content")) {
           if (child.componentId == WatchFaceXmlExporter.PART_TEXT)
-            props(child).let { cp -> part(child, cp) { partText(child, cp, it, slotId) } }
+            props(child).let { cp ->
+              part(child, cp) { box, drawn -> partText(child, drawn, box, slotId) }
+            }
           else node(child)
         }
       }
