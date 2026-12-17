@@ -222,7 +222,10 @@ object WatchFaceRemoteComposeExporter {
     private class Motion(
       val rotation: String?,
       val ambientAlpha: Float?,
-      /** A transform with `mode="BY"` adds to the static angle; the default, TO, replaces it. */
+      /**
+       * Every transform has `mode="BY"`, adding to the static angle; a TO (the default) replaces
+       * it.
+       */
       val rotationAddsToAngle: Boolean = false,
     ) {
       val hiddenInAmbient: Boolean
@@ -275,14 +278,14 @@ object WatchFaceRemoteComposeExporter {
     private fun motion(node: UiBuilderNode): Motion {
       var rotation: String? = null
       var ambientAlpha: Float? = null
-      var rotationAddsToAngle = false
+      var replacesAngle = false
       val staticAlpha = alpha(props(node))
       for (child in allChildren(node)) {
         val p = props(child)
         when (child.componentId) {
           WatchFaceXmlExporter.TRANSFORM ->
             if ((p["target"] ?: "angle") == "angle") {
-              rotation =
+              val turn =
                 when (p["rotateWith"]) {
                   "hour" -> "WatchFaceTime.hourAngle()"
                   "minute" -> "WatchFaceTime.minuteAngle()"
@@ -293,8 +296,13 @@ object WatchFaceRemoteComposeExporter {
                     null
                   }
                 }
-              rotationAddsToAngle = p["mode"] == "BY"
-              if (rotation != null) lib("WatchFaceTime")
+              // In document order: BY adds to the rotation so far, TO replaces it and the angle.
+              if (turn != null) {
+                val by = p["mode"] == "BY"
+                rotation = if (by) rotation?.let { "$it + $turn" } ?: turn else turn
+                if (!by) replacesAngle = true
+                lib("WatchFaceTime")
+              }
             } else {
               note(child, "a transform of `${p["target"]}` is exported at its static value")
             }
@@ -317,7 +325,7 @@ object WatchFaceRemoteComposeExporter {
             note(child, "Remote Compose has no wrist tilt; exported untilted")
         }
       }
-      return Motion(rotation, ambientAlpha, rotationAddsToAngle)
+      return Motion(rotation, ambientAlpha, rotationAddsToAngle = !replacesAngle)
     }
 
     /**
@@ -765,10 +773,19 @@ object WatchFaceRemoteComposeExporter {
         line("// ${node.id}: alpha 0, not drawn")
         return
       }
+      // The layout for the slot's default data type, as the watch shows it before the user picks.
+      val type =
+        p["defaultSystemProviderType"]?.takeIf { it.isNotBlank() }
+          ?: p["supportedTypes"]?.split(' ')?.firstOrNull { it.isNotBlank() }
+          ?: "SHORT_TEXT"
+      val layouts =
+        children(node, "variants").filter { it.componentId == WatchFaceXmlExporter.COMPLICATION }
       val body =
-        children(node, "variants").firstOrNull {
-          it.componentId == WatchFaceXmlExporter.COMPLICATION
-        }
+        layouts.firstOrNull { props(it)["type"] == type }
+          ?: layouts.firstOrNull { props(it)["type"].isNullOrBlank() }
+      if (body == null && layouts.isNotEmpty()) {
+        note(node, "no layout for the default type $type; the host-filled slot is exported")
+      }
       note(node, "complication data comes from the host as `watchface.complication.$slotId.*`")
       val opacity = mapOf("alpha" to (shown.alpha * 255f).toString())
       // The host-filled placeholder, at [origin] in its box, faded with the slot.
@@ -787,6 +804,10 @@ object WatchFaceRemoteComposeExporter {
               emptyList()
             },
         )
+      if (body == null && type == "EMPTY") {
+        line("// ${node.id}: no provider and no EMPTY layout, not drawn")
+        return
+      }
       val turned = m.rotation != null || m.angle(p.float("angle")) != null
       if (body == null && !turned && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
         placeholder(box(p).take(2))
@@ -806,10 +827,29 @@ object WatchFaceRemoteComposeExporter {
         call0("WatchFaceGroup", groupArgs) { placeholder(listOf(null to "0f", null to "0f")) }
         return
       }
-      // A complication's drawing stays inside its slot.
-      call0("WatchFaceGroup", groupArgs + ("clip" to "true")) {
+      // A complication's drawing stays inside its slot, or the bounding box it states.
+      val clip =
+        boundingArea(node, p)?.let { area ->
+          lib("WatchFaceClipArea")
+          "clipArea" to
+            "WatchFaceClipArea(${listOf(area.x, area.y, area.width, area.height)
+              .joinToString { floatLiteral(it.toString()) }})"
+        } ?: ("clip" to "true")
+      call0("WatchFaceGroup", groupArgs + clip) {
         // Nested groups and conditions keep the slot, so wrapped text still reads its data.
         within(alpha = shown.alpha, slot = slotId) { children(body, "content").forEach(::node) }
+      }
+    }
+
+    /** The slot's stated `<BoundingBox>`, as the XML export writes it; null for its whole box. */
+    private fun boundingArea(
+      node: UiBuilderNode,
+      p: Map<String, String>,
+    ): WatchFaceComplicationBounds.Area? {
+      val width = p["width"]?.toFloatOrNull() ?: return null
+      val height = p["height"]?.toFloatOrNull() ?: return null
+      return WatchFaceComplicationBounds.boundingArea(node, width, height).takeIf {
+        it != WatchFaceComplicationBounds.Area(0f, 0f, width, height)
       }
     }
 

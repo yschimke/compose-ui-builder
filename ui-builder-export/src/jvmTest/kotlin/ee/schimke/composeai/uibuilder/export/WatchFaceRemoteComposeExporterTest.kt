@@ -531,6 +531,97 @@ class WatchFaceRemoteComposeExporterTest {
   }
 
   @Test
+  fun `a BY rotation adds to the one before it`() {
+    fun transform(id: String, rotateWith: String, mode: String?) =
+      id to
+        Triple(
+          "wff/transform",
+          buildMap {
+            put("target", "angle")
+            put("rotateWith", rotateWith)
+            mode?.let { put("mode", it) }
+          },
+          emptyMap<String, List<String>>(),
+        )
+    val source =
+      emitted(
+          documentOf(
+            listOf("hand"),
+            "hand" to
+              Triple(
+                "wff/part-draw",
+                mapOf(
+                  "x" to "220",
+                  "y" to "25",
+                  "width" to "10",
+                  "height" to "200",
+                  "angle" to "45",
+                  "shape" to "rectangle",
+                  "fillColor" to "#ffff0000",
+                ),
+                mapOf("content" to listOf("tSecond", "tMinute")),
+              ),
+            transform("tSecond", "second-ticking", null),
+            transform("tMinute", "minute", "BY"),
+          ),
+        )
+        .source
+    assertTrue(
+      "rotation = WatchFaceTime.secondAngleTicking() + WatchFaceTime.minuteAngle()" in source,
+      source,
+    )
+    // The first transform is TO, so the static angle is replaced.
+    assertFalse("angle = 45f" in source, source)
+  }
+
+  @Test
+  fun `a slot clips to its stated bounding box and draws its default type's layout`() {
+    fun layout(id: String, type: String, fill: String) =
+      id to Triple("wff/complication", mapOf("type" to type), mapOf("content" to listOf(fill)))
+    fun fill(id: String, color: String) =
+      id to
+        Triple(
+          "wff/part-draw",
+          mapOf("shape" to "rectangle", "fillColor" to color),
+          emptyMap<String, List<String>>(),
+        )
+    fun slot(defaultType: String) =
+      "slot" to
+        Triple(
+          "wff/complication-slot",
+          mapOf(
+            "slotId" to "1",
+            "x" to "100",
+            "y" to "200",
+            "width" to "250",
+            "height" to "50",
+            "supportedTypes" to "SHORT_TEXT EMPTY",
+            "defaultSystemProviderType" to defaultType,
+            "wffExtras" to """{"bounds:x":"50","bounds:width":"100","boundsAttrOrder":"x width"}""",
+          ),
+          mapOf("variants" to listOf("empty", "short")),
+        )
+    fun source(defaultType: String) =
+      emitted(
+          documentOf(
+            listOf("slot"),
+            slot(defaultType),
+            layout("empty", "EMPTY", "red"),
+            layout("short", "SHORT_TEXT", "green"),
+            fill("red", "#ffff0000"),
+            fill("green", "#ff00ff00"),
+          ),
+        )
+        .source
+    val short = source("SHORT_TEXT")
+    assertTrue("clipArea = WatchFaceClipArea(50f, 0f, 100f, 50f)" in short, short)
+    assertTrue("0xFF00FF00" in short, short)
+    assertFalse("0xFFFF0000" in short, short)
+    val empty = source("EMPTY")
+    assertTrue("0xFFFF0000" in empty && "0xFF00FF00" !in empty, empty)
+  }
+
+  @Test
   fun `a shape without a type is an ellipse`() {
     val source =
       emitted(
