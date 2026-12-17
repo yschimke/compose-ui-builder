@@ -1,0 +1,991 @@
+{
+  "schema": "compose-ui-builder-document/v1-candidate",
+  "id": "remote-watch-face",
+  "title": "Remote Compose watch face",
+  "revision": 0,
+  "catalogPin": {
+    "systemId": "rc-watchface",
+    "catalogRevision": "rc-watchface-v1",
+    "capabilityDigest": "candidate",
+    "nativeRuntimeId": "candidate"
+  },
+  "environment": {
+    "widthDp": 227,
+    "heightDp": 227,
+    "density": 2.0,
+    "theme": "dark",
+    "dynamicColor": false,
+    "locale": "en-US",
+    "fontScale": 1,
+    "layoutDirection": "ltr",
+    "windowPosture": "flat",
+    "browserZoomPercent": 100,
+    "animations": "settled",
+    "networkAccess": false,
+    "exportDevices": [
+      "id:wearos_large_round"
+    ]
+  },
+  "stateVariables": {},
+  "roots": [
+    "scene"
+  ],
+  "nodes": {
+    "scene": {
+      "id": "scene",
+      "componentId": "wff/scene",
+      "properties": {
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "clipShape": {
+          "type": "string",
+          "value": "CIRCLE"
+        },
+        "backgroundColor": {
+          "type": "color",
+          "value": "#ff000000"
+        },
+        "clockType": {
+          "type": "string",
+          "value": "ANALOG"
+        },
+        "previewTime": {
+          "type": "string",
+          "value": "10:08:32"
+        },
+        "wffVersion": {
+          "type": "int",
+          "value": 2
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "face": [
+          "configurations"
+        ],
+        "content": [
+          "dial",
+          "bezel",
+          "track",
+          "ticks",
+          "day",
+          "steps",
+          "brand",
+          "utc",
+          "complication",
+          "hour-hand",
+          "minute-hand",
+          "second-hand",
+          "cap",
+          "cap-dot",
+          "trail"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "dial": {
+      "id": "dial",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "ellipse"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "fillColor": {
+          "type": "color",
+          "value": "#ff0e1319"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "bezel": {
+      "id": "bezel",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "ellipse"
+        },
+        "x": {
+          "type": "int",
+          "value": 9
+        },
+        "y": {
+          "type": "int",
+          "value": 9
+        },
+        "width": {
+          "type": "int",
+          "value": 432
+        },
+        "height": {
+          "type": "int",
+          "value": 432
+        },
+        "strokeColor": {
+          "type": "color",
+          "value": "#ff2a3441"
+        },
+        "strokeWidth": {
+          "type": "int",
+          "value": 6
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "track": {
+      "id": "track",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "ellipse"
+        },
+        "x": {
+          "type": "int",
+          "value": 44
+        },
+        "y": {
+          "type": "int",
+          "value": 44
+        },
+        "width": {
+          "type": "int",
+          "value": 362
+        },
+        "height": {
+          "type": "int",
+          "value": 362
+        },
+        "strokeColor": {
+          "type": "color",
+          "value": "#ff1a222c"
+        },
+        "strokeWidth": {
+          "type": "int",
+          "value": 2
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "complication": {
+      "id": "complication",
+      "componentId": "wff/complication-slot",
+      "properties": {
+        "slotId": {
+          "type": "int",
+          "value": 0
+        },
+        "supportedTypes": {
+          "type": "string",
+          "value": "SHORT_TEXT RANGED_VALUE"
+        },
+        "x": {
+          "type": "int",
+          "value": 155
+        },
+        "y": {
+          "type": "int",
+          "value": 288
+        },
+        "width": {
+          "type": "int",
+          "value": 140
+        },
+        "height": {
+          "type": "int",
+          "value": 60
+        },
+        "boundsType": {
+          "type": "string",
+          "value": "RECTANGLE"
+        },
+        "defaultSystemProvider": {
+          "type": "string",
+          "value": "WATCH_BATTERY"
+        },
+        "defaultSystemProviderType": {
+          "type": "string",
+          "value": "SHORT_TEXT"
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "variants": [
+          "complication-short"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "complication-short": {
+      "id": "complication-short",
+      "componentId": "wff/complication",
+      "properties": {
+        "type": {
+          "type": "string",
+          "value": "SHORT_TEXT"
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "complication-back",
+          "complication-text"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "complication-back": {
+      "id": "complication-back",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "round-rectangle"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 140
+        },
+        "height": {
+          "type": "int",
+          "value": 60
+        },
+        "fillColor": {
+          "type": "color",
+          "value": "#26ffffff"
+        },
+        "cornerRadiusX": {
+          "type": "int",
+          "value": 22
+        },
+        "cornerRadiusY": {
+          "type": "int",
+          "value": 22
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "complication-text": {
+      "id": "complication-text",
+      "componentId": "wff/part-text",
+      "properties": {
+        "text": {
+          "type": "string",
+          "value": "%s"
+        },
+        "parameters": {
+          "type": "string",
+          "value": "[COMPLICATION.TEXT]"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 140
+        },
+        "height": {
+          "type": "int",
+          "value": 60
+        },
+        "fontSize": {
+          "type": "int",
+          "value": 30
+        },
+        "color": {
+          "type": "color",
+          "value": "#ffffffff"
+        },
+        "align": {
+          "type": "string",
+          "value": "CENTER"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "hour-hand": {
+      "id": "hour-hand",
+      "componentId": "wff/group",
+      "properties": {
+        "name": {
+          "type": "string",
+          "value": "hour-hand"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "pivotX": {
+          "type": "float",
+          "value": 0.5
+        },
+        "pivotY": {
+          "type": "float",
+          "value": 0.5
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "hour-hand-angle",
+          "hour-hand-body"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "hour-hand-angle": {
+      "id": "hour-hand-angle",
+      "componentId": "wff/transform",
+      "properties": {
+        "target": {
+          "type": "string",
+          "value": "angle"
+        },
+        "rotateWith": {
+          "type": "string",
+          "value": "hour"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "hour-hand-body": {
+      "id": "hour-hand-body",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "round-rectangle"
+        },
+        "x": {
+          "type": "int",
+          "value": 210
+        },
+        "y": {
+          "type": "int",
+          "value": 118
+        },
+        "width": {
+          "type": "int",
+          "value": 30
+        },
+        "height": {
+          "type": "int",
+          "value": 124
+        },
+        "fillColor": {
+          "type": "color",
+          "value": "#ffffffff"
+        },
+        "cornerRadiusX": {
+          "type": "int",
+          "value": 15
+        },
+        "cornerRadiusY": {
+          "type": "int",
+          "value": 15
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "minute-hand": {
+      "id": "minute-hand",
+      "componentId": "wff/group",
+      "properties": {
+        "name": {
+          "type": "string",
+          "value": "minute-hand"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "pivotX": {
+          "type": "float",
+          "value": 0.5
+        },
+        "pivotY": {
+          "type": "float",
+          "value": 0.5
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "minute-hand-angle",
+          "minute-hand-body"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "minute-hand-angle": {
+      "id": "minute-hand-angle",
+      "componentId": "wff/transform",
+      "properties": {
+        "target": {
+          "type": "string",
+          "value": "angle"
+        },
+        "rotateWith": {
+          "type": "string",
+          "value": "minute"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "minute-hand-body": {
+      "id": "minute-hand-body",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "round-rectangle"
+        },
+        "x": {
+          "type": "int",
+          "value": 215
+        },
+        "y": {
+          "type": "int",
+          "value": 50
+        },
+        "width": {
+          "type": "int",
+          "value": 20
+        },
+        "height": {
+          "type": "int",
+          "value": 192
+        },
+        "fillColor": {
+          "type": "color",
+          "value": "#ffe3f2fd"
+        },
+        "cornerRadiusX": {
+          "type": "int",
+          "value": 10
+        },
+        "cornerRadiusY": {
+          "type": "int",
+          "value": 10
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "second-hand": {
+      "id": "second-hand",
+      "componentId": "wff/group",
+      "properties": {
+        "name": {
+          "type": "string",
+          "value": "second-hand"
+        },
+        "x": {
+          "type": "int",
+          "value": 0
+        },
+        "y": {
+          "type": "int",
+          "value": 0
+        },
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "pivotX": {
+          "type": "float",
+          "value": 0.5
+        },
+        "pivotY": {
+          "type": "float",
+          "value": 0.5
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "second-hand-angle",
+          "second-hand-body"
+        ],
+        "variants": [
+          "second-hand-ambient"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "second-hand-angle": {
+      "id": "second-hand-angle",
+      "componentId": "wff/transform",
+      "properties": {
+        "target": {
+          "type": "string",
+          "value": "angle"
+        },
+        "rotateWith": {
+          "type": "string",
+          "value": "second-sweep"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "second-hand-body": {
+      "id": "second-hand-body",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "rectangle"
+        },
+        "x": {
+          "type": "int",
+          "value": 222
+        },
+        "y": {
+          "type": "int",
+          "value": 36
+        },
+        "width": {
+          "type": "int",
+          "value": 6
+        },
+        "height": {
+          "type": "int",
+          "value": 238
+        },
+        "wffExtras": {
+          "type": "string",
+          "value": "{\"fillColor\":\"[CONFIGURATION.theme.1]\"}"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "second-hand-ambient": {
+      "id": "second-hand-ambient",
+      "componentId": "wff/variant",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "value": "AMBIENT"
+        },
+        "target": {
+          "type": "string",
+          "value": "alpha"
+        },
+        "value": {
+          "type": "string",
+          "value": "0"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "cap": {
+      "id": "cap",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "ellipse"
+        },
+        "x": {
+          "type": "int",
+          "value": 203
+        },
+        "y": {
+          "type": "int",
+          "value": 203
+        },
+        "width": {
+          "type": "int",
+          "value": 44
+        },
+        "height": {
+          "type": "int",
+          "value": 44
+        },
+        "fillColor": {
+          "type": "color",
+          "value": "#ffffffff"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "cap-dot": {
+      "id": "cap-dot",
+      "componentId": "wff/part-draw",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "value": "ellipse"
+        },
+        "x": {
+          "type": "int",
+          "value": 213
+        },
+        "y": {
+          "type": "int",
+          "value": 213
+        },
+        "width": {
+          "type": "int",
+          "value": 24
+        },
+        "height": {
+          "type": "int",
+          "value": 24
+        },
+        "wffExtras": {
+          "type": "string",
+          "value": "{\"fillColor\":\"[CONFIGURATION.theme.1]\"}"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "configurations": {
+      "id": "configurations",
+      "componentId": "wff/user-configurations",
+      "properties": {},
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "theme"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "theme": {
+      "id": "theme",
+      "componentId": "wff/color-configuration",
+      "properties": {
+        "id": {
+          "type": "string",
+          "value": "theme"
+        },
+        "displayName": {
+          "type": "string",
+          "value": "Colour theme"
+        },
+        "defaultValue": {
+          "type": "string",
+          "value": "ice"
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "options": [
+          "theme-ice",
+          "theme-ember",
+          "theme-moss"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "theme-ice": {
+      "id": "theme-ice",
+      "componentId": "wff/color-option",
+      "properties": {
+        "id": {
+          "type": "string",
+          "value": "ice"
+        },
+        "displayName": {
+          "type": "string",
+          "value": "Ice"
+        },
+        "colors": {
+          "type": "string",
+          "value": "#ff4fc3f7 #ffff5252"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "theme-ember": {
+      "id": "theme-ember",
+      "componentId": "wff/color-option",
+      "properties": {
+        "id": {
+          "type": "string",
+          "value": "ember"
+        },
+        "displayName": {
+          "type": "string",
+          "value": "Ember"
+        },
+        "colors": {
+          "type": "string",
+          "value": "#ffffa726 #ff26c6da"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "theme-moss": {
+      "id": "theme-moss",
+      "componentId": "wff/color-option",
+      "properties": {
+        "id": {
+          "type": "string",
+          "value": "moss"
+        },
+        "displayName": {
+          "type": "string",
+          "value": "Moss"
+        },
+        "colors": {
+          "type": "string",
+          "value": "#ff9ccc65 #fff06292"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "ticks": {
+      "id": "ticks",
+      "componentId": "rc/tick-ring",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 200
+        },
+        "majorColor": {
+          "type": "string",
+          "value": "[CONFIGURATION.theme.0]"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "day": {
+      "id": "day",
+      "componentId": "rc/day-progress-ring",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 168
+        },
+        "strokeWidth": {
+          "type": "int",
+          "value": 8
+        },
+        "color": {
+          "type": "string",
+          "value": "[CONFIGURATION.theme.1]"
+        },
+        "trackColor": {
+          "type": "color",
+          "value": "#22ffffff"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "steps": {
+      "id": "steps",
+      "componentId": "rc/progress-ring",
+      "properties": {
+        "progress": {
+          "type": "string",
+          "value": "steps.fraction"
+        },
+        "radius": {
+          "type": "int",
+          "value": 150
+        },
+        "strokeWidth": {
+          "type": "int",
+          "value": 10
+        },
+        "color": {
+          "type": "string",
+          "value": "[CONFIGURATION.theme.0]"
+        },
+        "trackColor": {
+          "type": "color",
+          "value": "#22ffffff"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "brand": {
+      "id": "brand",
+      "componentId": "rc/curved-text",
+      "properties": {
+        "text": {
+          "type": "string",
+          "value": "REMOTE COMPOSE"
+        },
+        "radius": {
+          "type": "int",
+          "value": 120
+        },
+        "fontSize": {
+          "type": "int",
+          "value": 18
+        },
+        "color": {
+          "type": "color",
+          "value": "#ffb0bec5"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "utc": {
+      "id": "utc",
+      "componentId": "rc/world-clock",
+      "properties": {
+        "label": {
+          "type": "string",
+          "value": "UTC"
+        },
+        "offsetHours": {
+          "type": "int",
+          "value": 0
+        },
+        "x": {
+          "type": "int",
+          "value": 125
+        },
+        "y": {
+          "type": "int",
+          "value": 146
+        },
+        "width": {
+          "type": "int",
+          "value": 200
+        },
+        "height": {
+          "type": "int",
+          "value": 40
+        },
+        "fontSize": {
+          "type": "int",
+          "value": 24
+        },
+        "color": {
+          "type": "color",
+          "value": "#ff80deea"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "trail": {
+      "id": "trail",
+      "componentId": "rc/seconds-trail",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 214
+        },
+        "color": {
+          "type": "string",
+          "value": "[CONFIGURATION.theme.1]"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    }
+  }
+}

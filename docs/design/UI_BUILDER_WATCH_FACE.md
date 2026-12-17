@@ -120,6 +120,22 @@ Anything the target version or the validator rejects is refused by name with its
 same 422 contract as the other exporters. `ExportFormatV1` lives in compose-preview-contracts, so
 the new formats need a contracts change before the server can route them.
 
+#### Remote Compose source, without WFF XML
+
+`WatchFaceRemoteComposeExporter` (`ui-builder-export`) writes Kotlin that draws a design with the
+composables in watchface-tools' `watchface-remote` library — one call per WFF element, in the same
+face coordinates — so any `wff-watchface` design becomes a Remote Compose document without going
+through XML. The same library interprets a design tree directly (`RemoteWatchFaceTree`), which is
+what a browser preview can use.
+
+Designs in the `rc-watchface` catalog (watchface-tools' `ui-builder-catalog-remote`, a strict
+superset of `wff-watchface`) can also use Remote-Compose-only components (`rc/progress-ring`,
+`rc/tick-ring`, `rc/curved-text`, `rc/world-clock`, …). Those designs export only as Remote
+Compose: `WatchFaceXmlExporter` refuses them by component, and the Remote Compose result is flagged
+`remoteOnly`. Goldens: `docs/design/fixtures/ui-builder/*/golden/*.rc.kt`
+(`WFF_UPDATE_GOLDENS=1` regenerates them); watchface-tools compiles and plays the same source and
+checks it against the interpreter.
+
 ### Import
 
 `watchface.xml` (or an APK through compose-ai-tools' `ApkDwfExtractor`) → a `.uid` design. Unknown
