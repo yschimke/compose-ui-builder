@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.173.0](https://github.com/yschimke/compose-ui-builder/compare/v3.172.0...v3.173.0) (2026-12-17)
+
+
+### Features
+
+* **export:** Remote Compose source export for watch face designs, no WFF XML ([#1533](https://github.com/yschimke/compose-ui-builder/issues/1533)) ([898cd03](https://github.com/yschimke/compose-ui-builder/commit/898cd03d5ff49ff1651961eed0816a5f4cb05e0e))
+
+
+### Bug Fixes
+
+* **deps:** update watchface-tools to 0.14.0 ([#1536](https://github.com/yschimke/compose-ui-builder/issues/1536)) ([7880c9a](https://github.com/yschimke/compose-ui-builder/commit/7880c9ab1de13e7c367499b3a2abe50172120101))
+* **export:** target AndroidX Remote Compose 1.0.0-alpha26 and Glance Wear 1.0.0-alpha25 ([#1537](https://github.com/yschimke/compose-ui-builder/issues/1537)) ([b5a78ca](https://github.com/yschimke/compose-ui-builder/commit/b5a78ca7259fac1177b21dfd70039e4099e4837b))
+
 ## [3.172.0](https://github.com/yschimke/compose-ui-builder/compare/v3.171.0...v3.172.0) (2026-12-17)
 
 
