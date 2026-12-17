@@ -555,4 +555,27 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceShape.ELLIPSE" in source, source)
     assertTrue("0xFFFF0000" in source, source)
   }
+
+  @Test
+  fun `a clock's variant is no extra time text, and parameter-only text shows its parameter`() {
+    val source =
+      emitted(
+          documentOf(
+            listOf("clock", "label"),
+            "clock" to Triple("wff/digital-clock", emptyMap(), mapOf("texts" to listOf("t", "v"))),
+            "t" to Triple("wff/time-text", mapOf("format" to "HH:mm"), emptyMap()),
+            "v" to
+              Triple(
+                "wff/variant",
+                mapOf("mode" to "AMBIENT", "target" to "alpha", "value" to "0"),
+                emptyMap(),
+              ),
+            "label" to Triple("wff/part-text", mapOf("parameters" to "[MINUTE]"), emptyMap()),
+          ),
+        )
+        .source
+    assertEquals(1, Regex("WatchFaceTimeText\\(").findAll(source).count(), source)
+    assertTrue("hiddenInAmbient = true" in source, source)
+    assertTrue("WatchFaceTime.minute()" in source, source)
+  }
 }

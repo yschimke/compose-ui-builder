@@ -432,7 +432,11 @@ object WatchFaceRemoteComposeExporter {
                   // NaN: the box the clock's group resolved, its parent's when it names none.
                   val w = p.float("width") ?: "Float.NaN"
                   val h = p.float("height") ?: "Float.NaN"
-                  children(node, "texts").forEach { timeText(it, w, h) }
+                  // The slot also holds the clock's own variants and launches, read by motion().
+                  for (text in children(node, "texts")) {
+                    if (text.componentId == WatchFaceXmlExporter.TIME_TEXT) timeText(text, w, h)
+                    else node(text)
+                  }
                 }
                 children(node, "content").forEach(::node)
                 children(node, "hands").forEach(::node)
@@ -695,7 +699,9 @@ object WatchFaceRemoteComposeExporter {
       box: List<Pair<String?, String>>,
       complicationSlot: Int?,
     ) {
-      val text = template(node, p["text"] ?: "", p["parameters"], complicationSlot)
+      // A part with parameters and no text shows its first parameter, as the canvas does.
+      val raw = p["text"].orEmpty().ifEmpty { if (p["parameters"].isNullOrBlank()) "" else "%s" }
+      val text = template(node, raw, p["parameters"], complicationSlot)
       call(
         "WatchFaceText",
         listOf(null to text) +
