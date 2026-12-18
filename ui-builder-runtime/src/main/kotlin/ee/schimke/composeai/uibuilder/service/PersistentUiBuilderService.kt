@@ -560,6 +560,11 @@ public class PersistentUiBuilderService(
   private val quarantinedDesigns: MutableMap<String, StoredQuarantineV3> =
     ConcurrentHashMap(loadedPersistence.quarantined)
 
+  init {
+    // Last of the startup state, so every map the adoption writes exists.
+    rePin.changedElsewhere?.let { adoptChangedElsewhere(it.designId, it.reloaded) }
+  }
+
   /**
    * The same design pinned to the catalog reference this deployment serves, since
    * `--ui-builder-published-catalogs` changes references and the browser compares pins. In memory
@@ -611,7 +616,11 @@ public class PersistentUiBuilderService(
   }
 
   /** What the startup re-pin did, for the health surface. */
-  private data class RePinOutcome(val designs: Int = 0, val failure: String? = null)
+  private data class RePinOutcome(
+    val designs: Int = 0,
+    val failure: String? = null,
+    val changedElsewhere: UiBuilderDesignChangedElsewhereException? = null,
+  )
 
   /**
    * Writes re-pinned designs through to the store once at startup so stored pins converge even for
@@ -629,6 +638,15 @@ public class PersistentUiBuilderService(
     return try {
       store.commitAll(changed)
       RePinOutcome(designs = changed.size)
+    } catch (stale: UiBuilderDesignChangedElsewhereException) {
+      // The outgoing server of a rolling deploy wrote it after this one loaded: its value is taken,
+      // and the next commit diffs against it. The re-pin is asked again on that value's next edit.
+      // Adopted once construction is done: this runs before the maps adoption writes exist.
+      RePinOutcome(
+        designs = changed.size,
+        failure = stale::class.java.simpleName,
+        changedElsewhere = stale,
+      )
     } catch (failure: Exception) {
       // The class, never the message: `/status.json` is unauthenticated on `--public` hosts and the
       // message carries a design id and state path.
@@ -802,7 +820,44 @@ public class PersistentUiBuilderService(
    * stays under [lock], and is refused if a writer's is in flight: the store diffs against the
    * value it last committed, so two interleaved commits would corrupt a design's journal.
    */
-  private fun <T> storeIo(io: () -> T): T {
+  private fun <T> storeIo(io: () -> T): T =
+    try {
+      storeIoUnadopted(io)
+    } catch (stale: UiBuilderDesignChangedElsewhereException) {
+      // Back under the lock here: take what the other server left as this design's value, so the
+      // next change starts from the disk, and refuse this one as any failed write is refused.
+      adoptChangedElsewhere(stale.designId, stale.reloaded)
+      throw UiBuilderPersistenceException(stale.message ?: "design changed elsewhere", stale)
+    }
+
+  /**
+   * Admits a design another server sharing the store wrote, as startup admits a loaded one, in
+   * place of what this server held for it.
+   */
+  private fun adoptChangedElsewhere(designId: String, reloaded: PersistedDesignV1?) {
+    undurable.remove(designId)
+    unusableDesigns.remove(designId)
+    when {
+      reloaded == null -> {
+        persisted = persisted.copy(designs = persisted.designs - designId)
+        trash.remove(designId)
+      }
+      reloaded.trashedAtEpochMillis != null -> {
+        persisted = persisted.copy(designs = persisted.designs - designId)
+        trash[designId] = reloaded
+      }
+      else -> {
+        trash.remove(designId)
+        val admitted = reloaded.withNewlyRequiredFilled().rePinned()
+        if (admitted != reloaded) undurable[designId] = reloaded
+        persisted = persisted.copy(designs = persisted.designs + (designId to admitted))
+        runtime.getOrPut(designId) { RuntimeDesign() }
+        unusableReason(designId, admitted)?.let { unusableDesigns[designId] = it }
+      }
+    }
+  }
+
+  private fun <T> storeIoUnadopted(io: () -> T): T {
     if (!writeLock.isHeldByCurrentThread) {
       check(!storeIoInFlight) { "store write outside the writer lock while another is in flight" }
       return io()

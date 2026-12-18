@@ -367,6 +367,24 @@ was the file that went, so each design also keeps a few whole copies of itself.
   puts one back, through `restoreFiles`: only over a design this host could not read, and nothing
   changes unless it reads. A salvage that fails names the backups in its refusal.
 
+## Two servers on one directory
+
+A rolling deploy (preview.coo.ee's `docker-rollout`) starts the incoming server on the state volume
+while the outgoing one is still serving, and retires the outgoing one only once the incoming one is
+healthy. The advisory lock keeps their writes from interleaving, but it was never enough on its own.
+Each server appends at the journal length, and reuses the document and positions files, that its
+own last commit recorded. Once the other server has moved a design on, that append lands past or
+inside the other's records, and the header the two race to rename no longer matches the journal.
+Every deploy left a handful of designs that would not read, most short by one record.
+
+So `commit` first compares the header on disk with the one the store last read or wrote for that
+design. If they differ, the store reads the design back as the disk holds it, takes those files as
+its own, and refuses the commit with `UiBuilderDesignChangedElsewhereException`. The service adopts
+the reloaded value as startup admits a loaded design, then fails the write like any other storage
+failure (the host answers a retryable error). The retry starts from the disk. A design the other
+server removed is dropped. This stays single-writer at a time, and nothing is merged: the edit made
+against the stale copy is the one refused.
+
 ## Migration
 
 One direction, one shot, never at the same time as anything else:
