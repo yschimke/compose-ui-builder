@@ -458,6 +458,9 @@ internal class FileUiBuilderDesignStore(
   override fun commit(designId: String, previous: PersistedDesignV1?, next: PersistedDesignV1) {
     locked {
       val designDirectory = designsDirectory.resolve(slug(designId))
+      // Before the directory is created: refused over a design removed elsewhere, a directory made
+      // here would be quarantined by the next open as a headerless phantom holding the id.
+      refuseIfChangedElsewhere(designId, designDirectory)
       val created = !Files.isDirectory(designDirectory)
       Files.createDirectories(designDirectory)
       if (created) {
@@ -467,7 +470,6 @@ internal class FileUiBuilderDesignStore(
         forceDirectory(directory)
       }
       if (!Files.exists(markerFile)) writeMarker(StoreMarkerV3(STORE_FORMAT))
-      refuseIfChangedElsewhere(designId, designDirectory)
       val current = files[designId]
       val known = if (current == null) null else previous
       val written = mutableListOf<Path>()
