@@ -1326,45 +1326,54 @@ public class ProductionUiBuilderExportExecutor(
       .let(documentFormats::offerAll)
 
   override fun export(request: RevisionPinnedUiBuilderExport): ExportArtifactV1 =
-    when (request.format) {
-      ExportFormatV1.COMPOSE -> compose.export(request)
-      ExportFormatV1.PNG -> request.binaryArtifact(renderer.renderPng(request.toRenderRequest()))
-      ExportFormatV1.SVG -> request.svgArtifact(renderer.renderSvg(request.toRenderRequest()))
-      // Unreachable: [capabilities] leaves `bundle` false and the service refuses unadvertised
-      // formats. Thrown rather than an `else`, so implementing bundles starts from a compile error
-      // here.
-      ExportFormatV1.BUNDLE ->
-        throw UnsupportedOperationException(
-          "bundle export is not implemented; ExportCapabilitiesV1.bundle is false for this executor",
-        )
-      // Likewise for the formats contracts 2.17.0 added (`remoteJson`, `remoteDocument`).
-      ExportFormatV1.JSON ->
-        throw UnsupportedOperationException(
-          "remote JSON export is not implemented; ExportCapabilitiesV1.remoteJson is false for " +
-            "this executor",
-        )
-      ExportFormatV1.RC ->
-        throw UnsupportedOperationException(
-          "remote document export is not implemented; ExportCapabilitiesV1.remoteDocument is " +
-            "false for this executor",
-        )
-      ExportFormatV1.WFF_XML ->
-        throw UnsupportedOperationException(
-          "WFF XML export is not implemented; ExportCapabilitiesV1.wffXml is false for this " +
-            "executor",
-        )
-      ExportFormatV1.WFF_BUNDLE ->
-        throw UnsupportedOperationException(
-          "WFF bundle export is not implemented; ExportCapabilitiesV1.wffBundle is false for " +
-            "this executor",
-        )
-      ExportFormatV1.WFF_APK ->
-        throw UnsupportedOperationException(
-          "WFF APK export is not implemented; ExportCapabilitiesV1.wffApk is false for this " +
-            "executor",
-        )
-      ExportFormatV1.KOBENTO_JSON -> request.documentArtifact()
-    }
+    // A catalog's declared document format writes its own wire format, whichever that is (Compose
+    // source included): the format decides, not the format word.
+    if (
+      documentFormats.supported(request.catalog.statusSemantics)?.format?.wireFormat ==
+        request.format
+    )
+      request.documentArtifact()
+    else
+      when (request.format) {
+        ExportFormatV1.COMPOSE -> compose.export(request)
+        ExportFormatV1.PNG -> request.binaryArtifact(renderer.renderPng(request.toRenderRequest()))
+        ExportFormatV1.SVG -> request.svgArtifact(renderer.renderSvg(request.toRenderRequest()))
+        // Unreachable: [capabilities] leaves `bundle` false and the service refuses unadvertised
+        // formats. Thrown rather than an `else`, so implementing bundles starts from a compile
+        // error
+        // here.
+        ExportFormatV1.BUNDLE ->
+          throw UnsupportedOperationException(
+            "bundle export is not implemented; ExportCapabilitiesV1.bundle is false for this executor",
+          )
+        // Likewise for the formats contracts 2.17.0 added (`remoteJson`, `remoteDocument`).
+        ExportFormatV1.JSON ->
+          throw UnsupportedOperationException(
+            "remote JSON export is not implemented; ExportCapabilitiesV1.remoteJson is false for " +
+              "this executor",
+          )
+        ExportFormatV1.RC ->
+          throw UnsupportedOperationException(
+            "remote document export is not implemented; ExportCapabilitiesV1.remoteDocument is " +
+              "false for this executor",
+          )
+        ExportFormatV1.WFF_XML ->
+          throw UnsupportedOperationException(
+            "WFF XML export is not implemented; ExportCapabilitiesV1.wffXml is false for this " +
+              "executor",
+          )
+        ExportFormatV1.WFF_BUNDLE ->
+          throw UnsupportedOperationException(
+            "WFF bundle export is not implemented; ExportCapabilitiesV1.wffBundle is false for " +
+              "this executor",
+          )
+        ExportFormatV1.WFF_APK ->
+          throw UnsupportedOperationException(
+            "WFF APK export is not implemented; ExportCapabilitiesV1.wffApk is false for this " +
+              "executor",
+          )
+        ExportFormatV1.KOBENTO_JSON -> request.documentArtifact()
+      }
 
   override fun close(): Unit = renderer.close()
 

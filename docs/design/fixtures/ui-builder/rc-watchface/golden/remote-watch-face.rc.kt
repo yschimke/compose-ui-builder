@@ -4,7 +4,6 @@ package com.example.watchface
 
 import androidx.compose.runtime.Composable
 import ee.schimke.composeai.rccreation.compose.layout.RemoteComposable
-import ee.schimke.composeai.rccreation.compose.state.RemoteFloat
 import ee.schimke.composeai.rccreation.compose.state.RemoteString
 import ee.schimke.watchface.remote.RemoteCurvedText
 import ee.schimke.watchface.remote.RemoteDayProgressRing
@@ -13,6 +12,7 @@ import ee.schimke.watchface.remote.RemoteSecondsTrail
 import ee.schimke.watchface.remote.RemoteTickRing
 import ee.schimke.watchface.remote.RemoteWatchFace
 import ee.schimke.watchface.remote.RemoteWorldClock
+import ee.schimke.watchface.remote.WatchFaceData
 import ee.schimke.watchface.remote.WatchFaceGroup
 import ee.schimke.watchface.remote.WatchFacePaint
 import ee.schimke.watchface.remote.WatchFacePartDraw
@@ -48,21 +48,47 @@ fun RemoteComposeWatchFace() {
       362f,
       stroke = WatchFacePaint.stroke(0xFF1A222C, 2f),
     )
-    RemoteTickRing(radius = 200f, majorColor = 0xFF4FC3F7)
+    RemoteTickRing(
+      count = 60,
+      centerX = 225f,
+      centerY = 225f,
+      radius = 200f,
+      length = 10f,
+      width = 3f,
+      color = 0x99FFFFFF,
+      majorEvery = 5,
+      majorLength = 24f,
+      majorWidth = 6f,
+      majorColor = 0xFF4FC3F7,
+    )
     RemoteDayProgressRing(
+      centerX = 225f,
+      centerY = 225f,
       radius = 168f,
       strokeWidth = 8f,
       color = 0xFFFF5252,
       trackColor = 0x22FFFFFF,
     )
     RemoteProgressRing(
-      progress = RemoteFloat.createNamedRemoteFloat("steps.fraction", 0f),
+      progress = WatchFaceData.source("steps.fraction"),
+      centerX = 225f,
+      centerY = 225f,
       radius = 150f,
       strokeWidth = 10f,
       color = 0xFF4FC3F7,
       trackColor = 0x22FFFFFF,
+      startAngle = 0f,
     )
-    RemoteCurvedText(text = "REMOTE COMPOSE", radius = 120f, fontSize = 18f, color = 0xFFB0BEC5)
+    RemoteCurvedText(
+      text = "REMOTE COMPOSE",
+      centerX = 225f,
+      centerY = 225f,
+      radius = 120f,
+      angle = 0f,
+      fontSize = 18f,
+      color = 0xFFB0BEC5,
+      outside = false,
+    )
     RemoteWorldClock(
       label = "UTC",
       offsetHours = 0f,
@@ -142,6 +168,12 @@ fun RemoteComposeWatchFace() {
       24f,
       fill = WatchFacePaint.fill(0xFFFF5252),
     )
-    RemoteSecondsTrail(radius = 214f, color = 0xFFFF5252)
+    RemoteSecondsTrail(
+      centerX = 225f,
+      centerY = 225f,
+      radius = 214f,
+      strokeWidth = 6f,
+      color = 0xFFFF5252,
+    )
   }
 }

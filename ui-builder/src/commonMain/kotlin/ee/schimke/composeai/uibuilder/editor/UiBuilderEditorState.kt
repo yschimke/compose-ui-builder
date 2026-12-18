@@ -2287,6 +2287,15 @@ class UiBuilderEditorReducer(
     document: UiBuilderDocument,
     assetBytes: (contentDigest: String) -> ByteArray? = { null },
   ): EditorGeneratedCode {
+    // A declared document format decides, whatever the platform word: the catalog said what its
+    // designs are written as.
+    if (writesDocumentFormat) {
+      return when (val result = documentFormats.export(catalog.statusSemantics, document)) {
+        is CatalogDocumentFormat.Result.Emitted -> EditorGeneratedCode.Source(result.content)
+        is CatalogDocumentFormat.Result.Refused -> EditorGeneratedCode.Refused(result.reasons)
+        null -> EditorGeneratedCode.Refused(emptyList())
+      }
+    }
     if (catalog.platform == UiBuilderCatalogPlatform.LOVELACE) {
       return when (
         val result = ee.schimke.composeai.uibuilder.export.LovelaceConfigExporter.export(document)
@@ -2301,13 +2310,6 @@ class UiBuilderEditorReducer(
       return when (val result = WatchFaceXmlExporter.export(document)) {
         is WatchFaceXmlExporter.Result.Emitted -> EditorGeneratedCode.Source(result.xml)
         is WatchFaceXmlExporter.Result.Refused -> EditorGeneratedCode.Refused(result.reasons)
-      }
-    }
-    if (writesDocumentFormat) {
-      return when (val result = documentFormats.export(catalog.statusSemantics, document)) {
-        is CatalogDocumentFormat.Result.Emitted -> EditorGeneratedCode.Source(result.content)
-        is CatalogDocumentFormat.Result.Refused -> EditorGeneratedCode.Refused(result.reasons)
-        null -> EditorGeneratedCode.Refused(emptyList())
       }
     }
     return screenCode(document, assetBytes).withRemoteContent(document).withA2uiMessages(document)
@@ -2450,6 +2452,18 @@ class UiBuilderEditorReducer(
   // Total: a malformed property fails `toProtocolDocument`, and the panel must report rather than
   // throw. The capability diagnostics already name that fault.
   runCatching {
+    // A design in a declared document format is written by that format; its refusals are the
+    // issues, and the emitter its platform word would name never runs for it.
+    if (writesDocumentFormat) {
+      return@runCatching ExportOutcome(
+        dedicated = true,
+        reasons =
+          (documentFormats.export(catalog.statusSemantics, document)
+              as? CatalogDocumentFormat.Result.Refused)
+            ?.reasons
+            .orEmpty(),
+      )
+    }
     // A watch face is written by `WatchFaceXmlExporter`, whose refusals are the issues: there is no
     // component record for the record gate to ask, so a valid face must not reach it.
     if (catalog.platform == UiBuilderCatalogPlatform.WATCH_FACE) {
@@ -2473,18 +2487,6 @@ class UiBuilderEditorReducer(
         is WatchFaceXmlExporter.Result.Refused ->
           ExportOutcome(dedicated = true, reasons = result.reasons)
       }
-    }
-    // A design in a declared document format is written by that format; its refusals are the
-    // issues, and the emitter its platform word would name never runs for it.
-    if (writesDocumentFormat) {
-      return@runCatching ExportOutcome(
-        dedicated = true,
-        reasons =
-          (documentFormats.export(catalog.statusSemantics, document)
-              as? CatalogDocumentFormat.Result.Refused)
-            ?.reasons
-            .orEmpty(),
-      )
     }
     when (
       val recordFree =

@@ -6,5 +6,6 @@ package ee.schimke.composeai.uibuilder.export
  * line here, and nothing in the editor, the runtime or the export routing.
  */
 object BuiltInCatalogDocumentFormats {
-  val ALL: CatalogDocumentFormats = CatalogDocumentFormats(listOf(KobentoDocumentFormat))
+  val ALL: CatalogDocumentFormats =
+    CatalogDocumentFormats(listOf(KobentoDocumentFormat, WatchFaceRemoteComposeSourceFormat))
 }
