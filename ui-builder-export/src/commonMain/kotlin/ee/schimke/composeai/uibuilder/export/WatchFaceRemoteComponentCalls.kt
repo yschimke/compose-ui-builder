@@ -72,12 +72,17 @@ data class RemoteComponentCall(
           val parameter = a.text("parameter")?.takeIf { IDENTIFIER.matches(it) } ?: return null
           val property = a.text("property") ?: return null
           val value = a.text("value")?.takeIf { it in VALUE_KINDS } ?: return null
+          // A template that is supplied but unwritable rejects the call: writing the bare value
+          // would type-check against nothing the parameter takes.
+          val template =
+            if ("template" in a) a.text("template")?.takeIf { TEMPLATE.matches(it) } ?: return null
+            else null
           Argument(
             parameter = parameter,
             property = property,
             value = value,
             default = a.text("default"),
-            template = a.text("template")?.takeIf { it.count { c -> c == '%' } == 1 && "%s" in it },
+            template = template,
             min = (a["min"] as? JsonPrimitive)?.intOrNull,
             max = (a["max"] as? JsonPrimitive)?.intOrNull,
             trueWhen = a.text("trueWhen"),
@@ -101,5 +106,8 @@ data class RemoteComponentCall(
     // What the catalog writes lands in generated source: names must be names.
     private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
     private val QUALIFIED = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
+    // `Name.%s` or `Name.call(%s)`: one value slot, and nothing else that is not a name.
+    private val TEMPLATE =
+      Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*(\\.%s|\\(%s\\))")
   }
 }

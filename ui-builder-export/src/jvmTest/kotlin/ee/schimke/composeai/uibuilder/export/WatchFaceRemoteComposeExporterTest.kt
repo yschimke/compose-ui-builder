@@ -201,7 +201,13 @@ class WatchFaceRemoteComposeExporterTest {
             "arguments":[{"parameter":"x","property":"x","value":"float"}]},
           "rc/kind":{"function":"RemoteKind","imports":[],
             "arguments":[{"parameter":"x","property":"x","value":"lambda"}]},
-          "rc/name":{"function":"Remote(); evil","imports":[],"arguments":[]}
+          "rc/name":{"function":"Remote(); evil","imports":[],"arguments":[]},
+          "rc/template":{"function":"RemoteTemplate","imports":[],
+            "arguments":[{"parameter":"x","property":"x","value":"string",
+              "template":"WatchFaceData.source(%d)"}]},
+          "rc/inject":{"function":"RemoteInject","imports":[],
+            "arguments":[{"parameter":"x","property":"x","value":"float",
+              "template":"run { evil() }; (%s)"}]}
         }}""",
       ) as JsonObject
     assertEquals(setOf("rc/ok"), RemoteComponentCall.from(semantics).keys)
