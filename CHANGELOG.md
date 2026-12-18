@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.175.0](https://github.com/yschimke/compose-ui-builder/compare/v3.174.0...v3.175.0) (2026-12-18)
+
+
+### Features
+
+* **runtime:** keep daily backups of every design, restorable through the admin port ([#1540](https://github.com/yschimke/compose-ui-builder/issues/1540)) ([d69285f](https://github.com/yschimke/compose-ui-builder/commit/d69285f2193029258a9d168630e01d346e2cbc07))
+
+
+### Bug Fixes
+
+* **ui-builder:** count daily backups in the storage gauge and force their new directories ([#1542](https://github.com/yschimke/compose-ui-builder/issues/1542)) ([e9d7778](https://github.com/yschimke/compose-ui-builder/commit/e9d7778a2c3a3d6c1de4ea65f58d02d4adb94551))
+
 ## [3.174.0](https://github.com/yschimke/compose-ui-builder/compare/v3.173.0...v3.174.0) (2026-12-18)
 
 
