@@ -15,6 +15,7 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.time.LocalDate
 import java.util.Comparator
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
@@ -92,7 +93,32 @@ internal interface UiBuilderDesignStore {
     salvageJournal: Boolean,
   ): StoredDesignRestore =
     throw UiBuilderPersistenceException("this design store cannot restore stored files")
+
+  /**
+   * The backups kept of [designId], newest first: at most [UiBuilderStoreLimits.retainedBackups],
+   * one for each of the most recent days it was edited, each holding the last state it had that day
+   * and read back before it was kept. Empty when the store keeps none.
+   */
+  fun backups(designId: String): List<StoredDesignBackup> = emptyList()
+
+  /**
+   * Put [designId] back as the backup taken on [day] holds it, as [restoreFiles] puts back files:
+   * so only for a design this store could not read, and nothing changes unless the backup reads.
+   */
+  fun restoreBackup(designId: String, day: String): StoredDesignRestore =
+    throw UiBuilderPersistenceException("this design store keeps no backups")
 }
+
+/**
+ * One backup [UiBuilderDesignStore.backups] holds: the UTC [day] (`yyyy-MM-dd`) whose last state it
+ * is, and the revision and edit time of that state.
+ */
+internal data class StoredDesignBackup(
+  val day: String,
+  val revision: Long,
+  val updatedAtEpochMillis: Long,
+  val bytes: Long,
+)
 
 /**
  * A design [UiBuilderDesignStore.restoreFiles] put back: what it reads as now, and how many
@@ -149,6 +175,11 @@ public data class UiBuilderStoreLimits(
    */
   val maximumMigrationBytes: Long = 128L * 1_024 * 1_024,
   val journalCompactionRatio: Int = 4,
+  /**
+   * How many daily backups each design keeps: one per day it was edited, the most recent days
+   * first, so five edits in a day are one backup and five weekly edits are five. 0 keeps none.
+   */
+  val retainedBackups: Int = 5,
 ) {
   init {
     require(maximumBytes > 0) { "maximumBytes must be positive" }
@@ -156,6 +187,7 @@ public data class UiBuilderStoreLimits(
     require(journalCompactionBytes > 0) { "journalCompactionBytes must be positive" }
     require(maximumMigrationBytes > 0) { "maximumMigrationBytes must be positive" }
     require(journalCompactionRatio > 1) { "journalCompactionRatio must be greater than one" }
+    require(retainedBackups >= 0) { "retainedBackups must not be negative" }
   }
 }
 
@@ -291,6 +323,11 @@ internal class FileUiBuilderDesignStore(
 ) : UiBuilderDesignStore {
   private val directory = root.toAbsolutePath().normalize()
   private val designsDirectory = directory.resolve(DESIGNS_DIRECTORY)
+  /**
+   * The daily backups, beside rather than inside the design directories: [sweep] deletes whatever a
+   * header does not name, and a restore replaces a design's directory whole.
+   */
+  private val backupsDirectory = directory.resolve(BACKUPS_DIRECTORY)
   private val markerFile = directory.resolve(STORE_FILE)
   private val lockFile = directory.resolve(LOCK_FILE)
   private val files = linkedMapOf<String, DesignFiles>()
@@ -356,6 +393,9 @@ internal class FileUiBuilderDesignStore(
         // forever. Both best-effort: this design is servable, and failures here cost tidiness and
         // gauge precision, never the design. The gauge falls back to referenced bytes.
         runCatching { sweep(designDirectory, header) }
+        // A design read whole is known good: one with no backup yet gets its first here, so a
+        // design nobody edits again still has one. Best-effort, like the sweep.
+        runCatching { seedBackup(header.designId, designDirectory, header, design) }
         val bytes = runCatching {
           directoryBytes(designDirectory)
         }
@@ -408,6 +448,10 @@ internal class FileUiBuilderDesignStore(
       // appended bytes past the committed length (that file cannot be deleted). Otherwise a refusal
       // leaves bytes the gauge does not count.
       val journalUndo = mutableListOf<() -> Unit>()
+      // Before anything is written, so the backup is of the generation that last read whole.
+      if (current != null && known != null) {
+        backUpIfDue(designId, designDirectory, current.header, known, next.updatedAtEpochMillis)
+      }
       try {
         val documentFile =
           if (known != null && known.document == next.document && current != null) {
@@ -623,6 +667,8 @@ internal class FileUiBuilderDesignStore(
           // the gauge follows the disk rather than the design.
           if (runCatching { deleteRecursively(tombstone) }.isFailure) reclaimed = false
         }
+        // A deletion is permanent, so its backups go with it.
+        runCatching { deleteRecursively(backupRoot(designId)) }
         // Only after the rename, so bookkeeping never runs ahead of the deletion.
         files.remove(designId)
         quarantinedSlugs.remove(designId)
@@ -869,6 +915,203 @@ internal class FileUiBuilderDesignStore(
       )
     writeHeader(designDirectory, encodeHeader(salvaged))
     return salvaged to (header.journalBytes - kept)
+  }
+
+  // ---------------------------------------------------------------- daily backups
+
+  override fun backups(designId: String): List<StoredDesignBackup> = locked {
+    val root = backupRoot(designId)
+    runCatching { settleReplacedBackups(root) }
+    backupDays(root).mapNotNull { day ->
+      runCatching {
+        val header = readHeader(root.resolve(day))
+        StoredDesignBackup(
+          day,
+          header.revision,
+          header.updatedAtEpochMillis,
+          directoryBytes(root.resolve(day)),
+        )
+      }
+        .getOrNull()
+    }
+  }
+
+  override fun restoreBackup(designId: String, day: String): StoredDesignRestore {
+    if (!BACKUP_DAY.matches(day)) {
+      throw UiBuilderPersistenceException("'$day' is not a backup day (yyyy-MM-dd)")
+    }
+    val files = locked {
+      val backup = backupRoot(designId).resolve(day)
+      if (!Files.isDirectory(backup)) {
+        throw UiBuilderPersistenceException("design $designId has no backup from $day")
+      }
+      readTree(backup)
+    }
+    // The backup was read back when it was taken, so there is nothing to salvage.
+    return restoreFiles(designId, files, salvageJournal = false)
+  }
+
+  private fun backupRoot(designId: String): Path = backupsDirectory.resolve(slug(designId))
+
+  /** The days [root] holds a backup for, newest first. */
+  private fun backupDays(root: Path): List<String> {
+    if (!Files.isDirectory(root)) return emptyList()
+    return Files.list(root)
+      .use { entries ->
+        entries
+          .filter { Files.isDirectory(it) }
+          .map { it.fileName.toString() }
+          .filter { BACKUP_DAY.matches(it) }
+          .toList()
+      }
+      .sortedDescending()
+  }
+
+  /**
+   * Back up the state a commit is about to replace when it is from an earlier day than the edit
+   * replacing it ([editedAtEpochMillis], by the service's clock): the first edit of a day keeps the
+   * last state of the previous day it was edited, and later edits that day keep nothing more.
+   * Best-effort; a backup that fails costs the backup, never the commit.
+   */
+  private fun backUpIfDue(
+    designId: String,
+    designDirectory: Path,
+    header: StoredDesignHeaderV3,
+    design: PersistedDesignV1,
+    editedAtEpochMillis: Long,
+  ) {
+    if (limits.retainedBackups == 0) return
+    val day = utcDay(header.updatedAtEpochMillis)
+    if (day >= utcDay(editedAtEpochMillis)) return
+    runCatching { writeBackup(designId, designDirectory, header, design, day) }
+  }
+
+  /** The first backup of a design that has none, taken when it reads whole at load. */
+  private fun seedBackup(
+    designId: String,
+    designDirectory: Path,
+    header: StoredDesignHeaderV3,
+    design: PersistedDesignV1,
+  ) {
+    if (limits.retainedBackups == 0) return
+    if (backupDays(backupRoot(designId)).isNotEmpty()) return
+    writeBackup(designId, designDirectory, header, design, utcDay(header.updatedAtEpochMillis))
+  }
+
+  /**
+   * Copies the generation [header] names into `backups/<slug>/<day>`: its parts and retained
+   * revisions byte for byte, and [design]'s journal compacted to one record, so a backup costs what
+   * the design holds rather than its whole edit log. It is kept only if it reads back, and it
+   * replaces an older backup of the same day by rename, so a failure leaves the previous one.
+   */
+  private fun writeBackup(
+    designId: String,
+    designDirectory: Path,
+    header: StoredDesignHeaderV3,
+    design: PersistedDesignV1,
+    day: String,
+  ) {
+    val root = backupRoot(designId)
+    settleReplacedBackups(root)
+    val target = root.resolve(day)
+    val existing = runCatching { readHeader(target) }.getOrNull()
+    if (
+      existing != null &&
+        existing.revision == header.revision &&
+        existing.updatedAtEpochMillis == header.updatedAtEpochMillis
+    ) {
+      return
+    }
+    val staging = root.resolve("$BACKUP_STAGING_PREFIX${System.nanoTime()}")
+    try {
+      deleteRecursively(staging)
+      Files.createDirectories(staging)
+      val directories = linkedSetOf(staging)
+      val parts = listOf(header.documentFile, header.positionsFile) + header.revisionFiles.values
+      for (name in parts) {
+        val path = staging.resolve(restorablePath(name))
+        Files.createDirectories(path.parent)
+        directories.add(path.parent)
+        writeDurably(path, readBounded(designDirectory.resolve(name), "part $name"))
+      }
+      val journal = "${JOURNAL_PREFIX}1$JOURNAL_SUFFIX"
+      val line = journalLine(compactedEntry(design))
+      writeDurably(staging.resolve(journal), line)
+      val backupHeader =
+        header.copy(
+          journalFile = journal,
+          journalBytes = line.size.toLong(),
+          journalCompactedBytes = line.size.toLong(),
+        )
+      writeDurably(staging.resolve(HEADER_FILE), encodeHeader(backupHeader))
+      // Known good means read back: a backup that does not load as the state it copies is not kept.
+      val read = readDesign(staging, readHeader(staging))
+      if (read.document != design.document) {
+        throw UiBuilderPersistenceException("backup of $designId does not read back as copied")
+      }
+      directories.reversed().forEach(::forceDirectory)
+      Files.createDirectories(root)
+      // The backup being replaced is moved aside, not deleted, until the new one is in its place:
+      // a failed rename puts it back, and a process stopped between the two is settled by
+      // [settleReplacedBackups] on the next look, so the day never loses its backup.
+      val displaced =
+        if (Files.exists(target)) {
+          root.resolve("$BACKUP_REPLACED_PREFIX$day").also {
+            deleteRecursively(it)
+            Files.move(target, it, StandardCopyOption.ATOMIC_MOVE)
+          }
+        } else null
+      try {
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE)
+      } catch (failure: IOException) {
+        displaced?.let { Files.move(it, target, StandardCopyOption.ATOMIC_MOVE) }
+        throw failure
+      }
+      forceDirectory(root)
+      displaced?.let { runCatching { deleteRecursively(it) } }
+    } finally {
+      runCatching { deleteRecursively(staging) }
+    }
+    pruneBackups(root)
+  }
+
+  /**
+   * Settles replacements a stopped process left half done ([writeBackup]): a backup moved aside
+   * whose day is empty goes back, since its replacement never arrived; one whose day holds a backup
+   * is the old side of a replacement that finished, and goes.
+   */
+  private fun settleReplacedBackups(root: Path) {
+    if (!Files.isDirectory(root)) return
+    Files.list(root)
+      .use { entries ->
+        entries.filter { it.fileName.toString().startsWith(BACKUP_REPLACED_PREFIX) }.toList()
+      }
+      .forEach { aside ->
+        val target = root.resolve(aside.fileName.toString().removePrefix(BACKUP_REPLACED_PREFIX))
+        if (Files.exists(target)) deleteRecursively(aside)
+        else Files.move(aside, target, StandardCopyOption.ATOMIC_MOVE)
+      }
+  }
+
+  /** Keeps the newest [UiBuilderStoreLimits.retainedBackups] days and drops leftover staging. */
+  private fun pruneBackups(root: Path) {
+    backupDays(root).drop(limits.retainedBackups).forEach {
+      runCatching { deleteRecursively(root.resolve(it)) }
+    }
+    Files.list(root).use { entries ->
+      entries
+        .filter { it.fileName.toString().startsWith(BACKUP_STAGING_PREFIX) }
+        .toList()
+        .forEach { runCatching { deleteRecursively(it) } }
+    }
+  }
+
+  private fun writeDurably(path: Path, bytes: ByteArray) {
+    FileChannel.open(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
+      val buffer = ByteBuffer.wrap(bytes)
+      while (buffer.hasRemaining()) channel.write(buffer)
+      channel.force(true)
+    }
   }
 
   override fun usage(): UiBuilderStorageUsage {
@@ -1271,22 +1514,24 @@ internal class FileUiBuilderDesignStore(
     next: PersistedDesignV1,
     generation: Int,
   ): JournalWrite {
-    val entry =
-      JournalEntryV3(
-        historySet = next.history,
-        auditSet = next.audit,
-        outcomesPut = next.operationOutcomes.takeIf { it.isNotEmpty() },
-        acceptedPut = next.acceptedOperations.takeIf { it.isNotEmpty() },
-        tombstonesPut = next.tombstones.takeIf { it.isNotEmpty() },
-        conflictTouchesSet = next.conflictTouches,
-        branchLogSet = next.branchLog.takeIf { it.isNotEmpty() },
-      )
-    val line = journalLine(entry)
+    val line = journalLine(compactedEntry(next))
     val name = "$JOURNAL_PREFIX$generation$JOURNAL_SUFFIX"
     val temporary = writeTemporary(designDirectory, name, line)
     replaceAtomically(temporary, designDirectory.resolve(name))
     return JournalWrite(name, line.size.toLong(), line.size.toLong())
   }
+
+  /** [design]'s journalled collections written out whole, as one record. */
+  private fun compactedEntry(design: PersistedDesignV1): JournalEntryV3 =
+    JournalEntryV3(
+      historySet = design.history,
+      auditSet = design.audit,
+      outcomesPut = design.operationOutcomes.takeIf { it.isNotEmpty() },
+      acceptedPut = design.acceptedOperations.takeIf { it.isNotEmpty() },
+      tombstonesPut = design.tombstones.takeIf { it.isNotEmpty() },
+      conflictTouchesSet = design.conflictTouches,
+      branchLogSet = design.branchLog.takeIf { it.isNotEmpty() },
+    )
 
   private fun appendJournal(
     designDirectory: Path,
@@ -1740,6 +1985,17 @@ internal class FileUiBuilderDesignStore(
      * Not garbage by location like [DELETED_DIRECTORY]: an open settles what it finds here.
      */
     const val RESTORING_DIRECTORY: String = ".restoring"
+    /** The daily backups, beside [DESIGNS_DIRECTORY]: `backups/<slug>/<yyyy-MM-dd>/`. */
+    const val BACKUPS_DIRECTORY: String = "backups"
+    private const val BACKUP_STAGING_PREFIX = ".staging-"
+    private const val BACKUP_REPLACED_PREFIX = ".replaced-"
+    private const val MILLIS_PER_DAY = 86_400_000L
+    private val BACKUP_DAY = Regex("""\d{4}-\d{2}-\d{2}""")
+
+    /** The UTC day [epochMillis] falls on, as `yyyy-MM-dd`, which sorts as it orders. */
+    fun utcDay(epochMillis: Long): String =
+      LocalDate.ofEpochDay(Math.floorDiv(epochMillis, MILLIS_PER_DAY)).toString()
+
     private const val LOCK_FILE = ".ui-builder-service.lock"
     private const val DOCUMENT_PART = "document"
     private const val POSITIONS_PART = "positions"

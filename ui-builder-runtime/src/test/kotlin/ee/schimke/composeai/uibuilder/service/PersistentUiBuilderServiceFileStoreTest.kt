@@ -477,6 +477,56 @@ class PersistentUiBuilderServiceFileStoreTest {
   }
 
   @Test
+  fun `a design that will not read even salvaged is put back from its daily backup`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    val first = service(root)
+    create(first, "checkout")
+    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    // A design that read whole at startup gets its first backup there.
+    val backedUp = service(root)
+    assertEquals(listOf(1L), backedUp.adminDesignBackups("checkout").map { it.revision })
+    designDirectory(root, "checkout")
+      .toFile()
+      .walk()
+      .filter {
+        it.isFile && it.name.startsWith("document-")
+      }
+      .forEach { it.writeText("not json") }
+    val reopened = service(root)
+    assertEquals(setOf("checkout"), reopened.adminUnreadableDesigns())
+
+    // The salvage cannot mend a lost document, and says where to go next.
+    val refused =
+      assertIs<UiBuilderAdminRestore.Rejected>(
+        reopened.adminRestoreStoredDesign("checkout", salvageJournal = true),
+      )
+    val day = reopened.adminDesignBackups("checkout").single().day
+    assertTrue(refused.reason.contains("backups to restore instead: $day"), refused.reason)
+
+    val restored =
+      assertIs<UiBuilderAdminRestore.Restored>(reopened.adminRestoreDesignBackup("checkout", day))
+
+    assertEquals(1, restored.revision)
+    assertTrue("checkout" !in reopened.adminUnusableDesigns())
+    val snapshot =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
+  }
+
+  @Test
+  fun `a backup never replaces a design this host serves`() {
+    val root = createTempDirectory("ui-builder-service-store")
+    create(service(root), "checkout")
+    val reopened = service(root)
+    val day = reopened.adminDesignBackups("checkout").single().day
+
+    assertIs<UiBuilderAdminRestore.Rejected>(reopened.adminRestoreDesignBackup("checkout", day))
+    assertIs<UiBuilderAdminRestore.NotFound>(reopened.adminRestoreDesignBackup("absent", day))
+  }
+
+  @Test
   fun `fetched files restore a design that was retired`() {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)

@@ -340,6 +340,33 @@ absent from the stored tree and defaulted after.
   creating into one is how a live design and a stale quarantine end up in the same place — the
   design serves, and retiring the quarantine deletes it.
 
+## Daily backups
+
+The ordering above holds only on a disk that keeps its promises. On 18 Dec 2026 ui.coo.ee came back
+from a restart with 34 designs whose journal was a few kilobytes shorter than the header committed
+to, each cut part way through its last record: the header rename survived and the append it
+committed to did not. The salvage (`restoreFiles` with `salvageJournal`) brought every one back,
+because the document is a part of its own. It cannot bring back a design whose document or header
+was the file that went, so each design also keeps a few whole copies of itself.
+
+- **Where.** `backups/<slug>/<yyyy-MM-dd>/` beside `designs/`, never inside a design's directory:
+  the sweep deletes whatever a header does not name, and a restore replaces the directory whole.
+- **What.** A directory the store opens as it opens a design: the header and every part it names,
+  copied byte for byte, and the journal compacted to one record, so a backup costs what the design
+  holds rather than its edit log. It is read back before it is kept; one that does not read as the
+  state it copies is discarded, so every backup is known good.
+- **When.** At most one per UTC day the design was edited, holding the last state it had that day.
+  The first commit of a day backs up the state it is about to replace when that state is from an
+  earlier day, by the edit's own time, so five edits in a day are one backup. A design that reads at
+  startup and has no backup gets its first one there, so a design nobody edits again still has one.
+  Best-effort: a backup that fails costs the backup, never the commit.
+- **How many.** `UiBuilderStoreLimits.retainedBackups`, five by default, newest days first: seven
+  daily edits keep the last five days, five weekly edits keep five weeks. 0 keeps none. A design
+  deleted for good takes its backups with it.
+- **Restoring.** `UiBuilderAdminPort.adminDesignBackups` lists them and `adminRestoreDesignBackup`
+  puts one back, through `restoreFiles`: only over a design this host could not read, and nothing
+  changes unless it reads. A salvage that fails names the backups in its refusal.
+
 ## Migration
 
 One direction, one shot, never at the same time as anything else:
