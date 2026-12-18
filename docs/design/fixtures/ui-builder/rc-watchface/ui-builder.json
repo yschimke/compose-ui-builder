@@ -36,6 +36,7 @@
         "Ambient",
         "Conditions",
         "Configuration",
+        "Primitives",
         "Remote Compose",
         "Dial finishes",
         "Markers",
@@ -151,6 +152,30 @@
         },
         "wff/raw": {
           "group": "Raw XML"
+        },
+        "rc/arc": {
+          "group": "Primitives"
+        },
+        "rc/weighted-arc": {
+          "group": "Primitives"
+        },
+        "rc/scale": {
+          "group": "Primitives"
+        },
+        "rc/scale-labels": {
+          "group": "Primitives"
+        },
+        "rc/pointer": {
+          "group": "Primitives"
+        },
+        "rc/sector": {
+          "group": "Primitives"
+        },
+        "rc/value-text": {
+          "group": "Primitives"
+        },
+        "rc/slot-image": {
+          "group": "Primitives"
         },
         "rc/progress-ring": {
           "group": "Remote Compose"
@@ -2464,6 +2489,682 @@
         ],
         "modifierCapabilities": []
       },
+      "rc/arc": {
+        "role": "element",
+        "displayName": "Arc gauge",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "value",
+            "jsonType": "string",
+            "required": false,
+            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a constant, or a value the host sets. Default `steps`."
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Radius in px. Default `200`."
+          },
+          {
+            "name": "strokeWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Width in px. Default `12`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `360`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FF4FC3F7`."
+          },
+          {
+            "name": "trackColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The unfilled track; `none` for none. Default `#33FFFFFF`."
+          },
+          {
+            "name": "roundCap",
+            "jsonType": "boolean",
+            "required": false,
+            "notes": "Round ends; square when false. Default `true`."
+          },
+          {
+            "name": "segments",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Pieces the arc is split into, filling in turn. Default `1`."
+          },
+          {
+            "name": "gap",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees between segments. Default `4`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteArc",
+          "description": "An arc filled by any value over any span, optionally in segments: rings, gauges, ranged and goal complications.",
+          "seenOn": [
+            "smartwatch",
+            "minimal",
+            "chronograph"
+          ]
+        }
+      },
+      "rc/weighted-arc": {
+        "role": "element",
+        "displayName": "Weighted arc",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "slot",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "The complication slot id whose data it reads. Default `0`."
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Radius in px. Default `200`."
+          },
+          {
+            "name": "strokeWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Width in px. Default `12`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `360`."
+          },
+          {
+            "name": "gap",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees between elements. Default `3`."
+          },
+          {
+            "name": "trackColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The track behind; `none` for none. Default `#22FFFFFF`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteWeightedArc",
+          "description": "A complication slot's weighted elements as one arc split by weight, in the provider's colours.",
+          "seenOn": [
+            "smartwatch"
+          ]
+        }
+      },
+      "rc/scale": {
+        "role": "element",
+        "displayName": "Scale",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "divisions",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Equal divisions of the span. Default `60`."
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Outer radius of the marks, px. Default `215`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `360`."
+          },
+          {
+            "name": "mark",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The mark at each division. Default `line`.",
+            "allowedValues": [
+              "line",
+              "dot",
+              "triangle"
+            ]
+          },
+          {
+            "name": "length",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Minor mark length, px. Default `10`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Minor mark width, px. Default `3`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#99FFFFFF`."
+          },
+          {
+            "name": "majorEvery",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Every n-th mark is major; 0 for none. Default `5`."
+          },
+          {
+            "name": "majorLength",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Major mark length, px. Default `22`."
+          },
+          {
+            "name": "majorWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Major mark width, px. Default `6`."
+          },
+          {
+            "name": "majorColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FFFFFFFF`."
+          },
+          {
+            "name": "skip",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Mark numbers left out, `0,15`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteScale",
+          "description": "Marks at equal divisions of any arc, with majors: minute tracks, indices, bezel and gauge scales.",
+          "seenOn": [
+            "dress",
+            "dive",
+            "pilot",
+            "chronograph",
+            "field"
+          ]
+        }
+      },
+      "rc/scale-labels": {
+        "role": "element",
+        "displayName": "Scale labels",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "labels",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Comma-separated; an empty entry is a gap. Default `12,1,2,3,4,5,6,7,8,9,10,11`."
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Radius of the labels' centres, px. Default `180`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `360`."
+          },
+          {
+            "name": "fontSize",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Text size, px. Default `28`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FFFFFFFF`."
+          },
+          {
+            "name": "orientation",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Level, or turned with the angle. Default `upright`.",
+            "allowedValues": [
+              "upright",
+              "radial"
+            ]
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteScaleLabels",
+          "description": "Labels spread over any arc, upright or turned: numerals, bezel digits, gauge figures, cities.",
+          "seenOn": [
+            "dress",
+            "dive",
+            "pilot",
+            "travel"
+          ]
+        }
+      },
+      "rc/pointer": {
+        "role": "element",
+        "displayName": "Pointer",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "value",
+            "jsonType": "string",
+            "required": false,
+            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a constant, or a value the host sets. Default `hour`."
+          },
+          {
+            "name": "style",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The hand's shape. Default `baton`.",
+            "allowedValues": [
+              "dauphine",
+              "sword",
+              "baton",
+              "leaf",
+              "arrow",
+              "skeleton"
+            ]
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "length",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Pivot to tip, px. Default `170`."
+          },
+          {
+            "name": "tail",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Back past the pivot, px. Default `0`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Width, px. Default `10`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FFE6E6E6`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `360`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemotePointer",
+          "description": "A hand turned by any value over any span: time hands, retrograde, power reserve, GMT, subdial and complication pointers.",
+          "seenOn": [
+            "dress",
+            "dive",
+            "chronograph",
+            "travel"
+          ]
+        }
+      },
+      "rc/sector": {
+        "role": "element",
+        "displayName": "Sector",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "innerRadius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Inner radius, px; 0 for a pie slice. Default `190`."
+          },
+          {
+            "name": "outerRadius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Outer radius, px. Default `222`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where it starts, degrees clockwise from twelve o'clock. Default `0`."
+          },
+          {
+            "name": "sweepAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far it runs, degrees; negative runs anticlockwise. Default `180`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FF1E3A5F`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteSector",
+          "description": "A band or pie slice over any arc: bezel halves, day/night, a gauge's red zone.",
+          "seenOn": [
+            "travel",
+            "dive",
+            "pilot"
+          ]
+        }
+      },
+      "rc/value-text": {
+        "role": "element",
+        "displayName": "Value text",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "value",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`hour24`, `hour12`, `minute`, `second`, `dayOfMonth`, `dayOfWeek`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (its value), `complication.<slot>.text` or `.title`, a constant, or a value the host sets. Default `steps`."
+          },
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box left, px. Default `145`."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box top, px. Default `290`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box width, px. Default `160`."
+          },
+          {
+            "name": "height",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box height, px. Default `40`."
+          },
+          {
+            "name": "fontSize",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Text size, px. Default `28`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FFFFFFFF`."
+          },
+          {
+            "name": "align",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Where the text sits in its box. Default `center`.",
+            "allowedValues": [
+              "start",
+              "center",
+              "end"
+            ]
+          },
+          {
+            "name": "prefix",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Text before the value."
+          },
+          {
+            "name": "suffix",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Text after the value."
+          },
+          {
+            "name": "decimals",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Decimal places. Default `0`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteValueText",
+          "description": "A number or a complication's text in a box, with a prefix and suffix.",
+          "seenOn": [
+            "smartwatch",
+            "digital LCD"
+          ]
+        }
+      },
+      "rc/slot-image": {
+        "role": "element",
+        "displayName": "Slot image",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "slot",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "The complication slot id whose data it reads. Default `0`."
+          },
+          {
+            "name": "kind",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Which of the slot's images. Default `monochromatic`.",
+            "allowedValues": [
+              "monochromatic",
+              "small",
+              "photo"
+            ]
+          },
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box left, px. Default `205`."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box top, px. Default `120`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box width, px. Default `40`."
+          },
+          {
+            "name": "height",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box height, px. Default `40`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteSlotImage",
+          "description": "A complication slot's icon, small image or photo, fitted to a box.",
+          "seenOn": [
+            "smartwatch"
+          ]
+        }
+      },
       "rc/progress-ring": {
         "role": "element",
         "displayName": "Progress ring",
@@ -2656,7 +3357,7 @@
             "name": "count",
             "jsonType": "integer",
             "required": false,
-            "notes": "Number of ticks. Default `60`."
+            "notes": "Number of ticks, at least one. Default `60`."
           },
           {
             "name": "centerX",
@@ -4909,6 +5610,597 @@
     },
     "remoteComposeSource": {
       "calls": {
+        "rc/arc": {
+          "function": "RemoteArc",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteArc",
+            "ee.schimke.watchface.remote.WatchFaceData"
+          ],
+          "arguments": [
+            {
+              "parameter": "value",
+              "property": "value",
+              "value": "string",
+              "default": "steps",
+              "template": "WatchFaceData.source(%s)"
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "200"
+            },
+            {
+              "parameter": "strokeWidth",
+              "property": "strokeWidth",
+              "value": "float",
+              "default": "12"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FF4FC3F7"
+            },
+            {
+              "parameter": "trackColor",
+              "property": "trackColor",
+              "value": "optionalColor",
+              "default": "#33FFFFFF"
+            },
+            {
+              "parameter": "roundCap",
+              "property": "roundCap",
+              "value": "boolean",
+              "default": "true"
+            },
+            {
+              "parameter": "segments",
+              "property": "segments",
+              "value": "int",
+              "default": "1",
+              "min": 1,
+              "max": 360
+            },
+            {
+              "parameter": "gap",
+              "property": "gap",
+              "value": "float",
+              "default": "4"
+            }
+          ]
+        },
+        "rc/weighted-arc": {
+          "function": "RemoteWeightedArc",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteWeightedArc"
+          ],
+          "arguments": [
+            {
+              "parameter": "slot",
+              "property": "slot",
+              "value": "int",
+              "default": "0",
+              "min": 0,
+              "max": 999
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "200"
+            },
+            {
+              "parameter": "strokeWidth",
+              "property": "strokeWidth",
+              "value": "float",
+              "default": "12"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "gap",
+              "property": "gap",
+              "value": "float",
+              "default": "3"
+            },
+            {
+              "parameter": "trackColor",
+              "property": "trackColor",
+              "value": "optionalColor",
+              "default": "#22FFFFFF"
+            }
+          ]
+        },
+        "rc/scale": {
+          "function": "RemoteScale",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteScale",
+            "ee.schimke.watchface.remote.ScaleMark"
+          ],
+          "arguments": [
+            {
+              "parameter": "divisions",
+              "property": "divisions",
+              "value": "int",
+              "default": "60",
+              "min": 1,
+              "max": 720
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "215"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "mark",
+              "property": "mark",
+              "value": "enum",
+              "default": "line",
+              "template": "ScaleMark.%s",
+              "allowedValues": [
+                "line",
+                "dot",
+                "triangle"
+              ]
+            },
+            {
+              "parameter": "length",
+              "property": "length",
+              "value": "float",
+              "default": "10"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "3"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#99FFFFFF"
+            },
+            {
+              "parameter": "majorEvery",
+              "property": "majorEvery",
+              "value": "int",
+              "default": "5",
+              "min": 0,
+              "max": 720
+            },
+            {
+              "parameter": "majorLength",
+              "property": "majorLength",
+              "value": "float",
+              "default": "22"
+            },
+            {
+              "parameter": "majorWidth",
+              "property": "majorWidth",
+              "value": "float",
+              "default": "6"
+            },
+            {
+              "parameter": "majorColor",
+              "property": "majorColor",
+              "value": "color",
+              "default": "#FFFFFFFF"
+            },
+            {
+              "parameter": "skip",
+              "property": "skip",
+              "value": "intSet",
+              "default": ""
+            }
+          ]
+        },
+        "rc/scale-labels": {
+          "function": "RemoteScaleLabels",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteScaleLabels",
+            "ee.schimke.watchface.remote.LabelOrientation"
+          ],
+          "arguments": [
+            {
+              "parameter": "labels",
+              "property": "labels",
+              "value": "string",
+              "default": "12,1,2,3,4,5,6,7,8,9,10,11"
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "180"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "fontSize",
+              "property": "fontSize",
+              "value": "float",
+              "default": "28"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FFFFFFFF"
+            },
+            {
+              "parameter": "orientation",
+              "property": "orientation",
+              "value": "enum",
+              "default": "upright",
+              "template": "LabelOrientation.%s",
+              "allowedValues": [
+                "upright",
+                "radial"
+              ]
+            }
+          ]
+        },
+        "rc/pointer": {
+          "function": "RemotePointer",
+          "imports": [
+            "ee.schimke.watchface.remote.RemotePointer",
+            "ee.schimke.watchface.remote.WatchFaceData",
+            "ee.schimke.watchface.remote.HandStyle"
+          ],
+          "arguments": [
+            {
+              "parameter": "value",
+              "property": "value",
+              "value": "string",
+              "default": "hour",
+              "template": "WatchFaceData.source(%s)"
+            },
+            {
+              "parameter": "style",
+              "property": "style",
+              "value": "enum",
+              "default": "baton",
+              "template": "HandStyle.%s",
+              "allowedValues": [
+                "dauphine",
+                "sword",
+                "baton",
+                "leaf",
+                "arrow",
+                "skeleton"
+              ]
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "length",
+              "property": "length",
+              "value": "float",
+              "default": "170"
+            },
+            {
+              "parameter": "tail",
+              "property": "tail",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "10"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FFE6E6E6"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "360"
+            }
+          ]
+        },
+        "rc/sector": {
+          "function": "RemoteSector",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteSector"
+          ],
+          "arguments": [
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "innerRadius",
+              "property": "innerRadius",
+              "value": "float",
+              "default": "190"
+            },
+            {
+              "parameter": "outerRadius",
+              "property": "outerRadius",
+              "value": "float",
+              "default": "222"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "sweepAngle",
+              "property": "sweepAngle",
+              "value": "float",
+              "default": "180"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FF1E3A5F"
+            }
+          ]
+        },
+        "rc/value-text": {
+          "function": "RemoteValueText",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteValueText",
+            "ee.schimke.watchface.remote.WatchFaceTextAlign"
+          ],
+          "arguments": [
+            {
+              "parameter": "value",
+              "property": "value",
+              "value": "string",
+              "default": "steps"
+            },
+            {
+              "parameter": "x",
+              "property": "x",
+              "value": "float",
+              "default": "145"
+            },
+            {
+              "parameter": "y",
+              "property": "y",
+              "value": "float",
+              "default": "290"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "160"
+            },
+            {
+              "parameter": "height",
+              "property": "height",
+              "value": "float",
+              "default": "40"
+            },
+            {
+              "parameter": "fontSize",
+              "property": "fontSize",
+              "value": "float",
+              "default": "28"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FFFFFFFF"
+            },
+            {
+              "parameter": "align",
+              "property": "align",
+              "value": "enum",
+              "default": "center",
+              "template": "WatchFaceTextAlign.%s",
+              "allowedValues": [
+                "start",
+                "center",
+                "end"
+              ]
+            },
+            {
+              "parameter": "prefix",
+              "property": "prefix",
+              "value": "string",
+              "default": ""
+            },
+            {
+              "parameter": "suffix",
+              "property": "suffix",
+              "value": "string",
+              "default": ""
+            },
+            {
+              "parameter": "decimals",
+              "property": "decimals",
+              "value": "int",
+              "default": "0",
+              "min": 0,
+              "max": 4
+            }
+          ]
+        },
+        "rc/slot-image": {
+          "function": "RemoteSlotImage",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteSlotImage",
+            "ee.schimke.watchface.remote.SlotImageKind"
+          ],
+          "arguments": [
+            {
+              "parameter": "slot",
+              "property": "slot",
+              "value": "int",
+              "default": "0",
+              "min": 0,
+              "max": 999
+            },
+            {
+              "parameter": "kind",
+              "property": "kind",
+              "value": "enum",
+              "default": "monochromatic",
+              "template": "SlotImageKind.%s",
+              "allowedValues": [
+                "monochromatic",
+                "small",
+                "photo"
+              ]
+            },
+            {
+              "parameter": "x",
+              "property": "x",
+              "value": "float",
+              "default": "205"
+            },
+            {
+              "parameter": "y",
+              "property": "y",
+              "value": "float",
+              "default": "120"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "40"
+            },
+            {
+              "parameter": "height",
+              "property": "height",
+              "value": "float",
+              "default": "40"
+            }
+          ]
+        },
         "rc/progress-ring": {
           "function": "RemoteProgressRing",
           "imports": [
@@ -5060,7 +6352,7 @@
               "property": "count",
               "value": "int",
               "default": "60",
-              "min": 0,
+              "min": 1,
               "max": 720
             },
             {
