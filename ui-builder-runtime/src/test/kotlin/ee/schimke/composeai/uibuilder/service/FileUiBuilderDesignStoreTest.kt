@@ -268,6 +268,50 @@ class FileUiBuilderDesignStoreTest {
   }
 
   @Test
+  fun `a commit over a design another store moved on is refused with the disk's version`() {
+    val root = createTempDirectory("ui-builder-store")
+    val outgoing = FileUiBuilderDesignStore(root)
+    val first = edited(design("checkout"), revision = 1, at = day(1))
+    outgoing.commit("checkout", null, first)
+    outgoing.load()
+    val incoming = FileUiBuilderDesignStore(root)
+    incoming.load()
+    val second = edited(first, revision = 2, at = day(1) + 1)
+    outgoing.commit("checkout", first, second)
+
+    val refused =
+      assertFailsWith<UiBuilderDesignChangedElsewhereException> {
+        incoming.commit("checkout", first, edited(first, revision = 3, at = day(1) + 2))
+      }
+
+    assertEquals(second.document, refused.reloaded?.document)
+    // From the disk's version, the next commit lands, and both writers' work reads back.
+    val third = edited(second, revision = 3, at = day(1) + 3)
+    incoming.commit("checkout", second, third)
+    val reopened = FileUiBuilderDesignStore(root).load()
+    assertEquals(third.document, reopened.designs.getValue("checkout").document)
+    assertEquals(emptyMap(), reopened.quarantined)
+  }
+
+  @Test
+  fun `a commit over a design another store removed is refused with nothing to adopt`() {
+    val root = createTempDirectory("ui-builder-store")
+    val first = edited(design("checkout"), revision = 1, at = day(1))
+    FileUiBuilderDesignStore(root).commit("checkout", null, first)
+    val outgoing = FileUiBuilderDesignStore(root).also { it.load() }
+    val incoming = FileUiBuilderDesignStore(root).also { it.load() }
+    outgoing.remove("checkout")
+
+    val refused =
+      assertFailsWith<UiBuilderDesignChangedElsewhereException> {
+        incoming.commit("checkout", first, edited(first, revision = 2, at = day(1) + 1))
+      }
+
+    assertNull(refused.reloaded)
+    assertEquals(emptyMap(), FileUiBuilderDesignStore(root).load().designs)
+  }
+
+  @Test
   fun `a replaced backup settled by a listing leaves the gauge`() {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)

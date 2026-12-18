@@ -40,6 +40,25 @@ internal data class StoredDesigns(
  * names the design an edit touched and gets the before/after values so it writes only what differs.
  * See `docs/design/UI_BUILDER_STATE_STORAGE.md`.
  */
+/**
+ * A commit refused because another process sharing the store wrote [designId] after this one last
+ * read it. [reloaded] is the design as that process left it (null when it removed it); the caller
+ * adopts it in place of what it held, so its next commit starts from what is on disk.
+ *
+ * A rolling deploy runs the outgoing and incoming servers side by side on one state directory. The
+ * store lock already keeps their writes from interleaving, but each server appends at the journal
+ * length and reuses the files its own last commit recorded; after the other has moved the design
+ * on, that append overwrote or left a gap in the journal, and the design no longer read.
+ */
+internal class UiBuilderDesignChangedElsewhereException(
+  val designId: String,
+  val reloaded: PersistedDesignV1?,
+) :
+  IllegalStateException(
+    "design $designId was changed by another server sharing this store; it has been reloaded, " +
+      "so retry the change",
+  )
+
 internal interface UiBuilderDesignStore {
   /** Every stored design. Called once, at construction. */
   fun load(): StoredDesigns
@@ -448,6 +467,7 @@ internal class FileUiBuilderDesignStore(
         forceDirectory(directory)
       }
       if (!Files.exists(markerFile)) writeMarker(StoreMarkerV3(STORE_FORMAT))
+      refuseIfChangedElsewhere(designId, designDirectory)
       val current = files[designId]
       val known = if (current == null) null else previous
       val written = mutableListOf<Path>()
@@ -584,6 +604,40 @@ internal class FileUiBuilderDesignStore(
         )
       }
     }
+  }
+
+  /**
+   * Throws [UiBuilderDesignChangedElsewhereException] when the header on disk is not the one this
+   * store last read or wrote for [designId], after taking the disk's version as its own. Called
+   * under the store lock, before anything is written, so the other process's files are whole.
+   */
+  private fun refuseIfChangedElsewhere(designId: String, designDirectory: Path) {
+    val headerFile = designDirectory.resolve(HEADER_FILE)
+    val onDisk = if (Files.exists(headerFile)) readHeader(designDirectory) else null
+    val held = files[designId]
+    if (onDisk == held?.header) return
+    // A design this store quarantined is not held, and a commit over it is its repair.
+    if (held == null && designId in quarantinedSlugs) return
+    val previousBytes = held?.bytes ?: 0L
+    if (onDisk == null) {
+      files.remove(designId)
+      storedBytes = (storedBytes - previousBytes).coerceAtLeast(0)
+      throw UiBuilderDesignChangedElsewhereException(designId, reloaded = null)
+    }
+    val design =
+      try {
+        readDesign(designDirectory, onDisk)
+      } catch (failure: Exception) {
+        throw UiBuilderPersistenceException(
+          "design $designId was changed by another server sharing this store and does not read " +
+            "back: ${failure.message}",
+          failure,
+        )
+      }
+    val bytes = runCatching { directoryBytes(designDirectory) }.getOrDefault(previousBytes)
+    files[designId] = DesignFiles(onDisk, bytes)
+    storedBytes = (storedBytes - previousBytes + bytes).coerceAtLeast(0)
+    throw UiBuilderDesignChangedElsewhereException(designId, design)
   }
 
   /**

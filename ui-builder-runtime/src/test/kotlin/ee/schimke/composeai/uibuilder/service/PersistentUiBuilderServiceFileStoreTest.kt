@@ -13,6 +13,7 @@ import kotlin.coroutines.startCoroutine
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -49,6 +50,44 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(1, snapshot.snapshot.state.document.revision)
     assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
   }
+
+  @Test
+  fun `two servers on one directory never leave a design that will not read`() {
+    // A rolling deploy: the incoming server loads while the outgoing one is still serving edits.
+    val root = createTempDirectory("ui-builder-service-store")
+    val outgoing = service(root)
+    create(outgoing, "checkout")
+    apply(outgoing, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    val incoming = service(root)
+    apply(outgoing, "checkout", "op-2", 1, text("outgoing"))
+
+    // The incoming server still holds revision 1. Its change is refused, as a failed write is,
+    // rather than written over the journal the outgoing one extended, and it takes revision 2 from
+    // the disk, so the client's retry lands.
+    assertFailsWith<UiBuilderPersistenceException> {
+      execute(
+        incoming,
+        owner,
+        UiBuilderServiceRequest.ApplyOperation(
+          UiBuilderSubmission.Batch("checkout", "op-3", "browser", 1, listOf(text("stale"))),
+        ),
+      )
+    }
+    apply(incoming, "checkout", "op-4", 2, text("incoming"))
+
+    val reopened = service(root)
+    val snapshot =
+      assertIs<UiBuilderServiceResponse.Snapshot>(
+        execute(reopened, owner, UiBuilderServiceRequest.OpenDesign("checkout")),
+      )
+    assertEquals(3, snapshot.snapshot.state.document.revision)
+    assertEquals(
+      StringValueV1("incoming"),
+      snapshot.snapshot.state.document.nodes.getValue("node-1").properties["text"],
+    )
+  }
+
+  private fun text(value: String) = SetPropertyMutationV1("node-1", "text", StringValueV1(value))
 
   @Test
   fun `undo replays after a restart`() {
