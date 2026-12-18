@@ -178,6 +178,108 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
+  // ---------------------------------------------------------------- daily backups
+
+  @Test
+  fun `five edits in a day are one backup, holding the last state of that day`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    var current = edited(design("checkout"), revision = 1, at = day(10))
+    store.commit("checkout", null, current)
+    for (revision in 2L..5L) {
+      val next = edited(current, revision, at = day(10) + revision)
+      store.commit("checkout", current, next)
+      current = next
+    }
+    assertEquals(emptyList(), store.backups("checkout"))
+
+    val tomorrow = edited(current, revision = 6, at = day(11))
+    store.commit("checkout", current, tomorrow)
+    store.commit("checkout", tomorrow, edited(tomorrow, revision = 7, at = day(11) + 1))
+
+    val backups = store.backups("checkout")
+    assertEquals(listOf(FileUiBuilderDesignStore.utcDay(day(10))), backups.map { it.day })
+    assertEquals(5L, backups.single().revision)
+  }
+
+  @Test
+  fun `a daily editor keeps the five most recent days and a weekly one five weeks`() {
+    for (stride in listOf(1, 7)) {
+      val root = createTempDirectory("ui-builder-store")
+      val store = FileUiBuilderDesignStore(root)
+      var current = edited(design("checkout"), revision = 1, at = day(100))
+      store.commit("checkout", null, current)
+      for (edit in 1..7) {
+        val next = edited(current, revision = edit + 1L, at = day(100 + edit * stride))
+        store.commit("checkout", current, next)
+        current = next
+      }
+
+      val kept = (2..6).reversed().map { FileUiBuilderDesignStore.utcDay(day(100 + it * stride)) }
+      assertEquals(kept, store.backups("checkout").map { it.day }, "every $stride day(s)")
+      assertEquals(listOf(7L, 6L, 5L, 4L, 3L), store.backups("checkout").map { it.revision })
+    }
+  }
+
+  @Test
+  fun `a design that reads at load gets a backup when it has none`() {
+    val root = createTempDirectory("ui-builder-store")
+    val design = edited(design("checkout"), revision = 3, at = day(20))
+    FileUiBuilderDesignStore(root).commit("checkout", null, design)
+
+    val store = FileUiBuilderDesignStore(root)
+    store.load()
+
+    assertEquals(listOf(3L), store.backups("checkout").map { it.revision })
+  }
+
+  @Test
+  fun `an unreadable design is put back from its backup`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    val first = edited(design("checkout"), revision = 1, at = day(30))
+    store.commit("checkout", null, first)
+    val second = edited(first, revision = 2, at = day(31))
+    store.commit("checkout", first, second)
+    documentFiles(root, "checkout").forEach { Files.writeString(it, "not json") }
+
+    val broken = FileUiBuilderDesignStore(root)
+    assertContains(broken.load().quarantined.keys, "checkout")
+    val day = broken.backups("checkout").single().day
+    val restored = broken.restoreBackup("checkout", day)
+
+    assertEquals(first, restored.design)
+    assertEquals(first, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
+  }
+
+  @Test
+  fun `a backup is refused over a design that reads`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(40)))
+    store.load()
+    val day = store.backups("checkout").single().day
+
+    assertFailsWith<UiBuilderPersistenceException> { store.restoreBackup("checkout", day) }
+    assertFailsWith<UiBuilderPersistenceException> { store.restoreBackup("checkout", "../x") }
+  }
+
+  @Test
+  fun `deleting a design deletes its backups, and none are kept when retention is zero`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(49)))
+    store.load()
+    assertEquals(1, store.backups("checkout").size)
+    store.remove("checkout")
+    assertEquals(emptyList(), store.backups("checkout"))
+
+    val none = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(retainedBackups = 0))
+    none.commit("cart", null, edited(design("cart"), revision = 1, at = day(49)))
+    none.load()
+    assertEquals(emptyList(), none.backups("cart"))
+  }
+
   @Test
   fun `a quarantined design is repaired by committing it again`() {
     val root = createTempDirectory("ui-builder-store")
@@ -1163,6 +1265,19 @@ class FileUiBuilderDesignStoreTest {
       createdAtEpochMillis = 1_000,
       updatedAtEpochMillis = 1_000,
       audit = listOf(audit("op-1")),
+    )
+  }
+
+  private fun day(index: Int): Long = index * 86_400_000L + 3_600_000L
+
+  /** [design] at [revision], last edited [at]: what a commit on that day would store. */
+  private fun edited(design: PersistedDesignV1, revision: Long, at: Long): PersistedDesignV1 {
+    val document = design.document.copy(revision = revision)
+    return design.copy(
+      document = document,
+      revisionSnapshots = listOf(RevisionStateV1(document, 0)),
+      positionSnapshots = listOf(PositionStateV1(revision, emptyMap())),
+      updatedAtEpochMillis = at,
     )
   }
 

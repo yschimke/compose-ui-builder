@@ -111,7 +111,32 @@ public interface UiBuilderAdminPort {
     salvageJournal: Boolean = false,
   ): UiBuilderAdminRestore =
     UiBuilderAdminRestore.Rejected("restoring stored design files is not supported by this runtime")
+
+  /**
+   * The daily backups this host keeps of [designId], newest first: one for each of the most recent
+   * days it was edited (five by default), each the last state it had that day, read back before it
+   * was kept. Listed whether or not the design reads now.
+   */
+  public fun adminDesignBackups(designId: String): List<UiBuilderDesignBackup> = emptyList()
+
+  /**
+   * Put a design this host could not read back into service as its backup from [day] holds it: the
+   * fallback when [adminRestoreStoredDesign]'s salvage does not bring it back. Everything after
+   * that backup is lost, which [UiBuilderAdminRestore.Restored.revision] shows. Refused, with
+   * nothing changed, for a design this host serves or a day with no backup.
+   */
+  public fun adminRestoreDesignBackup(designId: String, day: String): UiBuilderAdminRestore =
+    UiBuilderAdminRestore.Rejected("design backups are not supported by this runtime")
 }
+
+/** One backup [UiBuilderAdminPort.adminDesignBackups] lists. */
+public class UiBuilderDesignBackup(
+  /** The UTC day, `yyyy-MM-dd`, whose last state this is; what a restore names it by. */
+  public val day: String,
+  public val revision: Long,
+  public val updatedAtEpochMillis: Long,
+  public val bytes: Long,
+)
 
 /**
  * A design's files as [UiBuilderAdminPort.adminStoredDesignFiles] found them, keyed by path

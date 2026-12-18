@@ -5014,11 +5014,26 @@ public class PersistentUiBuilderService(
     }
   }
 
+  override fun adminDesignBackups(designId: String): List<UiBuilderDesignBackup> = writing {
+    storeIo { store.backups(designId) }
+      .map { UiBuilderDesignBackup(it.day, it.revision, it.updatedAtEpochMillis, it.bytes) }
+  }
+
+  override fun adminRestoreDesignBackup(designId: String, day: String): UiBuilderAdminRestore =
+    // Only over a design that is stored and unreadable, as a salvage: one served is refused and one
+    // not stored at all is not found, both before the store is asked.
+    writing {
+      restoreStoredLocked(designId, files = null, salvageJournal = false) {
+        store.restoreBackup(designId, day)
+      }
+    }
+
   /** [adminRestoreStoredDesign]'s body, for a caller already [writing]. */
   private fun restoreStoredLocked(
     designId: String,
     files: Map<String, ByteArray>?,
     salvageJournal: Boolean,
+    restore: () -> StoredDesignRestore = { store.restoreFiles(designId, files, salvageJournal) },
   ): UiBuilderAdminRestore {
     if (designId in persisted.designs || designId in trash) {
       return UiBuilderAdminRestore.Rejected(
@@ -5027,12 +5042,22 @@ public class PersistentUiBuilderService(
       )
     }
     val previous = unusableDesigns[designId]?.takeIf { it.storeQuarantine }
-    if (files == null && previous == null) return UiBuilderAdminRestore.NotFound(designId)
+    if (files == null && previous == null) {
+      return UiBuilderAdminRestore.NotFound(designId)
+    }
     val restored =
       try {
-        storeIo { store.restoreFiles(designId, files, salvageJournal) }
+        storeIo { restore() }
       } catch (failure: UiBuilderPersistenceException) {
-        return UiBuilderAdminRestore.Rejected(failure.message ?: "restored files do not read")
+        val reason = failure.message ?: "restored files do not read"
+        // Said where the operator is already looking: the backups are the next thing to try.
+        val backups = runCatching { storeIo { store.backups(designId) } }.getOrDefault(emptyList())
+        val hint =
+          if (backups.isEmpty()) ""
+          else
+            "; backups to restore instead: " +
+              backups.joinToString { "${it.day} (revision ${it.revision})" }
+        return UiBuilderAdminRestore.Rejected(reason + hint)
       } catch (failure: IllegalArgumentException) {
         return UiBuilderAdminRestore.Rejected(failure.message ?: "restored files are malformed")
       }
