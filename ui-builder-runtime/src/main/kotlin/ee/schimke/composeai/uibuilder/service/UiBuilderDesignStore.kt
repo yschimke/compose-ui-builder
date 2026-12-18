@@ -930,7 +930,7 @@ internal class FileUiBuilderDesignStore(
 
   override fun backups(designId: String): List<StoredDesignBackup> = locked {
     val root = backupRoot(designId)
-    runCatching { settleReplacedBackups(root) }
+    countingBackups(root) { runCatching { settleReplacedBackups(root) } }
     backupDays(root).mapNotNull { day ->
       runCatching {
         val header = readHeader(root.resolve(day))
