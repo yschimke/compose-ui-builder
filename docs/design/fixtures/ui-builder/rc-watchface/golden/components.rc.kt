@@ -7,9 +7,11 @@ import ee.schimke.composeai.rccreation.compose.layout.RemoteComposable
 import ee.schimke.watchface.remote.GuillochePattern
 import ee.schimke.watchface.remote.HandStyle
 import ee.schimke.watchface.remote.HourIndexStyle
+import ee.schimke.watchface.remote.LabelOrientation
 import ee.schimke.watchface.remote.NumeralSet
 import ee.schimke.watchface.remote.NumeralStyle
 import ee.schimke.watchface.remote.RemoteActivityRings
+import ee.schimke.watchface.remote.RemoteArc
 import ee.schimke.watchface.remote.RemoteBalanceWheel
 import ee.schimke.watchface.remote.RemoteBinaryClock
 import ee.schimke.watchface.remote.RemoteCrystalGlare
@@ -27,14 +29,19 @@ import ee.schimke.watchface.remote.RemoteJumpingHour
 import ee.schimke.watchface.remote.RemoteLumePlots
 import ee.schimke.watchface.remote.RemoteMoonPhase
 import ee.schimke.watchface.remote.RemoteNumeralRing
+import ee.schimke.watchface.remote.RemotePointer
 import ee.schimke.watchface.remote.RemotePointerDate
 import ee.schimke.watchface.remote.RemotePowerReserve
 import ee.schimke.watchface.remote.RemoteProgressRing
 import ee.schimke.watchface.remote.RemoteRailroadTrack
 import ee.schimke.watchface.remote.RemoteRetrogradeDay
+import ee.schimke.watchface.remote.RemoteScale
+import ee.schimke.watchface.remote.RemoteScaleLabels
 import ee.schimke.watchface.remote.RemoteSecondsTrail
+import ee.schimke.watchface.remote.RemoteSector
 import ee.schimke.watchface.remote.RemoteSectorDial
 import ee.schimke.watchface.remote.RemoteSegmentTime
+import ee.schimke.watchface.remote.RemoteSlotImage
 import ee.schimke.watchface.remote.RemoteStyledHands
 import ee.schimke.watchface.remote.RemoteStyledSecondsHand
 import ee.schimke.watchface.remote.RemoteSubdial
@@ -42,13 +49,169 @@ import ee.schimke.watchface.remote.RemoteSunburstDial
 import ee.schimke.watchface.remote.RemoteTachymeterScale
 import ee.schimke.watchface.remote.RemoteTickRing
 import ee.schimke.watchface.remote.RemoteTourbillon
+import ee.schimke.watchface.remote.RemoteValueText
 import ee.schimke.watchface.remote.RemoteWatchFace
+import ee.schimke.watchface.remote.RemoteWeightedArc
 import ee.schimke.watchface.remote.RemoteWordClock
 import ee.schimke.watchface.remote.RemoteWorldClock
 import ee.schimke.watchface.remote.RemoteWorldTimeRing
+import ee.schimke.watchface.remote.ScaleMark
 import ee.schimke.watchface.remote.SecondHandStyle
+import ee.schimke.watchface.remote.SlotImageKind
 import ee.schimke.watchface.remote.SubdialKind
 import ee.schimke.watchface.remote.WatchFaceData
+import ee.schimke.watchface.remote.WatchFaceTextAlign
+
+@Composable
+@RemoteComposable
+fun ComponentArc() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteArc(
+      value = WatchFaceData.source("steps"),
+      centerX = 225f,
+      centerY = 225f,
+      radius = 200f,
+      strokeWidth = 12f,
+      startAngle = 0f,
+      sweepAngle = 360f,
+      color = 0xFF4FC3F7,
+      trackColor = 0x33FFFFFF,
+      roundCap = true,
+      segments = 1,
+      gap = 4f,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentWeightedArc() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteWeightedArc(
+      slot = 0,
+      centerX = 225f,
+      centerY = 225f,
+      radius = 200f,
+      strokeWidth = 12f,
+      startAngle = 0f,
+      sweepAngle = 360f,
+      gap = 3f,
+      trackColor = 0x22FFFFFF,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentScale() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteScale(
+      divisions = 60,
+      centerX = 225f,
+      centerY = 225f,
+      radius = 215f,
+      startAngle = 0f,
+      sweepAngle = 360f,
+      mark = ScaleMark.LINE,
+      length = 10f,
+      width = 3f,
+      color = 0x99FFFFFF,
+      majorEvery = 5,
+      majorLength = 22f,
+      majorWidth = 6f,
+      majorColor = 0xFFFFFFFF,
+      skip = emptySet(),
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentScaleLabels() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteScaleLabels(
+      labels = "12,1,2,3,4,5,6,7,8,9,10,11",
+      centerX = 225f,
+      centerY = 225f,
+      radius = 180f,
+      startAngle = 0f,
+      sweepAngle = 360f,
+      fontSize = 28f,
+      color = 0xFFFFFFFF,
+      orientation = LabelOrientation.UPRIGHT,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentPointer() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemotePointer(
+      value = WatchFaceData.source("hour"),
+      style = HandStyle.BATON,
+      centerX = 225f,
+      centerY = 225f,
+      length = 170f,
+      tail = 0f,
+      width = 10f,
+      color = 0xFFE6E6E6,
+      startAngle = 0f,
+      sweepAngle = 360f,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentSector() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteSector(
+      centerX = 225f,
+      centerY = 225f,
+      innerRadius = 190f,
+      outerRadius = 222f,
+      startAngle = 0f,
+      sweepAngle = 180f,
+      color = 0xFF1E3A5F,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentValueText() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteValueText(
+      value = "steps",
+      x = 145f,
+      y = 290f,
+      width = 160f,
+      height = 40f,
+      fontSize = 28f,
+      color = 0xFFFFFFFF,
+      align = WatchFaceTextAlign.CENTER,
+      prefix = "",
+      suffix = "",
+      decimals = 0,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentSlotImage() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteSlotImage(
+      slot = 0,
+      kind = SlotImageKind.MONOCHROMATIC,
+      x = 205f,
+      y = 120f,
+      width = 40f,
+      height = 40f,
+    )
+  }
+}
 
 @Composable
 @RemoteComposable

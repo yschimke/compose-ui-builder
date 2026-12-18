@@ -108,7 +108,7 @@ class WatchFaceRemoteComposeExporterTest {
   fun `every rc component exports from its published call`() {
     val template = design("rc-watchface", "remote-watch-face")
     val scene = template.nodes.getValue(template.roots.single())
-    assertEquals(36, calls.size, calls.keys.toString())
+    assertEquals(44, calls.size, calls.keys.toString())
     val imports = sortedSetOf<String>()
     val bodies = StringBuilder()
     for (id in calls.keys) {
