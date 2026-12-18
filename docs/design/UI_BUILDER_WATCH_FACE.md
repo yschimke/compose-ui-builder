@@ -136,6 +136,27 @@ Compose: `WatchFaceXmlExporter` refuses them by component, and the Remote Compos
 (`WFF_UPDATE_GOLDENS=1` regenerates them); watchface-tools compiles and plays the same source and
 checks it against the interpreter.
 
+The exporter knows no `rc/…` component. The catalog publishes, per component id, the call that
+writes it (`statusSemantics.remoteComposeSource.calls["rc/…"]`): the function, its imports, and per
+parameter the property it comes from and a value kind — `float`, `int` (clamped to `min`..`max`),
+`boolean` (or `trueWhen`), `string`, `color`, `optionalColor` (`none` → `null`), `enum`
+(`HandStyle.%s`, a value outside the argument's `allowedValues` falls back to the default), `intSet` (`setOf(3, 6)`), each
+optionally inside a `template` (`WatchFaceData.source(%s)`). `RemoteComponentCall.from` reads them;
+a call that is malformed or names a kind this build does not write is dropped, and its node becomes
+a note, never guessed source. Every parameter is written, from the node's value or the published
+default, so the export means what the catalog says without depending on Kotlin defaults.
+watchface-tools generates the calls from the registry its interpreter plays and checks, at zero
+pixel tolerance, that the source written for every component (`rc-watchface/golden/components.rc.kt`)
+draws what the interpreter draws — so adding a component there needs no change here.
+
+A catalog opts in as a document format: `statusSemantics.documentFormat` =
+`{"adapter": "remote-compose-watch-face-source", "version": 1}`
+(`WatchFaceRemoteComposeSourceFormat`, policy block `remoteComposeSource`). Through the
+`CatalogDocumentFormat` seam the editor's Code pane, its export issues and the runtime's `COMPOSE`
+export all write this source for such a catalog, without the core naming it; a declared format
+decides before the platform word, so `wff-watchface` keeps WFF XML. The fixture
+`rc-watchface/ui-builder.json` is watchface-tools' generated catalog, copied verbatim.
+
 ### Import
 
 `watchface.xml` (or an APK through compose-ai-tools' `ApkDwfExtractor`) → a `.uid` design. Unknown

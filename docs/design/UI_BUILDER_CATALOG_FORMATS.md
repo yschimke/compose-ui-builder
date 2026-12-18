@@ -193,6 +193,12 @@ not runtime-loaded code.
      keep exporting while kobento-catalog adds the declaration, which it still should.
    - The `editing` block (§2) waits for step 3: Kobento needs none of its rules, and Lovelace and
      watch faces are what it replaces.
+   - The second format on the seam is `remote-compose-watch-face-source`
+     (`WatchFaceRemoteComposeSourceFormat`): watchface-tools' `rc-watchface` catalog declares it and
+     publishes, in its `remoteComposeSource` block, the call that writes each `rc/…` component (see
+     [`UI_BUILDER_WATCH_FACE.md`](UI_BUILDER_WATCH_FACE.md)). Its wire format is `COMPOSE`, so the
+     export executor serves a declared format before its per-format branches, and the editor asks a
+     declared format before the platform word.
 2. **Contracts `DOCUMENT`** (§3), then the server's single executor. That is one last contracts
    release and server change, so that no later format needs either.
 3. **Lovelace and A2UI** onto the seam. Each is one exporter plus a handful of branches.

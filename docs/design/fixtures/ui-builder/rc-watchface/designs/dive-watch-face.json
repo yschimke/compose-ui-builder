@@ -1,0 +1,230 @@
+{
+  "schema": "compose-ui-builder-document/v1-candidate",
+  "id": "dive-watch-face",
+  "title": "Dive watch face",
+  "revision": 0,
+  "catalogPin": {
+    "systemId": "rc-watchface",
+    "catalogRevision": "rc-watchface-v1",
+    "capabilityDigest": "candidate",
+    "nativeRuntimeId": "candidate"
+  },
+  "environment": {
+    "widthDp": 227,
+    "heightDp": 227,
+    "density": 2.0,
+    "theme": "dark",
+    "dynamicColor": false,
+    "locale": "en-US",
+    "fontScale": 1,
+    "layoutDirection": "ltr",
+    "windowPosture": "flat",
+    "browserZoomPercent": 100,
+    "animations": "settled",
+    "networkAccess": false,
+    "exportDevices": [
+      "id:wearos_large_round"
+    ]
+  },
+  "stateVariables": {},
+  "roots": [
+    "scene"
+  ],
+  "nodes": {
+    "scene": {
+      "id": "scene",
+      "componentId": "wff/scene",
+      "properties": {
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "clipShape": {
+          "type": "string",
+          "value": "CIRCLE"
+        },
+        "backgroundColor": {
+          "type": "color",
+          "value": "#ff15191e"
+        },
+        "clockType": {
+          "type": "string",
+          "value": "ANALOG"
+        },
+        "previewTime": {
+          "type": "string",
+          "value": "10:08:32"
+        },
+        "wffVersion": {
+          "type": "int",
+          "value": 2
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "dial",
+          "bezel",
+          "lume",
+          "date",
+          "hands",
+          "seconds",
+          "cap",
+          "glare"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "dial": {
+      "id": "dial",
+      "componentId": "rc/sunburst-dial",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 191
+        },
+        "color": {
+          "type": "color",
+          "value": "#ff0f2a44"
+        },
+        "highlight": {
+          "type": "color",
+          "value": "#ff2f6597"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "bezel": {
+      "id": "bezel",
+      "componentId": "rc/dive-bezel",
+      "properties": {},
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "lume": {
+      "id": "lume",
+      "componentId": "rc/lume-plots",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 168
+        },
+        "size": {
+          "type": "int",
+          "value": 11
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "date": {
+      "id": "date",
+      "componentId": "rc/date-window",
+      "properties": {
+        "x": {
+          "type": "int",
+          "value": 318
+        },
+        "y": {
+          "type": "int",
+          "value": 205
+        },
+        "width": {
+          "type": "int",
+          "value": 44
+        },
+        "height": {
+          "type": "int",
+          "value": 38
+        },
+        "magnified": {
+          "type": "boolean",
+          "value": true
+        },
+        "fontSize": {
+          "type": "int",
+          "value": 22
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "hands": {
+      "id": "hands",
+      "componentId": "rc/styled-hands",
+      "properties": {
+        "style": {
+          "type": "string",
+          "value": "sword"
+        },
+        "hourLength": {
+          "type": "int",
+          "value": 110
+        },
+        "minuteLength": {
+          "type": "int",
+          "value": 160
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "seconds": {
+      "id": "seconds",
+      "componentId": "rc/styled-seconds-hand",
+      "properties": {
+        "style": {
+          "type": "string",
+          "value": "lollipop"
+        },
+        "length": {
+          "type": "int",
+          "value": 170
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "cap": {
+      "id": "cap",
+      "componentId": "rc/hand-cap",
+      "properties": {
+        "jewel": {
+          "type": "string",
+          "value": "none"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "glare": {
+      "id": "glare",
+      "componentId": "rc/crystal-glare",
+      "properties": {
+        "radius": {
+          "type": "int",
+          "value": 191
+        },
+        "intensity": {
+          "type": "float",
+          "value": 0.25
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    }
+  }
+}

@@ -11,10 +11,12 @@ import kotlinx.serialization.json.contentOrNull
  * that WFF cannot express (one with an `rc/…` component) exports here and only here.
  *
  * The mapping is the one `RemoteWatchFaceTree` (watchface-remote) applies at run time; this writes
- * it out as source a developer owns. Deterministic, and total: what Remote Compose draws
- * differently from a watch's WFF runtime (a bitmap hand, complication data, a gyro, a custom
- * transform expression) is listed in [Result.Emitted.notes] and marked in a comment at the call,
- * never dropped silently.
+ * it out as source a developer owns. `wff/…` nodes are WFF's own vocabulary; an `rc/…` node is
+ * written from the call its catalog publishes ([Options.calls], [RemoteComponentCall]), so this
+ * exporter knows no Remote-Compose-only component and a new one needs no change here.
+ * Deterministic, and total: what Remote Compose draws differently from a watch's WFF runtime (a
+ * bitmap hand, complication data, a gyro, a custom transform expression) is listed in
+ * [Result.Emitted.notes] and marked in a comment at the call, never dropped silently.
  *
  * Colours written `[CONFIGURATION.<id>.<n>]` take colour `n` of the configuration's default option,
  * and a configuration-driven container writes its default branch: Remote Compose has no user
@@ -35,6 +37,12 @@ object WatchFaceRemoteComposeExporter {
     val packageName: String = "com.example.watchface",
     /** The generated composable's name; derived from the design's title when null. */
     val functionName: String? = null,
+    /**
+     * How each `rc/…` component is called, as its catalog publishes it ([RemoteComponentCall.from]
+     * over the catalog's `remoteComposeSource` policy). A component with no call is named in a note
+     * and skipped: this exporter knows no `rc/…` component itself.
+     */
+    val calls: Map<String, RemoteComponentCall> = emptyMap(),
   )
 
   sealed interface Result {
@@ -64,7 +72,7 @@ object WatchFaceRemoteComposeExporter {
       )
     }
     val name = options.functionName ?: functionName(document.title)
-    val writer = Writer(document, Configurations.from(document, root))
+    val writer = Writer(document, Configurations.from(document, root), options.calls)
     val body = writer.scene(root)
     val source = buildString {
       appendLine(
@@ -145,7 +153,11 @@ object WatchFaceRemoteComposeExporter {
     }
   }
 
-  private class Writer(val document: UiBuilderDocument, val configurations: Configurations) {
+  private class Writer(
+    val document: UiBuilderDocument,
+    val configurations: Configurations,
+    val calls: Map<String, RemoteComponentCall>,
+  ) {
     /** Fully qualified names the generated file imports. */
     val imports = mutableSetOf<String>()
 
@@ -182,6 +194,11 @@ object WatchFaceRemoteComposeExporter {
 
     private fun call(name: String, args: List<Pair<String?, String>>) {
       lib(name.substringBefore('.'))
+      write(name, args)
+    }
+
+    /** `name(args)` on one line, or one argument a line when that is too long. */
+    private fun write(name: String, args: List<Pair<String?, String>>) {
       val rendered = args.joinToString(", ") { (k, v) -> if (k == null) v else "$k = $v" }
       val single = "$name($rendered)"
       if (single.length + depth * 2 <= 100) {
@@ -900,86 +917,64 @@ object WatchFaceRemoteComposeExporter {
       }
     }
 
+    /** An `rc/…` node: the call its catalog publishes, each argument from its property. */
     private fun remoteOnly(node: UiBuilderNode, p: Map<String, String>) {
       remoteOnly = true
-      fun f(name: String) = p.float(name)?.let { name to it }
-      fun c(name: String) = color(node, p[name])?.let { name to it }
-      fun i(name: String) = p.number(name)?.toIntLiteral()?.let { name to it }
-      val center = listOfNotNull(f("centerX"), f("centerY"), f("radius"), f("strokeWidth"))
-      when (node.componentId) {
-        "rc/progress-ring" -> {
-          val source =
-            when (val s = p["progress"]?.trim().orEmpty()) {
-              "",
-              "day" -> "WatchFaceTime.dayFraction()".also { lib("WatchFaceTime") }
-              "minute" -> "WatchFaceTime.minuteFraction()".also { lib("WatchFaceTime") }
-              else ->
-                s.toFloatOrNull()?.let { "${floatLiteral(s)}.rf" }
-                  ?: "RemoteFloat.createNamedRemoteFloat(${kotlinString(s.removePrefix("named:"))}, 0f)"
-            }
-          if (source.endsWith(".rf")) state("rf")
-          if (source.startsWith("RemoteFloat")) state("RemoteFloat")
-          call(
-            "RemoteProgressRing",
-            listOf("progress" to source) +
-              center +
-              listOfNotNull(c("color"), c("trackColor"), f("startAngle")) +
-              if (p["trackColor"] == null) listOf("trackColor" to "null") else emptyList(),
-          )
-        }
-        "rc/day-progress-ring" ->
-          call(
-            "RemoteDayProgressRing",
-            center +
-              listOfNotNull(c("color"), c("trackColor")) +
-              if (p["trackColor"] == null) listOf("trackColor" to "null") else emptyList(),
-          )
-        "rc/seconds-trail" -> call("RemoteSecondsTrail", center + listOfNotNull(c("color")))
-        "rc/tick-ring" ->
-          call(
-            "RemoteTickRing",
-            listOfNotNull(
-              i("count"),
-              f("centerX"),
-              f("centerY"),
-              f("radius"),
-              f("length"),
-              p.float("tickWidth")?.let { "width" to it },
-              c("color"),
-              i("majorEvery"),
-              f("majorLength"),
-              f("majorWidth"),
-              c("majorColor"),
-            ),
-          )
-        "rc/curved-text" ->
-          call(
-            "RemoteCurvedText",
-            listOf("text" to kotlinString(p["text"] ?: "")) +
-              listOfNotNull(
-                f("centerX"),
-                f("centerY"),
-                f("radius"),
-                f("angle"),
-                f("fontSize"),
-                c("color"),
-              ) +
-              if (p["placement"] == "outside") listOf("outside" to "true") else emptyList(),
-          )
-        "rc/world-clock" ->
-          call(
-            "RemoteWorldClock",
-            listOf(
-              "label" to kotlinString(p["label"] ?: "UTC"),
-              "offsetHours" to (p.float("offsetHours") ?: "0f"),
-              "x" to (p.float("x") ?: "0f"),
-              "y" to (p.float("y") ?: "0f"),
-              "width" to (p.float("width") ?: "200f"),
-              "height" to (p.float("height") ?: "40f"),
-            ) + listOfNotNull(f("fontSize"), c("color")),
-          )
-        else -> note(node, "no Remote Compose component `${node.componentId}`; skipped")
+      val call = calls[node.componentId]
+      if (call == null) {
+        note(node, "the catalog publishes no call for `${node.componentId}`; skipped")
+        return
       }
+      imports += call.imports
+      write(
+        call.function,
+        call.arguments.mapNotNull { a ->
+          argument(node, a, p[a.property])?.let { a.parameter to it }
+        },
+      )
+    }
+
+    /**
+     * [raw], or [RemoteComponentCall.Argument.default] when the node does not set it, as the
+     * argument's kind of Kotlin value; null leaves the parameter to its Kotlin default.
+     */
+    private fun argument(
+      node: UiBuilderNode,
+      a: RemoteComponentCall.Argument,
+      raw: String?,
+    ): String? {
+      fun literal(value: String?): String? {
+        val v = value?.trim() ?: return null
+        return when (a.value) {
+          "float" -> v.takeIf { it.toDoubleOrNull() != null }?.let(::floatLiteral)
+          "int" ->
+            v.toDoubleOrNull()?.toInt()?.let {
+              it.coerceIn(a.min ?: Int.MIN_VALUE, a.max ?: Int.MAX_VALUE).toString()
+            }
+          "boolean" ->
+            when {
+              a.trueWhen != null -> (v == a.trueWhen).toString()
+              v.equals("true", ignoreCase = true) -> "true"
+              v.equals("false", ignoreCase = true) -> "false"
+              else -> null
+            }
+          "string" -> kotlinString(value)
+          "color" -> if (v.equals("none", ignoreCase = true)) null else color(node, v)
+          "optionalColor" -> if (v.equals("none", ignoreCase = true)) "null" else color(node, v)
+          "enum" ->
+            v.takeIf { a.allowedValues.isEmpty() || it in a.allowedValues }
+              ?.uppercase()
+              ?.replace('-', '_')
+              ?.takeIf { Regex("[A-Z_][A-Z0-9_]*").matches(it) }
+          "intSet" -> {
+            val hours = v.split(',').mapNotNull { it.trim().toIntOrNull() }.distinct()
+            if (hours.isEmpty()) "emptySet()" else "setOf(${hours.joinToString(", ")})"
+          }
+          else -> null
+        }
+      }
+      val written = literal(raw) ?: literal(a.default) ?: return null
+      return a.template?.replace("%s", written) ?: written
     }
 
     /**

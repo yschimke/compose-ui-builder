@@ -1,0 +1,238 @@
+{
+  "schema": "compose-ui-builder-document/v1-candidate",
+  "id": "dress-watch-face",
+  "title": "Dress watch face",
+  "revision": 0,
+  "catalogPin": {
+    "systemId": "rc-watchface",
+    "catalogRevision": "rc-watchface-v1",
+    "capabilityDigest": "candidate",
+    "nativeRuntimeId": "candidate"
+  },
+  "environment": {
+    "widthDp": 227,
+    "heightDp": 227,
+    "density": 2.0,
+    "theme": "dark",
+    "dynamicColor": false,
+    "locale": "en-US",
+    "fontScale": 1,
+    "layoutDirection": "ltr",
+    "windowPosture": "flat",
+    "browserZoomPercent": 100,
+    "animations": "settled",
+    "networkAccess": false,
+    "exportDevices": [
+      "id:wearos_large_round"
+    ]
+  },
+  "stateVariables": {},
+  "roots": [
+    "scene"
+  ],
+  "nodes": {
+    "scene": {
+      "id": "scene",
+      "componentId": "wff/scene",
+      "properties": {
+        "width": {
+          "type": "int",
+          "value": 450
+        },
+        "height": {
+          "type": "int",
+          "value": 450
+        },
+        "clipShape": {
+          "type": "string",
+          "value": "CIRCLE"
+        },
+        "backgroundColor": {
+          "type": "color",
+          "value": "#ff15191e"
+        },
+        "clockType": {
+          "type": "string",
+          "value": "ANALOG"
+        },
+        "previewTime": {
+          "type": "string",
+          "value": "10:08:32"
+        },
+        "wffVersion": {
+          "type": "int",
+          "value": 2
+        }
+      },
+      "modifiers": [],
+      "slots": {
+        "content": [
+          "dial",
+          "track",
+          "indices",
+          "numerals",
+          "moon",
+          "hands",
+          "cap",
+          "glare"
+        ]
+      },
+      "eventBindings": {}
+    },
+    "dial": {
+      "id": "dial",
+      "componentId": "rc/guilloche-dial",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "value": "wave"
+        },
+        "color": {
+          "type": "color",
+          "value": "#ffede7da"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "track": {
+      "id": "track",
+      "componentId": "rc/railroad-track",
+      "properties": {
+        "color": {
+          "type": "color",
+          "value": "#ff3a3a3a"
+        },
+        "radius": {
+          "type": "int",
+          "value": 212
+        },
+        "trackWidth": {
+          "type": "int",
+          "value": 10
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "indices": {
+      "id": "indices",
+      "componentId": "rc/hour-indices",
+      "properties": {
+        "color": {
+          "type": "color",
+          "value": "#ffc9a44c"
+        },
+        "radius": {
+          "type": "int",
+          "value": 190
+        },
+        "length": {
+          "type": "int",
+          "value": 30
+        },
+        "indexWidth": {
+          "type": "int",
+          "value": 9
+        },
+        "skip": {
+          "type": "string",
+          "value": "6"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "numerals": {
+      "id": "numerals",
+      "componentId": "rc/numeral-ring",
+      "properties": {
+        "numerals": {
+          "type": "string",
+          "value": "roman"
+        },
+        "set": {
+          "type": "string",
+          "value": "cardinal"
+        },
+        "radius": {
+          "type": "int",
+          "value": 140
+        },
+        "fontSize": {
+          "type": "int",
+          "value": 30
+        },
+        "color": {
+          "type": "color",
+          "value": "#ff2b2b2b"
+        },
+        "skip": {
+          "type": "string",
+          "value": "6"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "moon": {
+      "id": "moon",
+      "componentId": "rc/moon-phase",
+      "properties": {
+        "centerY": {
+          "type": "int",
+          "value": 318
+        },
+        "radius": {
+          "type": "int",
+          "value": 26
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "hands": {
+      "id": "hands",
+      "componentId": "rc/styled-hands",
+      "properties": {
+        "style": {
+          "type": "string",
+          "value": "dauphine"
+        },
+        "color": {
+          "type": "color",
+          "value": "#ffd8b25a"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "cap": {
+      "id": "cap",
+      "componentId": "rc/hand-cap",
+      "properties": {
+        "color": {
+          "type": "color",
+          "value": "#ffd8b25a"
+        }
+      },
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    },
+    "glare": {
+      "id": "glare",
+      "componentId": "rc/crystal-glare",
+      "properties": {},
+      "modifiers": [],
+      "slots": {},
+      "eventBindings": {}
+    }
+  }
+}
