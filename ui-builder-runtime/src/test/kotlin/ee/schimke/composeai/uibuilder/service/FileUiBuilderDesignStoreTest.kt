@@ -268,6 +268,26 @@ class FileUiBuilderDesignStoreTest {
   }
 
   @Test
+  fun `a replaced backup settled by a listing leaves the gauge`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(70)))
+    store.load()
+    // What a replacement leaves when it stops after installing the new backup.
+    val backupRoot = root.resolve("backups/${slugOf("checkout")}")
+    val day = Files.list(backupRoot).use { it.findFirst().get() }
+    val aside = backupRoot.resolve(".replaced-${day.fileName}")
+    day.toFile().copyRecursively(aside.toFile())
+    val reopened = FileUiBuilderDesignStore(root)
+    reopened.load()
+
+    reopened.backups("checkout")
+
+    assertFalse(Files.exists(aside))
+    assertEquals(directorySize(root), reopened.usage().bytes)
+  }
+
+  @Test
   fun `the usage gauge counts backups as they are taken and deleted`() {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
