@@ -921,6 +921,7 @@ internal class FileUiBuilderDesignStore(
 
   override fun backups(designId: String): List<StoredDesignBackup> = locked {
     val root = backupRoot(designId)
+    runCatching { settleReplacedBackups(root) }
     backupDays(root).mapNotNull { day ->
       runCatching {
         val header = readHeader(root.resolve(day))
@@ -1011,6 +1012,7 @@ internal class FileUiBuilderDesignStore(
     day: String,
   ) {
     val root = backupRoot(designId)
+    settleReplacedBackups(root)
     val target = root.resolve(day)
     val existing = runCatching { readHeader(target) }.getOrNull()
     if (
@@ -1049,13 +1051,46 @@ internal class FileUiBuilderDesignStore(
       }
       directories.reversed().forEach(::forceDirectory)
       Files.createDirectories(root)
-      if (Files.exists(target)) deleteRecursively(target)
-      Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE)
+      // The backup being replaced is moved aside, not deleted, until the new one is in its place:
+      // a failed rename puts it back, and a process stopped between the two is settled by
+      // [settleReplacedBackups] on the next look, so the day never loses its backup.
+      val displaced =
+        if (Files.exists(target)) {
+          root.resolve("$BACKUP_REPLACED_PREFIX$day").also {
+            deleteRecursively(it)
+            Files.move(target, it, StandardCopyOption.ATOMIC_MOVE)
+          }
+        } else null
+      try {
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE)
+      } catch (failure: IOException) {
+        displaced?.let { Files.move(it, target, StandardCopyOption.ATOMIC_MOVE) }
+        throw failure
+      }
       forceDirectory(root)
+      displaced?.let { runCatching { deleteRecursively(it) } }
     } finally {
       runCatching { deleteRecursively(staging) }
     }
     pruneBackups(root)
+  }
+
+  /**
+   * Settles replacements a stopped process left half done ([writeBackup]): a backup moved aside
+   * whose day is empty goes back, since its replacement never arrived; one whose day holds a backup
+   * is the old side of a replacement that finished, and goes.
+   */
+  private fun settleReplacedBackups(root: Path) {
+    if (!Files.isDirectory(root)) return
+    Files.list(root)
+      .use { entries ->
+        entries.filter { it.fileName.toString().startsWith(BACKUP_REPLACED_PREFIX) }.toList()
+      }
+      .forEach { aside ->
+        val target = root.resolve(aside.fileName.toString().removePrefix(BACKUP_REPLACED_PREFIX))
+        if (Files.exists(target)) deleteRecursively(aside)
+        else Files.move(aside, target, StandardCopyOption.ATOMIC_MOVE)
+      }
   }
 
   /** Keeps the newest [UiBuilderStoreLimits.retainedBackups] days and drops leftover staging. */
@@ -1953,6 +1988,7 @@ internal class FileUiBuilderDesignStore(
     /** The daily backups, beside [DESIGNS_DIRECTORY]: `backups/<slug>/<yyyy-MM-dd>/`. */
     const val BACKUPS_DIRECTORY: String = "backups"
     private const val BACKUP_STAGING_PREFIX = ".staging-"
+    private const val BACKUP_REPLACED_PREFIX = ".replaced-"
     private const val MILLIS_PER_DAY = 86_400_000L
     private val BACKUP_DAY = Regex("""\d{4}-\d{2}-\d{2}""")
 

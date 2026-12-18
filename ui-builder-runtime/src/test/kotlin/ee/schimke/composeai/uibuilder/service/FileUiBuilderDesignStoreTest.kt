@@ -253,6 +253,21 @@ class FileUiBuilderDesignStoreTest {
   }
 
   @Test
+  fun `a replacement stopped part way keeps the day's backup`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(60)))
+    store.load()
+    val backups = root.resolve("backups").resolve(FileUiBuilderDesignStore.slug("checkout"))
+    val day = FileUiBuilderDesignStore.utcDay(day(60))
+    // As a process stopped between moving the old backup aside and renaming the new one in.
+    Files.move(backups.resolve(day), backups.resolve(".replaced-$day"))
+
+    assertEquals(listOf(1L), store.backups("checkout").map { it.revision })
+    assertFalse(Files.exists(backups.resolve(".replaced-$day")))
+  }
+
+  @Test
   fun `a backup is refused over a design that reads`() {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
