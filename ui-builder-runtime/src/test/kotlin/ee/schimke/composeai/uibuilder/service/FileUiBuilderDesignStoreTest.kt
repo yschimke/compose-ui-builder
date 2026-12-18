@@ -308,7 +308,10 @@ class FileUiBuilderDesignStoreTest {
       }
 
     assertNull(refused.reloaded)
-    assertEquals(emptyMap(), FileUiBuilderDesignStore(root).load().designs)
+    val reopened = FileUiBuilderDesignStore(root).load()
+    assertEquals(emptyMap(), reopened.designs)
+    // Nothing left behind for the next open to quarantine as a phantom holding the id.
+    assertEquals(emptyMap(), reopened.quarantined)
   }
 
   @Test
