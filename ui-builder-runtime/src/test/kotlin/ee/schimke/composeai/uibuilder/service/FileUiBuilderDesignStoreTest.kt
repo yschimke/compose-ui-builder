@@ -268,6 +268,24 @@ class FileUiBuilderDesignStoreTest {
   }
 
   @Test
+  fun `the usage gauge counts backups as they are taken and deleted`() {
+    val root = createTempDirectory("ui-builder-store")
+    val store = FileUiBuilderDesignStore(root)
+    store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(70)))
+    store.load()
+    val backups = root.resolve("backups")
+    fun onDisk(path: Path) =
+      Files.walk(path).use { s -> s.filter(Files::isRegularFile).mapToLong(Files::size).sum() }
+    val withBackup = store.usage().bytes
+    assertEquals(onDisk(root.resolve("designs")) + onDisk(backups), withBackup)
+    assertTrue(onDisk(backups) > 0)
+
+    store.remove("checkout")
+
+    assertEquals(0L, store.usage().bytes)
+  }
+
+  @Test
   fun `a backup is refused over a design that reads`() {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
@@ -1036,6 +1054,8 @@ class FileUiBuilderDesignStoreTest {
     val tombstone = root.resolve("designs/.deleted/${slugOf("checkout")}-1")
     Files.createDirectories(tombstone.parent)
     Files.move(root.resolve("designs/${slugOf("checkout")}"), tombstone)
+    // A delete takes the design's backups with it before the rename.
+    root.resolve("backups/${slugOf("checkout")}").toFile().deleteRecursively()
 
     val reopened = FileUiBuilderDesignStore(root)
     reopened.load()
@@ -1225,9 +1245,12 @@ class FileUiBuilderDesignStoreTest {
   }
 
   /** Every byte under the designs of [root], which is what the gauge claims to report. */
+  /** What the gauge counts: the designs and their daily backups. */
   private fun directorySize(root: Path): Long =
-    Files.walk(root.resolve("designs")).use { stream ->
-      stream.filter { Files.isRegularFile(it) }.mapToLong { Files.size(it) }.sum()
+    listOf("designs", "backups").map(root::resolve).filter(Files::isDirectory).sumOf { directory ->
+      Files.walk(directory).use { stream ->
+        stream.filter { Files.isRegularFile(it) }.mapToLong { Files.size(it) }.sum()
+      }
     }
 
   /** The `document-<digest>.json` name the stored header points at. */
