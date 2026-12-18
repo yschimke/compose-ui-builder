@@ -337,6 +337,11 @@ internal class FileUiBuilderDesignStore(
    */
   private val quarantinedSlugs = linkedMapOf<String, String>()
   private var storedBytes = 0L
+  /**
+   * What the daily backups hold on disk, counted apart from [storedBytes] (which a design's own
+   * commits move) and reported with it, so the gauge an operator watches includes them.
+   */
+  private var backupBytes = 0L
   /** Whether [storedBytes] has been measured, by a load or by the first [usage] before one. */
   private var counted = false
 
@@ -425,6 +430,8 @@ internal class FileUiBuilderDesignStore(
       quarantined[renamed] = quarantined.remove(key)!!
       quarantinedSlugs[renamed] = quarantinedSlugs.remove(key)!!
     }
+    // Measured after the loop, so the backups this load seeded are counted.
+    backupBytes = measuredBackups(backupsDirectory)
     counted = true
     StoredDesigns(designs, quarantined)
   }
@@ -668,7 +675,9 @@ internal class FileUiBuilderDesignStore(
           if (runCatching { deleteRecursively(tombstone) }.isFailure) reclaimed = false
         }
         // A deletion is permanent, so its backups go with it.
-        runCatching { deleteRecursively(backupRoot(designId)) }
+        countingBackups(backupRoot(designId)) {
+          runCatching { deleteRecursively(backupRoot(designId)) }
+        }
         // Only after the rename, so bookkeeping never runs ahead of the deletion.
         files.remove(designId)
         quarantinedSlugs.remove(designId)
@@ -983,7 +992,9 @@ internal class FileUiBuilderDesignStore(
     if (limits.retainedBackups == 0) return
     val day = utcDay(header.updatedAtEpochMillis)
     if (day >= utcDay(editedAtEpochMillis)) return
-    runCatching { writeBackup(designId, designDirectory, header, design, day) }
+    countingBackups(backupRoot(designId)) {
+      runCatching { writeBackup(designId, designDirectory, header, design, day) }
+    }
   }
 
   /** The first backup of a design that has none, taken when it reads whole at load. */
@@ -995,8 +1006,27 @@ internal class FileUiBuilderDesignStore(
   ) {
     if (limits.retainedBackups == 0) return
     if (backupDays(backupRoot(designId)).isNotEmpty()) return
-    writeBackup(designId, designDirectory, header, design, utcDay(header.updatedAtEpochMillis))
+    countingBackups(backupRoot(designId)) {
+      writeBackup(designId, designDirectory, header, design, utcDay(header.updatedAtEpochMillis))
+    }
   }
+
+  /**
+   * Runs [block], which may write or delete under [root], and moves [backupBytes] by the change.
+   */
+  private inline fun countingBackups(root: Path, block: () -> Unit) {
+    val before = measuredBackups(root)
+    try {
+      block()
+    } finally {
+      backupBytes = (backupBytes - before + measuredBackups(root)).coerceAtLeast(0)
+    }
+  }
+
+  private fun measuredBackups(directory: Path): Long = runCatching {
+    directoryBytes(directory)
+  }
+    .getOrDefault(0L)
 
   /**
    * Copies the generation [header] names into `backups/<slug>/<day>`: its parts and retained
@@ -1023,6 +1053,10 @@ internal class FileUiBuilderDesignStore(
       return
     }
     val staging = root.resolve("$BACKUP_STAGING_PREFIX${System.nanoTime()}")
+    // A design's first backup may create `backups/` and its own directory under it; forcing a
+    // directory does not make its name durable in its parent, so those entries are forced too.
+    val createdBackups = !Files.isDirectory(backupsDirectory)
+    val createdRoot = !Files.isDirectory(root)
     try {
       deleteRecursively(staging)
       Files.createDirectories(staging)
@@ -1068,6 +1102,8 @@ internal class FileUiBuilderDesignStore(
         throw failure
       }
       forceDirectory(root)
+      if (createdRoot) forceDirectory(backupsDirectory)
+      if (createdBackups) forceDirectory(directory)
       displaced?.let { runCatching { deleteRecursively(it) } }
     } finally {
       runCatching { deleteRecursively(staging) }
@@ -1119,9 +1155,10 @@ internal class FileUiBuilderDesignStore(
     // After a load, the load's number is used.
     if (!counted) {
       storedBytes = runCatching { directoryBytes(designsDirectory) }.getOrDefault(0L)
+      backupBytes = measuredBackups(backupsDirectory)
       counted = true
     }
-    return UiBuilderStorageUsage(storedBytes, limits.maximumBytes)
+    return UiBuilderStorageUsage(storedBytes + backupBytes, limits.maximumBytes)
   }
 
   // ---------------------------------------------------------------- reading
