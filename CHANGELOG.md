@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.174.0](https://github.com/yschimke/compose-ui-builder/compare/v3.173.0...v3.174.0) (2026-12-18)
+
+
+### Features
+
+* **export:** write rc/ watch face components from catalog-published calls ([#1538](https://github.com/yschimke/compose-ui-builder/issues/1538)) ([3038591](https://github.com/yschimke/compose-ui-builder/commit/30385912e5870d04763a5f292a94ec0c462f64df))
+
 ## [3.173.0](https://github.com/yschimke/compose-ui-builder/compare/v3.172.0...v3.173.0) (2026-12-17)
 
 
