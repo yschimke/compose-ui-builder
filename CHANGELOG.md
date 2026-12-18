@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.176.0](https://github.com/yschimke/compose-ui-builder/compare/v3.175.0...v3.176.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **runtime:** check for a design changed elsewhere before creating its directory ([#1547](https://github.com/yschimke/compose-ui-builder/issues/1547)) ([52a8d48](https://github.com/yschimke/compose-ui-builder/commit/52a8d4811c57b392d12c5c08e422d542436b0629))
+* **runtime:** refuse a design commit when another server sharing the store moved it on ([#1546](https://github.com/yschimke/compose-ui-builder/issues/1546)) ([896f688](https://github.com/yschimke/compose-ui-builder/commit/896f688bce76b5905e99b677b341b68e1ec4179a))
+* **ui-builder:** keep the storage gauge right when a backup listing settles a replacement ([#1544](https://github.com/yschimke/compose-ui-builder/issues/1544)) ([0c5b173](https://github.com/yschimke/compose-ui-builder/commit/0c5b1735eda6843c5f64b1d204708c35df337aae))
+
 ## [3.175.0](https://github.com/yschimke/compose-ui-builder/compare/v3.174.0...v3.175.0) (2026-12-18)
 
 
