@@ -336,6 +336,99 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals(listOf(167.5f, 182.5f, 332.5f, 277.5f), card.take(4))
   }
 
+  /** The template with the date's group wrapped in [outer]. */
+  private fun wrapped(outer: UiBuilderNode): UiBuilderDocument {
+    val scene = template.nodes.getValue(template.roots.single())
+    val content = scene.slots.getValue("content").map { if (it == "title-group") outer.id else it }
+    return template.copy(
+      nodes =
+        template.nodes +
+          mapOf(
+            scene.id to scene.copy(slots = scene.slots + ("content" to content)),
+            outer.id to outer,
+          ),
+    )
+  }
+
+  @Test
+  fun `a group's own scale and angle place its posed content`() {
+    val inset = mapOf("inset.bottom" to 1f)
+    // scaleX 2 about x 0 doubles the date's box and its pose's offset horizontally.
+    val stretched =
+      wrapped(
+        group(
+          "outer",
+          listOf("title-group"),
+          "width" to 450,
+          "height" to 450,
+          "scaleX" to 2,
+          "pivotX" to 0,
+        ),
+      )
+    assertEquals(
+      listOf(250f, 48f, 650f, 98f),
+      WatchFaceAdaptiveValidation.boxesAt(stretched, inset).getValue("title").take(4),
+    )
+    // Turned 90 degrees about the face's centre, the 200 × 50 date stands 50 × 200.
+    val turned =
+      wrapped(group("outer", listOf("title-group"), "width" to 450, "height" to 450, "angle" to 90))
+    val box = WatchFaceAdaptiveValidation.boxesAt(turned, emptyMap()).getValue("title")
+    assertEquals(50f, box[2] - box[0], 0.01f)
+    assertEquals(200f, box[3] - box[1], 0.01f)
+  }
+
+  @Test
+  fun `only the branch the export draws is checked`() {
+    // A condition whose default branch holds the date, and whose comparison holds a clash.
+    val clash =
+      UiBuilderNode(
+        id = "clash",
+        componentId = "wff/part-text",
+        properties =
+          JsonObject(
+            mapOf(
+              "x" to value(160),
+              "y" to value(200),
+              "width" to value(130),
+              "height" to value(70),
+              "fontSize" to value(24),
+            ),
+          ),
+      )
+    val document =
+      wrapped(
+          UiBuilderNode(
+            id = "condition",
+            componentId = "wff/condition",
+            slots = mapOf("branches" to listOf("compare", "default")),
+          ),
+        )
+        .let {
+          it.copy(
+            nodes =
+              it.nodes +
+                mapOf(
+                  "compare" to
+                    UiBuilderNode(
+                      "compare",
+                      "wff/compare",
+                      slots = mapOf("content" to listOf("clash")),
+                    ),
+                  "default" to
+                    UiBuilderNode(
+                      "default",
+                      "wff/default",
+                      slots = mapOf("content" to listOf("title-group")),
+                    ),
+                  "clash" to clash,
+                ),
+          )
+        }
+    val boxes = WatchFaceAdaptiveValidation.boxesAt(document, emptyMap())
+    assertTrue("title" in boxes, boxes.keys.toString())
+    assertTrue("clash" !in boxes, "the comparison's branch is not drawn: ${boxes.keys}")
+  }
+
   @Test
   fun `the card's own content is checked as it fades in`() {
     // A 30 px label inside the card, in a group that shrinks to 0.5 while the slot is expanded.

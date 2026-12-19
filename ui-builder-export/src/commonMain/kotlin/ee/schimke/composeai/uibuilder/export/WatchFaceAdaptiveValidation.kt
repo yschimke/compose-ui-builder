@@ -134,17 +134,53 @@ object WatchFaceAdaptiveValidation {
   /** The posed node that moves a box, and where each state's window starts for it. */
   private data class Mover(val id: String, val starts: Map<String, Float>)
 
-  /** Where a group places its children: offset, then scale about its pivot. */
+  /**
+   * Where a group places its children, as an affine map from its box to its parent's: `x' = a·x +
+   * c·y + e`, `y' = b·x + d·y + f`.
+   */
   private data class Place(
-    val x: Float,
-    val y: Float,
-    val scale: Float,
-    val pivotX: Float,
-    val pivotY: Float,
+    val a: Float,
+    val b: Float,
+    val c: Float,
+    val d: Float,
+    val e: Float,
+    val f: Float,
   ) {
-    fun x(local: Float) = x + pivotX + (local - pivotX) * scale
+    fun apply(x: Float, y: Float): Pair<Float, Float> = (a * x + c * y + e) to (b * x + d * y + f)
 
-    fun y(local: Float) = y + pivotY + (local - pivotY) * scale
+    /** How much it scales text: its smaller axis, so a squashed text reads at its short side. */
+    val textScale: Float
+      get() = min(sqrt(a * a + b * b), sqrt(c * c + d * d))
+
+    companion object {
+      fun translate(x: Float, y: Float) = Place(1f, 0f, 0f, 1f, x, y)
+
+      /**
+       * A group's placement as watchface-remote applies it: translate to ([x], [y]), then rotate by
+       * [degrees] and scale by ([sx], [sy]), both about the pivot ([px], [py]) in its box.
+       */
+      fun group(
+        x: Float,
+        y: Float,
+        degrees: Float,
+        sx: Float,
+        sy: Float,
+        px: Float,
+        py: Float,
+      ): Place {
+        val r = degrees * (kotlin.math.PI.toFloat() / 180f)
+        val cos = kotlin.math.cos(r)
+        val sin = kotlin.math.sin(r)
+        // T(x, y) · T(pivot) · R · S · T(-pivot)
+        val a = cos * sx
+        val b = sin * sx
+        val c = -sin * sy
+        val d = cos * sy
+        val e = x + px - (a * px + c * py)
+        val f = y + py - (b * px + d * py)
+        return Place(a, b, c, d, e, f)
+      }
+    }
   }
 
   private class Pose(
@@ -170,6 +206,8 @@ object WatchFaceAdaptiveValidation {
     val expandedMillis: Int,
   ) {
     fun props(node: UiBuilderNode) = WatchFaceXmlExporter.Props(node, mutableListOf())
+
+    val branches = WatchFaceRemoteComposeExporter.Branches(document, scene)
 
     fun children(node: UiBuilderNode, slot: String? = null): List<UiBuilderNode> =
       (if (slot != null) node.slots[slot].orEmpty() else node.slots.values.flatten()).mapNotNull(
@@ -248,6 +286,17 @@ object WatchFaceAdaptiveValidation {
       ) {
         for (child in children(node, slot)) {
           if (!visited.add(child.id)) continue
+          // A condition or a scene configuration draws only the branch the source export writes.
+          branches.drawn(child)?.let { drawn ->
+            val list =
+              UiBuilderNode(
+                child.id + "#drawn",
+                "",
+                slots = mapOf("content" to drawn.map { it.id }),
+              )
+            walk(list, "content", places, boxW, boxH, alpha, mover, owned)
+            continue
+          }
           val p = props(child)
           if (
             child.componentId == STATE_VARIANT || child.componentId == WatchFaceXmlExporter.VARIANT
@@ -288,7 +337,7 @@ object WatchFaceAdaptiveValidation {
               if (size > 0f) out += box(child.id, places, x, y, w, h, size, own, !owned, moves)
               // A digital clock's texts fill its box; a pose on the clock moves them as a group's.
               val posed = poses(child).isNotEmpty()
-              val place = if (posed) placeOf(child, x, y, w, h, sample) else Place(x, y, 1f, 0f, 0f)
+              val place = if (posed) placeOf(child, x, y, w, h, sample) else Place.translate(x, y)
               val shown = if (posed) own * alphaOf(child, sample) else own
               walk(child, null, places + place, w, h, shown, moves, owned)
             }
@@ -330,10 +379,14 @@ object WatchFaceAdaptiveValidation {
     ): Place {
       val p = props(node)
       val poses = poses(node)
-      return Place(
+      // A pose's scale replaces the node's own `scaleX` and `scaleY`, as watchface-remote blends
+      // it.
+      return Place.group(
         posed(x, poses, sample) { it.x },
         posed(y, poses, sample) { it.y },
-        posed(1f, poses, sample) { it.scale },
+        p.float("angle") ?: 0f,
+        posed(p.float("scaleX") ?: 1f, poses, sample) { it.scale },
+        posed(p.float("scaleY") ?: 1f, poses, sample) { it.scale },
         (p.float("pivotX") ?: 0.5f) * w,
         (p.float("pivotY") ?: 0.5f) * h,
       )
@@ -396,7 +449,7 @@ object WatchFaceAdaptiveValidation {
         )
       // The card's own content, laid out at its full size, fades in over [0.75, 1].
       val shown = alpha * gated(state, sample, 0.75f, 1f)
-      walkInside(node, "expanded", places + Place(cardX, cardY, 1f, 0f, 0f), shown, moves)
+      walkInside(node, "expanded", places + Place.translate(cardX, cardY), shown, moves)
     }
 
     /** A box at ([x], [y]), [w] × [h] in the innermost place of [places], in face pixels. */
@@ -412,24 +465,19 @@ object WatchFaceAdaptiveValidation {
       collides: Boolean = true,
       mover: Mover? = null,
     ): Box {
-      var left = x
-      var top = y
-      var right = x + w
-      var bottom = y + h
+      // Every corner, innermost place first; a turned box is checked by its upright bounds.
+      var corners = listOf(x to y, x + w to y, x to y + h, x + w to y + h)
       var scale = 1f
       for (place in places.asReversed()) {
-        left = place.x(left)
-        right = place.x(right)
-        top = place.y(top)
-        bottom = place.y(bottom)
-        scale *= place.scale
+        corners = corners.map { (cx, cy) -> place.apply(cx, cy) }
+        scale *= place.textScale
       }
       return Box(
         id,
-        min(left, right),
-        min(top, bottom),
-        max(left, right),
-        max(top, bottom),
+        corners.minOf { it.first },
+        corners.minOf { it.second },
+        corners.maxOf { it.first },
+        corners.maxOf { it.second },
         text * scale,
         alpha,
         collides,
