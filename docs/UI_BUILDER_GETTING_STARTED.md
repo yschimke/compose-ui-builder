@@ -1553,6 +1553,37 @@ environment facility. Do not embed the bearer in a URL, checked-in configuration
 argument. Browser and MCP changes then converge through the same revision log; neither automates
 the other's UI.
 
+### Asking for access over the hosted MCP server
+
+On `https://preview.coo.ee/mcp` the same grant comes from the `request_access` and `poll_access`
+tools. Two things cost a person an extra round trip when they are missed:
+
+- **Ask for every capability the task needs in one request.** A grant without a capability is
+  refused by every tool that needs it, so a session that reads designs and renders them asks for
+  `request_access` with `capabilities: ["ui-builder-read", "images"]` (add `ui-builder-write` to
+  edit, `ui-builder-export` to export or render natively; the table above says which tool needs
+  which). Read a refusal before acting on it, because two different checks refuse:
+  - **The grant lacks the tool's capability.** Request access again, naming that capability from
+    the table alongside the ones you already hold, rather than retrying the call. The host's
+    capability refusal (in compose-preview-server) does not always name the capability yet.
+  - **`actor may not read design <id>`** (or `write`, …) is the design's own sharing, checked by
+    `PersistentUiBuilderService` whatever capabilities the grant holds, so a new grant with more
+    capabilities does not help. Check who the design is shared with (`ui_builder_design_access`,
+    or ask its owner to share it) and which identity approved the grant: a grant approved by
+    another account acts as that account.
+- **Make the approval link impossible to miss.** When the client supports URL elicitation, call
+  `poll_access` with `urlMode: true` and let the client open the browser dialog instead of
+  pasting anything. Otherwise print the `approveUrl` and the `userCode` each **alone on its own
+  line**, before any other prose, and ask the person to open the link and check that the code
+  matches:
+
+  ```text
+  <approveUrl, exactly as returned>
+  <userCode>
+  ```
+
+  Then call `poll_access`, which holds the call open until they decide.
+
 The UI-builder tools keep their own named read/write/export capabilities, while the catalog tools
 beside them use cumulative `preview`/`live` scopes; both are checked per call, off the request the
 credential arrived on. The host repository's
