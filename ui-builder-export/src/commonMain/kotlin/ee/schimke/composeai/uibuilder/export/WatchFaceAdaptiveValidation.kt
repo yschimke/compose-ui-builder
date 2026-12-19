@@ -148,9 +148,28 @@ object WatchFaceAdaptiveValidation {
   ) {
     fun apply(x: Float, y: Float): Pair<Float, Float> = (a * x + c * y + e) to (b * x + d * y + f)
 
-    /** How much it scales text: its smaller axis, so a squashed text reads at its short side. */
+    /**
+     * How much it scales text: its smaller singular value, so a squashed text reads at its short
+     * side. Taken from the combined placement, as nested scales can cancel out.
+     */
     val textScale: Float
-      get() = min(sqrt(a * a + b * b), sqrt(c * c + d * d))
+      get() {
+        val sum = a * a + b * b + c * c + d * d
+        val det = a * d - b * c
+        val root = sqrt(max(0f, sum * sum - 4f * det * det))
+        return sqrt(max(0f, (sum - root) / 2f))
+      }
+
+    /** This placement after [inner]: [inner] applies first. */
+    fun then(inner: Place): Place =
+      Place(
+        a * inner.a + c * inner.b,
+        b * inner.a + d * inner.b,
+        a * inner.c + c * inner.d,
+        b * inner.c + d * inner.d,
+        a * inner.e + c * inner.f + e,
+        b * inner.e + d * inner.f + f,
+      )
 
     companion object {
       fun translate(x: Float, y: Float) = Place(1f, 0f, 0f, 1f, x, y)
@@ -429,7 +448,8 @@ object WatchFaceAdaptiveValidation {
         children(node, "compact").firstOrNull {
           it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT
         } ?: return
-      if (drawsNothing(slot)) return
+      // An EMPTY slot with no layout draws nothing compact, but the card still grows from its box.
+      val empty = drawsNothing(slot)
       val sp = props(slot)
       val slotId = sp.int("slotId") ?: 0
       val state = "complication.$slotId.expanded"
@@ -448,7 +468,7 @@ object WatchFaceAdaptiveValidation {
       layoutOf(slot)?.let { walkInside(it, "content", places + place, compactShown, moves) }
       val morph = gated(state, sample, 0.35f, 0.85f)
       if (morph <= 0f) {
-        out += compact
+        if (!empty) out += compact
         return
       }
       val p = props(node)
@@ -489,12 +509,13 @@ object WatchFaceAdaptiveValidation {
       mover: Mover? = null,
     ): Box {
       // Every corner, innermost place first; a turned box is checked by its upright bounds.
-      var corners = listOf(x to y, x + w to y, x to y + h, x + w to y + h)
-      var scale = 1f
-      for (place in places.asReversed()) {
-        corners = corners.map { (cx, cy) -> place.apply(cx, cy) }
-        scale *= place.textScale
-      }
+      // The places composed, outermost first, so the text scale reads the combined map.
+      val combined = places.fold(Place.translate(0f, 0f)) { outer, inner -> outer.then(inner) }
+      val corners =
+        listOf(x to y, x + w to y, x to y + h, x + w to y + h).map { (cx, cy) ->
+          combined.apply(cx, cy)
+        }
+      val scale = combined.textScale
       return Box(
         id,
         corners.minOf { it.first },

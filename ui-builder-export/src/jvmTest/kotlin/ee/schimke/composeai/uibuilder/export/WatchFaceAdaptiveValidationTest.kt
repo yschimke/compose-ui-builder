@@ -415,6 +415,51 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `nested scales that cancel out leave text at its size`() {
+    // 32 px text in groups scaled (2, 1) and then (1, 2), under a pose to 0.5: it draws at 32 px.
+    fun box(id: String, content: List<String>, vararg values: Pair<String, Any>) =
+      group(id, content, "width" to 450, "height" to 450, *values)
+    val document =
+      wrapped(box("outer", listOf("wide", "outer-pose")))
+        .let {
+          it.copy(
+            nodes =
+              it.nodes +
+                mapOf(
+                  "outer-pose" to pose("outer-pose", "inset.bottom", "scale" to 0.5),
+                  "wide" to box("wide", listOf("tall"), "scaleX" to 2),
+                  "tall" to box("tall", listOf("title-group"), "scaleY" to 2),
+                ),
+          )
+        }
+        .with("title", "fontSize" to 32)
+    assertTrue(
+      findings(document).none {
+        it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "title"
+      },
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `a card is checked when its compact slot is empty`() {
+    // The steps slot EMPTY with no layout, but the card it grows into still covers the clock.
+    val document =
+      expandable(clockFades = false)
+        .without("steps", "steps-complication")
+        .with("steps", "defaultSystemProviderType" to "EMPTY", "supportedTypes" to "EMPTY")
+    val found = findings(document)
+    assertTrue(
+      found.any {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP &&
+          it.severity == Severity.ERROR &&
+          "`expandable`" in it.message
+      },
+      found.toString(),
+    )
+  }
+
+  @Test
   fun `an invisible compact slot is not checked`() {
     // The step count's slot at alpha 0, left in the strip with no pose: nothing is drawn there.
     val document =
