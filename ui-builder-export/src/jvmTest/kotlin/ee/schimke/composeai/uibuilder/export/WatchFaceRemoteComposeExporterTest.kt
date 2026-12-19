@@ -84,6 +84,62 @@ class WatchFaceRemoteComposeExporterTest {
     assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(document))
   }
 
+  /**
+   * The adaptive template (watchface-tools' `adaptive-watch-face`): its groups' `rc/state-variant`s
+   * become `poses` over one bottom-inset state, read from `rc/layout-states`, and the same design
+   * still exports to WFF, at rest, with the adaptive nodes noted rather than refused.
+   */
+  @Test
+  fun `the adaptive template writes its bottom-inset poses and stays a WFF face at rest`() {
+    val document = design("rc-watchface", "adaptive-watch-face")
+    val result = emitted(document)
+    assertTrue(!result.remoteOnly, "layout states do not make a face Remote-only")
+    golden("rc-watchface", "adaptive-watch-face", result.source)
+    assertTrue(
+      "val insetBottom = WatchFaceStates.insetBottom(authored = 150f, durationMillis = 250)" in
+        result.source,
+      result.source,
+    )
+    assertTrue(
+      "WatchFacePose(insetBottom, y = 222f, windowStart = 0.2f)" in result.source,
+      result.source,
+    )
+    assertTrue(
+      "WatchFacePose(insetBottom, y = -60f, scale = 0.75f, windowEnd = 0.7f)" in result.source,
+      result.source,
+    )
+    assertEquals(emptyList(), result.notes.filter { "state" in it || "publishes no call" in it })
+
+    val wffResult = WatchFaceXmlExporter.export(document)
+    val wff =
+      assertIs<WatchFaceXmlExporter.Result.Emitted>(
+        wffResult,
+        (wffResult as? WatchFaceXmlExporter.Result.Refused)?.reasons.toString(),
+      )
+    assertTrue("rc/" !in wff.xml, wff.xml)
+    assertEquals(
+      setOf("rc/layout-states", "rc/state-variant"),
+      wff.notes.mapNotNull { Regex("`(rc/[a-z-]+)`").find(it)?.groupValues?.get(1) }.toSet(),
+    )
+  }
+
+  @Test
+  fun `a state variant for a state this export does not know is noted, not written`() {
+    val document = design("rc-watchface", "adaptive-watch-face")
+    val variant = document.nodes.getValue("steps-inset")
+    val state =
+      JsonObject(
+        mapOf(
+          "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+          "value" to kotlinx.serialization.json.JsonPrimitive("expanded.2"),
+        ),
+      )
+    val unknown = variant.copy(properties = JsonObject(variant.properties + ("state" to state)))
+    val result = emitted(document.copy(nodes = document.nodes + ("steps-inset" to unknown)))
+    assertTrue(result.notes.any { "no layout state `expanded.2`" in it }, result.notes.toString())
+    assertTrue("y = 222f" !in result.source)
+  }
+
   @Test
   fun `the archetype templates export from the catalog's calls`() {
     for ((name, expected) in

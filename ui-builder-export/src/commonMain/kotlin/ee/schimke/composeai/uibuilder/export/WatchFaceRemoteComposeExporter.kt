@@ -30,6 +30,15 @@ object WatchFaceRemoteComposeExporter {
   /** The prefix of the components only Remote Compose can draw. */
   const val REMOTE_ONLY_PREFIX = "rc/"
 
+  /** A face's layout states (watchface-tools' `docs/design/adaptive-layout.md`). */
+  const val LAYOUT_STATES = "rc/layout-states"
+
+  /** Where its parent group is in one layout state. */
+  const val STATE_VARIANT = "rc/state-variant"
+
+  /** The bottom-inset state's id, as an `rc/state-variant` names it. */
+  const val INSET_BOTTOM = "inset.bottom"
+
   /** The watchface-remote package the generated code imports. */
   const val LIBRARY_PACKAGE = "ee.schimke.watchface.remote"
 
@@ -225,6 +234,26 @@ object WatchFaceRemoteComposeExporter {
     private fun allChildren(node: UiBuilderNode): List<UiBuilderNode> =
       node.slots.values.flatten().mapNotNull(document.nodes::get)
 
+    /**
+     * The `val` each layout state an `rc/state-variant` names is held in, from the design's
+     * `rc/layout-states` (or the library's defaults without one); empty when no node has a pose.
+     */
+    private val stateValues: Map<String, String> by lazy {
+      val variants =
+        document.nodes.values
+          .filter { it.componentId == STATE_VARIANT }
+          .mapNotNull { props(it)["state"]?.trim() }
+      if (INSET_BOTTOM !in variants) emptyMap() else mapOf(INSET_BOTTOM to "insetBottom")
+    }
+
+    /** The first `rc/layout-states` node placed under [root]'s content. */
+    private fun layoutStates(root: UiBuilderNode): UiBuilderNode? {
+      fun find(node: UiBuilderNode): UiBuilderNode? =
+        if (node.componentId == LAYOUT_STATES) node
+        else allChildren(node).firstNotNullOfOrNull(::find)
+      return children(root, "content").firstNotNullOfOrNull(::find)
+    }
+
     fun scene(root: UiBuilderNode): String {
       val p = props(root)
       call0(
@@ -237,6 +266,19 @@ object WatchFaceRemoteComposeExporter {
             ((p["clipShape"] ?: "CIRCLE").equals("CIRCLE", ignoreCase = true)).toString(),
         ),
       ) {
+        stateValues[INSET_BOTTOM]?.let { name ->
+          val declared = layoutStates(root)?.let(::props).orEmpty()
+          val args = buildList {
+            declared.float("insetBottom")?.let { add("authored" to it) }
+            declared.number("insetDurationMs")?.let { add("durationMillis" to it.toIntLiteral()) }
+          }
+          lib("WatchFaceStates")
+          line(
+            "val $name = WatchFaceStates.insetBottom(" +
+              args.joinToString(", ") { "${it.first} = ${it.second}" } +
+              ")",
+          )
+        }
         children(root, "content").forEach(::node)
       }
       return out.toString()
@@ -258,6 +300,8 @@ object WatchFaceRemoteComposeExporter {
        * it.
        */
       val rotationAddsToAngle: Boolean = false,
+      /** `WatchFacePose(…)` for each `rc/state-variant` child, in document order. */
+      val poses: List<String> = emptyList(),
     ) {
       val hiddenInAmbient: Boolean
         get() = ambientAlpha == 0f
@@ -310,6 +354,7 @@ object WatchFaceRemoteComposeExporter {
       var rotation: String? = null
       var ambientAlpha: Float? = null
       var replacesAngle = false
+      val poses = mutableListOf<String>()
       val staticAlpha = alpha(props(node))
       for (child in allChildren(node)) {
         val p = props(child)
@@ -354,9 +399,43 @@ object WatchFaceRemoteComposeExporter {
           }
           WatchFaceXmlExporter.GYRO ->
             note(child, "Remote Compose has no wrist tilt; exported untilted")
+          STATE_VARIANT -> pose(child, p)?.let(poses::add)
         }
       }
-      return Motion(rotation, ambientAlpha, rotationAddsToAngle = !replacesAngle)
+      return Motion(rotation, ambientAlpha, rotationAddsToAngle = !replacesAngle, poses = poses)
+    }
+
+    /**
+     * The `WatchFacePose(…)` an `rc/state-variant` writes, as watchface-remote's
+     * `RemoteWatchFaceTree` plays it; null, with a note, when it names no state this export knows.
+     */
+    private fun pose(variant: UiBuilderNode, p: Map<String, String>): String? {
+      val id = p["state"]?.trim()
+      val state = id?.let(stateValues::get)
+      if (state == null) {
+        note(variant, if (id == null) "a state variant names no state" else "no layout state `$id`")
+        return null
+      }
+      lib("WatchFacePose")
+      val start = p.float("windowStart")
+      val end = p.float("windowEnd")
+      val s = start?.removeSuffix("f")?.toFloatOrNull() ?: 0f
+      val e = end?.removeSuffix("f")?.toFloatOrNull() ?: 1f
+      val valid = s in 0f..1f && e in 0f..1f && s < e
+      if (!valid) {
+        note(variant, "the window $s..$e is not a range within 0..1; moved over the whole state")
+      }
+      val args = buildList {
+        add(state)
+        p.float("x")?.let { add("x = $it") }
+        p.float("y")?.let { add("y = $it") }
+        p.float("scale")?.let { add("scale = $it") }
+        if (valid) {
+          start?.takeIf { s != 0f }?.let { add("windowStart = $it") }
+          end?.takeIf { e != 1f }?.let { add("windowEnd = $it") }
+        }
+      }
+      return "WatchFacePose(${args.joinToString(", ")})"
     }
 
     /**
@@ -370,6 +449,9 @@ object WatchFaceRemoteComposeExporter {
       content: (List<Pair<String?, String>>, Map<String, String>) -> Unit,
     ) {
       val m = motion(node)
+      if (m.poses.isNotEmpty()) {
+        note(node, "state variants move groups; wrap this part in a group to move it")
+      }
       val shown = visibility(p, m)
       if (!shown.drawn) {
         line("// ${node.id}: alpha 0, not drawn")
@@ -474,6 +556,10 @@ object WatchFaceRemoteComposeExporter {
             p.float("scaleY")?.takeIf { it != "1f" }?.let { add("scaleY" to it) }
             if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
             if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
+            if (m.poses.isNotEmpty()) {
+              lib("WatchFacePose")
+              add("poses" to "listOf(${m.poses.joinToString(", ")})")
+            }
           }
           // A clock takes only its bounds: a transformed clock sits at (0, 0) of a group at its
           // own bounds that turns, scales or hides it around the clock's pivot.
@@ -595,7 +681,9 @@ object WatchFaceRemoteComposeExporter {
         }
         WatchFaceXmlExporter.TRANSFORM,
         WatchFaceXmlExporter.VARIANT,
-        WatchFaceXmlExporter.GYRO -> Unit
+        WatchFaceXmlExporter.GYRO,
+        STATE_VARIANT -> Unit // read by the parent through motion()
+        LAYOUT_STATES -> Unit // written once, at the top of the face
         WatchFaceXmlExporter.RAW -> note(node, "raw WFF has no Remote Compose form; skipped")
         else ->
           if (node.componentId.startsWith(REMOTE_ONLY_PREFIX)) remoteOnly(node, p)
@@ -873,7 +961,8 @@ object WatchFaceRemoteComposeExporter {
         return
       }
       val turned = m.rotation != null || m.angle(p.float("angle")) != null
-      if (body == null && !turned && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
+      val posed = m.poses.isNotEmpty()
+      if (body == null && !turned && !posed && !m.hiddenInAmbient && !shown.shownOnlyInAmbient) {
         placeholder(box(p).take(2))
         return
       }
@@ -885,6 +974,10 @@ object WatchFaceRemoteComposeExporter {
         p.float("pivotY")?.takeIf { it != "0.5f" }?.let { add("pivotY" to it) }
         if (m.hiddenInAmbient) add("hiddenInAmbient" to "true")
         if (shown.shownOnlyInAmbient) add("shownOnlyInAmbient" to "true")
+        if (posed) {
+          lib("WatchFacePose")
+          add("poses" to "listOf(${m.poses.joinToString(", ")})")
+        }
       }
       if (body == null) {
         // Placed by the group: drawn at (0, 0) of its box.
