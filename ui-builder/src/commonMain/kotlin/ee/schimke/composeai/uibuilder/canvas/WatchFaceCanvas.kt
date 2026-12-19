@@ -449,6 +449,7 @@ private fun WatchFaceNode(
         node.wffColor("color", Color.White),
         (node.float("fontSize", 48f) * face.dpPerPx).sp,
         node.string("align").ifEmpty { "CENTER" },
+        document.rememberAssetFontFamily(node.string("family")),
       )
     WatchFaceXmlExporter.ANALOG_CLOCK -> {
       val hands =
