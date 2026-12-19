@@ -321,6 +321,9 @@
         },
         "rc/layout-states": {
           "group": "Adaptive layout"
+        },
+        "rc/expandable-slot": {
+          "group": "Adaptive layout"
         }
       }
     },
@@ -6302,9 +6305,17 @@
             "name": "state",
             "jsonType": "string",
             "required": false,
-            "notes": "The layout state this pose is for.",
+            "notes": "The layout state this pose is for. While several are on, the higher one wins: the inset, then expanded slots by slot id.",
             "allowedValues": [
-              "inset.bottom"
+              "inset.bottom",
+              "complication.0.expanded",
+              "complication.1.expanded",
+              "complication.2.expanded",
+              "complication.3.expanded",
+              "complication.4.expanded",
+              "complication.5.expanded",
+              "complication.6.expanded",
+              "complication.7.expanded"
             ]
           },
           {
@@ -6324,6 +6335,12 @@
             "jsonType": "number",
             "required": false,
             "notes": "The parent's scale in this state, about its pivot. Default: its own scale."
+          },
+          {
+            "name": "alpha",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The parent's opacity in this state, 0..255 as its own `alpha`. Default: opaque."
           },
           {
             "name": "windowStart",
@@ -6366,11 +6383,88 @@
             "jsonType": "integer",
             "required": false,
             "notes": "How long the move into or out of the inset takes, in ms; it lands at once under reduced motion or in ambient. Default `250`."
+          },
+          {
+            "name": "expandedDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of an expanded complication slot takes, in ms (a host's `watchface.complication.<slot>.expanded`). Default `450`."
           }
         ],
         "remoteCompose": {
           "composable": "ee.schimke.watchface.remote.WatchFaceStates",
           "description": "The layout states the face supports and how they move. One per face; it draws nothing."
+        }
+      },
+      "rc/expandable-slot": {
+        "role": "element",
+        "displayName": "Expandable slot",
+        "group": "Adaptive layout",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly",
+          "DroppedInWff"
+        ],
+        "slots": {
+          "compact": {
+            "acceptedTraits": [
+              "WffDrawable"
+            ]
+          },
+          "expanded": {
+            "acceptedTraits": [
+              "WffDrawable"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "cardX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The card's left edge once expanded, px. Default: the slot's x."
+          },
+          {
+            "name": "cardY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The card's top edge once expanded, px. Default: the slot's y."
+          },
+          {
+            "name": "cardWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The card's width once expanded, px. Default: the slot's width."
+          },
+          {
+            "name": "cardHeight",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The card's height once expanded, px. Default: the slot's height."
+          },
+          {
+            "name": "cornerRadius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The card's corner radius once expanded, px. Default `24`."
+          },
+          {
+            "name": "compactCornerRadius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The box's corner radius at rest, px. Default: half the slot's shorter side."
+          },
+          {
+            "name": "cardColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The card's panel colour. Default `#ff1e2a33`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.WatchFaceExpandableSlot",
+          "description": "A complication slot that grows into a card while the host expands it (`watchface.complication.<slot>.expanded`): its box morphs from the slot to the card, the compact layout fades out and the card's content, which reads the slot's data, fades in. WFF keeps the compact slot."
         }
       }
     },

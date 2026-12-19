@@ -7,6 +7,7 @@ import ee.schimke.composeai.rccreation.compose.layout.RemoteComposable
 import ee.schimke.composeai.rccreation.compose.state.RemoteString
 import ee.schimke.composeai.rccreation.compose.state.rs
 import ee.schimke.watchface.remote.RemoteWatchFace
+import ee.schimke.watchface.remote.WatchFaceAdaptive
 import ee.schimke.watchface.remote.WatchFaceDigitalClock
 import ee.schimke.watchface.remote.WatchFaceGroup
 import ee.schimke.watchface.remote.WatchFacePaint
@@ -72,3 +73,7 @@ fun AdaptiveWatchFace() {
     }
   }
 }
+
+/** What [AdaptiveWatchFace] tells its host (`adaptive.json`): `AdaptiveWatchFaceAdaptive.toJson()`. */
+val AdaptiveWatchFaceAdaptive: WatchFaceAdaptive =
+  WatchFaceAdaptive(insetBottom = WatchFaceAdaptive.Inset(150f, 250))

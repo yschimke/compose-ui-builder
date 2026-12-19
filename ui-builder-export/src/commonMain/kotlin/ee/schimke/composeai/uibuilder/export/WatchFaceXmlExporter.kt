@@ -68,6 +68,12 @@ object WatchFaceXmlExporter {
   val DROPPED_ADAPTIVE: Set<String> = setOf("rc/layout-states", "rc/state-variant")
 
   /**
+   * A complication slot that grows into a card in Remote Compose: WFF keeps its `compact`
+   * complication slot, at rest, and drops the card.
+   */
+  const val EXPANDABLE_SLOT: String = "rc/expandable-slot"
+
+  /**
    * A `<Transform>`: one attribute of its parent (`target`) driven by an expression (`value`), set
    * to it (`mode` TO, the default) or added to the static attribute (BY). `rotateWith` names a
    * preset expression instead of a `value`; see [ROTATE_WITH].
@@ -304,6 +310,20 @@ object WatchFaceXmlExporter {
           "nodes.$id (`$component`): adaptive layout is Remote Compose only; the face is " +
             "written at rest"
         return null
+      }
+      if (component == EXPANDABLE_SLOT) {
+        val compact =
+          node.slots["compact"].orEmpty().firstOrNull {
+            document.nodes[it]?.componentId == COMPLICATION_SLOT
+          }
+        if (compact == null) {
+          refuse(id, component, "wraps no complication slot in `compact`; WFF has nothing to keep")
+          return null
+        }
+        dropped +=
+          "nodes.$id (`$component`): WFF keeps its complication slot `$compact`; the expanded " +
+            "card is Remote Compose only"
+        return element(compact, parent, frame, parentValues)
       }
       placedNodes += node
       if (!options.lenient && known(component, projection))
