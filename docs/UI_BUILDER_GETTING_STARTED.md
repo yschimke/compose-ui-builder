@@ -1539,6 +1539,32 @@ environment facility. Do not embed the bearer in a URL, checked-in configuration
 argument. Browser and MCP changes then converge through the same revision log; neither automates
 the other's UI.
 
+### Asking for access over the hosted MCP server
+
+On `https://preview.coo.ee/mcp` the same grant comes from the `request_access` and `poll_access`
+tools. Two things cost a person an extra round trip when they are missed:
+
+- **Ask for every capability the task needs in one request.** A grant without a capability is
+  refused by every tool that needs it, so a session that reads designs and renders them asks for
+  `request_access` with `capabilities: ["ui-builder-read", "images"]` (add `ui-builder-write` to
+  edit, `ui-builder-export` to export or render natively; the table above says which tool needs
+  which). A refused `ui_builder_*` call means the grant lacks that tool's capability: request
+  access again, naming the capability from the table alongside the ones you already hold, rather
+  than retrying the call. The refusal itself does not always name the capability yet; that text
+  lives in compose-preview-server.
+- **Make the approval link impossible to miss.** When the client supports URL elicitation, call
+  `poll_access` with `urlMode: true` and let the client open the browser dialog instead of
+  pasting anything. Otherwise print the `approveUrl` and the `userCode` each **alone on its own
+  line**, before any other prose, and ask the person to open the link and check that the code
+  matches:
+
+  ```text
+  <approveUrl, exactly as returned>
+  <userCode>
+  ```
+
+  Then call `poll_access`, which holds the call open until they decide.
+
 The UI-builder tools keep their own named read/write/export capabilities, while the catalog tools
 beside them use cumulative `preview`/`live` scopes; both are checked per call, off the request the
 credential arrived on. The host repository's
