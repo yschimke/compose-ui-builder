@@ -191,6 +191,16 @@ private fun ee.schimke.composeai.uibuilder.export.UiBuilderNode.text(name: Strin
 internal fun timelineDraft(value: Float): String =
   ((value.coerceIn(0f, 1f) * 100f).roundToInt() / 100f).toString()
 
+/**
+ * A window's ends as the design stores them: two places, as a designer types them, unless that
+ * would close the window (an authored window narrower than 0.01), when they keep their precision.
+ */
+internal fun windowDrafts(start: Float, end: Float): Pair<String, String> {
+  val rounded = timelineDraft(start) to timelineDraft(end)
+  return if (rounded.first.toFloat() < rounded.second.toFloat()) rounded
+  else start.coerceIn(0f, 1f).toString() to end.coerceIn(0f, 1f).toString()
+}
+
 internal const val WATCH_FACE_TIMELINE_TAG = "watch-face-timeline"
 
 /**
@@ -348,10 +358,10 @@ private fun TimelineRow(
               onDragEnd = {
                 val (s, e) = dragged ?: return@detectHorizontalDragGestures
                 val id = bar.variantId!!
-                if (timelineDraft(s) != timelineDraft(bar.start))
-                  onCommitProperty!!(id, "windowStart", timelineDraft(s))
-                if (timelineDraft(e) != timelineDraft(bar.end))
-                  onCommitProperty!!(id, "windowEnd", timelineDraft(e))
+                val (start, end) = windowDrafts(s, e)
+                val (wasStart, wasEnd) = windowDrafts(bar.start, bar.end)
+                if (start != wasStart) onCommitProperty!!(id, "windowStart", start)
+                if (end != wasEnd) onCommitProperty!!(id, "windowEnd", end)
                 dragged = null
               },
               onDragCancel = { dragged = null },

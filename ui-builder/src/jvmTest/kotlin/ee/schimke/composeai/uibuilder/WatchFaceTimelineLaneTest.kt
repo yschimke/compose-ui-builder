@@ -20,6 +20,7 @@ import ee.schimke.composeai.uibuilder.editor.WatchFaceTimelineLane
 import ee.schimke.composeai.uibuilder.editor.dragWindow
 import ee.schimke.composeai.uibuilder.editor.timelineBars
 import ee.schimke.composeai.uibuilder.editor.timelineStates
+import ee.schimke.composeai.uibuilder.editor.windowDrafts
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation
@@ -176,6 +177,15 @@ class WatchFaceTimelineLaneTest {
     // A wide window still keeps the minimum when its ends are pushed together.
     assertEquals(0.45f, dragWindow(Grip.START, 0.2f, 0.5f, 0.6f).first, 0.0001f)
     assertEquals(0.25f, dragWindow(Grip.END, 0.2f, 0.5f, -0.6f).second, 0.0001f)
+  }
+
+  @Test
+  fun `a dragged window stays open once written to the design`() {
+    assertEquals("0.2" to "0.75", windowDrafts(0.2004f, 0.7496f), "two places, as typed")
+    // Moved by 0.1, 0.001..0.004 is 0.101..0.104: both ends would round to 0.1.
+    val (start, end) =
+      dragWindow(Grip.BODY, 0.001f, 0.004f, 0.1f).let { windowDrafts(it.first, it.second) }
+    assertTrue(start.toFloat() < end.toFloat(), "$start..$end")
   }
 
   @Test
