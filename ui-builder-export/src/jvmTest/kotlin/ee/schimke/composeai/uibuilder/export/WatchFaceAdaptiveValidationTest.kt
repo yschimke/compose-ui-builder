@@ -154,6 +154,23 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `text with no stated size is checked at the size the export writes`() {
+    // The date's part text without a fontSize exports at 32 px: at 0.5 it is 16 px.
+    val title = template.nodes.getValue("title")
+    val unsized =
+      template.copy(
+        nodes =
+          template.nodes +
+            ("title" to title.copy(properties = JsonObject(title.properties - "fontSize"))),
+      )
+    val document = unsized.with("title-group-inset", "scale" to 0.5)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "title") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
   fun `a pose on a digital clock moves and scales its text`() {
     // The clock's own pose (not its group's), as the source export wraps it in a group.
     val pose =

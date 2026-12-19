@@ -277,7 +277,14 @@ object WatchFaceAdaptiveValidation {
               walk(child, null, at, w, h, own * alphaOf(child, sample), moves, owned)
             }
             else -> {
-              val size = p.float("fontSize") ?: if (child.componentId == TIME_TEXT) 48f else 0f
+              // The sizes the source export writes when a design states none.
+              val size =
+                p.float("fontSize")
+                  ?: when (child.componentId) {
+                    WatchFaceXmlExporter.PART_TEXT -> 32f
+                    WatchFaceXmlExporter.TIME_TEXT -> 48f
+                    else -> 0f
+                  }
               if (size > 0f) out += box(child.id, places, x, y, w, h, size, own, !owned, moves)
               // A digital clock's texts fill its box; a pose on the clock moves them as a group's.
               val posed = poses(child).isNotEmpty()
@@ -674,7 +681,6 @@ object WatchFaceAdaptiveValidation {
   private const val STATE_VARIANT = "rc/state-variant"
   private const val LAYOUT_STATES = "rc/layout-states"
   private const val EXPANDABLE_SLOT = "rc/expandable-slot"
-  private const val TIME_TEXT = "wff/time-text"
   private val EXPANDED = Regex("""complication\.(\d+)\.expanded""")
 
   private fun WatchFaceXmlExporter.Props.float(name: String): Float? =
