@@ -391,6 +391,30 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `a clock's own scale counts even when its group holds the pose`() {
+    // The 104 px time in a clock at its own 0.5 is 52 px; the group's pose to 0.4 takes it to 20.8.
+    val document =
+      template
+        .with("clock", "scaleX" to 0.5, "scaleY" to 0.5)
+        .with("clock-group-inset", "scale" to 0.4)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "time") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `a slot that draws nothing is not checked`() {
+    // The step count's slot left in the strip, but EMPTY with no layout for it: nothing is drawn.
+    val document =
+      template
+        .without("steps", "steps-inset")
+        .without("steps", "steps-complication")
+        .with("steps", "defaultSystemProviderType" to "EMPTY", "supportedTypes" to "EMPTY")
+    assertTrue(findings(document).none { it.nodeId == "steps" }, findings(document).toString())
+  }
+
+  @Test
   fun `an invisible compact slot is not checked`() {
     // The step count's slot at alpha 0, left in the strip with no pose: nothing is drawn there.
     val document =

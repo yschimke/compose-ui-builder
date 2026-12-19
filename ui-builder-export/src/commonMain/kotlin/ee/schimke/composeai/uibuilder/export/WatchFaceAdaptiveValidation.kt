@@ -314,6 +314,7 @@ object WatchFaceAdaptiveValidation {
                 walk(parent, slotName, at, w, h, a, m, owned = true)
               }
             WatchFaceXmlExporter.COMPLICATION_SLOT -> {
+              if (drawsNothing(child)) continue
               val at = places + placeOf(child, x, y, w, h, sample)
               val shown = own * alphaOf(child, sample)
               out += box(child.id, at, 0f, 0f, w, h, 0f, shown, !owned, moves)
@@ -348,11 +349,10 @@ object WatchFaceAdaptiveValidation {
                   )
                 out += box(child.id, places + part, 0f, 0f, w, h, size, own, !owned, moves)
               }
-              // A digital clock's texts fill its box; a pose on the clock moves them as a group's.
-              val posed = poses(child).isNotEmpty()
-              val place = if (posed) placeOf(child, x, y, w, h, sample) else Place.translate(x, y)
-              val shown = if (posed) own * alphaOf(child, sample) else own
-              walk(child, null, places + place, w, h, shown, moves, owned)
+              // A digital clock's texts fill its box, placed by the clock's own angle and scale and
+              // any pose on it, as the source export wraps a clock in a group.
+              val place = placeOf(child, x, y, w, h, sample)
+              walk(child, null, places + place, w, h, own * alphaOf(child, sample), moves, owned)
             }
           }
         }
@@ -369,13 +369,20 @@ object WatchFaceAdaptiveValidation {
           Mover(node.id, poses.associate { it.state to it.start })
         }
 
+    /** Whether [slot] draws nothing: an EMPTY default type with no layout for it, as exported. */
+    fun drawsNothing(slot: UiBuilderNode): Boolean =
+      layoutOf(slot) == null && defaultType(slot) == "EMPTY"
+
+    fun defaultType(slot: UiBuilderNode): String {
+      val p = props(slot)
+      return p.text("defaultSystemProviderType")?.takeIf { it.isNotBlank() }
+        ?: p.text("supportedTypes")?.split(' ')?.firstOrNull { it.isNotBlank() }
+        ?: "SHORT_TEXT"
+    }
+
     /** A slot's layout for its default type, as the watch shows it before the user picks one. */
     fun layoutOf(slot: UiBuilderNode): UiBuilderNode? {
-      val p = props(slot)
-      val type =
-        p.text("defaultSystemProviderType")?.takeIf { it.isNotBlank() }
-          ?: p.text("supportedTypes")?.split(' ')?.firstOrNull { it.isNotBlank() }
-          ?: "SHORT_TEXT"
+      val type = defaultType(slot)
       val layouts =
         children(slot, "variants").filter { it.componentId == WatchFaceXmlExporter.COMPLICATION }
       return layouts.firstOrNull { props(it).text("type") == type }
@@ -422,6 +429,7 @@ object WatchFaceAdaptiveValidation {
         children(node, "compact").firstOrNull {
           it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT
         } ?: return
+      if (drawsNothing(slot)) return
       val sp = props(slot)
       val slotId = sp.int("slotId") ?: 0
       val state = "complication.$slotId.expanded"
