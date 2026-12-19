@@ -978,9 +978,27 @@ object WatchFaceXmlImporter {
           val font =
             (text.children.singleOrNull() as? WffElement)?.takeIf { it.name == "Font" }
               ?: return no("<Text> does not hold exactly one <Font>")
+          // Static text written straight into the `<Font>`, as a face's dim "88" behind its digits.
+          (font.children.singleOrNull() as? WffText)?.let { plain ->
+            if (
+              !top() ||
+                !inner(
+                  text.copy(children = emptyList()),
+                  "textAttrOrder",
+                  "text",
+                  mapOf("align" to "align"),
+                ) ||
+                !inner(font.copy(children = emptyList()), "fontAttrOrder", "font", fonts) ||
+                !put("text", plain.text)
+            )
+              return no("an attribute clashes with another")
+            sink.extra(WatchFaceXmlExporter.FONT_TEXT, "1")
+            coreAt(at)
+            return rest(setOf(at))?.let { Candidate(component, sink.finish(), it) }
+          }
           val template =
             (font.children.singleOrNull() as? WffElement)?.takeIf { it.name == "Template" }
-              ?: return no("<Font> does not hold exactly one <Template>")
+              ?: return no("<Font> holds neither text nor exactly one <Template>")
           if (template.attributes.isNotEmpty())
             return no("<Template> has attributes (${template.attributes.joinToString { it.name }})")
           val items = template.children

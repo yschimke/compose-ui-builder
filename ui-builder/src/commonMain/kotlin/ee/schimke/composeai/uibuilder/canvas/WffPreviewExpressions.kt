@@ -378,7 +378,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
   var at = 0
 
   fun parse(): WffValue? {
-    val value = or() ?: return null
+    val value = conditional() ?: return null
     skip()
     return value.takeIf { at == text.length }
   }
@@ -390,6 +390,20 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
   private fun peek(): Char? {
     skip()
     return text.getOrNull(at)
+  }
+
+  /**
+   * `condition ? a : b`, the loosest binding and right-associative, as faces gate a part on a
+   * setting with `[CONFIGURATION.logo] == 0 ? 255 : 0`. Both branches are read, so a malformed one
+   * fails the whole expression rather than only when chosen.
+   */
+  private fun conditional(): WffValue? {
+    val condition = or() ?: return null
+    if (!match("?")) return condition
+    val whenTrue = conditional() ?: return null
+    if (!match(":")) return null
+    val whenFalse = conditional() ?: return null
+    return if (condition.truthy()) whenTrue else whenFalse
   }
 
   /** `||`, then `&&`, then `==` `!=`, then `<` `<=` `>` `>=`, each binding tighter. */
@@ -526,7 +540,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
     when {
       c == '(' -> {
         at++
-        val inner = or() ?: return null
+        val inner = conditional() ?: return null
         if (peek() != ')') return null
         at++
         return inner
@@ -562,7 +576,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
         if (peek() == ')') at++
         else {
           while (true) {
-            args += or()?.asNumber() ?: return null
+            args += conditional()?.asNumber() ?: return null
             when (peek()) {
               ',' -> at++
               ')' -> {

@@ -442,6 +442,25 @@ class WatchFaceBuiltinCoverageTest {
   }
 
   @Test
+  fun `static text written straight into a font is a part text, and writes back the same`() {
+    // A seven-segment face's dim "88" behind its digits: no <Template>, no parameters.
+    val imported =
+      roundTrip(
+        """
+        <PartText x="72" y="151" width="130" height="126" alpha="36" name="HoursGhost">
+          <Variant mode="AMBIENT" target="alpha" value="0"/>
+          <Text align="CENTER"><Font family="seg7" size="120" color="#FFFFFF">88</Font></Text>
+        </PartText>
+        """
+          .trimIndent(),
+      )
+    val part = imported.nodes(WatchFaceXmlExporter.PART_TEXT).single()
+    assertEquals("88", part.text("text"))
+    assertEquals("seg7", part.text("family"))
+    assertTrue(imported.warnings.none { "PartText" in it }, imported.warnings.toString())
+  }
+
+  @Test
   fun `what stays raw says which child or attribute stopped it`() {
     val imported =
       import(
@@ -461,7 +480,7 @@ class WatchFaceBuiltinCoverageTest {
     // The Transform is raw inside a shape that is a builtin; only the Font stops a builtin.
     assertTrue("Transform x1" in reasons, reasons)
     assertTrue("<Arc>" !in reasons, reasons)
-    assertTrue("<Font> does not hold exactly one <Template>" in reasons, reasons)
+    assertTrue("<Font> holds neither text nor exactly one <Template>" in reasons, reasons)
   }
 
   @Test

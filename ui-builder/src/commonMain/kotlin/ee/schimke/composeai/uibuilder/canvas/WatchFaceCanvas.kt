@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WatchFaceComplicationBounds
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.rememberAssetBitmap
+import ee.schimke.composeai.uibuilder.rememberAssetFontFamily
 import ee.schimke.composeai.uibuilder.renderer.sdk.rememberLiveWallClock
 import ee.schimke.composeai.uibuilder.renderer.sdk.timeRuns
 import kotlin.math.roundToInt
@@ -432,6 +434,8 @@ private fun WatchFaceNode(
         node.wffColor("color", Color.White),
         (node.float("fontSize", 32f) * face.dpPerPx).sp,
         node.string("align"),
+        // A family the face ships as one of its own font files, embedded in the design.
+        document.rememberAssetFontFamily(node.string("family")),
       )
     }
     WatchFaceXmlExporter.TIME_TEXT ->
@@ -593,6 +597,7 @@ internal fun WffText(
   color: Color,
   size: androidx.compose.ui.unit.TextUnit,
   align: String,
+  fontFamily: androidx.compose.ui.text.font.FontFamily? = null,
 ) {
   val (box, textAlign) =
     when (align) {
@@ -605,8 +610,12 @@ internal fun WffText(
   Box(modifier.clipToBounds(), contentAlignment = box) {
     Text(
       text,
+      // Laid out at its own width and aligned on the box, as the watch draws it: a glyph wider
+      // than a narrow box (a seven-segment colon in a 19 px slot) stays centred, not left-pinned.
+      modifier = Modifier.wrapContentWidth(unbounded = true),
       color = color,
       fontSize = size,
+      fontFamily = fontFamily,
       lineHeight = size,
       textAlign = textAlign,
       maxLines = 1,

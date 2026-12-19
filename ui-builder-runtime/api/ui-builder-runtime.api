@@ -2038,6 +2038,7 @@ public final class ee/schimke/composeai/uibuilder/service/WatchFaceDesignCreatio
 }
 
 public final class ee/schimke/composeai/uibuilder/service/WatchFaceXmlCreateOptions {
+	public final fun getCatalogSystemId ()Ljava/lang/String;
 	public final fun getDesignId ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getWffVersion ()I
@@ -2047,9 +2048,11 @@ public final class ee/schimke/composeai/uibuilder/service/WatchFaceXmlCreateOpti
 public final class ee/schimke/composeai/uibuilder/service/WatchFaceXmlCreateOptions$Builder {
 	public fun <init> ()V
 	public final fun build ()Lee/schimke/composeai/uibuilder/service/WatchFaceXmlCreateOptions;
+	public final fun getCatalogSystemId ()Ljava/lang/String;
 	public final fun getDesignId ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getWffVersion ()I
+	public final fun setCatalogSystemId (Ljava/lang/String;)V
 	public final fun setDesignId (Ljava/lang/String;)V
 	public final fun setTitle (Ljava/lang/String;)V
 	public final fun setWffVersion (I)V

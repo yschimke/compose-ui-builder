@@ -36,11 +36,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import ee.schimke.composeai.rcplayer.compose.RcComposePlayer
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
+import ee.schimke.composeai.uibuilder.LocalUiBuilderAssetBitmaps
+import ee.schimke.composeai.uibuilder.LocalUiBuilderFontFamilies
+import ee.schimke.composeai.uibuilder.ResolvedUiBuilderAsset
+import ee.schimke.composeai.uibuilder.canvas.hostTypefaces
 import ee.schimke.composeai.uibuilder.canvas.isWffAmbient
+import ee.schimke.composeai.uibuilder.decodeUiBuilderAssetBitmap
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceRemoteComposeSourceFormat
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
+import ee.schimke.composeai.uibuilder.fontFamilyOf
+import ee.schimke.composeai.uibuilder.resolveAsset
 import ee.schimke.watchface.remote.WatchFaceAdaptive
+import ee.schimke.watchface.remote.WatchFaceData
 import ee.schimke.watchface.remote.WatchFaceNode
 import ee.schimke.watchface.remote.WatchFaceStates
 import ee.schimke.watchface.remote.WatchFaceTreeNote
@@ -251,13 +259,31 @@ internal fun RemoteWatchFacePreviewPane(
   var failure by remember(document.id) { mutableStateOf<String?>(null) }
   val tree = remember(document) { document.remoteWatchFaceTree() }
   val size = remember(document) { document.faceSize() }
-  LaunchedEffect(tree, size) {
+  // The face's own bitmaps, as the named bitmaps its parts draw (`watchface.resource.<name>`):
+  // embedded in the design, or uploaded and answered by the host. Without them every picture plays
+  // as watchface-remote's faint placeholder frame.
+  val uploaded = LocalUiBuilderAssetBitmaps.current
+  val images =
+    remember(document.assets, uploaded) {
+      document.assets.keys
+        .mapNotNull { key ->
+          val bitmap =
+            when (val asset = document.resolveAsset(key)) {
+              is ResolvedUiBuilderAsset.Embedded -> decodeUiBuilderAssetBitmap(asset.bytes)
+              is ResolvedUiBuilderAsset.Uploaded -> uploaded(asset.contentDigest)
+              else -> null
+            }
+          bitmap?.let { WatchFaceData.resource(key) to it }
+        }
+        .toMap()
+    }
+  LaunchedEffect(tree, size, images) {
     if (tree == null) {
       failure = "A watch face's root is wff/scene"
       return@LaunchedEffect
     }
     val collected = mutableListOf<WatchFaceTreeNote>()
-    runCatching { captureRemoteWatchFace(tree, size) { collected += it } }
+    runCatching { captureRemoteWatchFace(tree, size, images = images) { collected += it } }
       .onSuccess {
         played = it
         notes = collected.distinct()
@@ -265,6 +291,24 @@ internal fun RemoteWatchFacePreviewPane(
       }
       .onFailure { failure = it.message ?: it::class.simpleName ?: "capture failed" }
   }
+  // The face's own typefaces (a `<Font family>` naming a font file the design embeds) over the
+  // host's, so its text plays in them rather than in the player's default.
+  val hostFamilies = LocalUiBuilderFontFamilies.current
+  val hostLoaded = hostFamilies.toMap()
+  val typefaces =
+    remember(document.assets, hostFamilies, hostLoaded) {
+      val designFonts =
+        document.assets.keys
+          .mapNotNull { key ->
+            val font = document.resolveAsset(key) as? ResolvedUiBuilderAsset.Embedded
+            font
+              ?.takeIf { it.mediaType.startsWith("font/") }
+              ?.let { fontFamilyOf("$key-${it.contentDigest}", it.bytes) }
+              ?.let { key to it }
+          }
+          .toMap()
+      hostTypefaces(hostLoaded + designFonts, hostFamilies::get)
+    }
   val namedValues = remember(document.id) { mutableStateMapOf<String, RcNamedValue>() }
   // A variant pane drawn in ambient (the Preview's Interactive & Ambient fan-out) plays ambient
   // whatever the simulated host says.
@@ -294,7 +338,12 @@ internal fun RemoteWatchFacePreviewPane(
       ) {
         if (bytes != null) {
           ProvidePreviewPlayerTime(document, running = timeRunning) {
-            RcComposePlayer(bytes, Modifier.size(side), namedValues = namedValues)
+            RcComposePlayer(
+              bytes,
+              Modifier.size(side),
+              namedValues = namedValues,
+              typefaces = typefaces,
+            )
           }
         }
       }

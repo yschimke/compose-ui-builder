@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import ee.schimke.composeai.uibuilder.export.WatchFaceRemoteComposeExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import ee.schimke.composeai.uibuilder.export.XmlProjection
@@ -22,17 +23,27 @@ public class WatchFaceXmlCreateOptions private constructor(builder: Builder) {
 
   public val title: String = builder.title
 
+  /**
+   * The catalog the design pins: `wff-watchface` (the default), or `rc-watchface`, its Remote
+   * Compose superset, where the imported face can be given layout states (watchface-tools'
+   * `docs/design/adaptive-layout.md`). Either reads the XML the same way: every `wff/` element
+   * imports as the same node.
+   */
+  public val catalogSystemId: String = builder.catalogSystemId
+
   public fun newBuilder(): Builder =
     Builder().also {
       it.wffVersion = wffVersion
       it.designId = designId
       it.title = title
+      it.catalogSystemId = catalogSystemId
     }
 
   public class Builder {
     public var wffVersion: Int = WatchFaceXmlExporter.DEFAULT_WFF_VERSION
     public var designId: String? = null
     public var title: String = "Imported watch face"
+    public var catalogSystemId: String = WatchFaceXmlExporter.CATALOG_SYSTEM_ID
 
     public fun build(): WatchFaceXmlCreateOptions = WatchFaceXmlCreateOptions(this)
   }
@@ -77,6 +88,16 @@ public suspend fun UiBuilderServicePort.createDesignFromWatchFaceXml(
   options: WatchFaceXmlCreateOptions = WatchFaceXmlCreateOptions.Builder().build(),
 ): WatchFaceXmlCreateResult {
   val designId = options.designId ?: "watch-face-${UUID.randomUUID()}"
+  val systemId = options.catalogSystemId
+  if (systemId !in WatchFaceRemoteComposeExporter.CATALOG_SYSTEM_IDS) {
+    return WatchFaceXmlCreateResult.Failed(
+      listOf(
+        "$systemId is not a watch face catalog: import into one of " +
+          WatchFaceRemoteComposeExporter.CATALOG_SYSTEM_IDS.sorted().joinToString(),
+      ),
+      code = ServiceErrorCodeV1.CATALOG_UNAVAILABLE,
+    )
+  }
   // The served catalog first: its declared XML projection is what the import reads builtins by.
   val catalogs =
     try {
@@ -89,10 +110,7 @@ public suspend fun UiBuilderServicePort.createDesignFromWatchFaceXml(
         listOf("create failed: ${e::class.simpleName}: ${e.message}"),
       )
     }
-  val catalog =
-    catalogs?.catalogs?.firstOrNull {
-      it.benchmark.catalogSystemId == WatchFaceXmlExporter.CATALOG_SYSTEM_ID
-    }
+  val catalog = catalogs?.catalogs?.firstOrNull { it.benchmark.catalogSystemId == systemId }
   val imported =
     WatchFaceXmlImporter.import(
       xml,
@@ -108,9 +126,9 @@ public suspend fun UiBuilderServicePort.createDesignFromWatchFaceXml(
   imported as WatchFaceXmlImporter.Result.Imported
   return try {
     val pin =
-      catalogs?.pins?.get(WatchFaceXmlExporter.CATALOG_SYSTEM_ID)
+      catalogs?.pins?.get(systemId)
         ?: return WatchFaceXmlCreateResult.Failed(
-          listOf("the ${WatchFaceXmlExporter.CATALOG_SYSTEM_ID} catalog is not served here"),
+          listOf("the $systemId catalog is not served here"),
           code = ServiceErrorCodeV1.CATALOG_UNAVAILABLE,
         )
     val document = imported.document.toDesignDocumentV1().copy(catalogPin = pin)

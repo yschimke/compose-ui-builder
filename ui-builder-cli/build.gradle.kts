@@ -49,6 +49,8 @@ val desktopPlatforms = listOf("linux-x64", "linux-arm64", "macos-x64", "macos-ar
 
 dependencies {
   implementation(project(":ui-builder-desktop"))
+  implementation(project(":ui-builder-host-jvm"))
+  implementation(project(":ui-builder-export"))
   val compose = libs.versions.compose.multiplatform.get()
   desktopPlatforms.forEach { runtimeOnly("org.jetbrains.compose.desktop:desktop-jvm-$it:$compose") }
   testImplementation(kotlin("test"))

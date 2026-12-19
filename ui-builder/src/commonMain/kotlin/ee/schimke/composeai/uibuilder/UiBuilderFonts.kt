@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import androidx.compose.ui.text.font.FontFamily
 import ee.schimke.wearcmp.port.WearFonts
 
 /**
@@ -36,3 +37,9 @@ internal const val WEAR_DEVICE_FONT_FAMILY = "Roboto Flex"
  * is a no-op there.
  */
 internal expect fun ensureBundledWearDeviceFonts()
+
+/**
+ * A font file's bytes as a family, [identity] naming it for the text system's cache; null where the
+ * platform cannot load one from bytes, or the bytes are not a font.
+ */
+internal expect fun fontFamilyOf(identity: String, bytes: ByteArray): FontFamily?
