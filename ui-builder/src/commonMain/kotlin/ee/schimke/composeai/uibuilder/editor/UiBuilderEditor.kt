@@ -1714,7 +1714,7 @@ fun UiBuilderEditor(
         previewTimeRunning,
         onTimeRunningChange = { previewTimeRunning = it },
         onCommitProperty = { nodeId, property, draft ->
-          dispatch(UiBuilderEditorEvent.CommitProperty(nodeId, property, draft))
+          dispatch(UiBuilderEditorEvent.CommitNodeProperty(nodeId, property, draft))
         },
       )
     } else if (documentBackedPreview != null) {
@@ -1828,7 +1828,7 @@ fun UiBuilderEditor(
             previewTimeRunning,
             onTimeRunningChange = { previewTimeRunning = it },
             onCommitProperty = { nodeId, property, draft ->
-              dispatch(UiBuilderEditorEvent.CommitProperty(nodeId, property, draft))
+              dispatch(UiBuilderEditorEvent.CommitNodeProperty(nodeId, property, draft))
             },
           )
         }

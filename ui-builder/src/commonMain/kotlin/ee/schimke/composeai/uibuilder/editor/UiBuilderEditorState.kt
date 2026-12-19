@@ -397,6 +397,14 @@ class UiBuilderEditorReducer(
       is UiBuilderEditorEvent.MoveNodeInto -> moveInto(state, event)
       is UiBuilderEditorEvent.CommitProperty ->
         commitProperty(state, event.nodeId, event.property, event.draft)
+      is UiBuilderEditorEvent.CommitNodeProperty ->
+        commitProperty(
+            state.copy(selection = listOf(event.nodeId)),
+            event.nodeId,
+            event.property,
+            event.draft,
+          )
+          .copy(selection = state.selection)
       is UiBuilderEditorEvent.CommitPropertyPath ->
         editStructuredProperty(state, event.nodeId, event.property) { shape, stored ->
           StructuredProperties.commit(event.property, shape, stored, event.path, event.draft)

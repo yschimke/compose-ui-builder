@@ -177,6 +177,14 @@ sealed interface UiBuilderEditorEvent {
     UiBuilderEditorEvent
 
   /**
+   * [CommitProperty] on [nodeId] alone, whatever else is selected, and leaving the selection as it
+   * is: for an edit made on a node directly rather than through the inspector (a timeline bar's
+   * window), which must not also write the nodes the viewer has selected.
+   */
+  data class CommitNodeProperty(val nodeId: String, val property: String, val draft: String) :
+    UiBuilderEditorEvent
+
+  /**
    * Set one scalar inside a typed adapter's list or object [property], at [path] (`contacts`,
    * `[0]`, `.name`), from [draft] as its row's control types it. The property is written whole, as
    * one undoable edit.
