@@ -1,0 +1,174 @@
+package ee.schimke.composeai.uibuilder
+
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHostState
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceScrub
+import ee.schimke.composeai.uibuilder.editor.WatchFaceTimelineLane
+import ee.schimke.composeai.uibuilder.editor.timelineBars
+import ee.schimke.composeai.uibuilder.editor.timelineStates
+import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import ee.schimke.composeai.uibuilder.export.UiBuilderNode
+import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.serialization.json.Json
+
+/**
+ * The timeline lane under an rc-watchface Preview: one bar per node a layout state moves, over its
+ * staging window, a scrub that holds the face at an exact point of the transition, and drags that
+ * edit a pose's window.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class WatchFaceTimelineLaneTest {
+  private val fixtures: File =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+      .map { File(it, "docs/design/fixtures/ui-builder") }
+      .first { it.isDirectory }
+
+  private val template: UiBuilderDocument =
+    Json.decodeFromString(
+      UiBuilderDocument.serializer(),
+      File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
+    )
+
+  /** The template with the step count's slot (0) wrapped in an expandable slot. */
+  private fun withExpandable(): UiBuilderDocument {
+    val root = template.roots.single()
+    val scene = template.nodes.getValue(root)
+    val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
+    return template.copy(
+      nodes =
+        template.nodes +
+          mapOf(
+            root to scene.copy(slots = scene.slots + ("content" to content)),
+            "expandable" to
+              UiBuilderNode(
+                id = "expandable",
+                componentId = "rc/expandable-slot",
+                slots = mapOf("compact" to listOf("steps")),
+              ),
+          ),
+    )
+  }
+
+  @Test
+  fun `the lane offers the states the design moves in`() {
+    assertEquals(listOf("inset.bottom"), template.timelineStates().map { it.id })
+    assertEquals(150f, template.timelineStates().single().insetAuthored)
+    assertEquals(
+      listOf("inset.bottom", "complication.0.expanded"),
+      withExpandable().timelineStates().map { it.id },
+    )
+  }
+
+  @Test
+  fun `each pose is a bar over its window, in the order they start`() {
+    val bars = template.timelineBars("inset.bottom")
+    assertEquals(
+      listOf(
+        Triple("clock-group-inset", 0f, 0.7f),
+        Triple("title-group-inset", 0f, 0.7f),
+        Triple("steps-inset", 0.2f, 1f),
+      ),
+      bars.map { Triple(it.variantId, it.start, it.end) },
+    )
+    assertEquals("clock-group: y -60, scale 0.75", bars.first().label)
+  }
+
+  @Test
+  fun `an expandable slot's own stages are fixed bars on its state`() {
+    val bars = withExpandable().timelineBars("complication.0.expanded")
+    assertEquals(
+      listOf(0.25f to 0.45f, 0.35f to 0.85f, 0.75f to 1f),
+      bars.map { it.start to it.end },
+    )
+    assertTrue(bars.all { it.variantId == null && it.nodeId == "expandable" })
+  }
+
+  @Test
+  fun `a finding marks the range it failed over on its node's bar`() {
+    val finding =
+      WatchFaceAdaptiveValidation.Finding(
+        WatchFaceAdaptiveValidation.Severity.ERROR,
+        WatchFaceAdaptiveValidation.OVERLAP,
+        "overlap",
+        nodeId = "steps",
+        ranges = mapOf("inset.bottom" to 0.4f..0.6f),
+      )
+    val steps =
+      template.timelineBars("inset.bottom", listOf(finding)).single { it.nodeId == "steps" }
+    assertEquals(listOf(0.4f..0.6f), steps.failing)
+    assertTrue(steps.error)
+  }
+
+  @Test
+  fun `a scrub holds a state at an exact point, with the channels landing at once`() {
+    fun RemoteWatchFaceHost.value(name: String) =
+      (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
+    val inset = RemoteWatchFaceHost(scrub = RemoteWatchFaceScrub("inset.bottom", 0.4f, 150f))
+    assertEquals(60f, inset.value("watchface.inset.bottom"))
+    assertEquals(1f, inset.value("watchface.motion.reduced"))
+    val slot =
+      RemoteWatchFaceHost(
+        insetBottom = 100f,
+        expanded = mapOf(3 to true),
+        scrub = RemoteWatchFaceScrub("complication.2.expanded", 0.5f),
+      )
+    assertEquals(0.5f, slot.value("watchface.complication.2.expanded"))
+    assertEquals(0f, slot.value("watchface.complication.3.expanded"), "nothing else is on")
+    assertEquals(0f, slot.value("watchface.inset.bottom"))
+  }
+
+  @Test
+  fun `a strip or an expansion releases the scrub`() {
+    val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
+    state.scrub("inset.bottom", 0.5f)
+    state.mediaStrip()
+    assertEquals(null, state.host.scrub)
+    state.scrub("inset.bottom", 0.5f)
+    state.update(state.host.copy(insetBottom = 40f))
+    assertEquals(null, state.host.scrub, "moving the inset hands the face back to the host")
+  }
+
+  @Test
+  fun `dragging a bar's body moves its window as one edit per property`() =
+    runSkikoComposeUiTest(Size(900f, 600f), Density(1f)) {
+      val commits = mutableListOf<Triple<String, String, String>>()
+      val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
+      setContent {
+        WatchFaceTimelineLane(
+          template,
+          state,
+          onCommitProperty = { node, property, draft -> commits += Triple(node, property, draft) },
+          modifier = Modifier.width(900.dp),
+        )
+      }
+      // The steps pose's bar, 0.2..1: dragged left by its body, it keeps its width.
+      onNodeWithContentDescription("steps: y 222: 0.2 to 1.0", substring = true).performTouchInput {
+        swipeLeft(startX = centerX, endX = centerX - width * 0.1f)
+      }
+      waitForIdle()
+      assertEquals(listOf("windowStart", "windowEnd"), commits.map { it.second }, "$commits")
+      assertTrue(commits.all { it.first == "steps-inset" })
+      val (start, end) = commits.map { it.third.toFloat() }
+      assertTrue(start < 0.2f && end < 1f, "$commits")
+      assertEquals(0.8f, end - start, 0.02f)
+    }
+}

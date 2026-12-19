@@ -1,0 +1,359 @@
+package ee.schimke.composeai.uibuilder.editor
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation
+import ee.schimke.watchface.remote.WatchFaceAdaptive
+import ee.schimke.watchface.remote.WatchFaceExpandableDefaults
+import ee.schimke.watchface.remote.WatchFaceStates
+import kotlin.math.roundToInt
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/** One layout state a design moves in, as its timeline lane offers it. */
+internal data class WatchFaceTimelineState(
+  val id: String,
+  val label: String,
+  /** For the inset: the strip height its poses are authored for, which the scrub scales. */
+  val insetAuthored: Float = WatchFaceStates.DEFAULT_INSET_BOTTOM,
+)
+
+/**
+ * One bar of a state's timeline lane: a node that moves in the state, over the part of the state's
+ * progress its pose's window covers. [variantId] is the `rc/state-variant` whose `windowStart` and
+ * `windowEnd` the bar edits; null for a stage the library fixes (an expandable slot's).
+ */
+internal data class WatchFaceTimelineBar(
+  val variantId: String?,
+  val nodeId: String,
+  val label: String,
+  val start: Float,
+  val end: Float,
+  /** The validator's failing ranges for this node in this state, and whether any is an error. */
+  val failing: List<ClosedFloatingPointRange<Float>> = emptyList(),
+  val error: Boolean = false,
+)
+
+/** The layout states [this] design moves in: the inset, then each expandable slot. */
+internal fun UiBuilderDocument.timelineStates(): List<WatchFaceTimelineState> {
+  val tree = remoteWatchFaceTree() ?: return emptyList()
+  val adaptive = WatchFaceAdaptive.of(tree)
+  return buildList {
+    adaptive.insetBottom?.let {
+      add(WatchFaceTimelineState(WatchFaceStates.INSET_BOTTOM_ID, "Inset", it.authored))
+    }
+    for (slot in adaptive.expandable) {
+      add(WatchFaceTimelineState(WatchFaceStates.expandedId(slot.slot), "Slot ${slot.slot}"))
+    }
+  }
+}
+
+/**
+ * The bars of [stateId]'s lane: each `rc/state-variant` for it, under the node it moves, and an
+ * expandable slot's fixed stages for its own state, each with where [findings] failed on it.
+ */
+internal fun UiBuilderDocument.timelineBars(
+  stateId: String,
+  findings: List<WatchFaceAdaptiveValidation.Finding> = emptyList(),
+): List<WatchFaceTimelineBar> {
+  val parents = buildMap {
+    for (node in nodes.values) for (ids in node.slots.values) for (id in ids) put(id, node.id)
+  }
+  fun failing(nodeId: String): Pair<List<ClosedFloatingPointRange<Float>>, Boolean> {
+    val mine = findings.filter { it.nodeId == nodeId && stateId in it.ranges }
+    return mine.mapNotNull { it.ranges[stateId] } to
+      mine.any { it.severity == WatchFaceAdaptiveValidation.Severity.ERROR }
+  }
+  val bars = mutableListOf<WatchFaceTimelineBar>()
+  for (node in nodes.values) {
+    if (node.componentId != "rc/state-variant" || node.text("state") != stateId) continue
+    val owner = parents[node.id] ?: continue
+    val changes =
+      listOfNotNull(
+        node.text("x")?.let { "x $it" },
+        node.text("y")?.let { "y $it" },
+        node.text("scale")?.let { "scale $it" },
+        node.text("alpha")?.let { if (it.toFloatOrNull() == 0f) "fades out" else "alpha $it" },
+      )
+    val (ranges, error) = failing(owner)
+    bars +=
+      WatchFaceTimelineBar(
+        variantId = node.id,
+        nodeId = owner,
+        label =
+          listOf(owner, changes.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(": "),
+        start = node.text("windowStart")?.toFloatOrNull() ?: 0f,
+        end = node.text("windowEnd")?.toFloatOrNull() ?: 1f,
+        failing = ranges,
+        error = error,
+      )
+  }
+  val slot = stateId.removePrefix("complication.").removeSuffix(".expanded").toIntOrNull()
+  if (slot != null) {
+    for (node in nodes.values) {
+      if (node.componentId != "rc/expandable-slot") continue
+      val compact = node.slots["compact"].orEmpty().mapNotNull(nodes::get)
+      val wraps = compact.any {
+        it.componentId == "wff/complication-slot" &&
+          (it.text("slotId")?.toFloatOrNull()?.toInt() ?: 0) == slot
+      }
+      if (!wraps) continue
+      val (ranges, error) = failing(node.id)
+      for ((label, window) in
+        listOf(
+          "compact fades" to WatchFaceExpandableDefaults.COMPACT_FADE,
+          "card grows" to WatchFaceExpandableDefaults.MORPH,
+          "card content" to WatchFaceExpandableDefaults.EXPANDED_FADE,
+        )) {
+        bars +=
+          WatchFaceTimelineBar(
+            null,
+            node.id,
+            "${node.id}: $label",
+            window.start,
+            window.endInclusive,
+            ranges,
+            error,
+          )
+      }
+    }
+  }
+  return bars.sortedWith(compareBy({ it.start }, { it.end }, { it.label }))
+}
+
+private fun ee.schimke.composeai.uibuilder.export.UiBuilderNode.text(name: String): String? =
+  when (val value = properties[name]) {
+      is JsonObject -> (value["value"] as? JsonPrimitive)?.contentOrNull
+      is JsonPrimitive -> value.contentOrNull
+      else -> null
+    }
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+
+/** A window rounded for the design: two places, as a designer types one. */
+internal fun timelineDraft(value: Float): String =
+  ((value.coerceIn(0f, 1f) * 100f).roundToInt() / 100f).toString()
+
+internal const val WATCH_FACE_TIMELINE_TAG = "watch-face-timeline"
+
+/**
+ * The timeline lane under an rc-watchface Preview: pick a layout state, scrub its progress (the
+ * face shows that exact still, its channels landing at once), and see one bar per node that moves
+ * in it, over its staging window. Dragging a bar's ends or body edits the variant's `windowStart`
+ * and `windowEnd` through [onCommitProperty]; the validator's failing ranges are marked on the bars
+ * they belong to.
+ */
+@Composable
+internal fun WatchFaceTimelineLane(
+  document: UiBuilderDocument,
+  state: RemoteWatchFaceHostState,
+  onCommitProperty: ((nodeId: String, property: String, draft: String) -> Unit)?,
+  modifier: Modifier = Modifier,
+) {
+  val states = remember(document.nodes) { document.timelineStates() }
+  if (states.isEmpty()) return
+  val findings =
+    remember(document.nodes) {
+      runCatching { WatchFaceAdaptiveValidation.findings(document) }.getOrDefault(emptyList())
+    }
+  val scrub = state.host.scrub
+  var selected by remember(document.id) { mutableStateOf(states.first().id) }
+  val current = states.firstOrNull { it.id == (scrub?.state ?: selected) } ?: states.first()
+  val bars =
+    remember(document.nodes, current.id, findings) { document.timelineBars(current.id, findings) }
+  val progress = scrub?.takeIf { it.state == current.id }?.progress
+  Column(
+    modifier.testTag(WATCH_FACE_TIMELINE_TAG).padding(horizontal = 12.dp, vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Row(
+      Modifier.horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text("Timeline", style = MaterialTheme.typography.labelLarge)
+      for (option in states) {
+        FilterChip(
+          selected = option.id == current.id,
+          onClick = {
+            selected = option.id
+            if (scrub != null) state.scrub(option.id, scrub.progress, option.insetAuthored)
+          },
+          label = { Text(option.label, style = MaterialTheme.typography.labelMedium) },
+          modifier = Modifier.semantics { contentDescription = "Timeline state: ${option.label}" },
+        )
+      }
+      if (progress != null) {
+        TextButton(onClick = state::stopScrub) {
+          Text("Release", style = MaterialTheme.typography.labelMedium)
+        }
+      }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        "p = ${progress?.let(::timelineDraft) ?: "–"}",
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.width(LABEL_WIDTH),
+      )
+      Slider(
+        value = progress ?: 0f,
+        onValueChange = { state.scrub(current.id, it, current.insetAuthored) },
+        modifier = Modifier.weight(1f).semantics { contentDescription = "Scrub ${current.label}" },
+      )
+    }
+    if (bars.isEmpty()) {
+      Text(
+        "Nothing moves in ${current.label}.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    for (bar in bars) {
+      TimelineRow(bar, progress, onCommitProperty)
+    }
+  }
+}
+
+private val LABEL_WIDTH = 180.dp
+private val HANDLE = 8.dp
+
+/** Which part of a bar a drag holds: its start, its end, or the whole window. */
+private enum class Grip {
+  START,
+  END,
+  BODY,
+}
+
+@Composable
+private fun TimelineRow(
+  bar: WatchFaceTimelineBar,
+  progress: Float?,
+  onCommitProperty: ((String, String, String) -> Unit)?,
+) {
+  val editable = bar.variantId != null && onCommitProperty != null
+  // The window as dragged, committed on release: the design takes one edit per drag.
+  var dragged by remember(bar) { mutableStateOf<Pair<Float, Float>?>(null) }
+  val (start, end) = dragged ?: (bar.start to bar.end)
+  val primary = MaterialTheme.colorScheme.primary
+  val muted = MaterialTheme.colorScheme.outline
+  val failColor = if (bar.error) MaterialTheme.colorScheme.error else Color(0xFFE0A100)
+  val track = MaterialTheme.colorScheme.surfaceVariant
+  val playhead = MaterialTheme.colorScheme.onSurface
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(
+      bar.label,
+      style = MaterialTheme.typography.bodySmall,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.width(LABEL_WIDTH),
+    )
+    BoxWithConstraints(
+      Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(4.dp)).background(track).semantics {
+        contentDescription =
+          "${bar.label}: ${timelineDraft(start)} to ${timelineDraft(end)}" +
+            if (bar.failing.isNotEmpty()) ", fails" else ""
+      },
+    ) {
+      val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+      Canvas(Modifier.fillMaxSize()) {
+        for (range in bar.failing) {
+          val left = range.start * size.width
+          val right = maxOf(range.endInclusive * size.width, left + 3f)
+          drawRect(failColor.copy(alpha = 0.35f), Offset(left, 0f), Size(right - left, size.height))
+        }
+        drawRect(
+          if (bar.variantId == null) muted else primary,
+          Offset(start * size.width, size.height * 0.25f),
+          Size((end - start) * size.width, size.height * 0.5f),
+        )
+        if (progress != null) {
+          val x = progress * size.width
+          drawLine(playhead, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2f)
+        }
+      }
+      if (editable) {
+        Box(
+          Modifier.fillMaxSize().pointerInput(bar) {
+            var grip = Grip.BODY
+            detectHorizontalDragGestures(
+              onDragStart = { at ->
+                val handle = HANDLE.toPx()
+                val s = (dragged?.first ?: bar.start) * widthPx
+                val e = (dragged?.second ?: bar.end) * widthPx
+                grip =
+                  when {
+                    kotlin.math.abs(at.x - s) <= handle -> Grip.START
+                    kotlin.math.abs(at.x - e) <= handle -> Grip.END
+                    else -> Grip.BODY
+                  }
+                dragged = bar.start to bar.end
+              },
+              onDragEnd = {
+                val (s, e) = dragged ?: return@detectHorizontalDragGestures
+                val id = bar.variantId!!
+                if (timelineDraft(s) != timelineDraft(bar.start))
+                  onCommitProperty!!(id, "windowStart", timelineDraft(s))
+                if (timelineDraft(e) != timelineDraft(bar.end))
+                  onCommitProperty!!(id, "windowEnd", timelineDraft(e))
+                dragged = null
+              },
+              onDragCancel = { dragged = null },
+            ) { _, amount ->
+              val delta = amount / widthPx
+              val (s, e) = dragged ?: (bar.start to bar.end)
+              dragged =
+                when (grip) {
+                  Grip.START -> s.plus(delta).coerceIn(0f, e - MIN_WINDOW) to e
+                  Grip.END -> s to e.plus(delta).coerceIn(s + MIN_WINDOW, 1f)
+                  Grip.BODY -> {
+                    val shift = delta.coerceIn(-s, 1f - e)
+                    (s + shift) to (e + shift)
+                  }
+                }
+            }
+          },
+        )
+      }
+    }
+  }
+}
+
+/** The narrowest window a drag leaves: a pose must move over some of the state's progress. */
+private const val MIN_WINDOW = 0.05f

@@ -415,6 +415,20 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `a finding says where in the transition it fails`() {
+    // The date's pose drops it into the strip only late in the move: the clearance fails at the
+    // end,
+    // and the overlap with the clock (which rises) somewhere along the way.
+    val found = findings(template.with("title-group-inset", "y" to 260, "windowStart" to 0.5))
+    val sampled = found.filter { "inset.bottom" in it.ranges }
+    assertTrue(sampled.isNotEmpty(), found.toString())
+    for (finding in sampled) {
+      val range = finding.ranges.getValue("inset.bottom")
+      assertTrue(range.start > 0f && range.endInclusive <= 1f, "$finding")
+    }
+  }
+
+  @Test
   fun `nested scales that cancel out leave text at its size`() {
     // 32 px text in groups scaled (2, 1) and then (1, 2), under a pose to 0.5: it draws at 32 px.
     fun box(id: String, content: List<String>, vararg values: Pair<String, Any>) =
