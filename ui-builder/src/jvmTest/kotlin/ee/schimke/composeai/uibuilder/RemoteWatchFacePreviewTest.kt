@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHostState
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFacePreviewPane
 import ee.schimke.composeai.uibuilder.editor.WatchFaceRemotePreview
 import ee.schimke.composeai.uibuilder.editor.hasLayoutStates
@@ -25,6 +26,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -95,6 +101,41 @@ class RemoteWatchFacePreviewTest {
         ee.schimke.watchface.remote.captureRemoteWatchFace(tree, 450)
       }
     assertTrue(bytes.size > 1000, "${bytes.size} bytes")
+  }
+
+  @Test
+  fun `a media strip clears itself, unless the viewer sets the inset meanwhile`() = runBlocking {
+    val scope = CoroutineScope(coroutineContext + Job())
+    try {
+      val state = RemoteWatchFaceHostState(scope, stripMillis = 100)
+      state.mediaStrip()
+      assertEquals(RemoteWatchFaceHost.MEDIA_STRIP, state.host.insetBottom)
+      delay(300)
+      assertEquals(0f, state.host.insetBottom, "the strip cleared itself")
+
+      // A change from any tab's controls goes through the shared state, so it cancels the reset.
+      state.mediaStrip()
+      state.update(state.host.copy(insetBottom = 60f))
+      delay(300)
+      assertEquals(60f, state.host.insetBottom, "the viewer's inset stays")
+
+      // Another change keeps a running strip; a second strip restarts its time.
+      state.mediaStrip()
+      state.update(state.host.copy(reducedMotion = true))
+      delay(60)
+      state.mediaStrip()
+      delay(60)
+      assertEquals(
+        RemoteWatchFaceHost.MEDIA_STRIP,
+        state.host.insetBottom,
+        "the second strip's time",
+      )
+      assertTrue(state.host.reducedMotion)
+      delay(300)
+      assertEquals(0f, state.host.insetBottom)
+    } finally {
+      scope.cancel()
+    }
   }
 
   @Test
