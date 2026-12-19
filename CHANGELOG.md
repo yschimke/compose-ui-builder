@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.179.0](https://github.com/yschimke/compose-ui-builder/compare/v3.178.0...v3.179.0) (2026-12-19)
+
+
+### Features
+
+* declarative XML projection for catalog builtins ([#1561](https://github.com/yschimke/compose-ui-builder/issues/1561)) ([cba7176](https://github.com/yschimke/compose-ui-builder/commit/cba7176afd2103a62c4025e45a7be3e625edfec0))
+* **editor:** play rc-watchface designs in the Preview, with a simulated host ([#1562](https://github.com/yschimke/compose-ui-builder/issues/1562)) ([4e7b555](https://github.com/yschimke/compose-ui-builder/commit/4e7b555bf0d4e814ea390c4b99ab8f7d52dfa8dd))
+* export expanded slots, pose fades and adaptive.json for rc-watchface designs ([#1573](https://github.com/yschimke/compose-ui-builder/issues/1573)) ([1cde160](https://github.com/yschimke/compose-ui-builder/commit/1cde160078f5055f2524ad054231a93cd1b1bdce))
+* **export:** write adaptive layout poses, and drop them from WFF ([#1560](https://github.com/yschimke/compose-ui-builder/issues/1560)) ([9d68b3e](https://github.com/yschimke/compose-ui-builder/commit/9d68b3e4d61da7c2ff5f7db7c686a87cae841646))
+* override lets, dropped and owned attributes in the XML projection ([#1569](https://github.com/yschimke/compose-ui-builder/issues/1569)) ([411e8dd](https://github.com/yschimke/compose-ui-builder/commit/411e8ddb3c180df3505e01a74123b52077cccaa3))
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.8 ([#1571](https://github.com/yschimke/compose-ui-builder/issues/1571)) ([6f6e1ae](https://github.com/yschimke/compose-ui-builder/commit/6f6e1ae867a13320f5217b6df0f3970bee1327cb))
+* **deps:** update dependency ee.schimke.composeai:rc-players-bom to v4.16.0 ([#1564](https://github.com/yschimke/compose-ui-builder/issues/1564)) ([9b64313](https://github.com/yschimke/compose-ui-builder/commit/9b6431374675eec90a82d8447fe5aed3be432be5))
+* **deps:** update dependency ee.schimke.watchface:watchface-tools-bom to v0.16.1 ([#1565](https://github.com/yschimke/compose-ui-builder/issues/1565)) ([d956f02](https://github.com/yschimke/compose-ui-builder/commit/d956f027b52c85081747a25fac8c87d436cf0c1b))
+* **deps:** update dependency io.roastedroot:quickjs4j to v0.2.0 ([#1566](https://github.com/yschimke/compose-ui-builder/issues/1566)) ([1ad3be5](https://github.com/yschimke/compose-ui-builder/commit/1ad3be5ffe2556273b972160065343026d47ff14))
+* **deps:** update ktor to v3.6.3 ([#1554](https://github.com/yschimke/compose-ui-builder/issues/1554)) ([133a194](https://github.com/yschimke/compose-ui-builder/commit/133a1945b9c0f1280e10d25636b7acae23e28839))
+* share the rc-watchface Preview's media-strip timer across its controls ([#1570](https://github.com/yschimke/compose-ui-builder/issues/1570)) ([705deb3](https://github.com/yschimke/compose-ui-builder/commit/705deb373b25b5ea3458d0bd985c15c89f8581ab))
+
 ## [3.178.0](https://github.com/yschimke/compose-ui-builder/compare/v3.177.0...v3.178.0) (2026-12-19)
 
 
