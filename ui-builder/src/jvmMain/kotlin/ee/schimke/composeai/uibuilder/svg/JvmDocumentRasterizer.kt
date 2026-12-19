@@ -5,7 +5,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.platform.FrameRecomposer
-import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -35,6 +34,21 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 
 /**
+ * Invokes Compose Multiplatform 1.13+'s `registerSkikoComposeImplementation()` when present on the
+ * runtime classpath, and no-ops on Compose 1.12.x (where Skiko registers implicitly, as inside
+ * IntelliJ Platform 262 / Android Studio Rabbit).
+ */
+internal fun ensureSkikoComposeImplementationRegistered() {
+  try {
+    Class.forName("androidx.compose.ui.platform.ComposeUiSkikoRuntime_nonAndroidKt")
+      .getMethod("registerSkikoComposeImplementation")
+      .invoke(null)
+  } catch (_: ClassNotFoundException) {
+    // Compose Multiplatform 1.12.x registers Skiko implicitly without this helper.
+  }
+}
+
+/**
  * Draws a design to PNG in this process, with the same surface, environment and fixed frame as
  * [JvmSkiaStructuredSvgRecorder], so PNG and SVG exports agree on layout. For hosts without a
  * server (desktop app, IntelliJ plugin); shared links still use the server's PNG route.
@@ -56,7 +70,7 @@ object JvmDocumentRasterizer {
     val surface = Surface.makeRasterN32Premul(widthPx, heightPx)
     // One frame driven by hand from this thread, as the SVG recorder does; see its comment on why
     // the recomposer takes `Unconfined`.
-    registerSkikoComposeImplementation()
+    ensureSkikoComposeImplementationRegistered()
     val recomposer = FrameRecomposer(Dispatchers.Unconfined)
     val scene =
       CanvasLayersComposeScene(

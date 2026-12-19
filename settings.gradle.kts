@@ -113,6 +113,69 @@ if (localDependencyVersions.isNotEmpty()) {
     }
   }
 }
+
+// Optional Compose ABI alignment for composite-build consumers (compose-preview-ide) whose target
+// IDE platform bundles an older Compose Multiplatform runtime than this repository's standalone
+// web/desktop build. Off unless explicitly set by the embedding build.
+val ideComposeOverride =
+  providers.systemProperty("composeUiBuilder.composeMultiplatformOverride")
+    .orElse(providers.gradleProperty("composeUiBuilder.composeMultiplatformOverride"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+val ideMaterial3Override =
+  providers.systemProperty("composeUiBuilder.material3ComposeOverride")
+    .orElse(providers.gradleProperty("composeUiBuilder.material3ComposeOverride"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+val ideWearCmpOverride =
+  providers.systemProperty("composeUiBuilder.wearcmpPortOverride")
+    .orElse(providers.gradleProperty("composeUiBuilder.wearcmpPortOverride"))
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+
+if (ideComposeOverride != null || ideMaterial3Override != null || ideWearCmpOverride != null) {
+  logger.lifecycle(
+    "Aligning JVM Compose dependencies for embedding host: " +
+      "compose=$ideComposeOverride material3=$ideMaterial3Override wearcmp=$ideWearCmpOverride",
+  )
+  val composeGroups =
+    setOf(
+      "org.jetbrains.compose.animation",
+      "org.jetbrains.compose.components",
+      "org.jetbrains.compose.desktop",
+      "org.jetbrains.compose.foundation",
+      "org.jetbrains.compose.runtime",
+      "org.jetbrains.compose.ui",
+    )
+  gradle.beforeProject {
+    configurations.configureEach {
+      // Only constrain non-Wasm configurations so standalone/Wasm builds remain untouched.
+      if (name.contains("wasm", ignoreCase = true)) return@configureEach
+      resolutionStrategy.eachDependency {
+        when {
+          ideComposeOverride != null &&
+            (requested.group in composeGroups ||
+              (requested.group == "org.jetbrains.compose.material" &&
+                !requested.name.startsWith("material-icons"))) -> {
+            useVersion(ideComposeOverride)
+            because("Match embedding IDE platform bundled Compose runtime")
+          }
+          ideMaterial3Override != null && requested.group == "org.jetbrains.compose.material3" -> {
+            useVersion(ideMaterial3Override)
+            because("Match embedding IDE platform bundled Compose runtime")
+          }
+          ideWearCmpOverride != null && requested.group == "ee.schimke.wearcmp" -> {
+            useVersion(ideWearCmpOverride)
+            because("Match embedding IDE platform bundled Compose runtime")
+          }
+        }
+      }
+    }
+  }
+}
 // Optional composite builds against sibling checkouts. Upstreams resolve as published coordinates
 // by default; opting in with `includeBuild` picks up sibling edits with no publishing step:
 //
