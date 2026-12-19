@@ -16,6 +16,7 @@ import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHostState
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFacePreviewPane
 import ee.schimke.composeai.uibuilder.editor.WatchFaceRemotePreview
+import ee.schimke.composeai.uibuilder.editor.expandableSlots
 import ee.schimke.composeai.uibuilder.editor.hasLayoutStates
 import ee.schimke.composeai.uibuilder.editor.localDocumentPreview
 import ee.schimke.composeai.uibuilder.editor.remoteWatchFaceTree
@@ -136,6 +137,58 @@ class RemoteWatchFacePreviewTest {
     } finally {
       scope.cancel()
     }
+  }
+
+  @Test
+  fun `an expanded slot holds for a while, one slot at a time, and the player hears the clear`() =
+    runBlocking {
+      val scope = CoroutineScope(coroutineContext + Job())
+      try {
+        val state = RemoteWatchFaceHostState(scope, expandedMillis = 100)
+        fun value(slot: Int) =
+          (state.host.namedValues()["USER:watchface.complication.$slot.expanded"]
+              as? RcNamedValue.FloatValue)
+            ?.value
+        state.expand(2)
+        assertEquals(1f, value(2))
+        state.expand(3)
+        assertEquals(0f, value(2), "another slot clears the first")
+        assertEquals(1f, value(3))
+        delay(300)
+        assertEquals(0f, value(3), "the update resolved; the 0 is still sent")
+      } finally {
+        scope.cancel()
+      }
+    }
+
+  @Test
+  fun `a design without expandable slots offers none`() {
+    assertEquals(emptyList(), design("rc-watchface", "adaptive-watch-face").expandableSlots())
+  }
+
+  @Test
+  fun `an expandable slot is offered by its slot id`() {
+    val template = design("rc-watchface", "adaptive-watch-face")
+    val root = template.roots.single()
+    val scene = template.nodes.getValue(root)
+    val expandable =
+      ee.schimke.composeai.uibuilder.export.UiBuilderNode(
+        id = "expandable",
+        componentId = "rc/expandable-slot",
+        slots = mapOf("compact" to listOf("steps")),
+      )
+    val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
+    val document =
+      template.copy(
+        nodes =
+          template.nodes +
+            mapOf(
+              root to scene.copy(slots = scene.slots + ("content" to content)),
+              "expandable" to expandable,
+            ),
+      )
+    assertTrue(document.hasLayoutStates())
+    assertEquals(listOf(0), document.expandableSlots(), "the step count's slot 0")
   }
 
   @Test

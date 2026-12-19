@@ -40,7 +40,9 @@ import ee.schimke.composeai.uibuilder.canvas.isWffAmbient
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceRemoteComposeSourceFormat
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
+import ee.schimke.watchface.remote.WatchFaceAdaptive
 import ee.schimke.watchface.remote.WatchFaceNode
+import ee.schimke.watchface.remote.WatchFaceStates
 import ee.schimke.watchface.remote.WatchFaceTreeNote
 import ee.schimke.watchface.remote.captureRemoteWatchFace
 import kotlin.math.roundToInt
@@ -97,6 +99,11 @@ internal data class RemoteWatchFaceHost(
   val insetBottom: Float = 0f,
   /** `watchface.motion.reduced`: layout states land at once. */
   val reducedMotion: Boolean = false,
+  /**
+   * `watchface.complication.<slot>.expanded`, for every slot the viewer has expanded: true while it
+   * is, false once cleared (kept, so the player hears the 0).
+   */
+  val expanded: Map<Int, Boolean> = emptyMap(),
 ) {
   /** The player's named values, as a host sets them (`USER:` names). */
   fun namedValues(): Map<String, RcNamedValue> =
@@ -104,7 +111,10 @@ internal data class RemoteWatchFaceHost(
       "USER:$AMBIENT" to RcNamedValue.FloatValue(if (ambient) 1f else 0f),
       "USER:$INSET_BOTTOM" to RcNamedValue.FloatValue(insetBottom),
       "USER:$MOTION_REDUCED" to RcNamedValue.FloatValue(if (reducedMotion) 1f else 0f),
-    )
+    ) +
+      expanded.map { (slot, on) ->
+        "USER:${WatchFaceStates.expandedName(slot)}" to RcNamedValue.FloatValue(if (on) 1f else 0f)
+      }
 
   companion object {
     const val AMBIENT = "watchface.ambient"
@@ -116,6 +126,9 @@ internal data class RemoteWatchFaceHost(
 
     /** How long the simulated media strip stays before the host clears it. */
     const val MEDIA_STRIP_MILLIS = 4_000L
+
+    /** How long a simulated important update holds its slot expanded. */
+    const val EXPANDED_MILLIS = 6_000L
   }
 }
 
@@ -127,11 +140,13 @@ internal data class RemoteWatchFaceHost(
 internal class RemoteWatchFaceHostState(
   private val scope: CoroutineScope,
   private val stripMillis: Long = RemoteWatchFaceHost.MEDIA_STRIP_MILLIS,
+  private val expandedMillis: Long = RemoteWatchFaceHost.EXPANDED_MILLIS,
 ) {
   var host by mutableStateOf(RemoteWatchFaceHost())
     private set
 
   private var strip: Job? = null
+  private var expansion: Job? = null
 
   /** Sets [host] as the viewer changed it, keeping a running strip unless the inset changed. */
   fun update(next: RemoteWatchFaceHost) {
@@ -149,6 +164,19 @@ internal class RemoteWatchFaceHostState(
     strip = scope.launch {
       delay(stripMillis)
       host = host.copy(insetBottom = 0f)
+    }
+  }
+
+  /**
+   * An important update on complication [slot]: the host expands it for a few seconds, then clears
+   * it. At most one slot is expanded, as a host's policy keeps it; another clears the first.
+   */
+  fun expand(slot: Int) {
+    expansion?.cancel()
+    host = host.copy(expanded = host.expanded.mapValues { false } + (slot to true))
+    expansion = scope.launch {
+      delay(expandedMillis)
+      host = host.copy(expanded = host.expanded + (slot to false))
     }
   }
 }
@@ -184,10 +212,13 @@ internal fun UiBuilderDocument.remoteWatchFaceTree(): WatchFaceNode? {
 
 /** Whether [this] design moves anything into a layout state the host drives. */
 internal fun UiBuilderDocument.hasLayoutStates(): Boolean =
-  nodes.values.any { it.componentId == STATE_VARIANT || it.componentId == LAYOUT_STATES }
+  nodes.values.any { it.componentId in ADAPTIVE_NODES }
 
-private const val STATE_VARIANT = "rc/state-variant"
-private const val LAYOUT_STATES = "rc/layout-states"
+/** The complication slots [this] design may expand, as watchface-remote tells its host. */
+internal fun UiBuilderDocument.expandableSlots(): List<Int> =
+  remoteWatchFaceTree()?.let { WatchFaceAdaptive.of(it).expandable.map { e -> e.slot } }.orEmpty()
+
+private val ADAPTIVE_NODES = setOf("rc/state-variant", "rc/layout-states", "rc/expandable-slot")
 
 internal const val REMOTE_WATCH_FACE_PREVIEW_TAG = "remote-watch-face-preview"
 internal const val REMOTE_WATCH_FACE_CONTROLS_TAG = "remote-watch-face-controls"
@@ -299,6 +330,7 @@ internal fun RemoteWatchFaceHostControls(
   modifier: Modifier = Modifier,
 ) {
   val layoutStates = remember(document.nodes) { document.hasLayoutStates() }
+  val expandable = remember(document.nodes) { document.expandableSlots() }
   val host = state.host
   val onHostChange = state::update
   Row(
@@ -325,6 +357,14 @@ internal fun RemoteWatchFaceHostControls(
         modifier = Modifier.semantics { contentDescription = "Simulate a media strip" },
       ) {
         Text("Media strip", style = MaterialTheme.typography.labelMedium)
+      }
+      for (slot in expandable) {
+        OutlinedButton(
+          onClick = { state.expand(slot) },
+          modifier = Modifier.semantics { contentDescription = "Simulate an update on slot $slot" },
+        ) {
+          Text("Expand slot $slot", style = MaterialTheme.typography.labelMedium)
+        }
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
