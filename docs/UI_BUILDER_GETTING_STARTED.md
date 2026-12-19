@@ -1233,6 +1233,20 @@ approved. Nothing has to be shared for that, and nothing outlives the grant — 
 borrowed. Its edits and comments are still recorded under the agent's own id, so the history says
 who did what. `docs/design/AGENT_ACCESS_GRANTS.md` has the whole rule.
 
+### Approving an agent's work
+
+An agent waiting for your verdict tells you the design's link and the revision it wants you to look
+at. To give it, open the **Talk** panel (the speech-bubble icon on the right rail). The **Review**
+section at its top names the revision on screen, with **Approve** and **Request changes**. A
+verdict belongs to that one revision: approving r4 says nothing about r5, so an edit after you
+approve needs a new approval.
+
+Before you approve, check that the revision the Review section names is the one the agent gave you.
+If yours is older, even after a reload, do not approve: the agent's edits are not reaching the
+design you are looking at, and an approval would record the version without them. Tell the agent
+both numbers. On preview.coo.ee this happened until compose-preview-server#2284, when the MCP
+endpoint answered from a different copy of the designs than the editor.
+
 ## Adding a published Remote Compose component
 
 Under the component list, a catalog that offers `remote-compose/document` also shows **Remote
