@@ -78,6 +78,21 @@ object WatchFaceAdaptiveValidation {
   }
 
   /**
+   * Each content box at [sample] (state id to progress) as left, top, right, bottom and text size,
+   * by node id: what the checks see, for tests.
+   */
+  internal fun boxesAt(
+    document: UiBuilderDocument,
+    sample: Map<String, Float>,
+  ): Map<String, List<Float>> {
+    val scene = document.roots.singleOrNull()?.let(document.nodes::get) ?: return emptyMap()
+    val face = Face.of(document, scene) ?: return emptyMap()
+    return face.boxes(sample).associate {
+      it.id to listOf(it.left, it.top, it.right, it.bottom, it.textSize)
+    }
+  }
+
+  /**
    * A node's box in face pixels, its text size (0 when not text) and its opacity (0..1). [collides]
    * is false for text a complication slot owns: the slot's own box stands for it. [mover] is the
    * posed node that moves it (itself or its nearest posed ancestor), with where each state's window
@@ -246,8 +261,8 @@ object WatchFaceAdaptiveValidation {
           val moves = moverOf(child) ?: mover
           when (child.componentId) {
             EXPANDABLE_SLOT ->
-              expandable(child, places, own, sample, moves, out) { layout, at, a, m ->
-                walk(layout, "content", at, w, h, a, m, owned = true)
+              expandable(child, places, own, sample, moves, out) { parent, slotName, at, a, m ->
+                walk(parent, slotName, at, w, h, a, m, owned = true)
               }
             WatchFaceXmlExporter.COMPLICATION_SLOT -> {
               val at = places + placeOf(child, x, y, w, h, sample)
@@ -328,7 +343,7 @@ object WatchFaceAdaptiveValidation {
       sample: Map<String, Float>,
       mover: Mover?,
       out: MutableList<Box>,
-      layout: (UiBuilderNode, List<Place>, Float, Mover?) -> Unit,
+      walkInside: (UiBuilderNode, String, List<Place>, Float, Mover?) -> Unit,
     ) {
       val slot =
         children(node, "compact").firstOrNull {
@@ -347,31 +362,34 @@ object WatchFaceAdaptiveValidation {
       val compact = box(slot.id, places + place, 0f, 0f, w, h, 0f, slotAlpha, true, moves)
       // The compact layout's text fades out over [0.25, 0.45] as the card arrives.
       val compactShown = slotAlpha * (1f - gated(state, sample, 0.25f, 0.45f))
-      layoutOf(slot)?.let { layout(it, places + place, compactShown, moves) }
+      layoutOf(slot)?.let { walkInside(it, "content", places + place, compactShown, moves) }
       val morph = gated(state, sample, 0.35f, 0.85f)
       if (morph <= 0f) {
         out += compact
         return
       }
       val p = props(node)
+      val cardX = p.float("cardX") ?: x
+      val cardY = p.float("cardY") ?: y
+      val cardW = p.float("cardWidth") ?: w
+      val cardH = p.float("cardHeight") ?: h
+      // The card in face pixels, through the same transforms as every other box.
+      val card = box(node.id, places, cardX, cardY, cardW, cardH, 0f, alpha)
       fun lerp(a: Float, b: Float) = a + (b - a) * morph
-      val cardLeft = places.fold(p.float("cardX") ?: x) { v, it -> it.x(v) }
-      val cardTop = places.fold(p.float("cardY") ?: y) { v, it -> it.y(v) }
-      val cardRight =
-        places.fold((p.float("cardX") ?: x) + (p.float("cardWidth") ?: w)) { v, it -> it.x(v) }
-      val cardBottom =
-        places.fold((p.float("cardY") ?: y) + (p.float("cardHeight") ?: h)) { v, it -> it.y(v) }
       out +=
         Box(
           node.id,
-          lerp(compact.left, cardLeft),
-          lerp(compact.top, cardTop),
-          lerp(compact.right, cardRight),
-          lerp(compact.bottom, cardBottom),
+          lerp(compact.left, card.left),
+          lerp(compact.top, card.top),
+          lerp(compact.right, card.right),
+          lerp(compact.bottom, card.bottom),
           0f,
           alpha,
           mover = Mover(node.id, mapOf(state to 0.35f)),
         )
+      // The card's own content, laid out at its full size, fades in over [0.75, 1].
+      val shown = alpha * gated(state, sample, 0.75f, 1f)
+      walkInside(node, "expanded", places + Place(cardX, cardY, 1f, 0f, 0f), shown, moves)
     }
 
     /** A box at ([x], [y]), [w] × [h] in the innermost place of [places], in face pixels. */

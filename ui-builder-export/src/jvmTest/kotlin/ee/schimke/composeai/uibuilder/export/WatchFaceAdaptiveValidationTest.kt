@@ -277,6 +277,91 @@ class WatchFaceAdaptiveValidationTest {
     return template.copy(nodes = nodes)
   }
 
+  private fun pose(id: String, state: String, vararg values: Pair<String, Any>) =
+    UiBuilderNode(
+      id = id,
+      componentId = "rc/state-variant",
+      properties =
+        JsonObject((listOf("state" to state) + values).toMap().mapValues { value(it.value) }),
+    )
+
+  private fun group(id: String, content: List<String>, vararg values: Pair<String, Any>) =
+    UiBuilderNode(
+      id = id,
+      componentId = "wff/group",
+      properties = JsonObject(values.toMap().mapValues { value(it.value) }),
+      slots = mapOf("content" to content),
+    )
+
+  @Test
+  fun `a card nested in scaled and moved groups is placed innermost first`() {
+    // outer (scaled to 0.5 about 225, 225 while expanded) > inner (x 50) > the expandable slot.
+    val base = expandable(clockFades = true)
+    val scene = base.nodes.getValue(base.roots.single())
+    val content = scene.slots.getValue("content").map { if (it == "expandable") "outer" else it }
+    val document =
+      base.copy(
+        nodes =
+          base.nodes +
+            mapOf(
+              scene.id to scene.copy(slots = scene.slots + ("content" to content)),
+              "outer" to
+                group("outer", listOf("inner", "outer-pose"), "width" to 450, "height" to 450),
+              "outer-pose" to pose("outer-pose", "complication.0.expanded", "scale" to 0.5),
+              "inner" to
+                group("inner", listOf("expandable"), "x" to 50, "width" to 450, "height" to 450),
+            ),
+      )
+    val card =
+      WatchFaceAdaptiveValidation.boxesAt(document, mapOf("complication.0.expanded" to 1f))
+        .getValue("expandable")
+    // (60, 140) moves to (110, 140) in the inner group, then to (167.5, 182.5) in the outer one.
+    assertEquals(listOf(167.5f, 182.5f, 332.5f, 277.5f), card.take(4))
+  }
+
+  @Test
+  fun `the card's own content is checked as it fades in`() {
+    // A 30 px label inside the card, in a group that shrinks to 0.5 while the slot is expanded.
+    val base = expandable(clockFades = true)
+    val label =
+      UiBuilderNode(
+        id = "card-label",
+        componentId = "wff/part-text",
+        properties =
+          JsonObject(
+            mapOf(
+              "x" to value(20),
+              "y" to value(20),
+              "width" to value(290),
+              "height" to value(40),
+              "fontSize" to value(30),
+            ),
+          ),
+      )
+    val card = base.nodes.getValue("expandable")
+    val document =
+      base.copy(
+        nodes =
+          base.nodes +
+            mapOf(
+              "card-label" to label,
+              "card-group" to
+                group(
+                  "card-group",
+                  listOf("card-label", "card-shrink"),
+                  "width" to 330,
+                  "height" to 190,
+                ),
+              "card-shrink" to pose("card-shrink", "complication.0.expanded", "scale" to 0.5),
+              "expandable" to card.copy(slots = card.slots + ("expanded" to listOf("card-group"))),
+            ),
+      )
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "card-label") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
   @Test
   fun `an expanded card over content that stays is an overlap`() {
     val found = findings(expandable(clockFades = false))
