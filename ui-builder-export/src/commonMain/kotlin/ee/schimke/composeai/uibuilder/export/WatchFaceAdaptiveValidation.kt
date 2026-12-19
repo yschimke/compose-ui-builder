@@ -88,7 +88,7 @@ object WatchFaceAdaptiveValidation {
       val settled = sample.values.all { it == 0f || it == 1f }
       face.check(sample, face.boxes(sample), rest, settled) { report(it, sample) }
     }
-    face.insetClearance { report(it) }
+    face.insetClearance { finding, sample -> report(finding, sample) }
     return found
       .map { (key, finding) -> finding.copy(ranges = ranges[key].orEmpty()) }
       .sortedBy { it.severity.ordinal }
@@ -689,7 +689,8 @@ object WatchFaceAdaptiveValidation {
     }
 
     /** Content left in the system's strip, at the authored inset and below it. */
-    fun insetClearance(report: (Finding) -> Unit) {
+    /** [report] hears each finding with the inset sample it was found at. */
+    fun insetClearance(report: (Finding, Map<String, Float>) -> Unit) {
       if (INSET !in states) return
       for (v in listOf(insetAuthored, 100f, 50f).distinct().filter { it in 0f..insetAuthored }) {
         val strip = height - v
@@ -704,6 +705,7 @@ object WatchFaceAdaptiveValidation {
                 "(y ≥ ${format(strip)}): its box $box. Move it above the strip in `$INSET`.",
               box.id,
             ),
+            sample,
           )
         }
       }

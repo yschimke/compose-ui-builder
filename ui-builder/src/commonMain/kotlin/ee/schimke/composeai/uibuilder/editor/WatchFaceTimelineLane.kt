@@ -96,8 +96,28 @@ internal fun UiBuilderDocument.timelineBars(
   val parents = buildMap {
     for (node in nodes.values) for (ids in node.slots.values) for (id in ids) put(id, node.id)
   }
+  // A finding names the node the check measured, often the text or part inside the group a pose
+  // moves: it belongs to the bar of its nearest ancestor that moves in this state.
+  val owners =
+    nodes.values
+      .filter {
+        (it.componentId == "rc/state-variant" && it.text("state") == stateId) ||
+          it.componentId == "rc/expandable-slot"
+      }
+      .mapNotNull { if (it.componentId == "rc/expandable-slot") it.id else parents[it.id] }
+      .toSet()
+  fun ownerOf(nodeId: String): String? {
+    var at: String? = nodeId
+    val seen = mutableSetOf<String>()
+    while (at != null && seen.add(at)) {
+      if (at in owners) return at
+      at = parents[at]
+    }
+    return null
+  }
+  val placed = findings.filter { stateId in it.ranges }.groupBy { it.nodeId?.let(::ownerOf) }
   fun failing(nodeId: String): Pair<List<ClosedFloatingPointRange<Float>>, Boolean> {
-    val mine = findings.filter { it.nodeId == nodeId && stateId in it.ranges }
+    val mine = placed[nodeId].orEmpty()
     return mine.mapNotNull { it.ranges[stateId] } to
       mine.any { it.severity == WatchFaceAdaptiveValidation.Severity.ERROR }
   }
@@ -255,7 +275,7 @@ private val LABEL_WIDTH = 180.dp
 private val HANDLE = 8.dp
 
 /** Which part of a bar a drag holds: its start, its end, or the whole window. */
-private enum class Grip {
+internal enum class Grip {
   START,
   END,
   BODY,
@@ -338,15 +358,7 @@ private fun TimelineRow(
             ) { _, amount ->
               val delta = amount / widthPx
               val (s, e) = dragged ?: (bar.start to bar.end)
-              dragged =
-                when (grip) {
-                  Grip.START -> s.plus(delta).coerceIn(0f, e - MIN_WINDOW) to e
-                  Grip.END -> s to e.plus(delta).coerceIn(s + MIN_WINDOW, 1f)
-                  Grip.BODY -> {
-                    val shift = delta.coerceIn(-s, 1f - e)
-                    (s + shift) to (e + shift)
-                  }
-                }
+              dragged = dragWindow(grip, s, e, delta)
             }
           },
         )
@@ -355,5 +367,29 @@ private fun TimelineRow(
   }
 }
 
+/**
+ * The window [start]..[end] with [grip] dragged by [delta] (a share of the track): within 0..1, at
+ * least [MIN_WINDOW] wide where a drag makes it so. A window authored narrower keeps what room it
+ * has: its ends may move apart, never past each other, and the bounds never reverse.
+ */
+internal fun dragWindow(grip: Grip, start: Float, end: Float, delta: Float): Pair<Float, Float> =
+  when (grip) {
+    Grip.START -> {
+      val latest = maxOf(end - MIN_WINDOW, minOf(start, end - TINY)).coerceAtLeast(0f)
+      start.plus(delta).coerceIn(0f, latest) to end
+    }
+    Grip.END -> {
+      val earliest = minOf(start + MIN_WINDOW, maxOf(end, start + TINY)).coerceAtMost(1f)
+      start to end.plus(delta).coerceIn(earliest, 1f)
+    }
+    Grip.BODY -> {
+      val shift = delta.coerceIn(-start, 1f - end)
+      (start + shift) to (end + shift)
+    }
+  }
+
 /** The narrowest window a drag leaves: a pose must move over some of the state's progress. */
 private const val MIN_WINDOW = 0.05f
+
+/** How close a drag lets an already narrow window's ends come. */
+private const val TINY = 0.01f

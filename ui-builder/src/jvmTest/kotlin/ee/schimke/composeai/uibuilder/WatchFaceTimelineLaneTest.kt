@@ -12,10 +12,12 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
+import ee.schimke.composeai.uibuilder.editor.Grip
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHostState
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceScrub
 import ee.schimke.composeai.uibuilder.editor.WatchFaceTimelineLane
+import ee.schimke.composeai.uibuilder.editor.dragWindow
 import ee.schimke.composeai.uibuilder.editor.timelineBars
 import ee.schimke.composeai.uibuilder.editor.timelineStates
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -116,6 +118,64 @@ class WatchFaceTimelineLaneTest {
       template.timelineBars("inset.bottom", listOf(finding)).single { it.nodeId == "steps" }
     assertEquals(listOf(0.4f..0.6f), steps.failing)
     assertTrue(steps.error)
+  }
+
+  /** This design with [id]'s properties set to [values]. */
+  private fun UiBuilderDocument.with(
+    id: String,
+    vararg values: Pair<String, Number>,
+  ): UiBuilderDocument {
+    val node = nodes.getValue(id)
+    val properties =
+      kotlinx.serialization.json.JsonObject(
+        node.properties +
+          values.map { (k, v) ->
+            k to
+              kotlinx.serialization.json.JsonObject(
+                mapOf(
+                  "type" to kotlinx.serialization.json.JsonPrimitive("float"),
+                  "value" to kotlinx.serialization.json.JsonPrimitive(v),
+                ),
+              )
+          },
+      )
+    return copy(nodes = nodes + (id to node.copy(properties = properties)))
+  }
+
+  @Test
+  fun `a finding inside a posed group marks the group's bar`() {
+    // Shrunk to 0.2, the clock group's time is too small: the finding names `time`, inside it.
+    val document = template.with("clock-group-inset", "scale" to 0.2)
+    val findings = WatchFaceAdaptiveValidation.findings(document)
+    assertTrue(findings.any { it.nodeId == "time" && "inset.bottom" in it.ranges }, "$findings")
+    val clock =
+      document.timelineBars("inset.bottom", findings).single { it.nodeId == "clock-group" }
+    assertTrue(clock.failing.isNotEmpty() && clock.error, "$clock")
+  }
+
+  @Test
+  fun `a node left under the strip is marked where the clearance fails`() {
+    val document = template.with("steps-inset", "y" to 380)
+    val findings = WatchFaceAdaptiveValidation.findings(document)
+    val clearance = findings.single {
+      it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE && it.nodeId == "steps"
+    }
+    assertEquals(1f, clearance.ranges.getValue("inset.bottom").endInclusive, "$clearance")
+    val steps = document.timelineBars("inset.bottom", findings).single { it.nodeId == "steps" }
+    assertTrue(steps.error, "$steps")
+  }
+
+  @Test
+  fun `dragging an end of a window narrower than the minimum keeps it a window`() {
+    for ((start, end) in listOf(0f to 0.02f, 0.97f to 1f, 0.4f to 0.42f)) {
+      for (grip in Grip.entries) for (delta in listOf(-0.5f, -0.01f, 0.01f, 0.5f)) {
+        val (s, e) = dragWindow(grip, start, end, delta)
+        assertTrue(s in 0f..1f && e in 0f..1f && s < e, "$grip $delta on $start..$end: $s..$e")
+      }
+    }
+    // A wide window still keeps the minimum when its ends are pushed together.
+    assertEquals(0.45f, dragWindow(Grip.START, 0.2f, 0.5f, 0.6f).first, 0.0001f)
+    assertEquals(0.25f, dragWindow(Grip.END, 0.2f, 0.5f, -0.6f).second, 0.0001f)
   }
 
   @Test
