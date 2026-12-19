@@ -31,6 +31,8 @@ class XmlProjectionTest {
               {"name": "start", "jsonType": "number"},
               {"name": "end", "jsonType": "number"},
               {"name": "glyphs", "jsonType": "string"},
+              {"name": "bend", "jsonType": "string"},
+              {"name": "radius", "jsonType": "number"},
               {"name": "face", "jsonType": "string"}
             ]
           },
@@ -83,7 +85,11 @@ class XmlProjectionTest {
             "toy/dial": {
               "overrides": [
                 {"when": {"property": "glyphs"}, "element": "Ring", "renameTo": "GlyphRing",
-                 "attributes": {"set": "{glyphs}"}}
+                 "attributes": {"set": "{glyphs}"}},
+                {"when": {"property": "bend"}, "element": "Ring", "renameTo": "BentRing",
+                 "let": {"r": "radius ?? (element.size / 2)"},
+                 "attributes": {"radius": "{r}", "angle": "{bend}"},
+                 "drop": ["tick"], "owned": true}
               ]
             }
           }
@@ -238,6 +244,66 @@ class XmlProjectionTest {
         false,
       ) { _, _ ->
       },
+    )
+  }
+
+  @Test
+  fun `an override's lets default from the written element, drop attributes and read back`() {
+    val sized =
+      WffElement(
+        "Dial",
+        listOf(WffAttribute("size", "300")),
+        listOf(WffElement("Ring", listOf(WffAttribute("tick", "5")), emptyList())),
+      )
+    fun bent(vararg pairs: Pair<String, String>) =
+      projection
+        .arrange("toy/dial", values(*pairs), sized, emptyList(), false) { _, it -> error(it) }
+        .childElements
+        .single()
+    // Unset, the radius is half the dial's own size; set, it is the node's own.
+    assertEquals(
+      """<BentRing radius="150" angle="30"/>""",
+      WffXmlWriter.write(bent("bend" to "30")).trim(),
+    )
+    assertEquals("90", bent("bend" to "30", "radius" to "90").attr("radius"))
+    // A let over a value that is not a number leaves its attribute unset.
+    assertEquals(
+      """<BentRing angle="30"/>""",
+      WffXmlWriter.write(bent("bend" to "30", "radius" to "[X]")).trim(),
+    )
+    // Renamed back, the `radius ?? …` let gives its property back.
+    val written =
+      projection.arrange("toy/dial", values("bend" to "30"), sized, emptyList(), false) { _, it ->
+        error(it)
+      }
+    val (back, found) = projection.invertOverrides("toy/dial", written)
+    assertEquals("Ring", back.childElements.single().name)
+    assertEquals(mapOf("radius" to "150", "bend" to "30"), found)
+    // Only the bend writes a radius: without one it does not apply.
+    assertEquals(setOf("radius"), projection.inapplicable("toy/dial", values()))
+    assertEquals(emptySet(), projection.inapplicable("toy/dial", values("bend" to "30")))
+    // Owned: an import that kept them on the <Ring> writes none once the bend is cleared.
+    val kept =
+      WffElement(
+        "Dial",
+        emptyList(),
+        listOf(
+          WffElement(
+            "Ring",
+            listOf(WffAttribute("radius", "150"), WffAttribute("tick", "5")),
+            emptyList(),
+          ),
+        ),
+      )
+    assertEquals(
+      """<Ring tick="5"/>""",
+      WffXmlWriter.write(
+          projection
+            .arrange("toy/dial", values(), kept, emptyList(), false) { _, it -> error(it) }
+            .childElements
+            .single(),
+        )
+        .trim(),
     )
   }
 

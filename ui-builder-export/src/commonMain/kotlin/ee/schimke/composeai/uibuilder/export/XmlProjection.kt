@@ -113,13 +113,24 @@ internal constructor(
 
   /**
    * While [condition] holds, the builtin's own `<element>` (a descendant it writes, not one of its
-   * slot children) is renamed [renameTo] and each of [attributes] set from its template.
+   * slot children) is renamed [renameTo], each of [attributes] set from its template and each of
+   * [drop] taken off. A template may name a [let] number: arithmetic over the node's own properties
+   * and `element.<attribute>`, an attribute of the element the builtin wrote (its root). A let that
+   * cannot be worked out leaves the attributes it fills unset.
+   *
+   * With [owned], [attributes] exist only on the renamed element, so the properties are their one
+   * source: while [condition] holds an attribute whose template cannot be filled is taken off, and
+   * while it does not each is taken off the original element. An import that kept them there (for
+   * their order) then writes nothing stale.
    */
   class Override(
     val condition: Condition,
     val element: String,
     val renameTo: String?,
     val attributes: Map<String, String>,
+    val let: List<Pair<String, String>> = emptyList(),
+    val drop: Set<String> = emptySet(),
+    val owned: Boolean = false,
   )
 
   /**
@@ -391,13 +402,28 @@ internal constructor(
     val slotNodes = children.map { it.node }
     var element = written
     for (override in declarations[component]?.overrides.orEmpty()) {
-      if (!override.condition.holds(values)) continue
+      if (!override.condition.holds(values)) {
+        if (override.owned) {
+          element =
+            replaceFirst(element, slotNodes, { it.name == override.element }) { found ->
+              found.copy(attributes = found.attributes.filterNot { it.name in override.attributes })
+            } ?: element
+        }
+        continue
+      }
+      val numbers = overrideNumbers(override, values, element)
       element =
         replaceFirst(element, slotNodes, { it.name == override.element }) { found ->
           val renamed = override.renameTo?.let { found.copy(name = it) } ?: found
-          override.attributes.entries.fold(renamed) { e, (attribute, template) ->
-            fill(template, values, emptyMap())?.let { e.withAttribute(attribute, it) } ?: e
-          }
+          val set =
+            override.attributes.entries.fold(renamed) { e, (attribute, template) ->
+              fill(template, values, emptyMap(), numbers)?.let { e.withAttribute(attribute, it) }
+                ?: if (override.owned)
+                  e.copy(attributes = e.attributes.filterNot { it.name == attribute })
+                else e
+            }
+          if (override.drop.isEmpty()) set
+          else set.copy(attributes = set.attributes.filterNot { it.name in override.drop })
         } ?: element
     }
     for (child in children) {
@@ -428,6 +454,62 @@ internal constructor(
       }
     }
     return element
+  }
+
+  /**
+   * The properties of [component] that only an override writes, while its `when` does not hold for
+   * [values]: a circle's radius on a text that is not bent. An editor hides them and an export
+   * writes none of them. The `when` property itself is never one.
+   */
+  fun inapplicable(component: String, values: Values): Set<String> {
+    val overrides = declarations[component]?.overrides.orEmpty()
+    val out = mutableSetOf<String>()
+    for (override in overrides) {
+      if (override.condition.holds(values)) continue
+      val lets = override.let.map { it.first }.toSet()
+      val read =
+        override.attributes.values.flatMap { template ->
+          REFERENCE.findAll(template).map { it.groupValues[1] }
+        } +
+          override.let.flatMap { (_, expression) -> LET_TOKEN.findAll(expression).map { it.value } }
+      out += read.filter { it !in lets && '.' !in it && it.first().isLetter() }
+      out -= override.condition.property
+    }
+    // A property another override that holds writes still applies.
+    for (override in overrides) {
+      if (override.condition.holds(values)) {
+        out -=
+          override.attributes.values.flatMap { REFERENCE.findAll(it).map { m -> m.groupValues[1] } }
+        out -= override.let.flatMap { (_, e) -> LET_TOKEN.findAll(e).map { it.value } }.toSet()
+      }
+    }
+    return out
+  }
+
+  /**
+   * [override]'s `let` numbers for a node with [values] whose builtin wrote [written]: each one
+   * that can be worked out, in order. A reference is an earlier let, `element.<attribute>` (of
+   * [written]), or the node's own property; one that is set but not a number cannot be.
+   */
+  private fun overrideNumbers(
+    override: Override,
+    values: Values,
+    written: XmlElement,
+  ): Map<String, Double> {
+    val numbers = linkedMapOf<String, Double>()
+    for ((name, expression) in override.let) {
+      Arithmetic(expression) { reference ->
+          numbers[reference]
+            ?: (if (reference.startsWith(ELEMENT_PREFIX))
+                written.attr(reference.removePrefix(ELEMENT_PREFIX))
+              else values.number(reference))
+              ?.let { it.toDoubleOrNull() ?: Double.NaN }
+        }
+        .evaluate()
+        ?.takeIf { it.isFinite() }
+        ?.let { numbers[name] = it }
+    }
+    return numbers
   }
 
   /**
@@ -493,7 +575,8 @@ internal constructor(
   /**
    * [element] (a [component]) with its declared overrides undone, and the property values they were
    * written from: an element renamed back to its own tag. Only an override whose attributes are
-   * each a single `{property}` reference can be undone.
+   * each a single `{property}` reference can be undone; a reference to a `let` of the form
+   * `property ?? …` gives that property back.
    */
   fun invertOverrides(
     component: String,
@@ -505,7 +588,13 @@ internal constructor(
       val renamed = override.renameTo ?: continue
       val sources =
         override.attributes.mapNotNull { (attribute, template) ->
-          SINGLE_REFERENCE.matchEntire(template)?.groupValues?.get(1)?.let { attribute to it }
+          val name =
+            SINGLE_REFERENCE.matchEntire(template)?.groupValues?.get(1) ?: return@mapNotNull null
+          val let = override.let.firstOrNull { it.first == name }
+          val property =
+            if (let == null) name
+            else LET_SOURCE.find(let.second)?.groupValues?.get(1) ?: return@mapNotNull null
+          attribute to property
         }
       if (sources.size != override.attributes.size) continue
       out =
@@ -628,6 +717,15 @@ internal constructor(
     const val POLICY_KEY: String = "xmlProjection"
 
     private val SINGLE_REFERENCE = Regex("""\{([A-Za-z0-9_.]+)}""")
+
+    /** A let `property ?? fallback`: the property it reads first, what an import gives back. */
+    private val LET_SOURCE = Regex("""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\?\?""")
+
+    /** A name a let expression reads. */
+    private val LET_TOKEN = Regex("""[A-Za-z_][A-Za-z0-9_.]*""")
+
+    /** A let reference to an attribute of the element the builtin wrote. */
+    private const val ELEMENT_PREFIX = "element."
     private val REFERENCE = Regex("""\{([A-Za-z0-9_.]+)(:signed)?}""")
 
     /**
@@ -720,7 +818,15 @@ internal constructor(
           val o = v as? JsonObject ?: return@mapNotNull null
           val condition = condition(o["when"] as? JsonObject) ?: return@mapNotNull null
           val tag = o.string("element") ?: return@mapNotNull null
-          Override(condition, tag, o.string("renameTo"), o.stringMap("attributes"))
+          Override(
+            condition,
+            tag,
+            o.string("renameTo"),
+            o.stringMap("attributes"),
+            o.stringMap("let").toList(),
+            o.strings("drop").toSet(),
+            (o["owned"] as? JsonPrimitive)?.booleanOrNull == true,
+          )
         }
       val presets =
         (json["presets"] as? JsonObject).orEmpty().mapNotNull { (property, value) ->

@@ -802,6 +802,52 @@
             ]
           },
           {
+            "name": "circleStartAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Setting it lays the text along a circle instead of in the box (WFF `<TextCircular startAngle>`): where the text's arc starts, in degrees, 0 at twelve o'clock, clockwise. Set circleEndAngle with it; `align` places the text between the two (START at circleStartAngle, END at circleEndAngle)."
+          },
+          {
+            "name": "circleEndAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where the circular text's arc ends, in degrees (WFF `<TextCircular endAngle>`). Required with circleStartAngle."
+          },
+          {
+            "name": "circleCenterX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Circular text: the circle's centre in px from the part's left edge (WFF `centerX`). Default: the middle of the part."
+          },
+          {
+            "name": "circleCenterY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Circular text: the circle's centre in px from the part's top edge (WFF `centerY`). Default: the middle of the part."
+          },
+          {
+            "name": "circleWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Circular text: the width in px of the circle's box (WFF `width`); its radius is half of it. Default: the part's width."
+          },
+          {
+            "name": "circleHeight",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Circular text: the height in px of the circle's box (WFF `height`). Default: the part's height."
+          },
+          {
+            "name": "circleDirection",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Circular text: which way it reads (WFF `direction`). CLOCKWISE (the default) is upright across the top of the circle; COUNTER_CLOCKWISE is upright across the bottom.",
+            "allowedValues": [
+              "CLOCKWISE",
+              "COUNTER_CLOCKWISE"
+            ]
+          },
+          {
             "name": "parameters",
             "jsonType": "string",
             "required": false,
@@ -3364,6 +3410,33 @@
         },
         "wff/part-text": {
           "overrides": [
+            {
+              "when": {
+                "property": "circleStartAngle"
+              },
+              "element": "Text",
+              "renameTo": "TextCircular",
+              "let": {
+                "cx": "circleCenterX ?? (element.width / 2)",
+                "cy": "circleCenterY ?? (element.height / 2)",
+                "w": "circleWidth ?? element.width",
+                "h": "circleHeight ?? element.height"
+              },
+              "attributes": {
+                "centerX": "{cx}",
+                "centerY": "{cy}",
+                "width": "{w}",
+                "height": "{h}",
+                "startAngle": "{circleStartAngle}",
+                "endAngle": "{circleEndAngle}",
+                "direction": "{circleDirection}"
+              },
+              "drop": [
+                "maxLines",
+                "lineSpacing"
+              ],
+              "owned": true
+            },
             {
               "when": {
                 "property": "bitmapFont"

@@ -822,6 +822,95 @@ class WatchFaceProjectionTest {
     assertTrue("""defaultImageResource="other"""" in edited, edited)
   }
 
+  private fun circularText(vararg extra: Pair<String, Any>) =
+    watchFaceDesign(
+      listOf("rim"),
+      wffNode(
+        "rim",
+        WatchFaceXmlExporter.PART_TEXT,
+        mapOf(
+          "x" to 0,
+          "y" to 0,
+          "width" to 450,
+          "height" to 450,
+          "text" to "%s",
+          "parameters" to "[DAY_OF_WEEK_S]",
+          "fontSize" to 26,
+          "color" to "#ffff9800",
+          "align" to "CENTER",
+          "circleStartAngle" to 30,
+          "circleEndAngle" to 90,
+        ) + extra,
+      ),
+    )
+
+  @Test
+  fun `a part-text with a circle is written as a TextCircular round the part's own box`() {
+    val xml = exportedXml(circularText())
+    valid(xml, 2)
+    assertTrue(
+      "<TextCircular align=\"CENTER\" centerX=\"225\" centerY=\"225\" width=\"450\" " +
+        "height=\"450\" startAngle=\"30\" endAngle=\"90\">\n" +
+        "        <Font family=\"SYNC_TO_DEVICE\" size=\"26\" color=\"#ffff9800\">\n" +
+        "          <Template>%s<Parameter expression=\"[DAY_OF_WEEK_S]\"/></Template>" in xml,
+      xml,
+    )
+    assertTrue("<Text " !in xml && "<Text>" !in xml, xml)
+    // The circle's own centre, box and direction, when set.
+    val placed =
+      exportedXml(
+        circularText(
+          "circleCenterX" to 200,
+          "circleCenterY" to 210,
+          "circleWidth" to 400,
+          "circleHeight" to 380,
+          "circleDirection" to "COUNTER_CLOCKWISE",
+        ),
+      )
+    valid(placed, 2)
+    assertTrue(
+      "<TextCircular align=\"CENTER\" centerX=\"200\" centerY=\"210\" width=\"400\" " +
+        "height=\"380\" startAngle=\"30\" endAngle=\"90\" direction=\"COUNTER_CLOCKWISE\">" in
+        placed,
+      placed,
+    )
+    // With a bitmap font, both overrides apply.
+    assertTrue(
+      "<BitmapFont family=\"digits\" size=\"26\"" in
+        exportedXml(circularText("bitmapFont" to "digits")),
+    )
+  }
+
+  @Test
+  fun `a TextCircular reads back as the part-text with its circle`() {
+    val scene =
+      """
+      <PartText x="0" y="0" width="450" height="450">
+        <TextCircular align="CENTER" centerX="225" centerY="225" width="420" height="420" startAngle="30" endAngle="90" direction="CLOCKWISE"><Font family="SYNC_TO_DEVICE" size="26" color="#ffff9800"><Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template></Font></TextCircular>
+      </PartText>
+      """
+        .trimIndent()
+    val imported = roundTrip(scene)
+    assertEquals(0, imported.raws(), imported.warnings.toString())
+    val text = imported.nodes(WatchFaceXmlExporter.PART_TEXT).single()
+    assertEquals("30", text.text("circleStartAngle"))
+    assertEquals("90", text.text("circleEndAngle"))
+    assertEquals("225", text.text("circleCenterX"))
+    assertEquals("225", text.text("circleCenterY"))
+    assertEquals("420", text.text("circleWidth"))
+    assertEquals("420", text.text("circleHeight"))
+    assertEquals("CLOCKWISE", text.text("circleDirection"))
+    assertEquals("CENTER", text.text("align"))
+    // Edited, the circle moves.
+    val out = export(imported.document.with(text, "circleEndAngle" to "120"))
+    assertTrue("endAngle=\"120\"" in out, out)
+    valid(out, 5)
+    // Cleared, it is a plain <Text> again, with none of the circle's attributes.
+    val plain = export(imported.document.with(text, "circleStartAngle" to ""))
+    assertTrue("<Text align=\"CENTER\">" in plain, plain)
+    valid(plain, 5)
+  }
+
   @Test
   fun `bitmap fonts, their glyphs and the texts that draw with them are builtins`() {
     val xml =

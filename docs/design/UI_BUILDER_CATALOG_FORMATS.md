@@ -267,10 +267,24 @@ The keys:
 | `element` | The tag, the attributes in order (`property`, `attribute` defaulting to the property name, `kind` `string`/`number`/`integer`/`boolean`, `required`, `default`) and the slots written inside it. | Written for a builtin with no code of its own; a `required` attribute left unset is refused by name. | The tag reads as the builtin; each attribute becomes a property. |
 | `placement` | A node whose property matches `when` (`in` a list, or set at all) is written inside its parent's first `<into>`: the parent itself, what the parent writes, or one of its direct children. | Moved there; with nowhere to go it is refused with `refuse` (`{parent}` and the node's own properties fill it). | Lenient: it stays where the source has it. |
 | `replaces` | The node's element takes the place of the parent's first `<element>`. The parent is written as if each `provides` property were set (so a parent that requires one does not refuse); `refuseIfSet` applies when the parent sets one itself. | Placeholder in, element swapped. | A placeholder `<element>` is put back before the parent is read, then dropped from its properties. |
-| `overrides` | While `when` holds on the builtin itself, its own `<element>` (not a slot child's) is renamed `renameTo` and its `attributes` set from templates. | Applied to what the builtin wrote. | Renamed back. An attribute that is exactly `{property}` gives that property back. |
+| `overrides` | While `when` holds on the builtin itself, its own `<element>` (not a slot child's) is renamed `renameTo`, its `attributes` set from templates and its `drop` attributes taken off. A template may name a `let` number (the presets' arithmetic over the node's own properties and `element.<attribute>`, an attribute of the element the builtin wrote). | Applied to what the builtin wrote; an attribute whose template or `let` cannot be worked out is left unset. | Renamed back. An attribute that is exactly `{property}`, or `{name}` of a `let` that reads `property ?? …`, gives that property back. |
 | `presets` | A property whose value writes other properties: `set` (property to template), from `let` (arithmetic: numbers, references, `+ - * /`, unary minus, parentheses, `a ?? b`; `parent.<property>` reads the parent node) and the chosen value's own variables in `values`. `passThrough` values write the node as it is. | Applied before the node is written, so a placement can then act on what it set. A property that is set but is not a number fails the `let`, and `unresolved` is the refusal. | Properties that are exactly a preset's output are replaced by the preset. |
 | `assets` | A property names a design asset of a kind (`image`, `font`, …), compared with the asset's media type (`image/png` is an `image`). | An asset of another kind is refused; `XmlProjection.assetReferences` lists what a host must pack, and as what. | — |
 | `after` | Tags an element is ordered after among its generated siblings. | Applied where an export assembles siblings itself (a watch face's frame). | — |
+
+An override may say `"owned": true`: its attributes exist only on the renamed element, so the
+properties are their one source. While `when` holds, an attribute whose template cannot be filled is
+taken off; while it does not, each is taken off the original element. An import keeps an element's
+attributes on the original for their order (in the extras property), and this is what stops a
+cleared property from writing a stale one back. A circle for a text, as data:
+
+```json
+{"when": {"property": "bend"}, "element": "Label", "renameTo": "BentLabel",
+ "let": {"r": "radius ?? (element.width / 2)"},
+ "attributes": {"radius": "{r}", "angle": "{bend}"}, "drop": ["lines"], "owned": true}
+```
+
+`??` binds tighter than `*` and `/`, so a fallback that divides takes parentheses.
 
 A `placement` may add `parentProperties`, per parent builtin, from an attribute of the element
 it is placed in to the parent property that writes it:
