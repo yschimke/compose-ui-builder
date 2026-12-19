@@ -149,6 +149,31 @@ class UiBuilderAssetLaneTest {
   }
 
   @Test
+  fun `a TrueType or OpenType font is an asset, sniffed from its bytes`() {
+    val service = service(MemoryAssetStore())
+    create(service)
+    fun sfnt(tag: ByteArray) = tag + byteArrayOf(0, 12, 0, -128, 0, 3, 0, 32) + ByteArray(20)
+    val ttf = sfnt(byteArrayOf(0, 1, 0, 0))
+    val otf = sfnt("OTTO".encodeToByteArray())
+    val apple = sfnt("true".encodeToByteArray())
+    assertIs<AcceptedOutcomeV1>(put(service, owner, "face_font", ttf))
+    assertIs<AcceptedOutcomeV1>(put(service, owner, "cff_font", otf))
+    assertIs<AcceptedOutcomeV1>(put(service, owner, "mac_font", apple))
+    val assets = currentDocument(service).assets
+    assertEquals("font/ttf", assets.getValue("face_font").mediaType)
+    assertEquals("font/otf", assets.getValue("cff_font").mediaType)
+    assertEquals("font/ttf", assets.getValue("mac_font").mediaType)
+    assertNull(assets.getValue("face_font").widthPx)
+    assertContentEquals(
+      ttf,
+      assertIs<UiBuilderAssetReadResult.Found>(read(service, owner, "face_font")).bytes,
+    )
+    // A font header with no tables is not a font.
+    val empty = error(putResponse(service, owner, "empty", byteArrayOf(0, 1, 0, 0) + ByteArray(8)))
+    assertTrue("TTF or OTF font" in empty.message, empty.message)
+  }
+
+  @Test
   fun `a viewer may read an asset but not put one, and an outsider may do neither`() {
     val service = service(MemoryAssetStore())
     create(service)

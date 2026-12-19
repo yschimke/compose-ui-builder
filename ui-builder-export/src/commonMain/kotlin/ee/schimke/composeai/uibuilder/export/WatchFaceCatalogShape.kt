@@ -20,6 +20,15 @@ internal object WatchFaceCatalogShape {
     strings("id", "displayName", "screenReaderText", "icon", "defaultValue", "highlight") + EXTRAS
   private val ALIGN = Declared("string", setOf("START", "CENTER", "END"))
 
+  /**
+   * The properties [component] declares: the catalog's own, when [projection] carries its table,
+   * else this build's copy.
+   */
+  fun declared(component: String, projection: XmlProjection? = null): Map<String, Declared>? =
+    projection?.properties(component)?.mapValues { (_, shape) ->
+      Declared(shape.type, shape.allowed)
+    } ?: DECLARED[component]
+
   val DECLARED: Map<String, Map<String, Declared>> =
     mapOf(
       WatchFaceXmlExporter.SCENE to

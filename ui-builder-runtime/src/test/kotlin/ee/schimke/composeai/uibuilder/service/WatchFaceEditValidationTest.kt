@@ -249,7 +249,7 @@ class WatchFaceEditValidationTest {
             <PartDraw x="0" y="0" width="10" height="10">
               <Rectangle x="0" y="0" width="10" height="10">
                 <Fill color="#ffffffff"/>
-                <Transform target="angle" value="1"/>
+                <Transform target="angle" value="1">x</Transform>
               </Rectangle>
             </PartDraw>
           </Group>
@@ -258,7 +258,7 @@ class WatchFaceEditValidationTest {
       """
         .trimIndent(),
     )
-    // A transform of a part is a `wff/transform`; one inside a shape is still held raw.
+    // A transform is a `wff/transform`; one holding text the format has no place for is raw.
     val transform = nodeOf(WatchFaceXmlExporter.RAW)
     val notAllowed =
       refuse(

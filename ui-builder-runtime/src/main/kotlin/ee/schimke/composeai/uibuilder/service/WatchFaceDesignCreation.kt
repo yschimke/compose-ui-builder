@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder.service
 
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
 import ee.schimke.composeai.uibuilder.protocol.ServiceErrorCodeV1
 import java.util.UUID
@@ -76,6 +77,22 @@ public suspend fun UiBuilderServicePort.createDesignFromWatchFaceXml(
   options: WatchFaceXmlCreateOptions = WatchFaceXmlCreateOptions.Builder().build(),
 ): WatchFaceXmlCreateResult {
   val designId = options.designId ?: "watch-face-${UUID.randomUUID()}"
+  // The served catalog first: its declared XML projection is what the import reads builtins by.
+  val catalogs =
+    try {
+      execute(UiBuilderServiceCall(actor, UiBuilderServiceRequest.ListCatalogs))
+        as? UiBuilderServiceResponse.Catalogs
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      return WatchFaceXmlCreateResult.Failed(
+        listOf("create failed: ${e::class.simpleName}: ${e.message}"),
+      )
+    }
+  val catalog =
+    catalogs?.catalogs?.firstOrNull {
+      it.benchmark.catalogSystemId == WatchFaceXmlExporter.CATALOG_SYSTEM_ID
+    }
   val imported =
     WatchFaceXmlImporter.import(
       xml,
@@ -83,17 +100,15 @@ public suspend fun UiBuilderServicePort.createDesignFromWatchFaceXml(
         wffVersion = options.wffVersion,
         id = designId,
         title = options.title,
+        projection = catalog?.let { XmlProjection.from(it.statusSemantics) },
       ),
     )
   if (imported is WatchFaceXmlImporter.Result.Failed)
     return WatchFaceXmlCreateResult.Failed(imported.reasons, imported.line, imported.column)
   imported as WatchFaceXmlImporter.Result.Imported
   return try {
-    val catalogs = execute(UiBuilderServiceCall(actor, UiBuilderServiceRequest.ListCatalogs))
     val pin =
-      (catalogs as? UiBuilderServiceResponse.Catalogs)
-        ?.pins
-        ?.get(WatchFaceXmlExporter.CATALOG_SYSTEM_ID)
+      catalogs?.pins?.get(WatchFaceXmlExporter.CATALOG_SYSTEM_ID)
         ?: return WatchFaceXmlCreateResult.Failed(
           listOf("the ${WatchFaceXmlExporter.CATALOG_SYSTEM_ID} catalog is not served here"),
           code = ServiceErrorCodeV1.CATALOG_UNAVAILABLE,

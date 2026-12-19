@@ -16,6 +16,7 @@ import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogComponentIds
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderNativeOnly
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWffCanvasExport
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.canvasAdapterIds
@@ -25,6 +26,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.description
 import ee.schimke.composeai.uibuilder.frameGeometry
 import ee.schimke.composeai.uibuilder.nativeOnlyComponentIds
+import ee.schimke.composeai.uibuilder.xmlProjection
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import kotlin.math.roundToInt
@@ -78,6 +80,7 @@ object JvmDocumentRasterizer {
             LocalUiBuilderCanvasAdapters provides catalog.canvasAdapterIds,
             LocalUiBuilderCanvasAdapterMappings provides catalog.canvasAdapterMappings,
             LocalUiBuilderFrameGeometry provides catalog.frameGeometry,
+            LocalUiBuilderXmlProjection provides catalog.xmlProjection,
             LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,
             LocalWffCanvasExport provides true,
           ) {

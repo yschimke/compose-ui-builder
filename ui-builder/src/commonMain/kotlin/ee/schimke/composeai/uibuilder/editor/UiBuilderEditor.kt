@@ -83,6 +83,7 @@ import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderHostActions
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderHostValues
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderNativeOnly
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderNavigator
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetClipContent
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetHostShape
 import ee.schimke.composeai.uibuilder.canvas.LocalWffComplicationPicks
@@ -153,6 +154,7 @@ import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import ee.schimke.composeai.uibuilder.renderer.sdk.bottom
 import ee.schimke.composeai.uibuilder.runCatchingCancellable
 import ee.schimke.composeai.uibuilder.uploadedAssets
+import ee.schimke.composeai.uibuilder.xmlProjection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -2843,6 +2845,7 @@ fun UiBuilderEditor(
     // And the frame, from the same place and for the same reason: which drawing frames a catalog's
     // screens, and how much room its content gets inside that drawing, is the catalog's statement.
     LocalUiBuilderFrameGeometry provides catalog.frameGeometry,
+    LocalUiBuilderXmlProjection provides catalog.xmlProjection,
     // The platform word, so the renderer can answer "is this composition drawn with a watch
     // library" from what the catalog says rather than from a namespace it recognises.
     LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,

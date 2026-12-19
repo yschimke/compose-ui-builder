@@ -11,8 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import java.io.File
 import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Bitmap
@@ -72,13 +74,21 @@ internal fun renderWffFace(document: UiBuilderDocument, name: String? = null): B
 
 /** [document] drawn by the editor canvas [side]dp square, 2px to the dp. */
 @OptIn(ExperimentalComposeUiApi::class)
-internal fun renderWffFaceAt(document: UiBuilderDocument, side: Int, name: String? = null): Bitmap {
+internal fun renderWffFaceAt(
+  document: UiBuilderDocument,
+  side: Int,
+  name: String? = null,
+  projection: XmlProjection? = null,
+): Bitmap {
   val density = 2f
   val px = (side * density).toInt()
   val scene =
     ImageComposeScene(px, px, Density(density)) {
       MaterialTheme(darkColorScheme()) {
-        CompositionLocalProvider(LocalUiBuilderCatalogPlatform provides "watchface") {
+        CompositionLocalProvider(
+          LocalUiBuilderCatalogPlatform provides "watchface",
+          LocalUiBuilderXmlProjection provides projection,
+        ) {
           Box(Modifier.size(side.dp)) { UiBuilderSurface(document) }
         }
       }

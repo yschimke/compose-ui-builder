@@ -2307,7 +2307,7 @@ class UiBuilderEditorReducer(
       }
     }
     if (catalog.platform == UiBuilderCatalogPlatform.WATCH_FACE) {
-      return when (val result = WatchFaceXmlExporter.export(document)) {
+      return when (val result = WatchFaceXmlExporter.export(document, catalog.statusSemantics)) {
         is WatchFaceXmlExporter.Result.Emitted -> EditorGeneratedCode.Source(result.xml)
         is WatchFaceXmlExporter.Result.Refused -> EditorGeneratedCode.Refused(result.reasons)
       }
@@ -2467,7 +2467,9 @@ class UiBuilderEditorReducer(
     // A watch face is written by `WatchFaceXmlExporter`, whose refusals are the issues: there is no
     // component record for the record gate to ask, so a valid face must not reach it.
     if (catalog.platform == UiBuilderCatalogPlatform.WATCH_FACE) {
-      return@runCatching when (val result = WatchFaceXmlExporter.export(document)) {
+      return@runCatching when (
+        val result = WatchFaceXmlExporter.export(document, catalog.statusSemantics)
+      ) {
         is WatchFaceXmlExporter.Result.Emitted ->
           ExportOutcome(
             dedicated = true,

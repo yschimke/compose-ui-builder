@@ -380,6 +380,8 @@ class WatchFaceXmlExporterTest {
       (surfaces["native"] as JsonObject)["backend"],
     )
     val builtins = (statusSemantics().getValue("builtins") as JsonObject).keys
+    // What this build does not write in code, the catalog's projection declares as an element.
+    val projection = XmlProjection.from(statusSemantics())!!
     assertEquals(
       setOf(
         WatchFaceXmlExporter.SCENE,
@@ -417,7 +419,7 @@ class WatchFaceXmlExporterTest {
         WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION,
         WatchFaceXmlExporter.SCENE_LIST_OPTION,
         WatchFaceXmlExporter.RAW,
-      ),
+      ) + builtins.filter { projection.element(it) != null },
       builtins,
     )
     val paths =
