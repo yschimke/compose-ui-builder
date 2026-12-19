@@ -144,6 +144,70 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `a complication's own text shrinks with its slot`() {
+    // The step count's 24 px text, in a slot scaled to 0.5, is 12 px.
+    val document = template.with("steps-inset", "scale" to 0.5)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "steps-text") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `a pose on a digital clock moves and scales its text`() {
+    // The clock's own pose (not its group's), as the source export wraps it in a group.
+    val pose =
+      UiBuilderNode(
+        id = "clock-pose",
+        componentId = "rc/state-variant",
+        properties = JsonObject(mapOf("state" to value("inset.bottom"), "scale" to value(0.2))),
+      )
+    val clock = template.nodes.getValue("clock")
+    val document =
+      template.copy(
+        nodes =
+          template.nodes +
+            mapOf(
+              "clock-pose" to pose,
+              "clock" to clock.copy(slots = clock.slots + ("variants" to listOf("clock-pose"))),
+            ),
+      )
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "time") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `a pose that moves content into a neighbour still at rest says which to move first`() {
+    // The step count rises from the start of the inset, the clock only from 60%: the slot reaches
+    // the clock's rest box (y 150..300) before the clock makes room.
+    val document = template.with("clock-group-inset", "windowStart" to 0.6)
+    val hint = findings(document).single { it.code == WatchFaceAdaptiveValidation.ORDERING }
+    assertEquals(Severity.WARNING, hint.severity)
+    assertEquals("clock-group", hint.nodeId)
+    assertTrue("make room first: `steps`" in hint.message, hint.message)
+    assertTrue("Start `clock-group` earlier or delay `steps`" in hint.message, hint.message)
+  }
+
+  @Test
+  fun `a card that wholly covers other content overlaps it`() {
+    // A card over most of the face holds the date and the clock inside it: a collision, however
+    // whole the boxes are.
+    val document =
+      expandable(clockFades = false)
+        .with("expandable", "cardX" to 40, "cardY" to 40, "cardWidth" to 370, "cardHeight" to 370)
+    val overlaps =
+      findings(document).filter {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP && it.severity == Severity.ERROR
+      }
+    assertTrue(
+      overlaps.any { "`title`" in it.message && "`expandable`" in it.message },
+      overlaps.toString(),
+    )
+  }
+
+  @Test
   fun `text left half faded at a settled pose is a warning`() {
     val document = template.with("title-group-inset", "alpha" to 80)
     assertTrue(

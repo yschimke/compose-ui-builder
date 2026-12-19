@@ -35,6 +35,7 @@ object WatchFaceAdaptiveValidation {
   const val TEXT_SIZE = "ADAPTIVE_TEXT_SIZE"
   const val HALF_FADED = "ADAPTIVE_HALF_FADED"
   const val DURATION = "ADAPTIVE_DURATION"
+  const val ORDERING = "ADAPTIVE_ORDERING"
 
   /** How far inside a round face's edge content stays: 12 px on a 450 px face. */
   const val SAFE_MARGIN = 12f
@@ -76,7 +77,12 @@ object WatchFaceAdaptiveValidation {
     return found.values.sortedBy { it.severity.ordinal }
   }
 
-  /** A node's box in face pixels, its text size (0 when not text) and its opacity (0..1). */
+  /**
+   * A node's box in face pixels, its text size (0 when not text) and its opacity (0..1). [collides]
+   * is false for text a complication slot owns: the slot's own box stands for it. [mover] is the
+   * posed node that moves it (itself or its nearest posed ancestor), with where each state's window
+   * starts for it.
+   */
   private data class Box(
     val id: String,
     val left: Float,
@@ -85,7 +91,18 @@ object WatchFaceAdaptiveValidation {
     val bottom: Float,
     val textSize: Float,
     val alpha: Float,
+    val collides: Boolean = true,
+    val mover: Mover? = null,
   ) {
+    fun sameGeometry(other: Box?): Boolean =
+      other != null &&
+        left == other.left &&
+        top == other.top &&
+        right == other.right &&
+        bottom == other.bottom &&
+        textSize == other.textSize &&
+        alpha == other.alpha
+
     fun gap(other: Box): Float {
       val dx = max(other.left - right, left - other.right)
       val dy = max(other.top - bottom, top - other.bottom)
@@ -98,6 +115,9 @@ object WatchFaceAdaptiveValidation {
     override fun toString(): String =
       "${format(left)},${format(top)} ${format(right - left)}×${format(bottom - top)}"
   }
+
+  /** The posed node that moves a box, and where each state's window starts for it. */
+  private data class Mover(val id: String, val starts: Map<String, Float>)
 
   /** Where a group places its children: offset, then scale about its pivot. */
   private data class Place(
@@ -201,8 +221,17 @@ object WatchFaceAdaptiveValidation {
     fun boxes(sample: Map<String, Float>): List<Box> {
       val out = mutableListOf<Box>()
       val visited = mutableSetOf<String>()
-      fun walk(node: UiBuilderNode, places: List<Place>, boxW: Float, boxH: Float, alpha: Float) {
-        for (child in children(node, if (node === scene) "content" else null)) {
+      fun walk(
+        node: UiBuilderNode,
+        slot: String?,
+        places: List<Place>,
+        boxW: Float,
+        boxH: Float,
+        alpha: Float,
+        mover: Mover?,
+        owned: Boolean,
+      ) {
+        for (child in children(node, slot)) {
           if (!visited.add(child.id)) continue
           val p = props(child)
           if (
@@ -214,27 +243,59 @@ object WatchFaceAdaptiveValidation {
           val x = p.float("x") ?: 0f
           val y = p.float("y") ?: 0f
           val own = alpha * ((p.float("alpha") ?: 255f) / 255f).coerceIn(0f, 1f)
+          val moves = moverOf(child) ?: mover
           when (child.componentId) {
-            EXPANDABLE_SLOT -> expandable(child, places, own, sample, out)
+            EXPANDABLE_SLOT ->
+              expandable(child, places, own, sample, moves, out) { layout, at, a, m ->
+                walk(layout, "content", at, w, h, a, m, owned = true)
+              }
             WatchFaceXmlExporter.COMPLICATION_SLOT -> {
-              val place = placeOf(child, x, y, w, h, sample)
-              out += box(child.id, places + place, 0f, 0f, w, h, 0f, own * alphaOf(child, sample))
+              val at = places + placeOf(child, x, y, w, h, sample)
+              val shown = own * alphaOf(child, sample)
+              out += box(child.id, at, 0f, 0f, w, h, 0f, shown, !owned, moves)
+              // The layout the watch shows before the user picks: its text scales and fades with
+              // it.
+              layoutOf(child)?.let { walk(it, "content", at, w, h, shown, moves, owned = true) }
             }
             WatchFaceXmlExporter.GROUP -> {
-              val place = placeOf(child, x, y, w, h, sample)
-              walk(child, places + place, w, h, own * alphaOf(child, sample))
+              val at = places + placeOf(child, x, y, w, h, sample)
+              walk(child, null, at, w, h, own * alphaOf(child, sample), moves, owned)
             }
             else -> {
               val size = p.float("fontSize") ?: if (child.componentId == TIME_TEXT) 48f else 0f
-              if (size > 0f) out += box(child.id, places, x, y, w, h, size, own)
-              // A digital clock's texts fill its box.
-              walk(child, places + Place(x, y, 1f, 0f, 0f), w, h, own)
+              if (size > 0f) out += box(child.id, places, x, y, w, h, size, own, !owned, moves)
+              // A digital clock's texts fill its box; a pose on the clock moves them as a group's.
+              val posed = poses(child).isNotEmpty()
+              val place = if (posed) placeOf(child, x, y, w, h, sample) else Place(x, y, 1f, 0f, 0f)
+              val shown = if (posed) own * alphaOf(child, sample) else own
+              walk(child, null, places + place, w, h, shown, moves, owned)
             }
           }
         }
       }
-      walk(scene, emptyList(), width, height, 1f)
+      walk(scene, "content", emptyList(), width, height, 1f, null, owned = false)
       return out
+    }
+
+    /** The posed node [node] is, with its windows' starts, or null when it has no pose. */
+    fun moverOf(node: UiBuilderNode): Mover? =
+      poses(node)
+        .takeIf { it.isNotEmpty() }
+        ?.let { poses ->
+          Mover(node.id, poses.associate { it.state to it.start })
+        }
+
+    /** A slot's layout for its default type, as the watch shows it before the user picks one. */
+    fun layoutOf(slot: UiBuilderNode): UiBuilderNode? {
+      val p = props(slot)
+      val type =
+        p.text("defaultSystemProviderType")?.takeIf { it.isNotBlank() }
+          ?: p.text("supportedTypes")?.split(' ')?.firstOrNull { it.isNotBlank() }
+          ?: "SHORT_TEXT"
+      val layouts =
+        children(slot, "variants").filter { it.componentId == WatchFaceXmlExporter.COMPLICATION }
+      return layouts.firstOrNull { props(it).text("type") == type }
+        ?: layouts.firstOrNull { props(it).text("type").isNullOrBlank() }
     }
 
     fun placeOf(
@@ -265,7 +326,9 @@ object WatchFaceAdaptiveValidation {
       places: List<Place>,
       alpha: Float,
       sample: Map<String, Float>,
+      mover: Mover?,
       out: MutableList<Box>,
+      layout: (UiBuilderNode, List<Place>, Float, Mover?) -> Unit,
     ) {
       val slot =
         children(node, "compact").firstOrNull {
@@ -279,7 +342,12 @@ object WatchFaceAdaptiveValidation {
       val w = sp.float("width") ?: 0f
       val h = sp.float("height") ?: 0f
       val place = placeOf(slot, x, y, w, h, sample)
-      val compact = box(slot.id, places + place, 0f, 0f, w, h, 0f, alpha * alphaOf(slot, sample))
+      val moves = moverOf(slot) ?: mover
+      val slotAlpha = alpha * alphaOf(slot, sample)
+      val compact = box(slot.id, places + place, 0f, 0f, w, h, 0f, slotAlpha, true, moves)
+      // The compact layout's text fades out over [0.25, 0.45] as the card arrives.
+      val compactShown = slotAlpha * (1f - gated(state, sample, 0.25f, 0.45f))
+      layoutOf(slot)?.let { layout(it, places + place, compactShown, moves) }
       val morph = gated(state, sample, 0.35f, 0.85f)
       if (morph <= 0f) {
         out += compact
@@ -302,6 +370,7 @@ object WatchFaceAdaptiveValidation {
           lerp(compact.bottom, cardBottom),
           0f,
           alpha,
+          mover = Mover(node.id, mapOf(state to 0.35f)),
         )
     }
 
@@ -315,6 +384,8 @@ object WatchFaceAdaptiveValidation {
       h: Float,
       text: Float,
       alpha: Float,
+      collides: Boolean = true,
+      mover: Mover? = null,
     ): Box {
       var left = x
       var top = y
@@ -336,6 +407,8 @@ object WatchFaceAdaptiveValidation {
         max(top, bottom),
         text * scale,
         alpha,
+        collides,
+        mover,
       )
     }
 
@@ -367,9 +440,10 @@ object WatchFaceAdaptiveValidation {
       val severity = if (settled) Severity.ERROR else Severity.WARNING
       for (box in boxes) {
         val was = restById[box.id]
-        val moved = was == null || was != box
-        if (!moved) continue
-        if (round && box.alpha > 0.05f && !inside(box) && (was == null || inside(was))) {
+        if (box.sameGeometry(was)) continue
+        if (
+          round && box.collides && box.alpha > 0.05f && !inside(box) && (was == null || inside(was))
+        ) {
           report(
             Finding(
               severity,
@@ -409,15 +483,23 @@ object WatchFaceAdaptiveValidation {
         }
       }
       // Overlap: content a state moves into other content, which did not touch it at rest.
-      val visible = boxes.filter { it.alpha > 0.05f }
+      val visible = boxes.filter { it.alpha > 0.05f && it.collides }
       for (i in visible.indices) for (j in i + 1 until visible.size) {
         val a = visible[i]
         val b = visible[j]
-        if (restById[a.id] == a && restById[b.id] == b) continue
-        if (contains(a, b) || contains(b, a)) continue
-        val restGap = restById[a.id]?.let { ra -> restById[b.id]?.let(ra::gap) }
+        val restA = restById[a.id]
+        val restB = restById[b.id]
+        if (a.sameGeometry(restA) && b.sameGeometry(restB)) continue
+        val restGap = restA?.let { ra -> restB?.let(ra::gap) }
         val gap = a.gap(b)
         if (a.intersects(b) && (restGap == null || restGap > 0f)) {
+          val hint =
+            if (settled) null
+            else ordering(a, b, sample, restById) ?: ordering(b, a, sample, restById)
+          if (hint != null) {
+            report(hint)
+            continue
+          }
           report(
             Finding(
               severity,
@@ -441,6 +523,37 @@ object WatchFaceAdaptiveValidation {
       }
     }
 
+    /**
+     * "Make room first" (§4.4.7): [moving] grows into [waiting]'s rest box while [waiting] is still
+     * at rest because its own window in a sampled state has not started. Null when that is not why
+     * they meet.
+     */
+    fun ordering(
+      moving: Box,
+      waiting: Box,
+      sample: Map<String, Float>,
+      restById: Map<String, Box>,
+    ): Finding? {
+      if (moving.sameGeometry(restById[moving.id]) || !waiting.sameGeometry(restById[waiting.id])) {
+        return null
+      }
+      val mover = moving.mover ?: return null
+      val held = waiting.mover ?: return null
+      if (mover.id == held.id) return null
+      val (state, start) =
+        sample.entries.firstNotNullOfOrNull { (s, p) ->
+          held.starts[s]?.takeIf { p < it && it > (mover.starts[s] ?: 0f) }?.let { s to it }
+        } ?: return null
+      return Finding(
+        Severity.WARNING,
+        ORDERING,
+        "make room first: `${mover.id}` moves `${moving.id}` into `${waiting.id}` at " +
+          "${((sample[state] ?: 0f) * 100).toInt()}% of `$state`, before `${held.id}` starts " +
+          "moving at ${(start * 100).toInt()}%. Start `${held.id}` earlier or delay `${mover.id}`.",
+        held.id,
+      )
+    }
+
     /** Content left in the system's strip, at the authored inset and below it. */
     fun insetClearance(report: (Finding) -> Unit) {
       if (INSET !in states) return
@@ -448,7 +561,7 @@ object WatchFaceAdaptiveValidation {
         val strip = height - v
         val sample = mapOf(INSET to v / insetAuthored)
         for (box in boxes(sample)) {
-          if (box.alpha <= 0.05f || box.bottom <= strip) continue
+          if (!box.collides || box.alpha <= 0.05f || box.bottom <= strip) continue
           report(
             Finding(
               Severity.ERROR,
@@ -496,13 +609,6 @@ object WatchFaceAdaptiveValidation {
         )
         .all { (x, y) -> sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) <= r + 0.5f }
     }
-
-    /** Whether [outer] wholly holds [inner]: a slot's own text, a card over its slot. */
-    fun contains(outer: Box, inner: Box): Boolean =
-      inner.left >= outer.left - 0.5f &&
-        inner.top >= outer.top - 0.5f &&
-        inner.right <= outer.right + 0.5f &&
-        inner.bottom <= outer.bottom + 0.5f
 
     companion object {
       fun of(document: UiBuilderDocument, scene: UiBuilderNode): Face? {
