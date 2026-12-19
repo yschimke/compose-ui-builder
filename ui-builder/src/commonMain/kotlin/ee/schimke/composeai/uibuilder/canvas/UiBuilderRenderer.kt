@@ -197,6 +197,7 @@ import ee.schimke.composeai.uibuilder.export.WearScreenTheme
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostSpec
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.cardContentFill
 import ee.schimke.composeai.uibuilder.export.hostSpec
 import ee.schimke.composeai.uibuilder.export.optionalString
@@ -2134,6 +2135,13 @@ internal val LocalUiBuilderEditingCanvas = staticCompositionLocalOf { false }
  * provides nothing gets the frame the document names.
  */
 internal val LocalUiBuilderFrameGeometry = staticCompositionLocalOf { UiBuilderFrameGeometry.None }
+
+/**
+ * The served catalog's XML projection (see [XmlProjection]): what a canvas reading a format's XML
+ * (a gradient, an animation) reads a typed node of the catalog's declared vocabulary by. Null when
+ * the catalog declares none.
+ */
+internal val LocalUiBuilderXmlProjection = staticCompositionLocalOf<XmlProjection?> { null }
 
 /**
  * The Wear screen at its whole extent, drawn as a long screenshot: the frame's width, the content's

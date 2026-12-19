@@ -16,6 +16,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
 import ee.schimke.composeai.uibuilder.export.UiDrawing
 import ee.schimke.composeai.uibuilder.export.WatchFaceDesignValidation
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.inspectUiBuilderArgumentBindings
 import ee.schimke.composeai.uibuilder.export.propertyMatches
 import ee.schimke.composeai.uibuilder.export.stateBindingMatchesCatalog
@@ -718,9 +719,10 @@ public class CurrentM3UiBuilderCatalogExecutor private constructor(configuration
     // can
     // be written as Watch Face Format, a slot id used once.
     if (systemId == WatchFaceXmlExporter.CATALOG_SYSTEM_ID) {
-      WatchFaceDesignValidation.check(uiDocument)?.let {
-        return issue(it.code, it.message, it.nodeId, it.field)
-      }
+      WatchFaceDesignValidation.check(uiDocument, XmlProjection.from(catalog.statusSemantics))
+        ?.let {
+          return issue(it.code, it.message, it.nodeId, it.field)
+        }
     }
     return null
   }
@@ -747,9 +749,14 @@ public class CurrentM3UiBuilderCatalogExecutor private constructor(configuration
     nodeId: String,
   ): UiBuilderCatalogIssue? {
     if (catalog.benchmark.catalogSystemId != WatchFaceXmlExporter.CATALOG_SYSTEM_ID) return null
-    return WatchFaceDesignValidation.checkDelete(document.toUiBuilderDocument(), nodeId)?.let {
-      issue(it.code, it.message, it.nodeId ?: nodeId, it.field)
-    }
+    return WatchFaceDesignValidation.checkDelete(
+        document.toUiBuilderDocument(),
+        nodeId,
+        XmlProjection.from(catalog.statusSemantics),
+      )
+      ?.let {
+        issue(it.code, it.message, it.nodeId ?: nodeId, it.field)
+      }
   }
 
   /**
@@ -766,6 +773,7 @@ public class CurrentM3UiBuilderCatalogExecutor private constructor(configuration
         document.toUiBuilderDocument(),
         node.toUiBuilderNode(),
         property,
+        XmlProjection.from(catalog.statusSemantics),
       )
       ?.let { issue(it.code, it.message, it.nodeId ?: node.id, it.field ?: property) }
   }

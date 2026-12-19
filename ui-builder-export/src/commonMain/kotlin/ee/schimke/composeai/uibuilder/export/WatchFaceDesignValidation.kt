@@ -93,8 +93,12 @@ object WatchFaceDesignValidation {
    * What is wrong with [value] as the value of [component]'s [name], or null. [value] is the
    * literal as it would be written into the XML.
    */
-  private fun valueIssue(component: String, name: String, value: String): String? {
-    val declared = WatchFaceCatalogShape.DECLARED[component]?.get(name) ?: return null
+  private fun valueIssue(
+    declarations: Map<String, WatchFaceCatalogShape.Declared>,
+    name: String,
+    value: String,
+  ): String? {
+    val declared = declarations[name] ?: return null
     // A face colour option names a colour slot by index; one that is not an Int cannot be one.
     if (PropertyValueKinds.isColour(name)) {
       COLOUR_OPTION_INDEX.matchEntire(value)?.let { match ->
@@ -139,9 +143,12 @@ object WatchFaceDesignValidation {
    * The value problems of [node], as (field, message). A property the component does not declare, a
    * value of the wrong kind, a negative size, a malformed colour.
    */
-  internal fun nodeIssues(node: UiBuilderNode): List<Pair<String, String>> {
+  internal fun nodeIssues(
+    node: UiBuilderNode,
+    projection: XmlProjection? = null,
+  ): List<Pair<String, String>> {
     val component = node.componentId
-    val declared = WatchFaceCatalogShape.DECLARED[component] ?: return emptyList()
+    val declared = WatchFaceCatalogShape.declared(component, projection) ?: return emptyList()
     val issues = mutableListOf<Pair<String, String>>()
     for (name in node.properties.keys) {
       if (name !in declared && !isLayoutKey(name))
@@ -151,7 +158,7 @@ object WatchFaceDesignValidation {
     for (name in declared.keys) {
       if (name == WatchFaceXmlExporter.EXTRAS || name == "xml" || !props.has(name)) continue
       val value = props.text(name) ?: continue
-      valueIssue(component, name, value)?.let { issues += name to it }
+      valueIssue(declared, name, value)?.let { issues += name to it }
     }
     return issues
   }
@@ -268,7 +275,7 @@ object WatchFaceDesignValidation {
   }
 
   /** The first reason [document] is not a watch face an edit may commit, or null. */
-  fun check(document: UiBuilderDocument): Issue? {
+  fun check(document: UiBuilderDocument, projection: XmlProjection? = null): Issue? {
     val root = document.roots.singleOrNull()?.let { document.nodes[it] }
     if (root == null || root.componentId != WatchFaceXmlExporter.SCENE)
       return Issue(
@@ -285,13 +292,16 @@ object WatchFaceDesignValidation {
         }
         continue
       }
-      nodeIssues(node).firstOrNull()?.let {
+      nodeIssues(node, projection).firstOrNull()?.let {
         return Issue(VALUE_ISSUE_CODE, it.second, node.id, it.first)
       }
     }
     val sceneContent = root.slots["content"].orEmpty().toSet()
     slotIssues(nodes, versionOf(document), sceneContent).firstOrNull()?.let { (id, field, message)
       ->
+      return Issue(VALUE_ISSUE_CODE, message, id, field)
+    }
+    projection?.assetIssues(document)?.firstOrNull()?.let { (id, field, message) ->
       return Issue(VALUE_ISSUE_CODE, message, id, field)
     }
     return null
@@ -305,8 +315,11 @@ object WatchFaceDesignValidation {
    * Unlike [check] this judges a finished design, not an edit: a part image with no `resource` yet
    * is reported here and not by [check], which would block the edit that fills it in.
    */
-  fun exportIssues(document: UiBuilderDocument): List<Issue> =
-    when (val result = WatchFaceXmlExporter.export(document)) {
+  fun exportIssues(document: UiBuilderDocument, projection: XmlProjection? = null): List<Issue> =
+    when (
+      val result =
+        WatchFaceXmlExporter.export(document, WatchFaceXmlExporter.Options(projection = projection))
+    ) {
       is WatchFaceXmlExporter.Result.Emitted -> emptyList()
       is WatchFaceXmlExporter.Result.Refused ->
         result.reasons.map { reason ->
@@ -321,12 +334,19 @@ object WatchFaceDesignValidation {
    * The problem with writing [property] on [node] into [document] (the document as it is before the
    * write; the node as it will be), or null.
    */
-  fun checkWrite(document: UiBuilderDocument, node: UiBuilderNode, property: String): Issue? {
+  fun checkWrite(
+    document: UiBuilderDocument,
+    node: UiBuilderNode,
+    property: String,
+    projection: XmlProjection? = null,
+  ): Issue? {
     if (node.componentId == WatchFaceXmlExporter.RAW) {
       if (property != "xml") return null
-      return rawEditIssue(document, node)?.let { Issue("INVALID_PROPERTY", it, node.id, "xml") }
+      return rawEditIssue(document, node, projection)?.let {
+        Issue("INVALID_PROPERTY", it, node.id, "xml")
+      }
     }
-    val own = nodeIssues(node).filter { it.first == property }
+    val own = nodeIssues(node, projection).filter { it.first == property }
     own.firstOrNull()?.let {
       return Issue("INVALID_PROPERTY", it.second, node.id, property)
     }
@@ -347,7 +367,11 @@ object WatchFaceDesignValidation {
    * `ListOption`, a `Condition` a `Compare` or `Default`). The scene root is judged by [check].
    * Null when the node is not required, or the format does not say.
    */
-  fun checkDelete(document: UiBuilderDocument, nodeId: String): Issue? {
+  fun checkDelete(
+    document: UiBuilderDocument,
+    nodeId: String,
+    projection: XmlProjection? = null,
+  ): Issue? {
     val node = document.nodes[nodeId] ?: return null
     val parent =
       document.nodes.values.firstOrNull { candidate ->
@@ -357,14 +381,14 @@ object WatchFaceDesignValidation {
     val parentTag =
       if (parent.componentId == WatchFaceXmlExporter.SCENE)
         if (slot == "content") "Scene" else "WatchFace"
-      else tagOf(parent)
-    val childTag = elementName(node) ?: return null
+      else tagOf(parent, projection)
+    val childTag = elementName(node, projection) ?: return null
     parentTag ?: return null
     val siblings =
       parent.slots.values
         .flatten()
         .filter { it != nodeId }
-        .mapNotNull { document.nodes[it]?.let(::elementName) }
+        .mapNotNull { document.nodes[it]?.let { n -> elementName(n, projection) } }
     return requiredChildIssue(
         parentTag,
         childTag,
@@ -417,10 +441,10 @@ object WatchFaceDesignValidation {
     )
 
   /** The XML element name a node is written as, or null for a comment or an unnamed one. */
-  private fun elementName(node: UiBuilderNode): String? =
+  private fun elementName(node: UiBuilderNode, projection: XmlProjection?): String? =
     if (node.componentId == WatchFaceXmlExporter.RAW)
       rawXml(node)?.let { parseRaw(it).first?.element?.name }
-    else tagOf(node)
+    else tagOf(node, projection)
 
   private val SLOT_FIELDS = setOf("supportedTypes", "defaultSystemProviderType")
 
@@ -458,59 +482,64 @@ object WatchFaceDesignValidation {
   }
 
   /** The XML tag a node of [component] is, where it has one tag; null otherwise. */
-  private fun tagOf(node: UiBuilderNode): String? =
-    when (node.componentId) {
-      WatchFaceXmlExporter.SCENE -> "Scene"
-      WatchFaceXmlExporter.GROUP -> "Group"
-      WatchFaceXmlExporter.PART_DRAW -> "PartDraw"
-      WatchFaceXmlExporter.PART_IMAGE -> "PartImage"
-      WatchFaceXmlExporter.PART_TEXT -> "PartText"
-      WatchFaceXmlExporter.ANALOG_CLOCK -> "AnalogClock"
-      WatchFaceXmlExporter.DIGITAL_CLOCK -> "DigitalClock"
-      WatchFaceXmlExporter.TIME_TEXT -> "TimeText"
-      WatchFaceXmlExporter.COMPLICATION_SLOT -> "ComplicationSlot"
-      WatchFaceXmlExporter.CONDITION -> "Condition"
-      WatchFaceXmlExporter.COMPARE -> "Compare"
-      WatchFaceXmlExporter.DEFAULT -> "Default"
-      WatchFaceXmlExporter.COMPLICATION -> "Complication"
-      WatchFaceXmlExporter.VARIANT -> "Variant"
-      WatchFaceXmlExporter.LAUNCH -> "Launch"
-      WatchFaceXmlExporter.TRANSFORM -> "Transform"
-      WatchFaceXmlExporter.GYRO -> "Gyro"
-      WatchFaceXmlExporter.CLOCK_HAND ->
-        when (WatchFaceXmlExporter.Props(node, mutableListOf()).string("type")) {
-          "hour" -> "HourHand"
-          "minute" -> "MinuteHand"
-          "second" -> "SecondHand"
-          else -> null
-        }
-      WatchFaceXmlExporter.SHAPE ->
-        WatchFaceXmlExporter.SHAPE_TAGS[
-            WatchFaceXmlExporter.Props(node, mutableListOf()).string("shape")]
-      WatchFaceXmlExporter.FILL -> "Fill"
-      WatchFaceXmlExporter.STROKE -> "Stroke"
-      WatchFaceXmlExporter.USER_CONFIGURATIONS -> "UserConfigurations"
-      WatchFaceXmlExporter.COLOR_CONFIGURATION -> "ColorConfiguration"
-      WatchFaceXmlExporter.COLOR_OPTION -> "ColorOption"
-      WatchFaceXmlExporter.LIST_CONFIGURATION -> "ListConfiguration"
-      WatchFaceXmlExporter.LIST_OPTION -> "ListOption"
-      WatchFaceXmlExporter.BOOLEAN_CONFIGURATION -> "BooleanConfiguration"
-      WatchFaceXmlExporter.FLAVORS -> "Flavors"
-      WatchFaceXmlExporter.FLAVOR -> "Flavor"
-      WatchFaceXmlExporter.FLAVOR_CONFIGURATION -> "Configuration"
-      WatchFaceXmlExporter.SCENE_BOOLEAN_CONFIGURATION -> "BooleanConfiguration"
-      WatchFaceXmlExporter.SCENE_BOOLEAN_OPTION -> "BooleanOption"
-      WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> "ListConfiguration"
-      WatchFaceXmlExporter.SCENE_LIST_OPTION -> "ListOption"
-      else -> null
-    }
+  private fun tagOf(node: UiBuilderNode, projection: XmlProjection? = null): String? =
+    projection?.element(node.componentId)?.tag
+      ?: when (node.componentId) {
+        WatchFaceXmlExporter.SCENE -> "Scene"
+        WatchFaceXmlExporter.GROUP -> "Group"
+        WatchFaceXmlExporter.PART_DRAW -> "PartDraw"
+        WatchFaceXmlExporter.PART_IMAGE -> "PartImage"
+        WatchFaceXmlExporter.PART_TEXT -> "PartText"
+        WatchFaceXmlExporter.ANALOG_CLOCK -> "AnalogClock"
+        WatchFaceXmlExporter.DIGITAL_CLOCK -> "DigitalClock"
+        WatchFaceXmlExporter.TIME_TEXT -> "TimeText"
+        WatchFaceXmlExporter.COMPLICATION_SLOT -> "ComplicationSlot"
+        WatchFaceXmlExporter.CONDITION -> "Condition"
+        WatchFaceXmlExporter.COMPARE -> "Compare"
+        WatchFaceXmlExporter.DEFAULT -> "Default"
+        WatchFaceXmlExporter.COMPLICATION -> "Complication"
+        WatchFaceXmlExporter.VARIANT -> "Variant"
+        WatchFaceXmlExporter.LAUNCH -> "Launch"
+        WatchFaceXmlExporter.TRANSFORM -> "Transform"
+        WatchFaceXmlExporter.GYRO -> "Gyro"
+        WatchFaceXmlExporter.CLOCK_HAND ->
+          when (WatchFaceXmlExporter.Props(node, mutableListOf()).string("type")) {
+            "hour" -> "HourHand"
+            "minute" -> "MinuteHand"
+            "second" -> "SecondHand"
+            else -> null
+          }
+        WatchFaceXmlExporter.SHAPE ->
+          WatchFaceXmlExporter.SHAPE_TAGS[
+              WatchFaceXmlExporter.Props(node, mutableListOf()).string("shape")]
+        WatchFaceXmlExporter.FILL -> "Fill"
+        WatchFaceXmlExporter.STROKE -> "Stroke"
+        WatchFaceXmlExporter.USER_CONFIGURATIONS -> "UserConfigurations"
+        WatchFaceXmlExporter.COLOR_CONFIGURATION -> "ColorConfiguration"
+        WatchFaceXmlExporter.COLOR_OPTION -> "ColorOption"
+        WatchFaceXmlExporter.LIST_CONFIGURATION -> "ListConfiguration"
+        WatchFaceXmlExporter.LIST_OPTION -> "ListOption"
+        WatchFaceXmlExporter.BOOLEAN_CONFIGURATION -> "BooleanConfiguration"
+        WatchFaceXmlExporter.FLAVORS -> "Flavors"
+        WatchFaceXmlExporter.FLAVOR -> "Flavor"
+        WatchFaceXmlExporter.FLAVOR_CONFIGURATION -> "Configuration"
+        WatchFaceXmlExporter.SCENE_BOOLEAN_CONFIGURATION -> "BooleanConfiguration"
+        WatchFaceXmlExporter.SCENE_BOOLEAN_OPTION -> "BooleanOption"
+        WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> "ListConfiguration"
+        WatchFaceXmlExporter.SCENE_LIST_OPTION -> "ListOption"
+        else -> null
+      }
 
   /**
    * What is wrong with the raw [node]'s new `xml` as an edit of [document]: malformed, not one
    * element or comment, a different element from the one it replaces, not allowed under its parent,
    * or newer than the face's format version.
    */
-  private fun rawEditIssue(document: UiBuilderDocument, node: UiBuilderNode): String? {
+  private fun rawEditIssue(
+    document: UiBuilderDocument,
+    node: UiBuilderNode,
+    projection: XmlProjection?,
+  ): String? {
     val xml = rawXml(node) ?: return "xml: the element or comment to write is required"
     val (parsed, problem) = parseRaw(xml)
     if (parsed == null) return problem
@@ -536,7 +565,7 @@ object WatchFaceDesignValidation {
         parent == null -> null
         parent.componentId == WatchFaceXmlExporter.SCENE ->
           if (parentSlot == "content") "Scene" else "WatchFace"
-        else -> tagOf(parent)
+        else -> tagOf(parent, projection)
       }
     val version = WffVersion.fromNumber(versionOf(document)) ?: WffVersion.V1
     if (parentTag != null) {

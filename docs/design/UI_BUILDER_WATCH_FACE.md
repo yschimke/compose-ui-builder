@@ -186,6 +186,22 @@ with `wff/scene-boolean-option`, `wff/scene-list-configuration` with `wff/scene-
 same tags as the declarations, told apart by where they sit, each option holding the parts shown
 while it is selected.
 
+**Declared builtins.** The rest of the format's vocabulary is the catalog's data, not code here.
+`wff-watchface` declares it in `statusSemantics.xmlProjection` (see
+[`UI_BUILDER_CATALOG_FORMATS.md`](UI_BUILDER_CATALOG_FORMATS.md), "XML projection"), and the
+exporter and importer apply it when given the catalog (`Options.projection`):
+- the gradients, `PhotosConfiguration`/`Photos`, `BitmapFonts` and its glyphs, and `Animation` as
+  elements;
+- a transform's `startAngle`/`endAngle` written inside the parent's `<Arc>` and its `thickness`
+  inside its `<Stroke>`;
+- the `fillWith` presets;
+- `<Photos>` in place of `<Image>`;
+- `bitmapFont` renaming the text's `<Font>`;
+- font and image assets.
+
+A font asset is named by a text's `family` and packed by the host as `res/font/<name>.ttf` (or
+`.otf`). `XmlProjection.assetReferences` lists the assets the face names and what each is.
+
 **Previewing configurations.** The canvas reads each declared configuration's `defaultValue`: a
 colour attribute written `[CONFIGURATION.<id>.<n>]` draws colour `n` (from 0) of the selected
 `ColorOption`, and a scene container draws only the selected option's children. The Preview pane

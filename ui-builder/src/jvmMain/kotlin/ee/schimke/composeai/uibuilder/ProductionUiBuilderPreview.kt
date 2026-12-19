@@ -11,6 +11,7 @@ import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogComponentIds
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderRefusePlaceholders
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWffCanvasExport
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
@@ -99,6 +100,7 @@ internal fun ProvideProductionCatalog(
       LocalUiBuilderCanvasAdapterMappings provides catalog.productionCanvasAdapterMappings(),
       LocalUiBuilderCatalogComponentIds provides catalog.componentsById.keys,
       LocalUiBuilderFrameGeometry provides catalog.frameGeometry,
+      LocalUiBuilderXmlProjection provides catalog.xmlProjection,
       LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,
       content = content,
     )
