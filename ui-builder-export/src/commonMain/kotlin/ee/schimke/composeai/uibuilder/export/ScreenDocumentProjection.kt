@@ -213,6 +213,15 @@ object ScreenDocumentProjection {
           if (themed) ScreenTheme.withThemeRecord(record) else record,
           variableFontTexts,
         )
+
+      /**
+       * [this] written for the overloads [record] carries, where a catalog property names a
+       * parameter of another overload: today `m3/search-bar`'s `expanded` against a record whose
+       * `SearchBar` takes `state` (see `SearchBarStateOverload`). Call it before generating against
+       * [record]; [ScreenExportGate] does. A refusal says why a node has no faithful call.
+       */
+      fun forRecord(record: ComponentRecordFile): Outcome =
+        SearchBarStateOverload.adapt(this, record)
     }
 
     /** Every unexpressible thing found, not the first — a builder wants the whole list. */

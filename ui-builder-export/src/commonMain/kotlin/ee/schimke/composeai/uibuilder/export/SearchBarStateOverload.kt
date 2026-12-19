@@ -40,13 +40,6 @@ internal object SearchBarStateOverload {
       requiredOptIns = listOf("androidx.compose.material3.ExperimentalMaterial3Api"),
     )
 
-  /** What [adapt] made of a projection: the nodes to generate from, or why it cannot. */
-  sealed interface Adapted {
-    data class Nodes(val root: ScreenNode, val frameSlots: Map<String, List<ScreenNode>>) : Adapted
-
-    data class Refused(val reasons: List<String>) : Adapted
-  }
-
   /** Whether [record]'s `m3/search-bar` is the state overload: `state` and no `expanded`. */
   fun appliesTo(record: ComponentRecordFile): Boolean {
     val candidates = record.components.filter { COMPONENT in it.componentIds }
@@ -54,12 +47,15 @@ internal object SearchBarStateOverload {
     return STATE in parameters && EXPANDED !in parameters
   }
 
+  /**
+   * [projected] with every search bar written for [record]'s overload, or why one cannot be: a
+   * refusal carries the reasons, as a projection refusal does.
+   */
   fun adapt(
-    root: ScreenNode,
-    frameSlots: Map<String, List<ScreenNode>>,
+    projected: ScreenDocumentProjection.Outcome.Projected,
     record: ComponentRecordFile,
-  ): Adapted {
-    if (!appliesTo(record)) return Adapted.Nodes(root, frameSlots)
+  ): ScreenDocumentProjection.Outcome {
+    if (!appliesTo(record)) return projected
     val reasons = mutableListOf<String>()
     fun walk(node: ScreenNode): ScreenNode {
       val slots = node.slots.mapValues { (_, children) -> children.map(::walk) }
@@ -82,9 +78,15 @@ internal object SearchBarStateOverload {
       }
       return adapted
     }
-    val walkedRoot = walk(root)
-    val walkedFrames = frameSlots.mapValues { (_, nodes) -> nodes.map(::walk) }
-    return if (reasons.isEmpty()) Adapted.Nodes(walkedRoot, walkedFrames)
-    else Adapted.Refused(reasons.distinct())
+    val document = projected.document
+    val walked =
+      document.copy(
+        root = walk(document.root),
+        functions = document.functions.map { it.copy(root = walk(it.root)) },
+      )
+    val frameSlots = projected.frameSlots.mapValues { (_, nodes) -> nodes.map(::walk) }
+    if (reasons.isNotEmpty()) return ScreenDocumentProjection.Outcome.Refused(reasons.distinct())
+    return if (walked == document && frameSlots == projected.frameSlots) projected
+    else projected.copy(document = walked, frameSlots = frameSlots)
   }
 }
