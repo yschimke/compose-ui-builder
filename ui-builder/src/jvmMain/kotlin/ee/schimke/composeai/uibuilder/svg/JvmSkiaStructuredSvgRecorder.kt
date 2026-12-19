@@ -6,7 +6,6 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.FrameRecomposer
-import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
@@ -160,7 +159,7 @@ object JvmSkiaStructuredSvgRecorder : StructuredSvgSceneRecorder {
     //
     // `Unconfined` because the recomposer requires a `ContinuationInterceptor`, and every frame is
     // driven by hand on this thread, so recomposition runs inline before measuring.
-    registerSkikoComposeImplementation()
+    ensureSkikoComposeImplementationRegistered()
     val recomposer = FrameRecomposer(Dispatchers.Unconfined)
     val scene =
       CanvasLayersComposeScene(
@@ -234,7 +233,7 @@ object JvmSkiaStructuredSvgRecorder : StructuredSvgSceneRecorder {
       else LayoutDirection.Ltr
     val surface = Surface.makeRasterN32Premul(widthPx, heightPx)
     // The same three steps, and the same dispatcher, as the SVG pass above.
-    registerSkikoComposeImplementation()
+    ensureSkikoComposeImplementationRegistered()
     val recomposer = FrameRecomposer(Dispatchers.Unconfined)
     val scene =
       CanvasLayersComposeScene(
