@@ -1713,8 +1713,8 @@ fun UiBuilderEditor(
         modifier,
         previewTimeRunning,
         onTimeRunningChange = { previewTimeRunning = it },
-        onCommitProperty = { nodeId, property, draft ->
-          dispatch(UiBuilderEditorEvent.CommitNodeProperty(nodeId, property, draft))
+        onCommitProperties = { nodeId, drafts ->
+          dispatch(UiBuilderEditorEvent.CommitNodeProperties(nodeId, drafts))
         },
       )
     } else if (documentBackedPreview != null) {
@@ -1827,8 +1827,8 @@ fun UiBuilderEditor(
             Modifier.weight(1f).fillMaxWidth(),
             previewTimeRunning,
             onTimeRunningChange = { previewTimeRunning = it },
-            onCommitProperty = { nodeId, property, draft ->
-              dispatch(UiBuilderEditorEvent.CommitNodeProperty(nodeId, property, draft))
+            onCommitProperties = { nodeId, drafts ->
+              dispatch(UiBuilderEditorEvent.CommitNodeProperties(nodeId, drafts))
             },
           )
         }

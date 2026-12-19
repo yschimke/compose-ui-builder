@@ -207,14 +207,14 @@ internal const val WATCH_FACE_TIMELINE_TAG = "watch-face-timeline"
  * The timeline lane under an rc-watchface Preview: pick a layout state, scrub its progress (the
  * face shows that exact still, its channels landing at once), and see one bar per node that moves
  * in it, over its staging window. Dragging a bar's ends or body edits the variant's `windowStart`
- * and `windowEnd` through [onCommitProperty]; the validator's failing ranges are marked on the bars
- * they belong to.
+ * and `windowEnd`, together as one edit, through [onCommitProperties]; the validator's failing
+ * ranges are marked on the bars they belong to.
  */
 @Composable
 internal fun WatchFaceTimelineLane(
   document: UiBuilderDocument,
   state: RemoteWatchFaceHostState,
-  onCommitProperty: ((nodeId: String, property: String, draft: String) -> Unit)?,
+  onCommitProperties: ((nodeId: String, drafts: Map<String, String>) -> Unit)?,
   modifier: Modifier = Modifier,
 ) {
   val states = remember(document.nodes) { document.timelineStates() }
@@ -276,7 +276,7 @@ internal fun WatchFaceTimelineLane(
       )
     }
     for (bar in bars) {
-      TimelineRow(bar, progress, onCommitProperty)
+      TimelineRow(bar, progress, onCommitProperties)
     }
   }
 }
@@ -295,9 +295,9 @@ internal enum class Grip {
 private fun TimelineRow(
   bar: WatchFaceTimelineBar,
   progress: Float?,
-  onCommitProperty: ((String, String, String) -> Unit)?,
+  onCommitProperties: ((String, Map<String, String>) -> Unit)?,
 ) {
-  val editable = bar.variantId != null && onCommitProperty != null
+  val editable = bar.variantId != null && onCommitProperties != null
   // The window as dragged, committed on release: the design takes one edit per drag.
   var dragged by remember(bar) { mutableStateOf<Pair<Float, Float>?>(null) }
   val (start, end) = dragged ?: (bar.start to bar.end)
@@ -360,8 +360,13 @@ private fun TimelineRow(
                 val id = bar.variantId!!
                 val (start, end) = windowDrafts(s, e)
                 val (wasStart, wasEnd) = windowDrafts(bar.start, bar.end)
-                if (start != wasStart) onCommitProperty!!(id, "windowStart", start)
-                if (end != wasEnd) onCommitProperty!!(id, "windowEnd", end)
+                // Both ends at once: two edits would pass through a window with its ends reversed,
+                // which an undo could land on.
+                val changed = buildMap {
+                  if (start != wasStart) put("windowStart", start)
+                  if (end != wasEnd) put("windowEnd", end)
+                }
+                if (changed.isNotEmpty()) onCommitProperties!!(id, changed)
                 dragged = null
               },
               onDragCancel = { dragged = null },

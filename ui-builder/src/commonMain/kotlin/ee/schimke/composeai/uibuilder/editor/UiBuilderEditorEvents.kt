@@ -177,11 +177,12 @@ sealed interface UiBuilderEditorEvent {
     UiBuilderEditorEvent
 
   /**
-   * [CommitProperty] on [nodeId] alone, whatever else is selected, and leaving the selection as it
-   * is: for an edit made on a node directly rather than through the inspector (a timeline bar's
-   * window), which must not also write the nodes the viewer has selected.
+   * Plain properties of [nodeId] alone, each from its [drafts] text, as ONE undoable edit, whatever
+   * else is selected and leaving the selection as it is: for an edit made on a node directly rather
+   * than through the inspector (a timeline bar's window), which must not write the nodes the viewer
+   * has selected, nor pass through a state no edit made (a window with its ends reversed).
    */
-  data class CommitNodeProperty(val nodeId: String, val property: String, val draft: String) :
+  data class CommitNodeProperties(val nodeId: String, val drafts: Map<String, String>) :
     UiBuilderEditorEvent
 
   /**

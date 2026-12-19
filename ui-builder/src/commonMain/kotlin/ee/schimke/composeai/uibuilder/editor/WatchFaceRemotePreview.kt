@@ -84,7 +84,7 @@ internal object WatchFaceRemotePreview : LocalDocumentPreview {
       modifier: Modifier,
       timeRunning: Boolean,
       onTimeRunningChange: ((Boolean) -> Unit)?,
-      onCommitProperty: ((nodeId: String, property: String, draft: String) -> Unit)?,
+      onCommitProperties: ((nodeId: String, drafts: Map<String, String>) -> Unit)?,
     ) {
       val layoutStates = remember(document.nodes) { document.hasLayoutStates() }
       Column(modifier) {
@@ -96,7 +96,7 @@ internal object WatchFaceRemotePreview : LocalDocumentPreview {
           onTimeRunningChange,
         )
         if (layoutStates) {
-          WatchFaceTimelineLane(document, state, onCommitProperty, Modifier.fillMaxWidth())
+          WatchFaceTimelineLane(document, state, onCommitProperties, Modifier.fillMaxWidth())
         }
       }
     }

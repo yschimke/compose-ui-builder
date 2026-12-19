@@ -218,15 +218,15 @@ class WatchFaceTimelineLaneTest {
   }
 
   @Test
-  fun `dragging a bar's body moves its window as one edit per property`() =
+  fun `dragging a bar's body moves its window as one edit`() =
     runSkikoComposeUiTest(Size(900f, 600f), Density(1f)) {
-      val commits = mutableListOf<Triple<String, String, String>>()
+      val commits = mutableListOf<Pair<String, Map<String, String>>>()
       val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
       setContent {
         WatchFaceTimelineLane(
           template,
           state,
-          onCommitProperty = { node, property, draft -> commits += Triple(node, property, draft) },
+          onCommitProperties = { node, drafts -> commits += node to drafts },
           modifier = Modifier.width(900.dp),
         )
       }
@@ -235,10 +235,11 @@ class WatchFaceTimelineLaneTest {
         swipeLeft(startX = centerX, endX = centerX - width * 0.1f)
       }
       waitForIdle()
-      assertEquals(listOf("windowStart", "windowEnd"), commits.map { it.second }, "$commits")
-      assertTrue(commits.all { it.first == "steps-inset" })
-      val (start, end) = commits.map { it.third.toFloat() }
-      assertTrue(start < 0.2f && end < 1f, "$commits")
+      val (node, drafts) = commits.single()
+      assertEquals("steps-inset", node)
+      val start = drafts.getValue("windowStart").toFloat()
+      val end = drafts.getValue("windowEnd").toFloat()
+      assertTrue(start < 0.2f && end < 1f, "$drafts")
       assertEquals(0.8f, end - start, 0.02f)
     }
 }

@@ -397,14 +397,8 @@ class UiBuilderEditorReducer(
       is UiBuilderEditorEvent.MoveNodeInto -> moveInto(state, event)
       is UiBuilderEditorEvent.CommitProperty ->
         commitProperty(state, event.nodeId, event.property, event.draft)
-      is UiBuilderEditorEvent.CommitNodeProperty ->
-        commitProperty(
-            state.copy(selection = listOf(event.nodeId)),
-            event.nodeId,
-            event.property,
-            event.draft,
-          )
-          .copy(selection = state.selection)
+      is UiBuilderEditorEvent.CommitNodeProperties ->
+        commitNodeProperties(state, event.nodeId, event.drafts)
       is UiBuilderEditorEvent.CommitPropertyPath ->
         editStructuredProperty(state, event.nodeId, event.property) { shape, stored ->
           StructuredProperties.commit(event.property, shape, stored, event.path, event.draft)
@@ -3128,6 +3122,53 @@ class UiBuilderEditorReducer(
       )
     }
     return null
+  }
+
+  /**
+   * [drafts] written to [nodeId]'s plain properties as one operation, parsed and validated as the
+   * inspector's fields are; one refusal refuses them all. A colour, a property path or a bound
+   * parameter is refused: those go through [commitProperty].
+   */
+  private fun commitNodeProperties(
+    state: UiBuilderEditorState,
+    nodeId: String,
+    drafts: Map<String, String>,
+  ): UiBuilderEditorState {
+    val sequence = state.operationSequence + 1
+    val node = state.document.nodes[nodeId] ?: return state
+    val fields = propertyFields(state.copy(selection = listOf(nodeId)))
+    fun refuse(name: String, message: String) =
+      state.rejected(sequence, RejectionCode.INVALID_PROPERTY, message, nodeId, name)
+    val operations = mutableListOf<DesignOperation>()
+    for ((name, draft) in drafts) {
+      val property =
+        catalog.componentsById[node.componentId]?.propertiesByName?.get(name)
+          ?: return refuse(name, "Property $name is not declared by ${node.componentId}")
+      if (node.properties[name]?.bindingKey() != null || '.' in name)
+        return refuse(name, "$name is not a plain property of ${node.id}")
+      val field =
+        fields.firstOrNull { it.name == name } ?: return refuse(name, "$name cannot be edited here")
+      if (field.control == EditorPropertyControl.Color)
+        return refuse(name, "$name is a colour; set it from the inspector")
+      // Colours are refused above, and only they parse differently on a watch face.
+      val parsed = field.parseDraft(draft)
+      if (parsed is PropertyDraft.Invalid) return refuse(name, parsed.message)
+      val value = (parsed as PropertyDraft.Valid).value
+      val existing = node.properties[name] as? JsonObject
+      val type =
+        property.canonicalWrapper(existing?.get("type")?.primitiveOrNull()?.contentOrNull)
+          ?: field.defaultEncodedType()
+      val encoded = literal(type, value)
+      if (encoded == existing) continue
+      validator.validate(state.document, nodeId, name, encoded)?.let {
+        return refuse(name, it.message)
+      }
+      operations += DesignOperation.SetProperty(nodeId, name, encoded)
+    }
+    if (operations.isEmpty()) return state
+    return state
+      .apply(sequence, operations, selectionAfter = null)
+      .copy(selection = state.selection)
   }
 
   private fun commitProperty(
