@@ -17,7 +17,9 @@ import kotlinx.serialization.json.contentOrNull
  * adds to it with `mode="BY"`. One with an `<Animation>` plays that change from the value before it
  * ([WffAnimation.valueAt]) at [preview]'s `animationSeconds`, and is at its end when settled. A
  * `<Transform>` held as `wff/raw` XML, as a design imported before the transform had a builtin
- * holds it, is read as the typed node an import would make of it.
+ * holds it, is read as the typed node an import would make of it. A preset the catalog's projection
+ * declares (a sweep from the parent's angles, say) writes the transform's properties first
+ * ([XmlProjection.presetValues]), with the node it moves as the parent.
  *
  * A `wff/gyro` then offsets the attributes it names (`x`, `y`, `scaleX`, `scaleY`, `angle`) by its
  * expressions of the tilt in [preview], and sets `alpha` to its expression's level
@@ -56,11 +58,23 @@ internal fun wffTransformed(
         else -> continue
       }
     val animation = wffAnimationOf(document, child, preview.projection)
+    // A preset the catalog declares writes the transform's properties from the node it moves, as
+    // the export writes them; a preset that cannot be written here moves nothing.
+    val projection = preview.projection
+    val presetResult =
+      projection?.presetValues(
+        transform.componentId,
+        projection.valuesOf(transform),
+        projection.valuesOf(node),
+      )
+    if (presetResult is XmlProjection.PresetResult.Refused) continue
+    val preset = (presetResult as? XmlProjection.PresetResult.Write)?.properties.orEmpty()
+    fun property(name: String) = preset[name] ?: transform.string(name).ifEmpty { null }
     val reading =
       WatchFaceXmlExporter.transformOf(
-        transform.string("target").ifEmpty { null },
-        transform.string("rotateWith").ifEmpty { null },
-        transform.string("value").ifEmpty { null },
+        property("target"),
+        property("rotateWith"),
+        property("value"),
       ) as? WatchFaceXmlExporter.TransformReading.Read ?: continue
     val value = evaluateWffExpression(reading.value, preview)?.asNumber() ?: continue
     val target = reading.target

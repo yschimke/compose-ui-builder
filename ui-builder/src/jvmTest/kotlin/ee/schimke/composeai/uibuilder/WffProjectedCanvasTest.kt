@@ -16,6 +16,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.skia.Bitmap
 
 /**
@@ -118,5 +119,53 @@ class WffProjectedCanvasTest {
     assertTrue(rawPicture.argb(235, 120)[3] > 200, rawPicture.argb(235, 120).toString())
     // Without the catalog's projection the typed gradient is not read: the fill is flat.
     assertNotEquals(rawPicture.pixels(), renderWffFaceAt(typed, 120).pixels())
+  }
+
+  /** A stroked arc from -150 to [end] degrees, swept further by [transform] when given. */
+  private fun arc(end: Int, transform: String = "") =
+    """
+    <WatchFace width="450" height="450" clipShape="NONE">
+      <Scene backgroundColor="#ff000000">
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Arc centerX="225" centerY="225" width="400" height="400" startAngle="-150" endAngle="$end">
+            <Stroke color="#ffffffff" thickness="40"/>
+            $transform
+          </Arc>
+        </PartDraw>
+      </Scene>
+    </WatchFace>
+    """
+      .trimIndent()
+
+  @Test
+  fun `an arc filled by a declared preset sweeps to the preview's battery level`() {
+    val swept =
+      import(
+        arc(
+          150,
+          """<Transform target="endAngle" value="-150 + 300 * clamp([BATTERY_PERCENT]/100, 0, 1)"/>""",
+        ),
+        projection,
+      )
+    // The importer recognised the preset: the transform holds it, not the expression.
+    val transform = swept.nodes.values.single { it.componentId == WatchFaceXmlExporter.TRANSFORM }
+    assertEquals(
+      "battery",
+      ((transform.properties["fillWith"] as JsonObject)["value"] as JsonPrimitive).content,
+    )
+    assertTrue("value" !in transform.properties)
+    // The preview battery is 85%: -150 + 300 * 0.85 = 105.
+    val shape = swept.nodes.values.single { it.componentId == WatchFaceXmlExporter.SHAPE }
+    val moved = wffTransformed(swept, shape, WffPreviewContext().withProjection(projection))
+    assertEquals(105f, moved.float("endAngle"))
+    val picture = renderWffFaceAt(swept, 120, "battery-arc", projection).pixels()
+    assertEquals(
+      renderWffFaceAt(import(arc(105), projection), 120, projection = projection).pixels(),
+      picture,
+    )
+    assertNotEquals(
+      renderWffFaceAt(import(arc(150), projection), 120, projection = projection).pixels(),
+      picture,
+    )
   }
 }

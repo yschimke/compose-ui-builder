@@ -590,6 +590,8 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
         "sqrt" -> sqrt(a)
         "min" -> min(a, args.getOrNull(1) ?: return null)
         "max" -> max(a, args.getOrNull(1) ?: return null)
+        // The format's clamp(value, min, max), a v1 function in wff-core's table.
+        "clamp" -> min(max(a, args.getOrNull(1) ?: return null), args.getOrNull(2) ?: return null)
         else -> return null
       },
     )
