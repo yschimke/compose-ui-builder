@@ -115,7 +115,17 @@ internal fun UiBuilderDocument.timelineBars(
     }
     return null
   }
-  val placed = findings.filter { stateId in it.ranges }.groupBy { it.nodeId?.let(::ownerOf) }
+  // An overlap names two nodes, often one still and one moving: it shows on every bar that moves
+  // one of them.
+  val placed =
+    findings
+      .filter { stateId in it.ranges }
+      .flatMap { finding ->
+        (listOfNotNull(finding.nodeId) + finding.related).mapNotNull(::ownerOf).distinct().map {
+          it to finding
+        }
+      }
+      .groupBy({ it.first }, { it.second })
   fun failing(nodeId: String): Pair<List<ClosedFloatingPointRange<Float>>, Boolean> {
     val mine = placed[nodeId].orEmpty()
     return mine.mapNotNull { it.ranges[stateId] } to

@@ -3166,8 +3166,9 @@ class UiBuilderEditorReducer(
       operations += DesignOperation.SetProperty(nodeId, name, encoded)
     }
     if (operations.isEmpty()) return state
+    // The viewer's selection is kept, and recorded with the edit so a redo restores it too.
     return state
-      .apply(sequence, operations, selectionAfter = null)
+      .apply(sequence, operations, selectionAfter = state.selection.firstOrNull())
       .copy(selection = state.selection)
   }
 

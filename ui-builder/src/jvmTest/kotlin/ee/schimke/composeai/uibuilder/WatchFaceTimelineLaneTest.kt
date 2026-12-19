@@ -155,6 +155,31 @@ class WatchFaceTimelineLaneTest {
   }
 
   @Test
+  fun `an overlap shows on the bar of the node that moves into it`() {
+    // The title stays put (its pose removed) and the clock rises into it: the overlap may name the
+    // title, which has no bar, but it belongs on the clock's.
+    val title = template.nodes.getValue("title-group")
+    val stays =
+      template.copy(
+        nodes =
+          template.nodes - "title-group-inset" +
+            ("title-group" to
+              title.copy(slots = title.slots.mapValues { (_, ids) -> ids - "title-group-inset" })),
+      )
+    val document = stays.with("clock-group-inset", "y" to -100, "scale" to 1)
+    val findings = WatchFaceAdaptiveValidation.findings(document)
+    assertTrue(
+      findings.any {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP && "inset.bottom" in it.ranges
+      },
+      "$findings",
+    )
+    val clock =
+      document.timelineBars("inset.bottom", findings).single { it.nodeId == "clock-group" }
+    assertTrue(clock.failing.isNotEmpty(), "$clock")
+  }
+
+  @Test
   fun `a node left under the strip is marked where the clearance fails`() {
     val document = template.with("steps-inset", "y" to 380)
     val findings = WatchFaceAdaptiveValidation.findings(document)

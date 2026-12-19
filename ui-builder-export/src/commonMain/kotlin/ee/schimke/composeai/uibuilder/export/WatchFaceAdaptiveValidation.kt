@@ -33,6 +33,8 @@ object WatchFaceAdaptiveValidation {
      * that is not sampled (a duration) or that failed only with states blended.
      */
     val ranges: Map<String, ClosedFloatingPointRange<Float>> = emptyMap(),
+    /** The other nodes the finding involves (an overlap's second box), so either can show it. */
+    val related: List<String> = emptyList(),
   )
 
   const val SAFE_AREA = "ADAPTIVE_SAFE_AREA"
@@ -641,6 +643,7 @@ object WatchFaceAdaptiveValidation {
               "`${a.id}` and `${b.id}` overlap $at ($a and $b). Stage their windows so one " +
                 "makes room first, or move a pose.",
               a.id,
+              related = listOf(b.id),
             ),
           )
         } else if (settled && gap < MIN_GAP && (restGap == null || restGap >= MIN_GAP)) {
@@ -651,6 +654,7 @@ object WatchFaceAdaptiveValidation {
               "`${a.id}` and `${b.id}` come within ${format(gap)} px $at; keep content " +
                 "${format(MIN_GAP)} px apart.",
               a.id,
+              related = listOf(b.id),
             ),
           )
         }

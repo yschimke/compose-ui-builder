@@ -89,4 +89,18 @@ class CommitNodePropertiesTest {
     val undone = reducer.reduce(edited, UiBuilderEditorEvent.Undo)
     assertEquals("ten" to "first", undone.document.label("a") to note(undone.document), "one undo")
   }
+
+  @Test
+  fun `a redone node edit keeps the viewer's selection`() {
+    val state = reducer.initial(document, selectedNodeId = "b")
+    val edited =
+      reducer.reduce(
+        state,
+        UiBuilderEditorEvent.CommitNodeProperties("a", mapOf("label" to "thirty")),
+      )
+    val undone = reducer.reduce(edited, UiBuilderEditorEvent.Undo)
+    val redone = reducer.reduce(undone, UiBuilderEditorEvent.Redo)
+    assertEquals("thirty", redone.document.label("a"))
+    assertEquals(listOf("b"), redone.selection)
+  }
 }
