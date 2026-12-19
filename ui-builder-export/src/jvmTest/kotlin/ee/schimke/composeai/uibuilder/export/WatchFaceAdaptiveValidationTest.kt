@@ -1,0 +1,242 @@
+package ee.schimke.composeai.uibuilder.export
+
+import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation.Severity
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * The adaptive template (watchface-tools' `adaptive-watch-face`: the date, clock and step count
+ * rise out of a 150 px bottom strip), broken one way at a time.
+ */
+class WatchFaceAdaptiveValidationTest {
+  private val fixtures =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+      .map { File(it, "docs/design/fixtures/ui-builder") }
+      .first { it.isDirectory }
+
+  private fun design(catalog: String, name: String): UiBuilderDocument =
+    Json.decodeFromString(
+      UiBuilderDocument.serializer(),
+      File(fixtures, "$catalog/designs/$name.json").readText(),
+    )
+
+  private val template = design("rc-watchface", "adaptive-watch-face")
+
+  private fun value(v: Any): JsonObject =
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive(if (v is String) "string" else "float"),
+        "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+      ),
+    )
+
+  /** This design with [id]'s properties set to [values]. */
+  private fun UiBuilderDocument.with(
+    id: String,
+    vararg values: Pair<String, Any>,
+  ): UiBuilderDocument {
+    val node = nodes.getValue(id)
+    val properties = JsonObject(node.properties + values.map { (k, v) -> k to value(v) })
+    return copy(nodes = nodes + (id to node.copy(properties = properties)))
+  }
+
+  /** This design without the node [id] in [parent]'s slots. */
+  private fun UiBuilderDocument.without(parent: String, id: String): UiBuilderDocument {
+    val node = nodes.getValue(parent)
+    val slots = node.slots.mapValues { (_, ids) -> ids - id }
+    return copy(nodes = nodes - id + (parent to node.copy(slots = slots)))
+  }
+
+  private fun findings(document: UiBuilderDocument) = WatchFaceAdaptiveValidation.findings(document)
+
+  private fun codes(document: UiBuilderDocument, severity: Severity) =
+    findings(document).filter { it.severity == severity }.map { it.code to it.nodeId }
+
+  @Test
+  fun `the template's states keep its content clear, with one close fit to warn of`() {
+    val found = findings(template)
+    assertEquals(emptyList(), found.filter { it.severity == Severity.ERROR }, found.toString())
+    // The clock's 150 px text box, scaled to 0.75 and raised 60 px, ends 0.7 px above the step
+    // count's raised slot: closer than the 8 px content keeps, though the two never touch.
+    assertEquals(
+      listOf(WatchFaceAdaptiveValidation.OVERLAP to "time"),
+      found.map { it.code to it.nodeId },
+    )
+    assertTrue("0.7 px" in found.single().message, found.single().message)
+  }
+
+  @Test
+  fun `the Remote Compose watch face format reports the findings as export diagnostics`() {
+    val catalog =
+      Json.parseToJsonElement(File(fixtures, "rc-watchface/ui-builder.json").readText())
+        as JsonObject
+    val semantics = catalog["statusSemantics"] as JsonObject
+    val broken = template.without("steps", "steps-inset")
+    val diagnostics = BuiltInCatalogDocumentFormats.ALL.diagnostics(semantics, broken)
+    val clearance = diagnostics.single { it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE }
+    assertEquals(
+      ee.schimke.composeai.uibuilder.protocol.DiagnosticSeverityV1.ERROR,
+      clearance.severity,
+    )
+    assertEquals("steps", clearance.nodeId)
+  }
+
+  @Test
+  fun `a face with no layout states has nothing to check`() {
+    assertEquals(emptyList(), findings(design("rc-watchface", "remote-watch-face")))
+  }
+
+  @Test
+  fun `content left in the strip is reported at the authored inset`() {
+    // Without its pose, the step count stays at y 318..388, under the strip (y >= 300).
+    val document = template.without("steps", "steps-inset")
+    val errors =
+      findings(document).filter { it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE }
+    assertEquals(listOf("steps"), errors.map { it.nodeId }, errors.toString())
+    assertTrue("150 px bottom strip" in errors.single().message, errors.single().message)
+  }
+
+  @Test
+  fun `a pose that waits too long leaves content in a smaller strip`() {
+    // Starting at 0.8, the slot has not moved when the host sends a 100 px strip (p 0.67).
+    val document = template.with("steps-inset", "windowStart" to 0.8)
+    val errors =
+      findings(document).filter { it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE }
+    assertTrue(errors.any { "100 px bottom strip" in it.message }, errors.toString())
+  }
+
+  @Test
+  fun `text a pose shrinks below 24 px is an error once settled`() {
+    // 104 px time text at 0.2 is 20.8 px.
+    val document = template.with("clock-group-inset", "scale" to 0.2)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "time") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `a pose that moves content off the round face is an error`() {
+    val document = template.with("title-group-inset", "y" to -120)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.SAFE_AREA to "title") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `content a pose moves into other content overlaps it`() {
+    // Raised to y 160, the step count lands on the clock's raised text.
+    val document = template.with("steps-inset", "y" to 160)
+    assertTrue(
+      findings(document).any {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP &&
+          it.severity == Severity.ERROR &&
+          "`steps`" in it.message
+      },
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `text left half faded at a settled pose is a warning`() {
+    val document = template.with("title-group-inset", "alpha" to 80)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.HALF_FADED to "title") in codes(document, Severity.WARNING),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `an inset slower than the system's strip is a warning`() {
+    val document = template.with("states", "insetDurationMs" to 400)
+    val warning = findings(document).single { it.code == WatchFaceAdaptiveValidation.DURATION }
+    assertTrue("400 ms" in warning.message, warning.message)
+  }
+
+  /**
+   * The template with its step count wrapped in an expandable slot whose card (60, 140, 330 × 190)
+   * covers the clock and clears the date above it.
+   */
+  private fun expandable(clockFades: Boolean): UiBuilderDocument {
+    val scene = template.nodes.getValue(template.roots.single())
+    val card =
+      UiBuilderNode(
+        id = "expandable",
+        componentId = "rc/expandable-slot",
+        properties =
+          JsonObject(
+            mapOf(
+              "cardX" to value(60),
+              "cardY" to value(140),
+              "cardWidth" to value(330),
+              "cardHeight" to value(190),
+            ),
+          ),
+        slots = mapOf("compact" to listOf("steps")),
+      )
+    val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
+    var nodes =
+      template.nodes +
+        mapOf(
+          scene.id to scene.copy(slots = scene.slots + ("content" to content)),
+          "expandable" to card,
+        )
+    if (clockFades) {
+      val fade =
+        UiBuilderNode(
+          id = "clock-fade",
+          componentId = "rc/state-variant",
+          properties =
+            JsonObject(
+              mapOf(
+                "state" to value("complication.0.expanded"),
+                "alpha" to value(0),
+                "windowEnd" to value(0.4),
+              ),
+            ),
+        )
+      val clock = nodes.getValue("clock-group")
+      val clockContent = clock.slots.getValue("content") + "clock-fade"
+      nodes =
+        nodes +
+          mapOf(
+            "clock-fade" to fade,
+            "clock-group" to clock.copy(slots = clock.slots + ("content" to clockContent)),
+          )
+    }
+    return template.copy(nodes = nodes)
+  }
+
+  @Test
+  fun `an expanded card over content that stays is an overlap`() {
+    val found = findings(expandable(clockFades = false))
+    assertTrue(
+      found.any {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP &&
+          it.severity == Severity.ERROR &&
+          "`expandable`" in it.message &&
+          "`complication.0.expanded`" in it.message
+      },
+      found.toString(),
+    )
+  }
+
+  @Test
+  fun `content that fades out for the card leaves it room`() {
+    val found = findings(expandable(clockFades = true))
+    assertTrue(
+      found.none {
+        it.code == WatchFaceAdaptiveValidation.OVERLAP &&
+          it.severity == Severity.ERROR &&
+          "`expandable`" in it.message
+      },
+      found.toString(),
+    )
+  }
+}
