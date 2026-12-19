@@ -325,6 +325,9 @@ internal fun RcPlayerEvent.bindingName(): String? =
     is RcPlayerEvent.HostAction -> "hostAction:$actionId"
     is RcPlayerEvent.HostActionMetadata -> "hostAction:$actionId"
     is RcPlayerEvent.DebugMessage -> null
+    // A document that failed to play names no binding; the canvas reports it as it does a load
+    // error.
+    is RcPlayerEvent.PlaybackFailure -> null
   }
 
 @Composable
