@@ -1548,10 +1548,15 @@ tools. Two things cost a person an extra round trip when they are missed:
   refused by every tool that needs it, so a session that reads designs and renders them asks for
   `request_access` with `capabilities: ["ui-builder-read", "images"]` (add `ui-builder-write` to
   edit, `ui-builder-export` to export or render natively; the table above says which tool needs
-  which). A refused `ui_builder_*` call means the grant lacks that tool's capability: request
-  access again, naming the capability from the table alongside the ones you already hold, rather
-  than retrying the call. The refusal itself does not always name the capability yet; that text
-  lives in compose-preview-server.
+  which). Read a refusal before acting on it, because two different checks refuse:
+  - **The grant lacks the tool's capability.** Request access again, naming that capability from
+    the table alongside the ones you already hold, rather than retrying the call. The host's
+    capability refusal (in compose-preview-server) does not always name the capability yet.
+  - **`actor may not read design <id>`** (or `write`, …) is the design's own sharing, checked by
+    `PersistentUiBuilderService` whatever capabilities the grant holds, so a new grant with more
+    capabilities does not help. Check who the design is shared with (`ui_builder_design_access`,
+    or ask its owner to share it) and which identity approved the grant: a grant approved by
+    another account acts as that account.
 - **Make the approval link impossible to miss.** When the client supports URL elicitation, call
   `poll_access` with `urlMode: true` and let the client open the browser dialog instead of
   pasting anything. Otherwise print the `approveUrl` and the `userCode` each **alone on its own
