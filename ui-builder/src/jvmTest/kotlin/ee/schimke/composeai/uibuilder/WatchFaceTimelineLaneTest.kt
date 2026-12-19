@@ -207,6 +207,19 @@ class WatchFaceTimelineLaneTest {
   }
 
   @Test
+  fun `a released slot scrub sends the slot back to rest`() {
+    val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
+    fun expanded() = state.host.namedValues()["USER:watchface.complication.2.expanded"]
+    state.scrub("complication.2.expanded", 0.6f)
+    assertEquals(RcNamedValue.FloatValue(0.6f), expanded())
+    state.stopScrub()
+    assertEquals(RcNamedValue.FloatValue(0f), expanded(), "an explicit 0, not a dropped value")
+    state.scrub("complication.2.expanded", 0.6f)
+    state.mediaStrip()
+    assertEquals(RcNamedValue.FloatValue(0f), expanded())
+  }
+
+  @Test
   fun `a strip or an expansion releases the scrub`() {
     val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
     state.scrub("inset.bottom", 0.5f)

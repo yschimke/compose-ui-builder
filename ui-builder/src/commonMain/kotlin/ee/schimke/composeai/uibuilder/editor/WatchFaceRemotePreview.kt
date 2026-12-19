@@ -219,11 +219,14 @@ internal class RemoteWatchFaceHostState(
   ) {
     strip?.cancel()
     expansion?.cancel()
+    val scrub = RemoteWatchFaceScrub(state, progress.coerceIn(0f, 1f), insetAuthored)
     host =
       host.copy(
         insetBottom = 0f,
-        expanded = host.expanded.mapValues { false },
-        scrub = RemoteWatchFaceScrub(state, progress.coerceIn(0f, 1f), insetAuthored),
+        // A scrubbed slot is kept, cleared, so the player hears its 0 once the scrub lets go.
+        expanded =
+          host.expanded.mapValues { false } + listOfNotNull(scrub.slot?.let { it to false }),
+        scrub = scrub,
       )
   }
 
