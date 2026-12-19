@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
+import ee.schimke.composeai.uibuilder.protocol.ExportDiagnosticV1
 import ee.schimke.composeai.uibuilder.protocol.ExportEncodingV1
 import ee.schimke.composeai.uibuilder.protocol.ExportFormatV1
 import kotlinx.serialization.json.JsonObject
@@ -75,6 +76,13 @@ interface CatalogDocumentFormat {
    * service, as it does for a format without one.
    */
   fun localCompilation(policy: JsonObject): LocalCompilation? = null
+
+  /**
+   * What a host should tell the designer about [document] beside writing it: findings that do not
+   * refuse the export (a design that writes but plays badly). None by default.
+   */
+  fun diagnostics(document: UiBuilderDocument, policy: JsonObject): List<ExportDiagnosticV1> =
+    emptyList()
 
   sealed interface Result {
     /** The artifact's content, in [encoding]. */
@@ -178,6 +186,13 @@ class CatalogDocumentFormats(val formats: List<CatalogDocumentFormat>) {
           ),
         )
     }
+
+  /** What [statusSemantics]' format says about [document] beside writing it; empty for none. */
+  fun diagnostics(
+    statusSemantics: JsonObject,
+    document: UiBuilderDocument,
+  ): List<ExportDiagnosticV1> =
+    supported(statusSemantics)?.let { it.format.diagnostics(document, it.policy) }.orEmpty()
 
   /** Whether [statusSemantics] names any document format, shipped or not. */
   fun declares(statusSemantics: JsonObject): Boolean =

@@ -125,6 +125,44 @@ object WatchFaceRemoteComposeExporter {
     return Result.Emitted("$name.kt", source, writer.remoteOnly, writer.notes.toList())
   }
 
+  /**
+   * The branches the source export draws for [document] with root [scene]: a condition's default
+   * branch (else its first comparison) and a scene configuration's default option (else its first),
+   * as [export] chooses them.
+   */
+  internal class Branches(private val document: UiBuilderDocument, scene: UiBuilderNode) {
+    private val configurations = Configurations.from(document, scene)
+
+    private fun children(node: UiBuilderNode, slot: String? = null): List<UiBuilderNode> =
+      (if (slot != null) node.slots[slot].orEmpty() else node.slots.values.flatten()).mapNotNull(
+        document.nodes::get,
+      )
+
+    private fun id(node: UiBuilderNode): String? =
+      WatchFaceXmlExporter.Props(node, mutableListOf()).text("id")
+
+    /** The nodes drawn for [node], or null when [node] is not a branching node. */
+    fun drawn(node: UiBuilderNode): List<UiBuilderNode>? =
+      when (node.componentId) {
+        WatchFaceXmlExporter.SCENE_BOOLEAN_CONFIGURATION,
+        WatchFaceXmlExporter.SCENE_LIST_CONFIGURATION -> {
+          val options = children(node, "options")
+          val default = id(node)?.let(configurations::default)
+          val chosen =
+            if (default != null) options.firstOrNull { id(it) == default }
+            else options.firstOrNull()
+          chosen?.let { children(it, "content") }.orEmpty()
+        }
+        WatchFaceXmlExporter.CONDITION -> {
+          val branch =
+            children(node).firstOrNull { it.componentId == WatchFaceXmlExporter.DEFAULT }
+              ?: children(node).firstOrNull { it.componentId == WatchFaceXmlExporter.COMPARE }
+          branch?.let { children(it, "content") }.orEmpty()
+        }
+        else -> null
+      }
+  }
+
   internal fun functionName(title: String): String {
     val words = title.split(Regex("[^A-Za-z0-9]+")).filter { it.isNotEmpty() }
     val joined = words.joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
