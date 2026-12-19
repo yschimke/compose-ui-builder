@@ -57,6 +57,10 @@ class WffPreviewExpressionsTest {
     assertEquals(0.0, pick("[CONFIGURATION.topLogo] == 7 ? 255 : 0"))
     assertEquals(3.0, number("[HOUR_0_11] > 12 ? 1 : [HOUR_0_11] > 9 ? 3 : 2"))
     assertEquals(7.0, number("1 + ([MINUTE] == 8 ? 2 : 0) * 3"))
+    // Only the branch taken is evaluated: a division by zero in the other is not an error.
+    assertEquals(0.0, number("0 > 1 ? 1 / 0 : 0"))
+    assertEquals(7.0, number("1 > 0 ? 7 : 1 / 0"))
+    assertEquals(2.0, number("[MINUTE] == 8 ? ([HOUR_0_11] > 9 ? 2 : 1 / 0) : max(1, 1 / 0)"))
     assertEquals(
       "on",
       evaluateWffExpression("[HOUR_0_11] == 10 && [MINUTE] == 8 ? \"on\" : \"off\"", context)
