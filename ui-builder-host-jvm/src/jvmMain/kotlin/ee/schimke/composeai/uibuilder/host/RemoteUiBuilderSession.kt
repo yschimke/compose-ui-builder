@@ -38,6 +38,7 @@ import java.util.UUID
 import java.util.concurrent.CompletionException
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +67,7 @@ data class RemoteUiBuilderDesign(
 
 /** An approved server connection that can browse designs and open any selected one. */
 class RemoteUiBuilderConnection
-private constructor(
+internal constructor(
   val serverOrigin: URI,
   internal val actorId: String,
   internal val token: String,
@@ -132,6 +133,7 @@ internal constructor(
   val connection: RemoteUiBuilderConnection,
   val designId: String,
   catalogSystemId: String,
+  private val sleep: suspend (kotlin.time.Duration) -> Unit = { delay(it) },
 ) : UiBuilderSession {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val submissions = Channel<EditorSubmission>(Channel.UNLIMITED)
@@ -141,19 +143,22 @@ internal constructor(
   private val mutableFailure = MutableStateFlow<String?>(null)
   override val failure = mutableFailure.asStateFlow()
   private val protocol: UiBuilderProtocolHttpClient
-  private var updates: UiBuilderProtocolUpdateClient? = null
+  @Volatile private var updates: UiBuilderProtocolUpdateClient? = null
+  @Volatile private var closed: Boolean = false
+  @Volatile private var highestCursor: Long? = null
   private val updatesMutex = Mutex()
   private val reconnector =
     UpdateStreamReconnector(
       scope,
       reopen = {
         refresh()
-        updatesMutex.withLock { updates?.reconnect() ?: openUpdates() }
+        updatesMutex.withLock { reopenUpdates() }
       },
       onStatus = ::reportConnection,
       onFailed = { failure ->
         mutableFailure.value = failure.message ?: "remote UI Builder connection failed"
       },
+      sleep = sleep,
     )
   @Volatile private var connectionStatus: String? = null
 
@@ -184,6 +189,8 @@ internal constructor(
           reconnector.onDisconnected()
         }
         consumeSubmissions()
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (failure: Exception) {
         mutableFailure.value = failure.message ?: "remote UI Builder connection failed"
       }
@@ -241,6 +248,7 @@ internal constructor(
             connection.serverHttp.json.encodeToString(opened.snapshot.catalog),
           )
         mutableSnapshot.value = opened
+        highestCursor = listOfNotNull(highestCursor, opened.snapshot.state.lastSequence).maxOrNull()
         mutableFailure.value = null
       }
       is UiBuilderHttpResult.ServiceError -> error(result.error.message)
@@ -264,7 +272,7 @@ internal constructor(
         reportConnection(
           "Could not reach the server · retrying the edit in ${wait.inWholeSeconds.coerceAtLeast(1)}s",
         )
-        delay(wait)
+        sleep(wait)
       }
     }
   }
@@ -280,14 +288,37 @@ internal constructor(
     else if (previous != null) mutableFailure.compareAndSet(previous, null)
   }
 
-  /** Opens the update stream from the latest snapshot's cursor. Called holding [updatesMutex]. */
-  private fun openUpdates() {
-    val sequence = mutableSnapshot.value?.snapshot?.state?.lastSequence
+  private fun nextCursor(): Long? {
+    val candidate =
+      listOfNotNull(
+          highestCursor,
+          updates?.afterSequence,
+          mutableSnapshot.value?.snapshot?.state?.lastSequence,
+        )
+        .maxOrNull()
+    highestCursor = candidate
+    return candidate
+  }
+
+  /**
+   * Reopens the update stream at the highest known sequence cursor so neither reconnect nor
+   * snapshot-required recovery rewinds or reuses a stale cursor. Called holding [updatesMutex].
+   */
+  private fun reopenUpdates() {
+    val cursor = nextCursor()
+    updates?.close()
+    updates = null
+    openUpdates(cursor)
+  }
+
+  /** Opens the update stream from [afterSequence]. Called holding [updatesMutex]. */
+  private fun openUpdates(afterSequence: Long? = nextCursor()) {
+    if (closed) return
     val client =
       UiBuilderProtocolUpdateClient(
         designId = designId,
         endpoint = "/api/ui-builder/v1/designs/{designId}/updates",
-        initialAfterSequence = sequence,
+        initialAfterSequence = afterSequence,
         transport =
           JavaUiBuilderWebSocketTransport(
             connection.serverOrigin,
@@ -303,17 +334,24 @@ internal constructor(
           is UiBuilderClientUpdate.Delta -> scope.launch { runCatching { refresh() } }
           is UiBuilderClientUpdate.SnapshotRequired ->
             scope.launch {
-              runCatching { refresh() }
               try {
-                updatesMutex.withLock { updates?.reconnect() }
-              } catch (failure: IOException) {
+                refresh()
+                updatesMutex.withLock { reopenUpdates() }
+              } catch (cancelled: CancellationException) {
+                throw cancelled
+              } catch (_: IOException) {
                 reconnector.onDisconnected()
+              } catch (failure: Exception) {
+                mutableFailure.value = failure.message ?: "remote UI Builder connection failed"
               }
             }
         }
       }
-    updates = client
     client.connect()
+    updates = client
+    if (closed) {
+      client.close()
+    }
   }
 
   override suspend fun renderNative(
@@ -323,6 +361,7 @@ internal constructor(
     connection.serverHttp.renderNativeDesign(designId, document.revision.toLong(), hostShape)
 
   override fun close() {
+    closed = true
     commentClient.close()
     updates?.close()
     submissions.close()
