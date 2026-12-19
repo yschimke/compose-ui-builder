@@ -2462,6 +2462,8 @@ class UiBuilderEditorReducer(
               as? CatalogDocumentFormat.Result.Refused)
             ?.reasons
             .orEmpty(),
+        // What the format says beside writing it: a design that writes but plays badly.
+        diagnostics = documentFormats.diagnostics(catalog.statusSemantics, document),
       )
     }
     // A watch face is written by `WatchFaceXmlExporter`, whose refusals are the issues: there is no
