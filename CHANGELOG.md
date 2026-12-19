@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.178.0](https://github.com/yschimke/compose-ui-builder/compare/v3.177.0...v3.178.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **export:** let a direct projection write a search bar for its record ([#1553](https://github.com/yschimke/compose-ui-builder/issues/1553)) ([edbba8c](https://github.com/yschimke/compose-ui-builder/commit/edbba8c800ab0529b6adc11f700b1530bdb28cf8))
+
 ## [3.177.0](https://github.com/yschimke/compose-ui-builder/compare/v3.176.0...v3.177.0) (2026-12-19)
 
 
