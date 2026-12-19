@@ -272,6 +272,12 @@ The keys:
 | `assets` | A property names a design asset of a kind (`image`, `font`, …), compared with the asset's media type (`image/png` is an `image`). | An asset of another kind is refused; `XmlProjection.assetReferences` lists what a host must pack, and as what. | — |
 | `after` | Tags an element is ordered after among its generated siblings. | Applied where an export assembles siblings itself (a watch face's frame). | — |
 
+`extrasProperty` (beside `builtins`) names the property an import keeps attribute values in that
+no typed property can hold, a JSON object of strings; it is read wherever the named property is
+absent. `XmlProjection.xmlOf(document, node)` writes a declared node (with its declared children)
+back to its element, so a reader that parses a format's XML (the watch face canvas reading a
+gradient or an animation) reads a typed node the same way as a raw one.
+
 Templates write `{name}` for a `let` number (`{name:signed}` writes `+ n` or `- n`), a preset
 value's variable, `value` (the chosen preset), or the node's own property.
 

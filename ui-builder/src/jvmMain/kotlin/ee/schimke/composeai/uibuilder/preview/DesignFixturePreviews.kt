@@ -7,6 +7,7 @@ import ee.schimke.composeai.preview.SettledPreview
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCanvasAdapters
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderFrameGeometry
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.canvasAdapterIds
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
@@ -15,6 +16,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.frameGeometry
+import ee.schimke.composeai.uibuilder.xmlProjection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -163,6 +165,7 @@ internal fun PinnedCatalog(document: UiBuilderDocument, content: @Composable () 
   CompositionLocalProvider(
     LocalUiBuilderCanvasAdapters provides catalog.canvasAdapterIds,
     LocalUiBuilderFrameGeometry provides catalog.frameGeometry,
+    LocalUiBuilderXmlProjection provides catalog.xmlProjection,
     LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,
     content = content,
   )

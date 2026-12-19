@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 
 /**
  * A `<LinearGradient>`, `<RadialGradient>` or `<SweepGradient>` inside a `<Fill>` or `<Stroke>`,
@@ -69,9 +68,11 @@ internal class WffGradient(
     private val TAG = Regex("""^\s*<(LinearGradient|RadialGradient|SweepGradient)\b""")
 
     /**
-     * The gradient a `wff/fill` or `wff/stroke` holds as a `wff/raw` child, or null: none, or one
-     * whose colours are not all literals (a `[CONFIGURATION…]` colour has no preview value), so the
-     * paint's flat colour is drawn instead. A number may be an expression, read at [preview].
+     * The gradient a `wff/fill` or `wff/stroke` holds as a child, or null: none, or one whose
+     * colours are not all literals (a `[CONFIGURATION…]` colour has no preview value), so the
+     * paint's flat colour is drawn instead. A number may be an expression, read at [preview]. The
+     * child is a `wff/raw` holding its XML, or a node the catalog's projection declares, read as
+     * the XML it writes ([wffChildXml]).
      */
     fun of(document: UiBuilderDocument, paint: UiBuilderNode?, preview: WffPreviewContext) =
       paint
@@ -80,8 +81,8 @@ internal class WffGradient(
         .orEmpty()
         .asSequence()
         .mapNotNull { document.nodes[it] }
-        .filter { it.componentId == WatchFaceXmlExporter.RAW }
-        .firstNotNullOfOrNull { parse(it.string("xml"), preview) }
+        .mapNotNull { wffChildXml(document, it, preview.projection) }
+        .firstNotNullOfOrNull { parse(it, preview) }
 
     fun parse(xml: String, preview: WffPreviewContext = WffPreviewContext()): WffGradient? {
       val kind = TAG.find(xml)?.groupValues?.get(1) ?: return null

@@ -1,8 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import ee.schimke.watchface.wff.WffAttribute
-import ee.schimke.watchface.wff.WffElement
-import ee.schimke.watchface.wff.WffNode
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,6 +15,7 @@ import kotlinx.serialization.json.contentOrNull
  * ```
  * "xmlProjection": {
  *   "version": 1,
+ *   "extrasProperty": "extras",
  *   "builtins": {
  *     "<component>": {
  *       "element": {"tag": "Gradient", "attributes": [{"property": "colors", "kind": "string",
@@ -51,6 +50,11 @@ class XmlProjection
 internal constructor(
   private val declarations: Map<String, Builtin>,
   private val catalog: Map<String, CatalogBuiltin>,
+  /**
+   * The property an import keeps attribute values in that have no property of their own, as a JSON
+   * object of strings (`xmlProjection.extrasProperty`); read where the named property is absent.
+   */
+  private val extrasProperty: String? = null,
 ) {
   /** A property as the catalog declares it: its `jsonType` and any `allowedValues`. */
   class PropertyShape(val type: String, val allowed: Set<String>)
@@ -147,7 +151,7 @@ internal constructor(
   class Child(
     val component: String,
     val values: Values?,
-    val node: WffNode,
+    val node: XmlNode,
     val id: String? = null,
   )
 
@@ -191,9 +195,9 @@ internal constructor(
   fun write(
     component: String,
     values: Values,
-    children: List<WffNode>,
+    children: List<XmlNode>,
     refuse: (String) -> Unit,
-  ): WffElement? {
+  ): XmlElement? {
     val element = element(component) ?: return null
     fun valueOf(attribute: Attribute) =
       (if (attribute.kind == "string") values.string(attribute.property)
@@ -206,9 +210,9 @@ internal constructor(
       )
       return null
     }
-    return WffElement(
+    return XmlElement(
       element.tag,
-      element.attributes.mapNotNull { a -> valueOf(a)?.let { WffAttribute(a.attribute, it) } },
+      element.attributes.mapNotNull { a -> valueOf(a)?.let { XmlAttribute(a.attribute, it) } },
       children,
     )
   }
@@ -218,13 +222,13 @@ internal constructor(
    * siblings, keeping the rest in place. [componentOf] names the builtin an element was written
    * from.
    */
-  fun ordered(nodes: List<WffNode>, componentOf: (WffNode) -> String?): List<WffNode> {
+  fun ordered(nodes: List<XmlNode>, componentOf: (XmlNode) -> String?): List<XmlNode> {
     var out = nodes
     for (node in nodes) {
       val after = componentOf(node)?.let { declarations[it]?.after }.orEmpty()
       if (after.isEmpty()) continue
       val rest = out.filterNot { it === node }
-      val last = rest.indexOfLast { it is WffElement && it.name in after }
+      val last = rest.indexOfLast { it is XmlElement && it.name in after }
       if (last < 0 || out.indexOfFirst { it === node } > last) continue
       out = rest.take(last + 1) + node + rest.drop(last + 1)
     }
@@ -356,11 +360,11 @@ internal constructor(
   fun arrange(
     component: String,
     values: Values,
-    written: WffElement,
+    written: XmlElement,
     children: List<Child>,
     lenient: Boolean,
     refuse: (Child?, String) -> Unit,
-  ): WffElement {
+  ): XmlElement {
     val slotNodes = children.map { it.node }
     var element = written
     for (override in declarations[component]?.overrides.orEmpty()) {
@@ -375,7 +379,7 @@ internal constructor(
     }
     for (child in children) {
       val declaration = declarations[child.component] ?: continue
-      val node = child.node as? WffElement ?: continue
+      val node = child.node as? XmlElement ?: continue
       declaration.replaces?.let { replacement ->
         val without = element.copy(children = element.children.filterNot { it === node })
         val replaced = replaceFirst(without, slotNodes, { it.name == replacement.element }) { node }
@@ -409,16 +413,16 @@ internal constructor(
    * [change]; null when there is none.
    */
   private fun replaceFirst(
-    root: WffElement,
-    slotNodes: List<WffNode>,
-    test: (WffElement) -> Boolean,
+    root: XmlElement,
+    slotNodes: List<XmlNode>,
+    test: (XmlElement) -> Boolean,
     slotDepth: Int = 0,
-    change: (WffElement) -> WffNode,
-  ): WffElement? {
-    if (test(root)) return change(root) as? WffElement
-    fun walk(element: WffElement, depth: Int?): WffElement? {
+    change: (XmlElement) -> XmlNode,
+  ): XmlElement? {
+    if (test(root)) return change(root) as? XmlElement
+    fun walk(element: XmlElement, depth: Int?): XmlElement? {
       for ((index, child) in element.children.withIndex()) {
-        if (child !is WffElement) continue
+        if (child !is XmlElement) continue
         val slot = depth == null && slotNodes.any { it === child }
         val limit = if (slot) slotDepth else depth
         if (limit != null && limit <= 0) continue
@@ -445,16 +449,16 @@ internal constructor(
    * builtin that writes one reads as it would without the replacement. Its placeholder properties
    * are dropped again by the importer.
    */
-  fun invertReplacement(element: WffElement): WffElement {
+  fun invertReplacement(element: XmlElement): XmlElement {
     var children = element.children
     for ((index, child) in element.children.withIndex()) {
-      if (child !is WffElement) continue
+      if (child !is XmlElement) continue
       val replacement = componentForTag(child.name)?.let { declarations[it]?.replaces } ?: continue
-      if (children.any { it is WffElement && it.name == replacement.element }) continue
+      if (children.any { it is XmlElement && it.name == replacement.element }) continue
       val stand =
-        WffElement(
+        XmlElement(
           replacement.element,
-          replacement.provides.map { (_, attribute) -> WffAttribute(attribute, PLACEHOLDER) },
+          replacement.provides.map { (_, attribute) -> XmlAttribute(attribute, PLACEHOLDER) },
           emptyList(),
         )
       val at = children.indexOfFirst { it === child }.takeIf { it >= 0 } ?: index
@@ -470,8 +474,8 @@ internal constructor(
    */
   fun invertOverrides(
     component: String,
-    element: WffElement,
-  ): Pair<WffElement, Map<String, String>> {
+    element: XmlElement,
+  ): Pair<XmlElement, Map<String, String>> {
     var out = element
     val found = linkedMapOf<String, String>()
     for (override in declarations[component]?.overrides.orEmpty()) {
@@ -489,6 +493,59 @@ internal constructor(
     }
     return out to found
   }
+
+  // ---- A node back to its element
+
+  /**
+   * The XML element a node the projection declares is written as, with its declared children in
+   * slot order, from its literal property values: what a reader that understands the element's XML
+   * (a canvas parsing a paint or a timing) reads a typed node by. Null for a node with no declared
+   * element, or one missing a required attribute. Children with no declared element are left out.
+   */
+  fun xmlOf(document: UiBuilderDocument, node: UiBuilderNode): String? =
+    elementOf(document, node, mutableSetOf())?.let(::writeXml)
+
+  private fun elementOf(
+    document: UiBuilderDocument,
+    node: UiBuilderNode,
+    seen: MutableSet<String>,
+  ): XmlElement? {
+    val element = element(node.componentId) ?: return null
+    if (!seen.add(node.id)) return null
+    val children =
+      element.slots
+        .flatMap { node.slots[it].orEmpty() }
+        .mapNotNull { id -> document.nodes[id]?.let { elementOf(document, it, seen) } }
+    return write(node.componentId, valuesOf(node), children) {}
+  }
+
+  /** [node]'s literal property values, falling back to the import's extras property. */
+  fun valuesOf(node: UiBuilderNode): Values {
+    val extras: Map<String, String> by lazy {
+      val encoded = extrasProperty?.let { literalText(node, it) } ?: return@lazy emptyMap()
+      runCatching { Json.parseToJsonElement(encoded) as? JsonObject }
+        .getOrNull()
+        ?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }
+        ?.toMap()
+        .orEmpty()
+    }
+    return object : Values {
+      override fun string(name: String): String? =
+        literalText(node, name)?.takeIf { it.isNotEmpty() }
+          ?: extras[name]?.takeIf { it.isNotEmpty() }
+
+      override fun number(name: String): String? {
+        val own = node.properties[name] as? JsonObject
+        val type = (own?.get("type") as? JsonPrimitive)?.contentOrNull
+        val text = string(name) ?: return null
+        return if (own != null && type != "string") text.toDoubleOrNull()?.let(::format) ?: text
+        else text
+      }
+    }
+  }
+
+  private fun literalText(node: UiBuilderNode, name: String): String? =
+    ((node.properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.contentOrNull
 
   // ---- Assets
   // ----------------------------------------------------------------------------------------
@@ -564,7 +621,7 @@ internal constructor(
         ((statusSemantics["builtins"] as? JsonObject).orEmpty()).mapNotNull { (component, value) ->
           (value as? JsonObject)?.let { component to catalogBuiltin(it) }
         }
-      return XmlProjection(builtins.toMap(), catalog.toMap())
+      return XmlProjection(builtins.toMap(), catalog.toMap(), policy.string("extrasProperty"))
     }
 
     private fun JsonObject?.orEmpty() = this ?: JsonObject(emptyMap())

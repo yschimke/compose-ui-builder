@@ -10,6 +10,7 @@ import ee.schimke.composeai.discovery.TargetParameter
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.ComponentCapability
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -79,6 +80,22 @@ internal val CapabilityCatalog.nativeOnlyComponentIds: Set<String>
  */
 internal val CapabilityCatalog.frameGeometry: UiBuilderFrameGeometry
   get() = UiBuilderFrameGeometry.from(statusSemantics)
+
+/**
+ * The XML projection this catalog declares (`statusSemantics.xmlProjection`; see [XmlProjection]),
+ * or null. Remembered for the last catalog asked, as hosts ask it each composition.
+ */
+internal val CapabilityCatalog.xmlProjection: XmlProjection?
+  get() {
+    lastXmlProjection?.let { (semantics, projection) ->
+      if (semantics === statusSemantics) return projection
+    }
+    return XmlProjection.from(statusSemantics).also {
+      lastXmlProjection = statusSemantics to it
+    }
+  }
+
+private var lastXmlProjection: Pair<kotlinx.serialization.json.JsonObject, XmlProjection?>? = null
 
 private fun packComponentRecord(packId: String, component: ComponentCapability): ComponentRecord? {
   val callable = component.code?.symbol?.takeIf { '.' in it } ?: return null

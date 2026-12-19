@@ -118,6 +118,7 @@ import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderNativeOnly
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderOverlayPassesInput
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetClipContent
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetHostShape
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
@@ -1592,6 +1593,7 @@ internal fun ConstrainedFramePane(
   val canvasAdapters = LocalUiBuilderCanvasAdapters.current
   val canvasAdapterMappings = LocalUiBuilderCanvasAdapterMappings.current
   val frameGeometry = LocalUiBuilderFrameGeometry.current
+  val xmlProjection = LocalUiBuilderXmlProjection.current
   val catalogPlatform = LocalUiBuilderCatalogPlatform.current
   val ambientWidgetHostShape = LocalWearWidgetHostShape.current
   val clipWidgetContent = LocalWearWidgetClipContent.current
@@ -1665,6 +1667,7 @@ internal fun ConstrainedFramePane(
               LocalUiBuilderCanvasAdapters provides canvasAdapters,
               LocalUiBuilderCanvasAdapterMappings provides canvasAdapterMappings,
               LocalUiBuilderFrameGeometry provides frameGeometry,
+              LocalUiBuilderXmlProjection provides xmlProjection,
               LocalUiBuilderCatalogPlatform provides catalogPlatform,
               LocalWearWidgetHostShape provides (wearWidgetHostShape ?: ambientWidgetHostShape),
               LocalWearWidgetClipContent provides clipWidgetContent,

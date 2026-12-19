@@ -179,6 +179,13 @@ object WatchFaceXmlExporter {
     else export(document.toUiBuilderDocument(), options)
   }
 
+  /**
+   * [document] exported with the projection its catalog declares in [statusSemantics]
+   * ([XmlProjection.from]): what a host holding the pinned catalog calls.
+   */
+  fun export(document: UiBuilderDocument, statusSemantics: JsonObject): Result =
+    export(document, Options(projection = XmlProjection.from(statusSemantics)))
+
   fun export(document: UiBuilderDocument, options: Options = Options()): Result =
     when (val built = build(document, options)) {
       is Built.Tree ->

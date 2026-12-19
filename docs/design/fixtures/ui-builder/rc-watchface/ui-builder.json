@@ -8810,6 +8810,7 @@
     },
     "xmlProjection": {
       "version": 1,
+      "extrasProperty": "wffExtras",
       "builtins": {
         "wff/transform": {
           "placement": [

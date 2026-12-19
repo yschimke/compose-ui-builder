@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder.canvas
 
 import androidx.compose.runtime.compositionLocalOf
 import ee.schimke.composeai.uibuilder.export.UiExpressions
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -71,6 +72,11 @@ internal class WffPreviewContext(
   val animationSeconds: Double? = null,
   /** Simulated battery, steps, heart rate, 12/24h and weather sources. */
   val simulated: WffSimulatedState = WffSimulatedState(),
+  /**
+   * The catalog's XML projection: what a typed node of its declared vocabulary is read by, as its
+   * XML (an `<Animation>`, a gradient). Null when the host provides none.
+   */
+  val projection: XmlProjection? = null,
 ) {
   /** 0 = Sunday. */
   val dayOfWeek: Int
@@ -89,6 +95,7 @@ internal class WffPreviewContext(
     configuration: Map<String, String> = this.configuration,
     animationSeconds: Double? = this.animationSeconds,
     simulated: WffSimulatedState = this.simulated,
+    projection: XmlProjection? = this.projection,
   ) =
     WffPreviewContext(
       hour,
@@ -105,6 +112,7 @@ internal class WffPreviewContext(
       configuration,
       animationSeconds,
       simulated,
+      projection,
     )
 
   fun withComplication(sample: WffComplicationSample) = with(complication = sample)
@@ -116,6 +124,8 @@ internal class WffPreviewContext(
   fun withConfiguration(values: Map<String, String>) = with(configuration = values)
 
   fun withSimulated(state: WffSimulatedState) = with(simulated = state)
+
+  fun withProjection(projection: XmlProjection?) = with(projection = projection)
 
   /** This date at [time] of day instead of its own. */
   fun at(time: WffScrubTime) =
@@ -134,6 +144,7 @@ internal class WffPreviewContext(
       configuration,
       animationSeconds,
       simulated,
+      projection,
     )
 
   /** This time with its animations at [seconds] into their playback, or settled for null. */
