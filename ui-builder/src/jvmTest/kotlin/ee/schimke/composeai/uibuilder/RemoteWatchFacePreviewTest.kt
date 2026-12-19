@@ -1,0 +1,123 @@
+package ee.schimke.composeai.uibuilder
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
+import ee.schimke.composeai.uibuilder.editor.RemoteWatchFacePreviewPane
+import ee.schimke.composeai.uibuilder.editor.WatchFaceRemotePreview
+import ee.schimke.composeai.uibuilder.editor.hasLayoutStates
+import ee.schimke.composeai.uibuilder.editor.localDocumentPreview
+import ee.schimke.composeai.uibuilder.editor.remoteWatchFaceTree
+import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * An `rc-watchface` design's Preview plays the design itself: watchface-remote writes its node tree
+ * as a `.rc` document in the editor, and the CMP player plays it with a simulated host's named
+ * values, with no export round trip.
+ */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class RemoteWatchFacePreviewTest {
+  private val fixtures: File =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+      .map { File(it, "docs/design/fixtures/ui-builder") }
+      .first { it.isDirectory }
+
+  /** A catalog fixture's `statusSemantics`: a catalog file, or a published catalog envelope. */
+  private fun statusSemantics(file: String): JsonObject =
+    Json.parseToJsonElement(File(fixtures, file).readText())
+      .jsonObject
+      .getValue("statusSemantics")
+      .jsonObject
+
+  private fun design(catalog: String, name: String): UiBuilderDocument =
+    Json.decodeFromString(
+      UiBuilderDocument.serializer(),
+      File(fixtures, "$catalog/designs/$name.json").readText(),
+    )
+
+  @Test
+  fun `only a catalog written as Remote Compose watch face source plays its own designs`() {
+    assertEquals(
+      WatchFaceRemotePreview,
+      statusSemantics("rc-watchface/ui-builder.json").localDocumentPreview(),
+    )
+    assertEquals(null, statusSemantics("wff-watchface-published-v1.json").localDocumentPreview())
+  }
+
+  @Test
+  fun `a design becomes watchface-remote's node tree with its properties as text`() {
+    val tree = assertNotNull(design("rc-watchface", "remote-watch-face").remoteWatchFaceTree())
+    assertEquals("wff/scene", tree.component)
+    val content = tree.slots.getValue("content")
+    val ticks = content.single { it.id == "ticks" }
+    assertEquals("rc/tick-ring", ticks.component)
+    assertEquals("200", ticks.properties["radius"])
+    assertEquals("450", tree.properties["width"])
+  }
+
+  @Test
+  fun `the simulated host sets the named values a host supplies`() {
+    val values = RemoteWatchFaceHost(ambient = true, insetBottom = 150f).namedValues()
+    assertEquals(RcNamedValue.FloatValue(1f), values["USER:watchface.ambient"])
+    assertEquals(RcNamedValue.FloatValue(150f), values["USER:watchface.inset.bottom"])
+    assertEquals(RcNamedValue.FloatValue(0f), values["USER:watchface.motion.reduced"])
+  }
+
+  @Test
+  fun `layout state controls are offered only for a design with layout states`() {
+    assertFalse(design("rc-watchface", "remote-watch-face").hasLayoutStates())
+  }
+
+  @Test
+  fun `the design captures as a Remote Compose document`() {
+    val tree = assertNotNull(design("rc-watchface", "remote-watch-face").remoteWatchFaceTree())
+    val bytes =
+      kotlinx.coroutines.runBlocking {
+        ee.schimke.watchface.remote.captureRemoteWatchFace(tree, 450)
+      }
+    assertTrue(bytes.size > 1000, "${bytes.size} bytes")
+  }
+
+  @Test
+  fun `the Preview plays the design's watch face`() =
+    runSkikoComposeUiTest(Size(400f, 400f), Density(1f)) {
+      val document = design("rc-watchface", "remote-watch-face")
+      setContent {
+        RemoteWatchFacePreviewPane(
+          document = document,
+          host = RemoteWatchFaceHost(),
+          modifier = Modifier.size(400.dp),
+        )
+      }
+      fun lit(): Int {
+        val pixels =
+          onNodeWithContentDescription("Watch face preview").captureToImage().toPixelMap()
+        var count = 0
+        for (x in 0 until pixels.width step 4) for (y in 0 until pixels.height step 4) {
+          val c = pixels[x, y]
+          if (c.red + c.green + c.blue > 0.3f) count++
+        }
+        return count
+      }
+      waitUntil(timeoutMillis = 30_000) { lit() > 200 }
+    }
+}
