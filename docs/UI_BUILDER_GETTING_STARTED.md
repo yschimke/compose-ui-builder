@@ -1233,6 +1233,20 @@ approved. Nothing has to be shared for that, and nothing outlives the grant — 
 borrowed. Its edits and comments are still recorded under the agent's own id, so the history says
 who did what. `docs/design/AGENT_ACCESS_GRANTS.md` has the whole rule.
 
+### Approving an agent's work
+
+An agent waiting for your verdict tells you the design's link and the revision it wants you to look
+at. To give it, open the **Talk** panel (the speech-bubble icon on the right rail). The **Review**
+section at its top names the revision on screen, with **Approve** and **Request changes**. A
+verdict belongs to that one revision: approving r4 says nothing about r5, so an edit after you
+approve needs a new approval.
+
+Before you approve, check that the revision the Review section names is the one the agent gave you.
+If yours is older, even after a reload, do not approve: the agent's edits are not reaching the
+design you are looking at, and an approval would record the version without them. Tell the agent
+both numbers. On preview.coo.ee this happened until compose-preview-server#2284, when the MCP
+endpoint answered from a different copy of the designs than the editor.
+
 ## Adding a published Remote Compose component
 
 Under the component list, a catalog that offers `remote-compose/document` also shows **Remote
@@ -1538,6 +1552,37 @@ poll URL only at the advertised interval. Store the approved bearer in the MCP h
 environment facility. Do not embed the bearer in a URL, checked-in configuration, or command-line
 argument. Browser and MCP changes then converge through the same revision log; neither automates
 the other's UI.
+
+### Asking for access over the hosted MCP server
+
+On `https://preview.coo.ee/mcp` the same grant comes from the `request_access` and `poll_access`
+tools. Two things cost a person an extra round trip when they are missed:
+
+- **Ask for every capability the task needs in one request.** A grant without a capability is
+  refused by every tool that needs it, so a session that reads designs and renders them asks for
+  `request_access` with `capabilities: ["ui-builder-read", "images"]` (add `ui-builder-write` to
+  edit, `ui-builder-export` to export or render natively; the table above says which tool needs
+  which). Read a refusal before acting on it, because two different checks refuse:
+  - **The grant lacks the tool's capability.** Request access again, naming that capability from
+    the table alongside the ones you already hold, rather than retrying the call. The host's
+    capability refusal (in compose-preview-server) does not always name the capability yet.
+  - **`actor may not read design <id>`** (or `write`, …) is the design's own sharing, checked by
+    `PersistentUiBuilderService` whatever capabilities the grant holds, so a new grant with more
+    capabilities does not help. Check who the design is shared with (`ui_builder_design_access`,
+    or ask its owner to share it) and which identity approved the grant: a grant approved by
+    another account acts as that account.
+- **Make the approval link impossible to miss.** When the client supports URL elicitation, call
+  `poll_access` with `urlMode: true` and let the client open the browser dialog instead of
+  pasting anything. Otherwise print the `approveUrl` and the `userCode` each **alone on its own
+  line**, before any other prose, and ask the person to open the link and check that the code
+  matches:
+
+  ```text
+  <approveUrl, exactly as returned>
+  <userCode>
+  ```
+
+  Then call `poll_access`, which holds the call open until they decide.
 
 The UI-builder tools keep their own named read/write/export capabilities, while the catalog tools
 beside them use cumulative `preview`/`live` scopes; both are checked per call, off the request the

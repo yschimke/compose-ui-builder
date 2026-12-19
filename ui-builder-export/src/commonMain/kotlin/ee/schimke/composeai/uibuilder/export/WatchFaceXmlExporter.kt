@@ -761,38 +761,42 @@ object WatchFaceXmlExporter {
   /**
    * The properties of [node] that do not apply to the shape it currently has: a `round-rectangle`'s
    * corner radii on an `ellipse`, an `arc`'s angles on a `line`. The editor hides them, and the
-   * export leaves them out rather than refusing the design.
+   * export leaves them out rather than refusing the design. With a [projection], also what only an
+   * override that does not hold would write ([XmlProjection.inapplicable]).
    */
   fun inapplicableProperties(
     node: UiBuilderNode,
     document: UiBuilderDocument? = null,
+    projection: XmlProjection? = null,
   ): Set<String> {
     val props = Props(node, mutableListOf())
-    return when (node.componentId) {
-      PART_DRAW -> {
-        // Shapes held as `wff/shape` children are the part's drawing, and the `shape` property
-        // then means none (see the part's writer).
-        val hasShapes =
-          document != null &&
-            node.slots.values.flatten().any { document.nodes[it]?.componentId == SHAPE }
-        val shape = if (hasShapes) "none" else props.string("shape") ?: "ellipse"
-        // Colours and a stroke width style a shape; a part with none has nothing to style.
-        if (shape == "none")
-          SHAPE_PROPERTIES.values.flatMap { it.values }.toSet() +
-            setOf("strokeColor", "fillColor", "strokeWidth")
-        else if (shape !in SHAPE_TAGS) emptySet()
-        else {
-          val own = SHAPE_PROPERTIES[shape].orEmpty().values.toSet()
-          SHAPE_PROPERTIES.values.flatMap { it.values }.filter { it !in own }.toSet()
+    val projected = projection?.inapplicable(node.componentId, props.values()).orEmpty()
+    return projected +
+      when (node.componentId) {
+        PART_DRAW -> {
+          // Shapes held as `wff/shape` children are the part's drawing, and the `shape` property
+          // then means none (see the part's writer).
+          val hasShapes =
+            document != null &&
+              node.slots.values.flatten().any { document.nodes[it]?.componentId == SHAPE }
+          val shape = if (hasShapes) "none" else props.string("shape") ?: "ellipse"
+          // Colours and a stroke width style a shape; a part with none has nothing to style.
+          if (shape == "none")
+            SHAPE_PROPERTIES.values.flatMap { it.values }.toSet() +
+              setOf("strokeColor", "fillColor", "strokeWidth")
+          else if (shape !in SHAPE_TAGS) emptySet()
+          else {
+            val own = SHAPE_PROPERTIES[shape].orEmpty().values.toSet()
+            SHAPE_PROPERTIES.values.flatMap { it.values }.filter { it !in own }.toSet()
+          }
         }
+        SHAPE -> {
+          val kind = props.string("shape")
+          val own = SHAPE_NODE_ATTRIBUTES[kind] ?: return emptySet()
+          SHAPE_NODE_ATTRIBUTES.values.flatten().filter { it !in own }.toSet()
+        }
+        else -> emptySet()
       }
-      SHAPE -> {
-        val kind = props.string("shape")
-        val own = SHAPE_NODE_ATTRIBUTES[kind] ?: return emptySet()
-        SHAPE_NODE_ATTRIBUTES.values.flatten().filter { it !in own }.toSet()
-      }
-      else -> emptySet()
-    }
   }
 
   internal val SHAPE_TAGS: Map<String, String> =

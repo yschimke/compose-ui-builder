@@ -152,7 +152,7 @@ composeai-tools = "2.111.0"
 # The Watch Face Format model, parser, writer, schema and validator (yschimke/watchface-tools), used by
 # `:ui-builder-export` for the watch face target. 0.3.1 is the first release whose JVM jar targets Java 17,
 # this repository's server floor; its BOM names the module versions that belong together.
-watchface-tools = "0.14.0"
+watchface-tools = "0.17.0"
 # The Gradle plugin on a pin of its own. compose-ai-tools publishes only the modules a release
 # changed, plus the BOM, so the plugin can lag the BOM: 2.62.0 published the BOM and left the
 # plugin at 2.61.2. One shared pin then asks for a plugin version that does not exist.
@@ -225,7 +225,7 @@ composeai-tools-plugin = "2.109.2"
 # BOMs (compose-preview-daemon#211).
 # 3.15.0 is what compose-ai-tools 2.38.0 was built against; the two lines move together.
 # 3.15.1 is built on rc-players 2.4.0 and contracts 3.24.0 (compose-preview-daemon#232, #234).
-composeai-preview-daemon = "3.30.6"
+composeai-preview-daemon = "3.30.8"
 # 2.9.0 is the first release carrying `DesignEnvironmentV1.exportDevices` and its Set/Reset
 # changes, which is the field a design names its export devices in. 2.14.0 adds the components a
 # design defines — `DesignDocumentV1.components`, `DesignNodeV1.component` and the `binding` value
@@ -284,7 +284,7 @@ kotlinx-serialization = "1.13.0"
 # QuickJS (Javy's build) compiled ahead of time to JVM bytecode: the host-logic engine
 # `ui-builder-runtime`'s simulator runs a design's program on, with no native code and no Wasm
 # runtime to load. docs/design/UI_BUILDER_HOST_LOGIC.md, "On the server".
-quickjs4j = "0.1.1"
+quickjs4j = "0.2.0"
 ktor = "3.6.3"
 json-schema-validator = "3.0.9"
 # The UI builder's Kotlin syntax highlighter, behind the Code pane. Pure Kotlin with a published
@@ -332,6 +332,7 @@ composeai-contracts-bom = { module = "ee.schimke.composeai:compose-preview-contr
 composeai-daemon-bom = { module = "ee.schimke.composeai:compose-preview-daemon-bom", version.ref = "composeai-preview-daemon" }
 watchface-tools-bom = { module = "ee.schimke.watchface:watchface-tools-bom", version.ref = "watchface-tools" }
 wff-core = { module = "ee.schimke.watchface:wff-core" }
+watchface-remote = { module = "ee.schimke.watchface:watchface-remote" }
 composeai-rc-players-bom = { module = "ee.schimke.composeai:rc-players-bom", version.ref = "rc-players" }
 composeai-preview-annotations = { module = "ee.schimke.composeai:preview-annotations" }
 # `screen-model` is the generator compiled for wasmJs as well as the JVM, which is what lets the
