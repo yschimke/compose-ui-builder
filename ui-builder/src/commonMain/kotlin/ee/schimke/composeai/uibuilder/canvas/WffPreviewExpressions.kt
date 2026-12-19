@@ -378,7 +378,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
   var at = 0
 
   fun parse(): WffValue? {
-    val value = or() ?: return null
+    val value = conditional() ?: return null
     skip()
     return value.takeIf { at == text.length }
   }
@@ -390,6 +390,58 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
   private fun peek(): Char? {
     skip()
     return text.getOrNull(at)
+  }
+
+  /**
+   * `condition ? a : b`, the loosest binding and right-associative, as faces gate a part on a
+   * setting with `[CONFIGURATION.logo] == 0 ? 255 : 0`. Only the branch taken is evaluated, as the
+   * watch does: `[STEP_GOAL] > 0 ? [STEP_COUNT] / [STEP_GOAL] : 0` is 0 with no goal, not an error.
+   * The other is skipped by its brackets, quotes and nested conditionals, and must not be empty.
+   */
+  private fun conditional(): WffValue? {
+    val condition = or() ?: return null
+    if (!match("?")) return condition
+    return if (condition.truthy()) {
+      val chosen = conditional() ?: return null
+      if (!match(":") || !skipBranch()) return null
+      chosen
+    } else {
+      if (!skipBranch() || !match(":")) return null
+      conditional()
+    }
+  }
+
+  /**
+   * Moves past one branch of a conditional without evaluating it: up to the `:` that closes it, or
+   * the `)`, `,` or end that closes the expression around it. False when it is empty or unbalanced.
+   */
+  private fun skipBranch(): Boolean {
+    val start = at
+    var depth = 0
+    var nested = 0
+    while (at < text.length) {
+      when (val c = text[at]) {
+        '"',
+        '\'' -> {
+          val end = text.indexOf(c, at + 1)
+          if (end < 0) return false
+          at = end
+        }
+        '(',
+        '[' -> depth++
+        ')',
+        ']' -> if (depth == 0) break else depth--
+        ',' -> if (depth == 0) break
+        '?' -> if (depth == 0) nested++
+        ':' ->
+          if (depth == 0) {
+            if (nested == 0) break
+            nested--
+          }
+      }
+      at++
+    }
+    return depth == 0 && nested == 0 && text.substring(start, at).isNotBlank()
   }
 
   /** `||`, then `&&`, then `==` `!=`, then `<` `<=` `>` `>=`, each binding tighter. */
@@ -526,7 +578,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
     when {
       c == '(' -> {
         at++
-        val inner = or() ?: return null
+        val inner = conditional() ?: return null
         if (peek() != ')') return null
         at++
         return inner
@@ -562,7 +614,7 @@ private class ExpressionParser(val text: String, val context: WffPreviewContext)
         if (peek() == ')') at++
         else {
           while (true) {
-            args += or()?.asNumber() ?: return null
+            args += conditional()?.asNumber() ?: return null
             when (peek()) {
               ',' -> at++
               ')' -> {

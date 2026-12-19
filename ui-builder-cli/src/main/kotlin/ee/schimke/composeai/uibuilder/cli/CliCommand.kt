@@ -14,6 +14,19 @@ internal sealed interface CliCommand {
 
   data class SelfUpdate(val args: List<String>) : CliCommand
 
+  /** `import-watch-face`: a Watch Face Format project into a `.uid` design. */
+  data class ImportWatchFace(
+    val source: Path,
+    val output: Path?,
+    /** The watch face catalog to pin; null for `wff-watchface`. */
+    val catalog: String?,
+    val wffVersion: Int?,
+    val title: String?,
+  ) : CliCommand
+
+  /** A command line that names a command but cannot be run as written. */
+  data class Invalid(val message: String) : CliCommand
+
   companion object {
     fun parse(args: List<String>): CliCommand {
       val first = args.firstOrNull() ?: return Open(emptyList())
@@ -25,12 +38,53 @@ internal sealed interface CliCommand {
         "--version",
         "version" -> Version
         "self-update" -> SelfUpdate(args.drop(1))
+        "import-watch-face" -> importWatchFace(args.drop(1))
         // Bare `compose-ui-builder [design.uid] [--catalog …]` is `open`.
         else -> {
           val open = if (first == "open") args.drop(1) else args
           if (open.any { it == "-h" || it == "--help" }) Help else Open(open)
         }
       }
+    }
+
+    const val IMPORT_USAGE =
+      "usage: compose-ui-builder import-watch-face <watchface.xml|project-dir> [-o <design.uid>] " +
+        "[--catalog wff-watchface|rc-watchface] [--wff-version <1-5>] [--title <title>]"
+
+    private fun importWatchFace(args: List<String>): CliCommand {
+      if (args.any { it == "-h" || it == "--help" }) return Invalid(IMPORT_USAGE)
+      var source: Path? = null
+      var output: Path? = null
+      var catalog: String? = null
+      var version: Int? = null
+      var title: String? = null
+      var i = 0
+      fun value(): String? = args.getOrNull(++i)
+      while (i < args.size) {
+        when (val arg = args[i]) {
+          "-o",
+          "--output" -> output = value()?.let(Path::of) ?: return Invalid(IMPORT_USAGE)
+          "--catalog" ->
+            catalog =
+              value()?.takeIf { it == "wff-watchface" || it == "rc-watchface" }
+                ?: return Invalid(IMPORT_USAGE)
+          "--wff-version" ->
+            version = value()?.toIntOrNull()?.takeIf { it in 1..5 } ?: return Invalid(IMPORT_USAGE)
+          "--title" -> title = value() ?: return Invalid(IMPORT_USAGE)
+          else -> {
+            if (arg.startsWith("-") || source != null) return Invalid(IMPORT_USAGE)
+            source = Path.of(arg)
+          }
+        }
+        i++
+      }
+      return ImportWatchFace(
+        source ?: return Invalid(IMPORT_USAGE),
+        output,
+        catalog,
+        version,
+        title,
+      )
     }
   }
 }

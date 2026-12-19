@@ -6,6 +6,7 @@ import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.toUiBuilderDocument
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
+import ee.schimke.composeai.uibuilder.protocol.ServiceErrorCodeV1
 import ee.schimke.composeai.uibuilder.protocol.SetPropertyMutationV1
 import ee.schimke.composeai.uibuilder.protocol.StringValueV1
 import java.io.File
@@ -189,6 +190,29 @@ class WatchFaceDesignCreationTest {
         },
       )
     assertTrue(listed.designs.isEmpty())
+  }
+
+  @Test
+  fun `only a watch face catalog is imported into, and only when it is served`() {
+    val service = service()
+    val xml = faces().getValue("digital-watch-face")
+    fun create(catalog: String) =
+      assertIs<WatchFaceXmlCreateResult.Failed>(
+        run {
+          service.createDesignFromWatchFaceXml(
+            owner,
+            xml,
+            WatchFaceXmlCreateOptions.Builder().apply { catalogSystemId = catalog }.build(),
+          )
+        },
+      )
+    val notWatchFace = create("m3-catalog")
+    assertEquals(ServiceErrorCodeV1.CATALOG_UNAVAILABLE, notWatchFace.code)
+    assertTrue(notWatchFace.reasons.single().contains("not a watch face catalog"))
+    // rc-watchface is a watch face catalog, but this service serves only wff-watchface.
+    val unserved = create("rc-watchface")
+    assertEquals(ServiceErrorCodeV1.CATALOG_UNAVAILABLE, unserved.code)
+    assertTrue(unserved.reasons.single().contains("rc-watchface"), unserved.reasons.toString())
   }
 
   @Test

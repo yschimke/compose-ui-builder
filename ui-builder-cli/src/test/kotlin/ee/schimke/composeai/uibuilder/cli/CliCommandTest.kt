@@ -190,4 +190,43 @@ class CliCommandTest {
     assertTrue(found.isAbsolute, found.toString())
     assertEquals(bin.resolve("compose-render").toAbsolutePath().normalize(), found.normalize())
   }
+
+  @Test
+  fun `import-watch-face takes a source, an output and a watch face catalog`() {
+    assertEquals(
+      CliCommand.ImportWatchFace(Path.of("face"), null, null, null, null),
+      CliCommand.parse(listOf("import-watch-face", "face")),
+    )
+    assertEquals(
+      CliCommand.ImportWatchFace(Path.of("w.xml"), Path.of("o.uid"), "rc-watchface", 2, "T"),
+      CliCommand.parse(
+        listOf(
+          "import-watch-face",
+          "--catalog",
+          "rc-watchface",
+          "w.xml",
+          "-o",
+          "o.uid",
+          "--wff-version",
+          "2",
+          "--title",
+          "T",
+        ),
+      ),
+    )
+  }
+
+  @Test
+  fun `import-watch-face without a source, or with a bad option, is a usage error`() {
+    for (args in
+      listOf(
+        listOf("import-watch-face"),
+        listOf("import-watch-face", "f", "--wff-version", "9"),
+        listOf("import-watch-face", "f", "--catalog", "m3-catalog"),
+        listOf("import-watch-face", "f", "g"),
+        listOf("import-watch-face", "--help"),
+      )) {
+      assertIs<CliCommand.Invalid>(CliCommand.parse(args), args.toString())
+    }
+  }
 }

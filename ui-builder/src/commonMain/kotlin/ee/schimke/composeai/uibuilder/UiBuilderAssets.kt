@@ -5,6 +5,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import ee.schimke.composeai.uibuilder.artwork.ANDROID_DEVELOPERS_BACKSTAGE_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.artwork.GOOGLE_DEVELOPERS_PODCAST_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -164,6 +165,22 @@ internal fun UiBuilderDocument.rememberAssetBitmap(assetKey: String): ImageBitma
       remember(assetKey, resolved.contentDigest) { decodeUiBuilderAssetBitmap(resolved.bytes) }
     is ResolvedUiBuilderAsset.Uploaded -> LocalUiBuilderAssetBitmaps.current(resolved.contentDigest)
     else -> null
+  }
+}
+
+/**
+ * The font an asset holds, for text that names [assetKey] as its family (a watch face's `<Font
+ * family>` naming one of its own `res/font` files): embedded font bytes only. Null for a key the
+ * document does not hold as a font, so the text keeps its default family.
+ */
+@Composable
+internal fun UiBuilderDocument.rememberAssetFontFamily(assetKey: String): FontFamily? {
+  if (assetKey.isEmpty()) return null
+  val resolved = remember(assets, assetKey) { resolveAsset(assetKey) }
+  val font = resolved as? ResolvedUiBuilderAsset.Embedded ?: return null
+  if (!font.mediaType.startsWith("font/")) return null
+  return remember(assetKey, font.contentDigest) {
+    fontFamilyOf("$assetKey-${font.contentDigest}", font.bytes)
   }
 }
 

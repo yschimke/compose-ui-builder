@@ -696,6 +696,9 @@ object WatchFaceXmlExporter {
   internal const val CORE_AT = "coreAt"
   internal const val SHAPE_CHILD_ORDER = "shapeChildOrder"
   internal const val TEMPLATE_LAYOUT = "templateLayout"
+
+  /** A part text whose `<Font>` holds its text directly, with no `<Template>` (`"1"`). */
+  internal const val FONT_TEXT = "fontText"
   internal const val SLOT_CHILD_ORDER = "slotChildOrder"
   internal const val FACE_ATTR_ORDER = "faceAttrOrder"
   private val FONT_SOURCES = mapOf("family" to "family", "size" to "fontSize", "color" to "color")
@@ -1114,7 +1117,10 @@ object WatchFaceXmlExporter {
         },
       PART_TEXT to
         ElementSpec(PART_OVERRIDES) { _, props, children, w, h, _ ->
-          val template = template(props)
+          // Static text a face writes straight into its `<Font>`, else the `<Template>`.
+          val content =
+            if (props.string(FONT_TEXT) == "1") listOfNotNull(props.string("text")?.let(::WffText))
+            else listOf(template(props))
           val font =
             props.arrange(
               el(
@@ -1124,7 +1130,7 @@ object WatchFaceXmlExporter {
                   "size" to (props.number("fontSize") ?: "32"),
                   "color" to (props.string("color") ?: "#ffffffff"),
                 ),
-                listOf(template),
+                content,
               ),
               "fontAttrOrder",
               "font:",
