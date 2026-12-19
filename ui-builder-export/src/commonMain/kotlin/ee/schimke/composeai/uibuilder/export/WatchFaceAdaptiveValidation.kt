@@ -334,7 +334,20 @@ object WatchFaceAdaptiveValidation {
                     WatchFaceXmlExporter.TIME_TEXT -> 48f
                     else -> 0f
                   }
-              if (size > 0f) out += box(child.id, places, x, y, w, h, size, own, !owned, moves)
+              if (size > 0f) {
+                // The source export draws a part in a group of its own static angle and scale.
+                val part =
+                  Place.group(
+                    x,
+                    y,
+                    p.float("angle") ?: 0f,
+                    p.float("scaleX") ?: 1f,
+                    p.float("scaleY") ?: 1f,
+                    (p.float("pivotX") ?: 0.5f) * w,
+                    (p.float("pivotY") ?: 0.5f) * h,
+                  )
+                out += box(child.id, places + part, 0f, 0f, w, h, size, own, !owned, moves)
+              }
               // A digital clock's texts fill its box; a pose on the clock moves them as a group's.
               val posed = poses(child).isNotEmpty()
               val place = if (posed) placeOf(child, x, y, w, h, sample) else Place.translate(x, y)
@@ -418,7 +431,9 @@ object WatchFaceAdaptiveValidation {
       val h = sp.float("height") ?: 0f
       val place = placeOf(slot, x, y, w, h, sample)
       val moves = moverOf(slot) ?: mover
-      val slotAlpha = alpha * alphaOf(slot, sample)
+      // The compact slot's own opacity, as the source export's slot fades or omits it.
+      val slotOwn = ((sp.float("alpha") ?: 255f) / 255f).coerceIn(0f, 1f)
+      val slotAlpha = alpha * slotOwn * alphaOf(slot, sample)
       val compact = box(slot.id, places + place, 0f, 0f, w, h, 0f, slotAlpha, true, moves)
       // The compact layout's text fades out over [0.25, 0.45] as the card arrives.
       val compactShown = slotAlpha * (1f - gated(state, sample, 0.25f, 0.45f))

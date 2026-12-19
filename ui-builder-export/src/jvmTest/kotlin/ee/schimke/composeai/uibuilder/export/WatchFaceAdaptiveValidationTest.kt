@@ -378,6 +378,30 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `a text part's own scale counts toward its size`() {
+    // 64 px at its own 0.5 is 32 px; its group's pose to 0.5 takes it to 16 px.
+    val document =
+      template
+        .with("title", "fontSize" to 64, "scaleX" to 0.5, "scaleY" to 0.5)
+        .with("title-group-inset", "scale" to 0.5)
+    assertTrue(
+      (WatchFaceAdaptiveValidation.TEXT_SIZE to "title") in codes(document, Severity.ERROR),
+      findings(document).toString(),
+    )
+  }
+
+  @Test
+  fun `an invisible compact slot is not checked`() {
+    // The step count's slot at alpha 0, left in the strip with no pose: nothing is drawn there.
+    val document =
+      expandable(clockFades = true).without("steps", "steps-inset").with("steps", "alpha" to 0)
+    assertTrue(
+      findings(document).none { it.nodeId == "steps" || it.nodeId == "steps-text" },
+      findings(document).toString(),
+    )
+  }
+
+  @Test
   fun `only the branch the export draws is checked`() {
     // A condition whose default branch holds the date, and whose comparison holds a clash.
     val clash =
