@@ -163,19 +163,20 @@ object ScreenExportGate {
     return when (
       val projected =
         ScreenDocumentProjection.project(
-          framed,
-          exportProjections,
-          tagNodes = tagNodes,
-          typefaces = typefaces,
-          slotReceivers = slotReceivers(exportProjections, record),
-          structure =
-            ProjectedStructure(
-              dslReceivers(exportProjections, record),
-              structure?.itemScope,
-              structure?.stringResources,
-              unwrapped.frameSlots,
-            ),
-        )
+            framed,
+            exportProjections,
+            tagNodes = tagNodes,
+            typefaces = typefaces,
+            slotReceivers = slotReceivers(exportProjections, record),
+            structure =
+              ProjectedStructure(
+                dslReceivers(exportProjections, record),
+                structure?.itemScope,
+                structure?.stringResources,
+                unwrapped.frameSlots,
+              ),
+          )
+          .stateSearchBars(record)
     ) {
       // Report both classes of refusal: projection and generator refuse for unrelated reasons, and
       // sequencing them hid the second list until the first was empty.
@@ -219,6 +220,20 @@ object ScreenExportGate {
                 Outcome.Refused(joined.reasons, documentReasons = joined.reasons)
             }
         }
+    }
+  }
+
+  /** [this] with each search bar written for [record]'s overload; see [SearchBarStateOverload]. */
+  private fun ScreenDocumentProjection.Outcome.stateSearchBars(
+    record: ComponentRecordFile,
+  ): ScreenDocumentProjection.Outcome {
+    if (this !is ScreenDocumentProjection.Outcome.Projected) return this
+    return when (val adapted = SearchBarStateOverload.adapt(document.root, frameSlots, record)) {
+      is SearchBarStateOverload.Adapted.Refused ->
+        ScreenDocumentProjection.Outcome.Refused(adapted.reasons)
+      is SearchBarStateOverload.Adapted.Nodes ->
+        if (adapted.root === document.root && adapted.frameSlots == frameSlots) this
+        else copy(document = document.copy(root = adapted.root), frameSlots = adapted.frameSlots)
     }
   }
 
@@ -266,16 +281,17 @@ object ScreenExportGate {
     return when (
       val projected =
         ScreenDocumentProjection.project(
-          document,
-          exportProjections,
-          slotReceivers = slotReceivers(exportProjections, record),
-          structure =
-            ProjectedStructure(
-              dslReceivers(exportProjections, record),
-              structure?.itemScope,
-              structure?.stringResources,
-            ),
-        )
+            document,
+            exportProjections,
+            slotReceivers = slotReceivers(exportProjections, record),
+            structure =
+              ProjectedStructure(
+                dslReceivers(exportProjections, record),
+                structure?.itemScope,
+                structure?.stringResources,
+              ),
+          )
+          .stateSearchBars(record)
     ) {
       is ScreenDocumentProjection.Outcome.Refused ->
         Outcome.Refused(
