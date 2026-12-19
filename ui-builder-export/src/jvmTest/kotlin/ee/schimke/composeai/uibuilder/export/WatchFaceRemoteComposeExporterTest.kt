@@ -140,6 +140,164 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("y = 222f" !in result.source)
   }
 
+  /**
+   * The adaptive template with its step count made expandable: the slot grows into a card while the
+   * host expands slot 0, the clock fades out for it, and the inset still outranks it.
+   */
+  private fun expandableDesign(): UiBuilderDocument {
+    val base =
+      Json.parseToJsonElement(
+          File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
+        )
+        .let { it as JsonObject }
+    fun value(v: Any): JsonObject =
+      JsonObject(
+        mapOf(
+          "type" to JsonPrimitive(if (v is String) "string" else "float"),
+          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+        ),
+      )
+    fun node(
+      id: String,
+      component: String,
+      properties: Map<String, Any>,
+      slots: Map<String, List<String>> = emptyMap(),
+    ) =
+      JsonObject(
+        mapOf(
+          "id" to JsonPrimitive(id),
+          "componentId" to JsonPrimitive(component),
+          "properties" to JsonObject(properties.mapValues { value(it.value) }),
+          "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+          "slots" to
+            JsonObject(
+              slots.mapValues { (_, ids) ->
+                kotlinx.serialization.json.JsonArray(ids.map(::JsonPrimitive))
+              },
+            ),
+        ),
+      )
+    val nodes = base["nodes"] as JsonObject
+    val scene = nodes["scene"] as JsonObject
+    val sceneSlots = scene["slots"] as JsonObject
+    val content =
+      (sceneSlots["content"] as kotlinx.serialization.json.JsonArray).map {
+        JsonPrimitive(if ((it as JsonPrimitive).content == "steps") "expandable" else it.content)
+      }
+    val clock = nodes["clock-group"] as JsonObject
+    val clockSlots = clock["slots"] as JsonObject
+    val clockContent =
+      (clockSlots["content"] as kotlinx.serialization.json.JsonArray) + JsonPrimitive("clock-fade")
+    val states = nodes["states"] as JsonObject
+    val edited =
+      nodes +
+        mapOf(
+          "scene" to
+            JsonObject(
+              scene +
+                ("slots" to
+                  JsonObject(
+                    sceneSlots + ("content" to kotlinx.serialization.json.JsonArray(content)),
+                  )),
+            ),
+          "clock-group" to
+            JsonObject(
+              clock +
+                ("slots" to
+                  JsonObject(
+                    clockSlots + ("content" to kotlinx.serialization.json.JsonArray(clockContent)),
+                  )),
+            ),
+          "clock-fade" to
+            node(
+              "clock-fade",
+              "rc/state-variant",
+              mapOf("state" to "complication.0.expanded", "alpha" to 0, "windowEnd" to 0.4),
+            ),
+          "states" to
+            JsonObject(
+              states +
+                ("properties" to
+                  JsonObject(
+                    (states["properties"] as JsonObject) + ("expandedDurationMs" to value(500)),
+                  )),
+            ),
+          "expandable" to
+            node(
+              "expandable",
+              "rc/expandable-slot",
+              mapOf(
+                "cardX" to 60,
+                "cardY" to 120,
+                "cardWidth" to 330,
+                "cardHeight" to 210,
+                "cardColor" to "#ff1e2a33",
+              ),
+              mapOf("compact" to listOf("steps"), "expanded" to listOf("card-title")),
+            ),
+          "card-title" to
+            node(
+              "card-title",
+              "wff/part-draw",
+              mapOf(
+                "shape" to "rectangle",
+                "x" to 20,
+                "y" to 20,
+                "width" to 290,
+                "height" to 40,
+                "fillColor" to "#ffffffff",
+              ),
+            ),
+        )
+    return Json.decodeFromString(
+      UiBuilderDocument.serializer(),
+      JsonObject(base + ("nodes" to JsonObject(edited))).toString(),
+    )
+  }
+
+  @Test
+  fun `an expandable slot writes its card, gated below the inset, and WFF keeps its slot`() {
+    val document = expandableDesign()
+    val result = emitted(document)
+    assertTrue(result.remoteOnly, "the card is Remote Compose only")
+    golden("rc-watchface", "adaptive-expandable-watch-face", result.source)
+    val source = result.source
+    for (expected in
+      listOf(
+        "val (insetBottom, expanded0) =",
+        "WatchFaceStates.prioritized(",
+        "WatchFaceStates.insetBottom(authored = 150f, durationMillis = 250)",
+        "WatchFaceStates.expanded(slot = 0, durationMillis = 500)",
+        "WatchFacePose(expanded0, alpha = 0f, windowEnd = 0.4f)",
+        "import ee.schimke.watchface.remote.WatchFaceAdaptive",
+        "WatchFaceExpandableSlot(",
+        "state = expanded0,",
+        "card = WatchFaceClipArea(60f, 120f, 330f, 210f),",
+        "poses = listOf(WatchFacePose(insetBottom, y = 222f, windowStart = 0.2f)),",
+        "compact = {",
+        "expanded = {",
+        "val AdaptiveWatchFaceAdaptive: WatchFaceAdaptive =",
+        "WatchFaceAdaptive(insetBottom = WatchFaceAdaptive.Inset(150f, 250), " +
+          "expandable = listOf(WatchFaceAdaptive.Expandable(0, 500)))",
+      )) {
+      assertTrue(expected in source, "no `$expected` in\n$source")
+    }
+    assertEquals(emptyList(), result.notes.filter { "state" in it || "expandable" in it })
+
+    val wffResult = WatchFaceXmlExporter.export(document)
+    val wff =
+      assertIs<WatchFaceXmlExporter.Result.Emitted>(
+        wffResult,
+        (wffResult as? WatchFaceXmlExporter.Result.Refused)?.reasons.toString(),
+      )
+    assertTrue("rc/" !in wff.xml, wff.xml)
+    assertTrue("<ComplicationSlot" in wff.xml, "WFF keeps the compact slot")
+    assertTrue(
+      wff.notes.any { "WFF keeps its complication slot `steps`" in it },
+      wff.notes.toString(),
+    )
+  }
+
   @Test
   fun `the archetype templates export from the catalog's calls`() {
     for ((name, expected) in
