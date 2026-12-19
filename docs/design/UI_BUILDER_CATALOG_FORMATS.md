@@ -272,6 +272,13 @@ The keys:
 | `assets` | A property names a design asset of a kind (`image`, `font`, …), compared with the asset's media type (`image/png` is an `image`). | An asset of another kind is refused; `XmlProjection.assetReferences` lists what a host must pack, and as what. | — |
 | `after` | Tags an element is ordered after among its generated siblings. | Applied where an export assembles siblings itself (a watch face's frame). | — |
 
+A `placement` may add `parentProperties`, per parent builtin, from an attribute of the element
+it is placed in to the parent property that writes it:
+`{"wff/part-draw": {"thickness": "strokeWidth"}}`. A node placed into an element the parent
+writes inline then drives that property. A canvas evaluating the node reads and writes the
+parent's `strokeWidth` for a `thickness` target, both its starting value and its result. With no
+mapping, an attribute is the parent property of its own name.
+
 `extrasProperty` (beside `builtins`) names the property an import keeps attribute values in that
 no typed property can hold, a JSON object of strings; it is read wherever the named property is
 absent. `XmlProjection.xmlOf(document, node)` writes a declared node (with its declared children)

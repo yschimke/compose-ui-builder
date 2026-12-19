@@ -87,8 +87,18 @@ internal constructor(
     }
   }
 
-  /** A node matching [condition] is written inside the parent's first `<into>` element. */
-  class Placement(val condition: Condition, val into: String, val refuse: String)
+  /**
+   * A node matching [condition] is written inside the parent's first `<into>` element.
+   * [parentProperties] says, per parent builtin, which of its properties writes an attribute of
+   * that element (`thickness` of an inline `<Stroke>` from the part's `strokeWidth`): what the node
+   * drives when it targets the attribute.
+   */
+  class Placement(
+    val condition: Condition,
+    val into: String,
+    val refuse: String,
+    val parentProperties: Map<String, Map<String, String>> = emptyMap(),
+  )
 
   /**
    * This node's element replaces the parent's first `<element>`. The parent is written as if each
@@ -269,6 +279,19 @@ internal constructor(
     }
     return if (written.isEmpty()) PresetResult.None else PresetResult.Write(written)
   }
+
+  /**
+   * The property of [parent] that holds the element attribute [attribute] a [component] node with
+   * [own] values drives, when its placement says (`parentProperties`); else [attribute] itself, the
+   * parent property of the same name.
+   */
+  fun parentProperty(component: String, own: Values, parent: String, attribute: String): String =
+    declarations[component]
+      ?.placements
+      ?.firstOrNull { it.condition.holds(own) }
+      ?.parentProperties
+      ?.get(parent)
+      ?.get(attribute) ?: attribute
 
   /** Whether a preset of [component] is chosen by [own]: the node is written from its parent. */
   fun choosesPreset(component: String, own: Values): Boolean =
@@ -667,7 +690,17 @@ internal constructor(
           val o = p as? JsonObject ?: return@mapNotNull null
           val condition = condition(o["when"] as? JsonObject) ?: return@mapNotNull null
           val into = o.string("into") ?: return@mapNotNull null
-          Placement(condition, into, o.string("refuse") ?: "nothing to place this in: no <$into>")
+          Placement(
+            condition,
+            into,
+            o.string("refuse") ?: "nothing to place this in: no <$into>",
+            (o["parentProperties"] as? JsonObject)
+              .orEmpty()
+              .mapNotNull { (parent, map) ->
+                (map as? JsonObject)?.let { parent to it.stringMap0() }
+              }
+              .toMap(),
+          )
         }
       val replaces =
         (json["replaces"] as? JsonObject)?.let { r ->

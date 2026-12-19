@@ -77,7 +77,19 @@ internal fun wffTransformed(
         property("value"),
       ) as? WatchFaceXmlExporter.TransformReading.Read ?: continue
     val value = evaluateWffExpression(reading.value, preview)?.asNumber() ?: continue
-    val target = reading.target
+    // An attribute of an element the parent writes inline (a stroke's thickness) is held in the
+    // parent property the catalog's placement names; otherwise in the property of its own name.
+    val target =
+      projection?.parentProperty(
+        transform.componentId,
+        object : XmlProjection.Values {
+          override fun string(name: String) = property(name)
+
+          override fun number(name: String) = property(name)
+        },
+        node.componentId,
+        reading.target,
+      ) ?: reading.target
     val from = node.copy(properties = properties).float(target, wffUnsetDefault(document, target))
     val to = if (transform.string("mode") == "BY") from + value else value
     val result =
@@ -85,7 +97,7 @@ internal fun wffTransformed(
         from.toDouble(),
         to.toDouble(),
         preview.animationSeconds,
-        target == "angle",
+        reading.target == "angle",
       ) ?: to.toDouble()
     set(target, result)
   }

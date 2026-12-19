@@ -8833,6 +8833,11 @@
                 ]
               },
               "into": "Stroke",
+              "parentProperties": {
+                "wff/part-draw": {
+                  "thickness": "strokeWidth"
+                }
+              },
               "refuse": "target `thickness` drives a stroke: place this transform in a `wff/stroke`, or in a `wff/part-draw` with a strokeColor, where it is written inside the `<Stroke>`; its parent `{parent}` has none"
             }
           ],

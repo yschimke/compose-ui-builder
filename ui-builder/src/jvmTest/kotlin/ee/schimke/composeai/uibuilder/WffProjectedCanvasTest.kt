@@ -168,4 +168,53 @@ class WffProjectedCanvasTest {
       picture,
     )
   }
+
+  /** A white ring stroked [width] wide, its thickness driven by a transform when given. */
+  private fun ring(width: Int, vararg transform: Pair<String, Any>) =
+    wffFace(
+      listOf("ring"),
+      listOfNotNull(
+          wffNode(
+            "ring",
+            WatchFaceXmlExporter.PART_DRAW,
+            mapOf(
+              "x" to 0,
+              "y" to 0,
+              "width" to 450,
+              "height" to 450,
+              "shape" to "ellipse",
+              "strokeColor" to "#ffffffff",
+              "strokeWidth" to width,
+            ),
+            if (transform.isEmpty()) emptyMap() else mapOf("content" to listOf("thick")),
+          ),
+          if (transform.isEmpty()) null
+          else wffNode("thick", WatchFaceXmlExporter.TRANSFORM, transform.toMap()),
+        )
+        .joinToString(","),
+    )
+
+  @Test
+  fun `a thickness transform of an inline stroke drives the part's stroke width`() {
+    val preview = WffPreviewContext().withProjection(projection)
+    val to = ring(4, "target" to "thickness", "value" to "16")
+    val by = ring(4, "target" to "thickness", "value" to "12", "mode" to "BY")
+    for (document in listOf(to, by)) {
+      val part = document.nodes.getValue("ring")
+      assertEquals(16f, wffTransformed(document, part, preview).float("strokeWidth"))
+    }
+    val sixteen = renderWffFaceAt(ring(16), 120, projection = projection).pixels()
+    assertNotEquals(renderWffFaceAt(ring(4), 120, projection = projection).pixels(), sixteen)
+    assertEquals(sixteen, renderWffFaceAt(to, 120, "thickness-to", projection).pixels())
+    assertEquals(sixteen, renderWffFaceAt(by, 120, "thickness-by", projection).pixels())
+    // And the export writes it inside the part's inline <Stroke>.
+    val xml =
+      (WatchFaceXmlExporter.export(to, WatchFaceXmlExporter.Options(projection = projection))
+          as WatchFaceXmlExporter.Result.Emitted)
+        .xml
+    assertTrue(
+      Regex("""<Stroke[^>]*>\s*<Transform target="thickness" value="16"/>""").containsMatchIn(xml),
+      xml,
+    )
+  }
 }
