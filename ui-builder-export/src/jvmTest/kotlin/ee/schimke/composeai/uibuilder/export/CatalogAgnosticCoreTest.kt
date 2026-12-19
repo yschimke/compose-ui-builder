@@ -22,9 +22,9 @@ import kotlinx.serialization.json.jsonObject
  * baseline.
  *
  * Format code itself (`Kobento*`, `WatchFace*`, `Wff*`, `Lovelace*`, `A2ui*` files) and the one
- * list of shipped formats (`BuiltInCatalogDocumentFormats`) are where such names belong, and are
- * not counted. Neither are host catalog inventories (locations, the desktop's catalog list): they
- * are data, not branches.
+ * lists of shipped formats and their in-process previews (`BuiltInCatalogDocumentFormats`,
+ * `BuiltInLocalDocumentPreviews`) are where such names belong, and are not counted. Neither are
+ * host catalog inventories (locations, the desktop's catalog list): they are data, not branches.
  */
 class CatalogAgnosticCoreTest {
 
@@ -91,8 +91,11 @@ class CatalogAgnosticCoreTest {
     dir.walkTopDown().filter { it.isFile && it.extension == "kt" && !isFormatFile(it) }.toList()
 
   private fun isFormatFile(file: File): Boolean =
-    FORMAT_FILE.matches(file.nameWithoutExtension) ||
-      file.nameWithoutExtension == "BuiltInCatalogDocumentFormats"
+    FORMAT_FILE.matches(file.nameWithoutExtension) || file.nameWithoutExtension in BUILT_IN_LISTS
+
+  /** The one list each of the shipped formats and of their in-process previews. */
+  private val BUILT_IN_LISTS =
+    setOf("BuiltInCatalogDocumentFormats", "BuiltInLocalDocumentPreviews")
 
   /** Per core file (repository-relative), its lines that name a specific catalog or format. */
   private fun coreCounts(): Map<String, List<String>> =

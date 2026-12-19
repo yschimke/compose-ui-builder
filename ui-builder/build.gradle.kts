@@ -129,6 +129,10 @@ kotlin {
       // existing consumers of :ui-builder see the same signatures transitively.
       api(project(":ui-builder-renderer-sdk"))
       implementation(libs.composeai.rc.player.compose)
+      // An rc-watchface design's Preview: watchface-remote plays the design tree as Remote Compose
+      // (`RemoteWatchFaceTree`) in the browser and on the desktop alike, no host round trip.
+      implementation(project.dependencies.platform(libs.watchface.tools.bom))
+      implementation(libs.watchface.remote)
       // The Export menu's bitmap-font `.rc` (`WidgetBitmapFonts`): `coreTextAsBitmapFonts`.
       implementation(libs.composeai.rc.player.edit)
       implementation(libs.kotlinx.serialization.json)

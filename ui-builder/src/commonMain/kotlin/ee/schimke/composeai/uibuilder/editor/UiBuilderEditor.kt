@@ -1699,8 +1699,15 @@ fun UiBuilderEditor(
   // not to the palette's thumbnails, which hold their fixed time.
   val wffPreviewClock = remember(state.document.id) { WffPreviewClockState() }
   RunWffPreviewClock(wffPreviewClock)
+  // A catalog whose document format plays its designs in-process (see [LocalDocumentPreview]): its
+  // Preview and the controls above it are the format's, with no export round trip.
+  val localPreview =
+    remember(catalog.statusSemantics) { catalog.statusSemantics.localDocumentPreview() }
+  val localPreviewSession = localPreview?.rememberSession(state.document.id)
   val previewPaneContent: @Composable (Modifier) -> Unit = { modifier ->
-    if (documentBackedPreview != null) {
+    if (localPreviewSession != null) {
+      localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning)
+    } else if (documentBackedPreview != null) {
       RemoteDocumentDesignPreviewPane(
         document = drawnDocument,
         // A catalog's panes, fixed stills only: each is a render round trip.
@@ -1762,7 +1769,9 @@ fun UiBuilderEditor(
   // preview.
   val previewPane: @Composable (Modifier) -> Unit = { modifier ->
     Column(modifier) {
-      if (drawnDocument.isWatchFace()) {
+      if (localPreviewSession != null) {
+        localPreviewSession.Controls(state.document, Modifier.fillMaxWidth())
+      } else if (drawnDocument.isWatchFace()) {
         WffPreviewVariantControls(
           document = state.document,
           fanOut = effectiveWffFanOut,
@@ -1798,7 +1807,9 @@ fun UiBuilderEditor(
   // previews with.
   val mobilePreviewContent: @Composable (UiBuilderVariantPane, Modifier) -> Unit =
     { pane, modifier ->
-      if (documentBackedPreview != null) {
+      if (localPreviewSession != null) {
+        localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning)
+      } else if (documentBackedPreview != null) {
         // Keyed by tab: tabs sharing one document (a widget's host shapes) must each request their
         // own result.
         key(pane.id) {
