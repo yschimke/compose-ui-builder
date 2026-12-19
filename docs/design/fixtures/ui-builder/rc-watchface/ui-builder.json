@@ -44,6 +44,7 @@
         "Movements",
         "Digital displays",
         "Data dials",
+        "Adaptive layout",
         "Raw XML"
       ],
       "components": {
@@ -284,6 +285,12 @@
         },
         "rc/daylight-dial": {
           "group": "Data dials"
+        },
+        "rc/layout-states": {
+          "group": "Adaptive layout"
+        },
+        "rc/state-variant": {
+          "group": "Adaptive layout"
         }
       }
     },
@@ -294,6 +301,7 @@
     "code": null,
     "templates": [
       "ui-builder/designs/remote-watch-face.json",
+      "ui-builder/designs/adaptive-watch-face.json",
       "ui-builder/designs/dive-watch-face.json",
       "ui-builder/designs/dress-watch-face.json",
       "ui-builder/designs/lcd-watch-face.json",
@@ -5600,6 +5608,93 @@
             "smartwatch",
             "travel"
           ]
+        }
+      },
+      "rc/layout-states": {
+        "role": "element",
+        "displayName": "Layout states",
+        "group": "Adaptive layout",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly",
+          "DroppedInWff"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "insetBottom",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The height in px of the bottom strip the inset poses are authored for (a host's `watchface.inset.bottom`); a smaller inset moves content that share of the way. Default `150`."
+          },
+          {
+            "name": "insetDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of the inset takes, in ms; it lands at once under reduced motion or in ambient. Default `250`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.WatchFaceStates",
+          "description": "The layout states the face supports and how they move. One per face; it draws nothing."
+        }
+      },
+      "rc/state-variant": {
+        "role": "element",
+        "displayName": "State variant",
+        "group": "Adaptive layout",
+        "canvas": "placeholder",
+        "traits": [
+          "WffVariant",
+          "RemoteComposeOnly",
+          "DroppedInWff"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "state",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The layout state this pose is for.",
+            "allowedValues": [
+              "inset.bottom"
+            ]
+          },
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The parent's x in this state, px, as its own `x`. Default: its own x."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The parent's y in this state, px, as its own `y`. Default: its own y."
+          },
+          {
+            "name": "scale",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The parent's scale in this state, about its pivot. Default: its own scale."
+          },
+          {
+            "name": "windowStart",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where in the state's progress (0..1) the group starts moving, so content that makes room can move first. Default `0`."
+          },
+          {
+            "name": "windowEnd",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Where in the state's progress (0..1) the group arrives. Default `1`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.WatchFacePose",
+          "description": "Where its parent group or complication slot is in one layout state. WFF draws it at rest."
         }
       }
     },

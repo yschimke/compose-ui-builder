@@ -24,7 +24,9 @@ import kotlinx.serialization.json.doubleOrNull
 /**
  * Wear OS Watch Face Format (WFF) projection: a design in the `wff-watchface` catalog to a
  * `<WatchFace>` XML document. Deterministic (fixed attribute order, two-space indent), and total:
- * anything it cannot write is refused by node id and component, never dropped.
+ * anything it cannot write is refused by node id and component, never dropped (the adaptive layout
+ * nodes, [DROPPED_ADAPTIVE], are the one exception: the face is whole without them, so they are
+ * noted).
  *
  * The vocabulary mirrors WFF elements one to one (see the `wff/?` constants), with the WFF
  * attribute names as property names, positioned absolutely in pixels of the face's `width` ?
@@ -57,6 +59,13 @@ object WatchFaceXmlExporter {
   const val DEFAULT = "wff/default"
   const val LAUNCH = "wff/launch"
   const val COMPLICATION = "wff/complication"
+
+  /**
+   * Remote Compose's adaptive layout nodes (watchface-tools' `docs/design/adaptive-layout.md`): a
+   * face's layout states and where a group is in each. A face is whole without them, so this export
+   * drops them, with a note, and writes the face at rest rather than refusing it.
+   */
+  val DROPPED_ADAPTIVE: Set<String> = setOf("rc/layout-states", "rc/state-variant")
 
   /**
    * A `<Transform>`: one attribute of its parent (`target`) driven by an expression (`value`), set
@@ -207,6 +216,7 @@ object WatchFaceXmlExporter {
 
   internal fun build(document: UiBuilderDocument, options: Options = Options()): Built {
     val reasons = mutableListOf<String>()
+    val dropped = mutableListOf<String>()
     fun refuse(id: String, component: String?, why: String) {
       reasons += "nodes.$id${component?.let { " (`$it`)" }.orEmpty()}: $why"
     }
@@ -248,6 +258,12 @@ object WatchFaceXmlExporter {
       }
       val component = node.componentId
       if (component == RAW) return rawNode(id, node, reasons)
+      if (component in DROPPED_ADAPTIVE) {
+        dropped +=
+          "nodes.$id (`$component`): adaptive layout is Remote Compose only; the face is " +
+            "written at rest"
+        return null
+      }
       placedNodes += node
       if (!options.lenient && component in ELEMENTS)
         WatchFaceDesignValidation.nodeIssues(node).forEach { refuse(id, component, it.second) }
@@ -389,7 +405,7 @@ object WatchFaceXmlExporter {
         )
     }
     if (reasons.isNotEmpty()) return Built.Refused(reasons)
-    val notes = mutableListOf<String>()
+    val notes = dropped.toMutableList()
     val built =
       WffDocument(
         // Only the real export: an import's lossless round-trip check (lenient) must see the face
