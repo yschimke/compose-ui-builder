@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import ee.schimke.composeai.rcplayer.compose.RcComposePlayer
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
+import ee.schimke.composeai.uibuilder.canvas.isWffAmbient
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceRemoteComposeSourceFormat
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
@@ -196,7 +197,10 @@ internal fun RemoteWatchFacePreviewPane(
       .onFailure { failure = it.message ?: it::class.simpleName ?: "capture failed" }
   }
   val namedValues = remember(document.id) { mutableStateMapOf<String, RcNamedValue>() }
-  val desired = host.namedValues()
+  // A variant pane drawn in ambient (the Preview's Interactive & Ambient fan-out) plays ambient
+  // whatever the simulated host says.
+  val ambientPane = remember(document) { document.isWffAmbient() }
+  val desired = (if (ambientPane) host.copy(ambient = true) else host).namedValues()
   SideEffect {
     if (namedValues.toMap() != desired) {
       namedValues.clear()

@@ -1810,8 +1810,17 @@ fun UiBuilderEditor(
   val mobilePreviewContent: @Composable (UiBuilderVariantPane, Modifier) -> Unit =
     { pane, modifier ->
       if (localPreviewSession != null) {
-        localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning) {
-          previewTimeRunning = it
+        // The tab's own variant (a colour style, a flavor, ambient), with the format's controls
+        // above it: the compact layout has no other place for them.
+        Column(modifier) {
+          localPreviewSession.Controls(pane.document, Modifier.fillMaxWidth())
+          localPreviewSession.Pane(
+            pane.document,
+            Modifier.weight(1f).fillMaxWidth(),
+            previewTimeRunning,
+          ) {
+            previewTimeRunning = it
+          }
         }
       } else if (documentBackedPreview != null) {
         // Keyed by tab: tabs sharing one document (a widget's host shapes) must each request their
