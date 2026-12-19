@@ -71,8 +71,13 @@ internal object WatchFaceRemotePreview : LocalDocumentPreview {
     }
 
     @Composable
-    override fun Pane(document: UiBuilderDocument, modifier: Modifier, timeRunning: Boolean) {
-      RemoteWatchFacePreviewPane(document, host, modifier, timeRunning)
+    override fun Pane(
+      document: UiBuilderDocument,
+      modifier: Modifier,
+      timeRunning: Boolean,
+      onTimeRunningChange: ((Boolean) -> Unit)?,
+    ) {
+      RemoteWatchFacePreviewPane(document, host, modifier, timeRunning, onTimeRunningChange)
     }
   }
 }
@@ -168,6 +173,8 @@ internal fun RemoteWatchFacePreviewPane(
   host: RemoteWatchFaceHost,
   modifier: Modifier = Modifier,
   timeRunning: Boolean = false,
+  /** The viewer's Live / Frozen time toggle, as the other Preview panes show it; none when null. */
+  onTimeRunningChange: ((Boolean) -> Unit)? = null,
 ) {
   var played by remember(document.id) { mutableStateOf<ByteArray?>(null) }
   var notes by remember(document.id) { mutableStateOf<List<WatchFaceTreeNote>>(emptyList()) }
@@ -201,6 +208,9 @@ internal fun RemoteWatchFacePreviewPane(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
+    if (onTimeRunningChange != null) {
+      PreviewTimeToggle(timeRunning, onTimeRunningChange, Modifier.align(Alignment.End))
+    }
     BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
       val side = min(maxWidth, maxHeight)
       val bytes = played

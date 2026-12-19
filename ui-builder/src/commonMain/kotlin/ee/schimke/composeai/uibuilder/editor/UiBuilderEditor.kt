@@ -1706,7 +1706,9 @@ fun UiBuilderEditor(
   val localPreviewSession = localPreview?.rememberSession(state.document.id)
   val previewPaneContent: @Composable (Modifier) -> Unit = { modifier ->
     if (localPreviewSession != null) {
-      localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning)
+      localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning) {
+        previewTimeRunning = it
+      }
     } else if (documentBackedPreview != null) {
       RemoteDocumentDesignPreviewPane(
         document = drawnDocument,
@@ -1808,7 +1810,9 @@ fun UiBuilderEditor(
   val mobilePreviewContent: @Composable (UiBuilderVariantPane, Modifier) -> Unit =
     { pane, modifier ->
       if (localPreviewSession != null) {
-        localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning)
+        localPreviewSession.Pane(drawnDocument, modifier, previewTimeRunning) {
+          previewTimeRunning = it
+        }
       } else if (documentBackedPreview != null) {
         // Keyed by tab: tabs sharing one document (a widget's host shapes) must each request their
         // own result.

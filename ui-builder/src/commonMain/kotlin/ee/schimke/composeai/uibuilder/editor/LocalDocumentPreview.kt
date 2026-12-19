@@ -25,8 +25,17 @@ internal interface LocalDocumentPreviewSession {
   /** What a viewer can change about how the design is played; editor state, never the design's. */
   @Composable fun Controls(document: UiBuilderDocument, modifier: Modifier)
 
-  /** The design, played. [timeRunning] lets its clock run rather than hold the design's time. */
-  @Composable fun Pane(document: UiBuilderDocument, modifier: Modifier, timeRunning: Boolean)
+  /**
+   * The design, played. [timeRunning] lets its clock run rather than hold the design's time;
+   * [onTimeRunningChange], when given, is the viewer's toggle for it.
+   */
+  @Composable
+  fun Pane(
+    document: UiBuilderDocument,
+    modifier: Modifier,
+    timeRunning: Boolean,
+    onTimeRunningChange: ((Boolean) -> Unit)?,
+  )
 }
 
 /** The local preview for a catalog with these `statusSemantics`, or null when it has none. */
