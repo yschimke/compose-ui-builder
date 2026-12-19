@@ -44,6 +44,7 @@ import ee.schimke.watchface.remote.WatchFaceNode
 import ee.schimke.watchface.remote.WatchFaceTreeNote
 import ee.schimke.watchface.remote.captureRemoteWatchFace
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,15 +61,18 @@ internal object WatchFaceRemotePreview : LocalDocumentPreview {
   override val formatId: String = WatchFaceRemoteComposeSourceFormat.id
 
   @Composable
-  override fun rememberSession(documentId: String): LocalDocumentPreviewSession =
-    remember(documentId) { Session() }
+  override fun rememberSession(documentId: String): LocalDocumentPreviewSession {
+    val scope = rememberCoroutineScope()
+    return remember(documentId) { Session(RemoteWatchFaceHostState(scope)) }
+  }
 
-  private class Session : LocalDocumentPreviewSession {
-    var host by mutableStateOf(RemoteWatchFaceHost())
+  private class Session(val state: RemoteWatchFaceHostState) : LocalDocumentPreviewSession {
+    val host: RemoteWatchFaceHost
+      get() = state.host
 
     @Composable
     override fun Controls(document: UiBuilderDocument, modifier: Modifier) {
-      RemoteWatchFaceHostControls(document, host, { host = it }, modifier)
+      RemoteWatchFaceHostControls(document, state, modifier)
     }
 
     @Composable
@@ -112,6 +116,40 @@ internal data class RemoteWatchFaceHost(
 
     /** How long the simulated media strip stays before the host clears it. */
     const val MEDIA_STRIP_MILLIS = 4_000L
+  }
+}
+
+/**
+ * The simulated host a Preview session shares between every set of controls (each compact tab shows
+ * its own): its [host] values and the media strip's pending reset, so a change made in any tab
+ * cancels a strip started in another.
+ */
+internal class RemoteWatchFaceHostState(
+  private val scope: CoroutineScope,
+  private val stripMillis: Long = RemoteWatchFaceHost.MEDIA_STRIP_MILLIS,
+) {
+  var host by mutableStateOf(RemoteWatchFaceHost())
+    private set
+
+  private var strip: Job? = null
+
+  /** Sets [host] as the viewer changed it, keeping a running strip unless the inset changed. */
+  fun update(next: RemoteWatchFaceHost) {
+    if (next.insetBottom != host.insetBottom) strip?.cancel()
+    host = next
+  }
+
+  /**
+   * A media strip: the host claims the bottom third and clears it after a few seconds, as a host
+   * sets `watchface.inset.bottom` once and resets it. A second strip restarts the time.
+   */
+  fun mediaStrip() {
+    strip?.cancel()
+    host = host.copy(insetBottom = RemoteWatchFaceHost.MEDIA_STRIP)
+    strip = scope.launch {
+      delay(stripMillis)
+      host = host.copy(insetBottom = 0f)
+    }
   }
 }
 
@@ -257,16 +295,12 @@ internal fun RemoteWatchFacePreviewPane(
 @Composable
 internal fun RemoteWatchFaceHostControls(
   document: UiBuilderDocument,
-  host: RemoteWatchFaceHost,
-  onHostChange: (RemoteWatchFaceHost) -> Unit,
+  state: RemoteWatchFaceHostState,
   modifier: Modifier = Modifier,
 ) {
   val layoutStates = remember(document.nodes) { document.hasLayoutStates() }
-  val scope = rememberCoroutineScope()
-  var strip by remember { mutableStateOf<Job?>(null) }
-  // The latest host, for the strip's timer to clear the inset without undoing other changes.
-  val current by androidx.compose.runtime.rememberUpdatedState(host)
-  val latestChange by androidx.compose.runtime.rememberUpdatedState(onHostChange)
+  val host = state.host
+  val onHostChange = state::update
   Row(
     modifier
       .testTag(REMOTE_WATCH_FACE_CONTROLS_TAG)
@@ -287,14 +321,7 @@ internal fun RemoteWatchFaceHostControls(
     }
     if (layoutStates) {
       OutlinedButton(
-        onClick = {
-          strip?.cancel()
-          latestChange(current.copy(insetBottom = RemoteWatchFaceHost.MEDIA_STRIP))
-          strip = scope.launch {
-            delay(RemoteWatchFaceHost.MEDIA_STRIP_MILLIS)
-            latestChange(current.copy(insetBottom = 0f))
-          }
-        },
+        onClick = state::mediaStrip,
         modifier = Modifier.semantics { contentDescription = "Simulate a media strip" },
       ) {
         Text("Media strip", style = MaterialTheme.typography.labelMedium)
@@ -306,10 +333,7 @@ internal fun RemoteWatchFaceHostControls(
         )
         Slider(
           value = host.insetBottom,
-          onValueChange = {
-            strip?.cancel()
-            onHostChange(host.copy(insetBottom = it))
-          },
+          onValueChange = { onHostChange(host.copy(insetBottom = it)) },
           valueRange = 0f..225f,
           modifier = Modifier.width(140.dp).semantics { contentDescription = "Bottom inset" },
         )
