@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.Base64
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.extension
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import org.w3c.dom.Element
 
 /**
  * A Watch Face Format project on disk read into one self-contained design, with no server: the
@@ -72,8 +74,6 @@ object WatchFaceProjectImport {
       "jpeg" to "image/jpeg",
     )
   private val FONT_TYPES = mapOf("ttf" to "font/ttf", "otf" to "font/otf")
-  private val FAMILY = Regex("""\bfamily="([^"]+)"""")
-  private val RESOURCE = Regex("""\bresource="([^"\[\]]+)"""")
 
   fun import(source: Path, options: Options = Options()): Result {
     val xmlFile =
@@ -111,7 +111,15 @@ object WatchFaceProjectImport {
         "no manifest names the format version; imported as WFF ${WatchFaceXmlExporter.DEFAULT_WFF_VERSION}"
 
     // The bitmaps the face names, embedded by content.
-    val names = RESOURCE.findAll(Files.readString(xmlFile)).map { it.groupValues[1] }.toSortedSet()
+    // Read from the parsed XML, so any spelling of an attribute counts; `[COMPLICATION.…]` and the
+    // like are the watch's own images, not files.
+    val faceXml = parseXml(xmlFile)
+    val names =
+      faceXml
+        ?.let { attributeValues(it, "resource") }
+        .orEmpty()
+        .filterNot { it.startsWith("[") }
+        .toSortedSet()
     val assets = linkedMapOf<String, kotlinx.serialization.json.JsonElement>()
     val missing = mutableListOf<String>()
     val notImages = mutableListOf<String>()
@@ -131,7 +139,7 @@ object WatchFaceProjectImport {
           if (missing.size > 8) ", …" else ""
     if (notImages.isNotEmpty()) notes += "not embedded (not a bitmap): ${notImages.joinToString()}"
     // The face's own typefaces, by the family name its texts give.
-    val families = FAMILY.findAll(Files.readString(xmlFile)).map { it.groupValues[1] }.toSortedSet()
+    val families = faceXml?.let { attributeValues(it, "family") }.orEmpty().toSortedSet()
     val fonts = families.mapNotNull { family ->
       val file =
         res
@@ -142,8 +150,15 @@ object WatchFaceProjectImport {
           } ?: return@mapNotNull null
       family to embedded(file, FONT_TYPES.getValue(file.extension.lowercase()))
     }
-    assets.putAll(fonts)
-    if (fonts.isNotEmpty()) notes += "fonts embedded: ${fonts.joinToString { it.first }}"
+    // Android scopes resource names by type, but a design's asset keys are one namespace: a font
+    // named like one of the face's bitmaps keeps the bitmap, and its text the canvas default.
+    val (clashing, embeddedFonts) = fonts.partition { it.first in assets }
+    assets.putAll(embeddedFonts)
+    if (embeddedFonts.isNotEmpty())
+      notes += "fonts embedded: ${embeddedFonts.joinToString { it.first }}"
+    if (clashing.isNotEmpty())
+      notes +=
+        "fonts not embedded, as a bitmap has the same name: ${clashing.joinToString { it.first }}"
 
     val document =
       imported.document.copy(
@@ -235,9 +250,35 @@ object WatchFaceProjectImport {
   private fun manifestVersion(res: Path): Int? {
     val manifest =
       res.parent?.resolve("AndroidManifest.xml")?.takeIf { it.isRegularFile() } ?: return null
-    val text = Files.readString(manifest)
-    val at = text.indexOf(VERSION_PROPERTY).takeIf { it >= 0 } ?: return null
-    return Regex("""android:value="(\d+)"""").find(text, at)?.groupValues?.get(1)?.toIntOrNull()
+    val root = parseXml(manifest) ?: return null
+    // The `<property>` that names the version, whatever order its attributes are written in.
+    val properties = root.getElementsByTagName("property")
+    for (index in 0 until properties.length) {
+      val property = properties.item(index) as Element
+      if (property.getAttribute("android:name") == VERSION_PROPERTY)
+        return property.getAttribute("android:value").trim().toIntOrNull()
+    }
+    return null
+  }
+
+  /** [file] parsed as XML with no DTD or external entities, or null when it does not parse. */
+  private fun parseXml(file: Path): Element? = runCatching {
+    val factory = DocumentBuilderFactory.newInstance()
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    factory.isXIncludeAware = false
+    factory.isExpandEntityReferences = false
+    Files.newInputStream(file).use { factory.newDocumentBuilder().parse(it).documentElement }
+  }
+    .getOrNull()
+
+  /** Every value of attribute [name] on [root] and the elements under it, trimmed. */
+  private fun attributeValues(root: Element, name: String): List<String> = buildList {
+    fun walk(element: Element) {
+      element.getAttribute(name).trim().takeIf { it.isNotEmpty() }?.let(::add)
+      val children = element.childNodes
+      for (index in 0 until children.length) (children.item(index) as? Element)?.let(::walk)
+    }
+    walk(root)
   }
 
   /** The project's directory name: `casino-gshark` for `casino-gshark/app/src/main/res/raw/…`. */

@@ -154,4 +154,53 @@ class WatchFaceProjectImportTest {
       assertIs<WatchFaceProjectImport.Result.Failed>(WatchFaceProjectImport.import(broken))
     assertTrue(failed.reasons.single().startsWith("broken.xml:3:"), failed.reasons.toString())
   }
+
+  @Test
+  fun `references and the manifest version are read however their attributes are written`() {
+    val main = root.resolve("spelled/app/src/main").createDirectories()
+    main
+      .resolve("AndroidManifest.xml")
+      .writeText(
+        """
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <application>
+            <property android:value="3" android:name="com.google.wear.watchface.format.version"/>
+          </application>
+        </manifest>
+        """
+          .trimIndent(),
+      )
+    main
+      .resolve("res/raw")
+      .createDirectories()
+      .resolve("watchface.xml")
+      .writeText(
+        """
+        <WatchFace width="450" height="450">
+          <Scene>
+            <PartImage x="0" y="0" width="450" height="450"><Image resource = 'dial'/></PartImage>
+            <PartText x="100" y="200" width="250" height="60">
+              <Text><Font family='dial' size="48" color="#ffffffff">88</Font></Text>
+            </PartText>
+          </Scene>
+        </WatchFace>
+        """
+          .trimIndent(),
+      )
+    main.resolve("res/drawable").createDirectories().resolve("dial.png").writeBytes(png)
+    main.resolve("res/font").createDirectories().resolve("dial.ttf").writeBytes(byteArrayOf(0))
+    val imported =
+      assertIs<WatchFaceProjectImport.Result.Imported>(
+        WatchFaceProjectImport.import(root.resolve("spelled")),
+      )
+    val scene = imported.document.nodes.getValue(imported.document.roots.single())
+    assertEquals("3", (scene.properties.getValue("wffVersion") as JsonObject)["value"].toString())
+    // The bitmap is found despite its quoting, and the same-named font does not replace it.
+    val dial = imported.document.assets.getValue("dial").jsonObject
+    assertEquals("image/png", dial.getValue("mediaType").jsonPrimitive.content)
+    assertTrue(
+      imported.notes.any { "fonts not embedded" in it && "dial" in it },
+      imported.notes.toString(),
+    )
+  }
 }
