@@ -6322,37 +6322,73 @@
             "name": "x",
             "jsonType": "number",
             "required": false,
-            "notes": "The parent's x in this state, px, as its own `x`. Default: its own x."
+            "notes": "The parent's x in this state, px, as its own `x`. Default: its own x.",
+            "editor": {
+              "control": "number",
+              "minimum": -450,
+              "maximum": 900,
+              "step": 1
+            }
           },
           {
             "name": "y",
             "jsonType": "number",
             "required": false,
-            "notes": "The parent's y in this state, px, as its own `y`. Default: its own y."
+            "notes": "The parent's y in this state, px, as its own `y`. Default: its own y.",
+            "editor": {
+              "control": "number",
+              "minimum": -450,
+              "maximum": 900,
+              "step": 1
+            }
           },
           {
             "name": "scale",
             "jsonType": "number",
             "required": false,
-            "notes": "The parent's scale in this state, about its pivot. Default: its own scale."
+            "notes": "The parent's scale in this state, about its pivot. Default: its own scale.",
+            "editor": {
+              "control": "number",
+              "minimum": 0,
+              "maximum": 4,
+              "step": 0.01
+            }
           },
           {
             "name": "alpha",
             "jsonType": "number",
             "required": false,
-            "notes": "The parent's opacity in this state, 0..255 as its own `alpha`. Default: opaque."
+            "notes": "The parent's opacity in this state, 0..255 as its own `alpha`. Default: opaque.",
+            "editor": {
+              "control": "number",
+              "minimum": 0,
+              "maximum": 255,
+              "step": 1
+            }
           },
           {
             "name": "windowStart",
             "jsonType": "number",
             "required": false,
-            "notes": "Where in the state's progress (0..1) the group starts moving, so content that makes room can move first. Default `0`."
+            "notes": "Where in the state's progress (0..1) the group starts moving, so content that makes room can move first. Default `0`.",
+            "editor": {
+              "control": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "step": 0.01
+            }
           },
           {
             "name": "windowEnd",
             "jsonType": "number",
             "required": false,
-            "notes": "Where in the state's progress (0..1) the group arrives. Default `1`."
+            "notes": "Where in the state's progress (0..1) the group arrives. Default `1`.",
+            "editor": {
+              "control": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "step": 0.01
+            }
           }
         ],
         "remoteCompose": {

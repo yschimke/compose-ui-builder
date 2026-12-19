@@ -340,7 +340,9 @@ private fun TimelineRow(
       }
       if (editable) {
         Box(
-          Modifier.fillMaxSize().pointerInput(bar) {
+          Modifier.fillMaxSize().pointerInput(bar, widthPx) {
+            // Keyed on the track's width too: a resized editor restarts the gesture with the new
+            // width, or its hit-testing and drag distances would use the old one.
             var grip = Grip.BODY
             detectHorizontalDragGestures(
               onDragStart = { at ->
