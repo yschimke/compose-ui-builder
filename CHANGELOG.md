@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.177.0](https://github.com/yschimke/compose-ui-builder/compare/v3.176.0...v3.177.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependency ee.schimke.composeai:compose-preview-daemon-bom to v3.30.6 ([#1551](https://github.com/yschimke/compose-ui-builder/issues/1551)) ([136aae4](https://github.com/yschimke/compose-ui-builder/commit/136aae485dd7badabe543c6937752716f0630df9))
+* **export:** write a search bar for the SearchBar overload its record carries ([#1549](https://github.com/yschimke/compose-ui-builder/issues/1549)) ([9ad4091](https://github.com/yschimke/compose-ui-builder/commit/9ad40910b458bbe22c1b200808f065297bae3cd3))
+
 ## [3.176.0](https://github.com/yschimke/compose-ui-builder/compare/v3.175.0...v3.176.0) (2026-12-18)
 
 
