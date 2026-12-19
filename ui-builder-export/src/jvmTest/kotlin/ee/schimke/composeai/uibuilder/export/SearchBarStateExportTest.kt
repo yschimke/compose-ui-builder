@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
 import ee.schimke.composeai.discovery.ComponentRecordFile
+import ee.schimke.composeai.discovery.ScreenGenerator
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import java.io.File
 import kotlin.test.Test
@@ -118,5 +119,36 @@ class SearchBarStateExportTest {
       json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-components-v1.json"))
     assertTrue(!SearchBarStateOverload.appliesTo(frozen), "the frozen record was adapted")
     assertTrue(SearchBarStateOverload.appliesTo(record), "the published record was not adapted")
+  }
+
+  /** The server's lane for a catalog with no export projections: project, then generate. */
+  @Test
+  fun `projecting then generating directly writes the state overload once forRecord runs`() {
+    val projected =
+      assertIs<ScreenDocumentProjection.Outcome.Projected>(
+        ScreenDocumentProjection.project(document(expanded = false)),
+      )
+    val adapted = assertIs<ScreenDocumentProjection.Outcome.Projected>(projected.forRecord(record))
+    val generated =
+      ScreenGenerator.generate(
+        adapted.document,
+        adapted.resolvable(record.callableAliases()),
+        ScreenExportGate.PACKAGE_NAME,
+        ScreenExportGate.EXPRESSION_PACKAGES,
+      )
+    val emitted =
+      assertIs<ScreenGenerator.Result.Emitted>(
+        generated,
+        (generated as? ScreenGenerator.Result.Refused)?.reasons.toString(),
+      )
+    assertTrue("rememberSearchBarState(initialValue = SearchBarValue.Collapsed)" in emitted.source)
+    val unadapted =
+      ScreenGenerator.generate(
+        projected.document,
+        projected.resolvable(record.callableAliases()),
+        ScreenExportGate.PACKAGE_NAME,
+        ScreenExportGate.EXPRESSION_PACKAGES,
+      )
+    assertIs<ScreenGenerator.Result.Refused>(unadapted, "the lane without forRecord now passes")
   }
 }

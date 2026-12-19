@@ -223,19 +223,14 @@ object ScreenExportGate {
     }
   }
 
-  /** [this] with each search bar written for [record]'s overload; see [SearchBarStateOverload]. */
+  /**
+   * [this], written for [record]'s overloads; see
+   * [ScreenDocumentProjection.Outcome.Projected.forRecord].
+   */
   private fun ScreenDocumentProjection.Outcome.stateSearchBars(
     record: ComponentRecordFile,
-  ): ScreenDocumentProjection.Outcome {
-    if (this !is ScreenDocumentProjection.Outcome.Projected) return this
-    return when (val adapted = SearchBarStateOverload.adapt(document.root, frameSlots, record)) {
-      is SearchBarStateOverload.Adapted.Refused ->
-        ScreenDocumentProjection.Outcome.Refused(adapted.reasons)
-      is SearchBarStateOverload.Adapted.Nodes ->
-        if (adapted.root === document.root && adapted.frameSlots == frameSlots) this
-        else copy(document = document.copy(root = adapted.root), frameSlots = adapted.frameSlots)
-    }
-  }
+  ): ScreenDocumentProjection.Outcome =
+    (this as? ScreenDocumentProjection.Outcome.Projected)?.forRecord(record) ?: this
 
   /**
    * The owners [exportProjections] print that sit in a package some component of [record] is
