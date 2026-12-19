@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.LocalUiBuilderFontRegistry
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWffPreviewClock
 import ee.schimke.composeai.uibuilder.canvas.LocalWffSimulatedState
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
@@ -545,7 +546,12 @@ private fun InspectorBody(
     val themePanelOwned = ownsThemePanelProperties(fields)
     // A Watch Face Format shape's other shapes' attributes (a round-rectangle's corner radii on an
     // ellipse) do not apply and are not written, so they are not offered either.
-    val inapplicable = WatchFaceXmlExporter.inapplicableProperties(node, state.document)
+    val inapplicable =
+      WatchFaceXmlExporter.inapplicableProperties(
+        node,
+        state.document,
+        LocalUiBuilderXmlProjection.current,
+      )
     val listedFields = inspectorPropertyFields(fields).filter { it.name !in inapplicable }
     fun shown(field: EditorPropertyField): Boolean =
       field.written ||
