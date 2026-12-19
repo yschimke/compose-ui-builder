@@ -137,6 +137,13 @@ object WatchFaceXmlExporter {
      * and written back as it was; an export never does.
      */
     internal val lenient: Boolean = false,
+    /**
+     * The catalog's declarative projection ([XmlProjection.from] over its `statusSemantics`): the
+     * builtins this exporter has no code for, the properties and slots the catalog declares, and
+     * the placement, replacement, override, preset and asset rules applied to every element.
+     * Without one, only the builtins written in code are known.
+     */
+    val projection: XmlProjection? = null,
   )
 
   sealed interface Result {
@@ -172,6 +179,13 @@ object WatchFaceXmlExporter {
     else export(document.toUiBuilderDocument(), options)
   }
 
+  /**
+   * [document] exported with the projection its catalog declares in [statusSemantics]
+   * ([XmlProjection.from]): what a host holding the pinned catalog calls.
+   */
+  fun export(document: UiBuilderDocument, statusSemantics: JsonObject): Result =
+    export(document, Options(projection = XmlProjection.from(statusSemantics)))
+
   fun export(document: UiBuilderDocument, options: Options = Options()): Result =
     when (val built = build(document, options)) {
       is Built.Tree ->
@@ -201,9 +215,25 @@ object WatchFaceXmlExporter {
   internal const val EPILOG = "epilog"
   private val FRAME_SLOTS = listOf(PROLOG, FACE, FACE_AFTER, EPILOG)
 
-  /** The slots of [component], in the order they are written, with what each accepts. */
-  internal fun slotsOf(component: String): Map<String, Set<String>> =
-    ELEMENTS[component]?.slots.orEmpty()
+  /**
+   * The slots of [component], in the order they are written, with what each accepts: its own
+   * table's, and what the [projection]'s catalog accepts there by trait.
+   */
+  internal fun slotsOf(
+    component: String,
+    projection: XmlProjection? = null,
+  ): Map<String, Set<String>> {
+    val native = ELEMENTS[component]?.slots
+    val slots =
+      native
+        ?: projection?.element(component)?.slots?.associateWith { emptySet<String>() }.orEmpty()
+    if (projection == null) return slots
+    return slots.mapValues { (slot, accepted) -> accepted + projection.acceptedIn(component, slot) }
+  }
+
+  /** Whether [component] is a builtin this export can write, in code or by [projection]. */
+  internal fun known(component: String, projection: XmlProjection?): Boolean =
+    component in ELEMENTS || projection?.element(component) != null
 
   internal fun build(document: UiBuilderDocument, options: Options = Options()): Built {
     val reasons = mutableListOf<String>()
@@ -225,8 +255,13 @@ object WatchFaceXmlExporter {
 
     val scene = Props(root, reasons)
     val placedNodes = mutableListOf(root)
+    val projection = options.projection
+    fun accepts(parent: String, slot: String, accepted: Set<String>, child: String) =
+      child in accepted || projection?.accepts(parent, slot, child) == true
     if (!options.lenient)
-      WatchFaceDesignValidation.nodeIssues(root).forEach { refuse(rootId, SCENE, it.second) }
+      WatchFaceDesignValidation.nodeIssues(root, projection).forEach {
+        refuse(rootId, SCENE, it.second)
+      }
     val width = scene.int("width") ?: DEFAULT_SIZE
     val height = scene.int("height") ?: DEFAULT_SIZE
     if (width <= 0 || height <= 0) refuse(rootId, SCENE, "width and height must be positive")
@@ -236,7 +271,12 @@ object WatchFaceXmlExporter {
     val verbatim = scene.bool("verbatim") == true
 
     val seen = mutableSetOf<String>()
-    fun element(id: String, parent: String, frame: Pair<Int, Int> = width to height): WffNode? {
+    fun element(
+      id: String,
+      parent: String,
+      frame: Pair<Int, Int> = width to height,
+      parentValues: XmlProjection.Values? = null,
+    ): XmlProjection.Child? {
       val node = document.nodes[id]
       if (node == null) {
         refuse(parent, null, "slot names the missing node `$id`")
@@ -247,11 +287,14 @@ object WatchFaceXmlExporter {
         return null
       }
       val component = node.componentId
-      if (component == RAW) return rawNode(id, node, reasons)
+      if (component == RAW)
+        return rawNode(id, node, reasons)?.let { XmlProjection.Child(RAW, null, it) }
       placedNodes += node
-      if (!options.lenient && component in ELEMENTS)
-        WatchFaceDesignValidation.nodeIssues(node).forEach { refuse(id, component, it.second) }
-      if (!component.startsWith(PREFIX) || component !in ELEMENTS) {
+      if (!options.lenient && known(component, projection))
+        WatchFaceDesignValidation.nodeIssues(node, projection).forEach {
+          refuse(id, component, it.second)
+        }
+      if (!component.startsWith(PREFIX) || !known(component, projection)) {
         refuse(id, component, "is not a Watch Face Format element; this export cannot write it")
         return null
       }
@@ -261,47 +304,103 @@ object WatchFaceXmlExporter {
         refuse(id, component, "eventBindings: Watch Face Format has no event bindings")
       if (node.component != null)
         refuse(id, component, "component instances are not supported; write the elements out")
-      val spec = ELEMENTS.getValue(component)
+      val spec = ELEMENTS[component]
+      val slots = slotsOf(component, projection)
+      val declaredSlots =
+        spec?.slots?.keys?.toList() ?: projection?.element(component)?.slots.orEmpty()
       node.slots.keys
-        .filter { it !in spec.slots }
+        .filter { it !in declaredSlots }
         .forEach { refuse(id, component, "slot `$it` is not part of this element") }
-      val props = Props(node, reasons)
+      // A preset of the catalog's writes other properties of the node, before it is written.
+      var effective = node
+      if (projection != null) {
+        when (
+          val preset =
+            projection.presetValues(component, Props(node, mutableListOf()).values(), parentValues)
+        ) {
+          is XmlProjection.PresetResult.None -> Unit
+          is XmlProjection.PresetResult.Write -> effective = node.withStrings(preset.properties)
+          is XmlProjection.PresetResult.Refused -> {
+            refuse(id, component, preset.why)
+            return null
+          }
+        }
+      }
+      val props = Props(effective, reasons)
       props.parentWidth = frame.first
       props.parentHeight = frame.second
       // What this element's own children sit in: its box, else the one it sits in.
       val box =
         (props.number("width")?.toDoubleOrNull()?.toInt() ?: frame.first) to
           (props.number("height")?.toDoubleOrNull()?.toInt() ?: frame.second)
-      val children = mutableListOf<WffNode>()
-      for ((slot, accepted) in spec.slots) {
+      val values = Props(effective, mutableListOf()).values()
+      val children = mutableListOf<XmlProjection.Child>()
+      for (slot in declaredSlots) {
+        val accepted = slots[slot].orEmpty()
         for (childId in node.slots[slot].orEmpty()) {
           val childComponent = document.nodes[childId]?.componentId
-          if (childComponent != null && childComponent in ELEMENTS && childComponent !in accepted) {
+          if (
+            childComponent != null &&
+              known(childComponent, projection) &&
+              !accepts(component, slot, accepted, childComponent)
+          ) {
             refuse(childId, childComponent, "cannot be placed in `$component` slot `$slot`")
             continue
           }
-          element(childId, id, box)?.let(children::add)
+          element(childId, id, box, values)?.let(children::add)
         }
       }
-      return spec
-        .write(id, props, children, width, height) { why -> refuse(id, component, why) }
-        ?.let { props.arrange(it, ATTR_ORDER, "") }
+      // A child that replaces one of this element's own parts stands in for what writes it.
+      var writer = props
+      if (projection != null) {
+        val provided =
+          projection.provided(children.map { it.component }, values) { why ->
+            refuse(id, component, why)
+          } ?: return null
+        if (provided.isNotEmpty())
+          writer =
+            Props(effective.withStrings(provided), reasons).also {
+              it.parentWidth = props.parentWidth
+              it.parentHeight = props.parentHeight
+            }
+      }
+      val nodes = children.map { it.node }
+      val written =
+        (if (spec != null)
+          spec.write(id, writer, nodes, width, height) { why -> refuse(id, component, why) }
+        else
+          projection?.write(component, writer.values(), nodes) { why ->
+            refuse(id, component, why)
+          }) ?: return null
+      val arranged =
+        projection?.arrange(component, values, written, children, options.lenient) { child, why ->
+          if (child?.id != null) refuse(child.id, child.component, why)
+          else refuse(id, component, why)
+        } ?: written
+      return XmlProjection.Child(component, values, props.arrange(arranged, ATTR_ORDER, ""), id)
     }
 
     val sceneChildren =
       root.slots["content"].orEmpty().mapNotNull { child ->
         val childComponent = document.nodes[child]?.componentId
         if (
-          childComponent != null && childComponent in ELEMENTS && childComponent !in SCENE_CONTENT
+          childComponent != null &&
+            known(childComponent, projection) &&
+            !accepts(SCENE, "content", SCENE_CONTENT, childComponent)
         ) {
           refuse(child, childComponent, "cannot be placed in `$SCENE`")
           null
-        } else element(child, rootId)
+        } else element(child, rootId)?.node
       }
-    fun frame(slot: String, allowed: Set<String> = setOf(RAW)): List<WffNode> =
+    fun frame(slot: String, allowed: Set<String> = setOf(RAW)): List<XmlProjection.Child> =
       root.slots[slot].orEmpty().mapNotNull { child ->
         val childComponent = document.nodes[child]?.componentId
-        if (childComponent != null && childComponent !in allowed) {
+        if (
+          childComponent != null &&
+            !(childComponent in allowed ||
+              (slot in setOf(FACE, FACE_AFTER) &&
+                projection?.accepts(SCENE, slot, childComponent) == true))
+        ) {
           refuse(
             child,
             childComponent,
@@ -311,10 +410,11 @@ object WatchFaceXmlExporter {
           null
         } else element(child, rootId)
       }
-    val faceBefore = frame(FACE, FACE_CONTENT)
-    val faceAfter = frame(FACE_AFTER, FACE_CONTENT)
-    val prolog = frame(PROLOG)
-    val epilog = frame(EPILOG)
+    val faceBeforeChildren = frame(FACE, FACE_CONTENT)
+    val faceBefore = faceBeforeChildren.map { it.node }
+    val faceAfter = frame(FACE_AFTER, FACE_CONTENT).map { it.node }
+    val prolog = frame(PROLOG).map { it.node }
+    val epilog = frame(EPILOG).map { it.node }
     (prolog + epilog)
       .filter { it !is WffComment }
       .forEach { refuse(rootId, SCENE, "slots `$PROLOG` and `$EPILOG` hold comments only") }
@@ -324,6 +424,10 @@ object WatchFaceXmlExporter {
     if (root.modifiers.isNotEmpty()) refuse(rootId, SCENE, "modifiers: not supported")
     if (!options.lenient)
       WatchFaceDesignValidation.slotIssues(placedNodes, version).forEach { (id, _, why) ->
+        refuse(id, document.nodes[id]?.componentId, why)
+      }
+    if (!options.lenient)
+      projection?.assetIssues(document)?.forEach { (id, _, why) ->
         refuse(id, document.nodes[id]?.componentId, why)
       }
     if (reasons.isNotEmpty()) return Built.Refused(reasons)
@@ -385,7 +489,12 @@ object WatchFaceXmlExporter {
             "height" to height.toString(),
             "clipShape" to clipShape,
           ),
-          faceBefore + metadata + sceneElement(scene, sceneAttributes, sceneChildren) + faceAfter,
+          // A declared element ordered after others (the metadata among them) is moved after them.
+          (projection?.ordered(faceBefore + metadata) { node ->
+            faceBeforeChildren.firstOrNull { it.node === node }?.component
+          } ?: (faceBefore + metadata)) +
+            sceneElement(scene, sceneAttributes, sceneChildren) +
+            faceAfter,
         )
     }
     if (reasons.isNotEmpty()) return Built.Refused(reasons)
@@ -1315,6 +1424,14 @@ object WatchFaceXmlExporter {
 
     fun bool(name: String): Boolean? = scalar(name)?.booleanOrNull
 
+    /** This node's values, as [XmlProjection] reads them. */
+    fun values(): XmlProjection.Values =
+      object : XmlProjection.Values {
+        override fun string(name: String): String? = this@Props.string(name)
+
+        override fun number(name: String): String? = this@Props.number(name)
+      }
+
     /**
      * Applies the document's attribute order to [element]; see [ATTR_ORDER]. An attribute the order
      * does not list is still written, after the listed ones, when the property it is computed from
@@ -1347,6 +1464,18 @@ object WatchFaceXmlExporter {
   }
 
   private val LITERAL_TYPES = setOf("string", "enum", "int", "float", "bool", "color")
+
+  /** [this] node with each of [values] set as a string literal over its own property. */
+  private fun UiBuilderNode.withStrings(values: Map<String, String>): UiBuilderNode =
+    copy(
+      properties =
+        JsonObject(
+          properties +
+            values.mapValues { (_, value) ->
+              JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+            },
+        ),
+    )
 
   internal fun formatNumber(value: Double): String =
     if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()

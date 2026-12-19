@@ -23,7 +23,9 @@ with, and the export had no record for the component. So:
   until the file's ceiling refused the next one. Content addressing means the same picture under
   two keys, or in two designs, is stored once, and re-pointing a key deletes nothing.
 - **One way to fill it, and it comes first.** `PUT /api/ui-builder/v1/designs/{designId}/assets/{assetKey}`
-  with the raw PNG, JPEG, GIF or WebP body, or the `ui_builder_put_asset` MCP tool with the same
+  with the raw PNG, JPEG, GIF or WebP body (or a TTF or OTF font, sniffed as `font/ttf` or `font/otf`
+  from its `00 01 00 00`, `true` or `OTTO` header, for a catalog whose text names a font asset as
+  its family), or the `ui_builder_put_asset` MCP tool with the same
   bytes in `imageBase64`; then the `asset/image` node naming the key, which the reducer accepts
   because the key is now pinned. Both are gated as a write to the design (`ui-builder-write`, and the design's own
   access list), sniff the bytes rather than trusting a content type, and answer the same accepted

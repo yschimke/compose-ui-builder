@@ -148,8 +148,10 @@ public object UiBuilderAssetKeys {
 }
 
 /**
- * A raster image, sniffed from its bytes, in formats every renderer lane decodes. SVG is excluded
- * because it can carry script.
+ * What an upload is, sniffed from its bytes: a raster image in a format every renderer lane decodes
+ * (SVG is excluded because it can carry script), or a TrueType or OpenType font (`font/ttf`,
+ * `font/otf`), which a catalog's text may name as its font family and a host packs as a font
+ * resource. A font has no pixel size.
  */
 internal data class UiBuilderImageBytes(
   val mediaType: String,
@@ -157,7 +159,7 @@ internal data class UiBuilderImageBytes(
   val heightPx: Int?,
 ) {
   internal companion object {
-    const val KNOWN = "PNG, JPEG, GIF or WebP"
+    const val KNOWN = "PNG, JPEG, GIF or WebP image, or a TTF or OTF font"
 
     fun sniff(bytes: ByteArray): UiBuilderImageBytes? =
       when {
@@ -166,8 +168,30 @@ internal data class UiBuilderImageBytes(
         isWebp(bytes) -> UiBuilderImageBytes("image/webp", null, null).withWebpSize(bytes)
         isJpeg(bytes) ->
           jpegSize(bytes).let { UiBuilderImageBytes("image/jpeg", it?.first, it?.second) }
+        isTrueType(bytes) -> UiBuilderImageBytes("font/ttf", null, null)
+        isOpenType(bytes) -> UiBuilderImageBytes("font/otf", null, null)
         else -> null
       }
+
+    /**
+     * An sfnt font with TrueType outlines: version `00 01 00 00` (or Apple's `true`), then a table
+     * count of at least one, as the font's own header states it.
+     */
+    private fun isTrueType(bytes: ByteArray): Boolean =
+      bytes.size >= 12 &&
+        ((bytes[0] == 0.toByte() &&
+          bytes[1] == 1.toByte() &&
+          bytes[2] == 0.toByte() &&
+          bytes[3] == 0.toByte()) || bytes.ascii(0, 4) == "true") &&
+        (bytes.shortBeAt(4) ?: 0) > 0
+
+    /** An sfnt font with CFF outlines: version `OTTO`. */
+    private fun isOpenType(bytes: ByteArray): Boolean =
+      bytes.size >= 12 && bytes.ascii(0, 4) == "OTTO" && (bytes.shortBeAt(4) ?: 0) > 0
+
+    private fun ByteArray.shortBeAt(offset: Int): Int? =
+      if (offset + 2 > size) null
+      else ((this[offset].toInt() and 0xFF) shl 8) or (this[offset + 1].toInt() and 0xFF)
 
     private fun isPng(bytes: ByteArray): Boolean =
       bytes.size >= 24 &&

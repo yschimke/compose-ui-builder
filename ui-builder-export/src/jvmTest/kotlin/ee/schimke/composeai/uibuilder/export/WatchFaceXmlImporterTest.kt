@@ -269,10 +269,15 @@ class WatchFaceXmlImporterTest {
       ((catalog["statusSemantics"] as JsonObject)["builtins"] as JsonObject).mapValues {
         (it.value as JsonObject)["properties"] as kotlinx.serialization.json.JsonArray
       }
-    // The importer's table is the catalog.
-    assertEquals(builtins.keys, WatchFaceCatalogShape.DECLARED.keys)
+    // This build's table is a copy of the catalog for the builtins written in code, and every other
+    // builtin is one the catalog's projection declares.
+    val projection = assertNotNull(XmlProjection.from(catalog["statusSemantics"] as JsonObject))
+    assertEquals(
+      builtins.keys,
+      WatchFaceCatalogShape.DECLARED.keys + builtins.keys.filter { projection.element(it) != null },
+    )
     for ((component, properties) in builtins) {
-      val declared = WatchFaceCatalogShape.DECLARED.getValue(component)
+      val declared = WatchFaceCatalogShape.declared(component, projection)!!
       assertEquals(
         properties
           .map { (it as JsonObject)["name"]!!.let { n -> (n as JsonPrimitive).content } }
@@ -288,14 +293,20 @@ class WatchFaceXmlImporterTest {
           declared.getValue(name).type,
           "$component.$name",
         )
-        assertEquals(
+        val allowed =
           (obj["allowedValues"] as? kotlinx.serialization.json.JsonArray)
             ?.map { (it as JsonPrimitive).content }
             ?.toSet()
-            .orEmpty(),
-          declared.getValue(name).allowed,
-          "$component.$name",
-        )
+            .orEmpty()
+        assertEquals(allowed, declared.getValue(name).allowed, "$component.$name")
+        // The copy agrees with the catalog wherever it says anything: the catalog may only add.
+        WatchFaceCatalogShape.DECLARED[component]?.get(name)?.let { copy ->
+          assertEquals(copy.type, declared.getValue(name).type, "$component.$name")
+          assertTrue(allowed.containsAll(copy.allowed), "$component.$name")
+        }
+      }
+      WatchFaceCatalogShape.DECLARED[component]?.keys?.let {
+        assertTrue(declared.keys.containsAll(it), component)
       }
     }
     for (name in samples) {

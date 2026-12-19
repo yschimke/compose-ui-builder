@@ -19,6 +19,7 @@ import androidx.wear.compose.foundation.LocalReduceMotion
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderInlineDialogs
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderXmlProjection
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetHostShape
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
@@ -30,6 +31,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNewDesignSeed
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import ee.schimke.composeai.uibuilder.frameGeometry
 import ee.schimke.composeai.uibuilder.protocol.CatalogReferenceV1
+import ee.schimke.composeai.uibuilder.xmlProjection
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -109,6 +111,7 @@ internal fun TemplateThumbnail(
         LocalUiBuilderCatalogPlatform provides (catalog?.platform?.wireValue ?: "mobile"),
         LocalUiBuilderFrameGeometry provides
           (catalog?.frameGeometry ?: UiBuilderFrameGeometry.None),
+        LocalUiBuilderXmlProjection provides catalog?.xmlProjection,
       ) {
         UiBuilderSurface(
           document = rendered,

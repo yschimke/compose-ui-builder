@@ -4,6 +4,7 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +17,9 @@ import kotlinx.serialization.json.contentOrNull
  * adds to it with `mode="BY"`. One with an `<Animation>` plays that change from the value before it
  * ([WffAnimation.valueAt]) at [preview]'s `animationSeconds`, and is at its end when settled. A
  * `<Transform>` held as `wff/raw` XML, as a design imported before the transform had a builtin
- * holds it, is read as the typed node an import would make of it.
+ * holds it, is read as the typed node an import would make of it. A preset the catalog's projection
+ * declares (a sweep from the parent's angles, say) writes the transform's properties first
+ * ([XmlProjection.presetValues]), with the node it moves as the parent.
  *
  * A `wff/gyro` then offsets the attributes it names (`x`, `y`, `scaleX`, `scaleY`, `angle`) by its
  * expressions of the tilt in [preview], and sets `alpha` to its expression's level
@@ -54,15 +57,39 @@ internal fun wffTransformed(
             ?.let { WatchFaceXmlImporter.transformNode(it, child.id) } ?: continue
         else -> continue
       }
-    val animation = wffAnimationOf(document, child)
+    val animation = wffAnimationOf(document, child, preview.projection)
+    // A preset the catalog declares writes the transform's properties from the node it moves, as
+    // the export writes them; a preset that cannot be written here moves nothing.
+    val projection = preview.projection
+    val presetResult =
+      projection?.presetValues(
+        transform.componentId,
+        projection.valuesOf(transform),
+        projection.valuesOf(node),
+      )
+    if (presetResult is XmlProjection.PresetResult.Refused) continue
+    val preset = (presetResult as? XmlProjection.PresetResult.Write)?.properties.orEmpty()
+    fun property(name: String) = preset[name] ?: transform.string(name).ifEmpty { null }
     val reading =
       WatchFaceXmlExporter.transformOf(
-        transform.string("target").ifEmpty { null },
-        transform.string("rotateWith").ifEmpty { null },
-        transform.string("value").ifEmpty { null },
+        property("target"),
+        property("rotateWith"),
+        property("value"),
       ) as? WatchFaceXmlExporter.TransformReading.Read ?: continue
     val value = evaluateWffExpression(reading.value, preview)?.asNumber() ?: continue
-    val target = reading.target
+    // An attribute of an element the parent writes inline (a stroke's thickness) is held in the
+    // parent property the catalog's placement names; otherwise in the property of its own name.
+    val target =
+      projection?.parentProperty(
+        transform.componentId,
+        object : XmlProjection.Values {
+          override fun string(name: String) = property(name)
+
+          override fun number(name: String) = property(name)
+        },
+        node.componentId,
+        reading.target,
+      ) ?: reading.target
     val from = node.copy(properties = properties).float(target, wffUnsetDefault(document, target))
     val to = if (transform.string("mode") == "BY") from + value else value
     val result =
@@ -70,7 +97,7 @@ internal fun wffTransformed(
         from.toDouble(),
         to.toDouble(),
         preview.animationSeconds,
-        target == "angle",
+        reading.target == "angle",
       ) ?: to.toDouble()
     set(target, result)
   }
@@ -92,11 +119,15 @@ internal fun wffTransformed(
 }
 
 /**
- * The `<Animation>` [transform] plays its change over: a raw `<Animation>` in a `wff/transform`'s
- * content (where an import keeps it, there being no builtin), or the one inside a `<Transform>`
- * held raw. Null when it has none, or none the reference would accept.
+ * The `<Animation>` [transform] plays its change over: an `<Animation>` child of a `wff/transform`
+ * (raw XML, or a node the catalog's projection declares, read as its XML), or the one inside a
+ * `<Transform>` held raw. Null when it has none, or none the reference would accept.
  */
-internal fun wffAnimationOf(document: UiBuilderDocument, transform: UiBuilderNode): WffAnimation? {
+internal fun wffAnimationOf(
+  document: UiBuilderDocument,
+  transform: UiBuilderNode,
+  projection: XmlProjection? = null,
+): WffAnimation? {
   val xml =
     when (transform.componentId) {
       WatchFaceXmlExporter.RAW -> transform.string("xml")
@@ -104,25 +135,37 @@ internal fun wffAnimationOf(document: UiBuilderDocument, transform: UiBuilderNod
         transform.slots.values
           .flatten()
           .mapNotNull { document.nodes[it] }
-          .firstOrNull {
-            it.componentId == WatchFaceXmlExporter.RAW &&
-              it.string("xml").trimStart().startsWith("<Animation")
-          }
-          ?.string("xml")
+          .mapNotNull { wffChildXml(document, it, projection) }
+          .firstOrNull { it.trimStart().startsWith("<Animation") }
       else -> null
     } ?: return null
   return WatchFaceXmlImporter.animationAttributes(xml)?.let(WffAnimation::of)
 }
 
 /** Every `<Animation>` the face's transforms play, for knowing how long the face moves. */
-internal fun UiBuilderDocument.wffAnimations(): List<WffAnimation> =
+internal fun UiBuilderDocument.wffAnimations(
+  projection: XmlProjection? = null,
+): List<WffAnimation> =
   nodes.values
     .filter {
       it.componentId == WatchFaceXmlExporter.TRANSFORM ||
         (it.componentId == WatchFaceXmlExporter.RAW &&
           it.string("xml").trimStart().startsWith("<Transform"))
     }
-    .mapNotNull { wffAnimationOf(this, it) }
+    .mapNotNull { wffAnimationOf(this, it, projection) }
+
+/**
+ * The XML a child stands for: a `wff/raw` node's own, or the element a node [projection] declares
+ * writes ([XmlProjection.xmlOf]), so a reader of the format's XML treats both alike. Null for any
+ * other node.
+ */
+internal fun wffChildXml(
+  document: UiBuilderDocument,
+  child: UiBuilderNode,
+  projection: XmlProjection?,
+): String? =
+  if (child.componentId == WatchFaceXmlExporter.RAW) child.string("xml")
+  else projection?.xmlOf(document, child)
 
 /**
  * What a target reads as when the node does not set it, for a `mode="BY"` transform: what the

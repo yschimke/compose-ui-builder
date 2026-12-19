@@ -41,7 +41,8 @@ class WatchFaceEditCoverageTest {
           File(fixtures, "wff-watchface/designs/$name.json").readText(),
         )
       faces[name] =
-        (WatchFaceXmlExporter.export(template) as WatchFaceXmlExporter.Result.Emitted).xml
+        (WatchFaceXmlExporter.export(template, projected) as WatchFaceXmlExporter.Result.Emitted)
+          .xml
     }
     File(
         fixtures.parentFile.parentFile.parentFile.parentFile,
@@ -53,7 +54,10 @@ class WatchFaceEditCoverageTest {
       .forEach { faces[it.name] = File(it, "raw/watchface.xml").readText() }
     return faces.mapValues {
       assertIs<WatchFaceXmlImporter.Result.Imported>(
-          WatchFaceXmlImporter.import(it.value, WatchFaceXmlImporter.Options(wffVersion = 5)),
+          WatchFaceXmlImporter.import(
+            it.value,
+            WatchFaceXmlImporter.Options(wffVersion = 5, projection = publishedProjection),
+          ),
         )
         .document
     }
@@ -125,17 +129,18 @@ class WatchFaceEditCoverageTest {
 
   /**
    * Properties whose value is not written as text of its own (it picks a tag, a mode or, for a
-   * transform's `rotateWith`, the expression it writes).
+   * transform's `rotateWith` and `fillWith`, the expression it writes).
    */
   private val notWrittenAsText =
-    setOf("type", "shape", "boundsType", "verbatim", "wffVersion", "rotateWith")
+    setOf("type", "shape", "boundsType", "verbatim", "wffVersion", "rotateWith", "fillWith")
 
   @Test
   fun `no declared property is silently dropped on an imported face`() {
     val offenders = sortedSetOf<String>()
     var checked = 0
     for ((face, document) in documents()) {
-      val before = (WatchFaceXmlExporter.export(document) as WatchFaceXmlExporter.Result.Emitted)
+      val before =
+        (WatchFaceXmlExporter.export(document, projected) as WatchFaceXmlExporter.Result.Emitted)
       for ((component, properties) in builtins) {
         val nodes = document.nodes.values.filter { it.componentId == component }.take(3)
         for (node in nodes) {
@@ -159,7 +164,7 @@ class WatchFaceEditCoverageTest {
                           node.copy(properties = JsonObject(node.properties + (name to value)))),
                   )
                 checked++
-                when (val result = WatchFaceXmlExporter.export(edited)) {
+                when (val result = WatchFaceXmlExporter.export(edited, projected)) {
                   is WatchFaceXmlExporter.Result.Refused -> true
                   is WatchFaceXmlExporter.Result.Emitted ->
                     if (name == "wffVersion") result.wffVersion.toString() == text

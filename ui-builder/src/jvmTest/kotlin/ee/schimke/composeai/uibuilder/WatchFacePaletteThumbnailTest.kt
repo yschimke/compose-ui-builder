@@ -29,6 +29,7 @@ import ee.schimke.composeai.uibuilder.editor.CatalogThumbnail
 import ee.schimke.composeai.uibuilder.editor.CatalogThumbnailOutcome
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.service.CurrentM3UiBuilderCatalogExecutor
 import ee.schimke.composeai.uibuilder.service.PublishedUiBuilderCatalog
@@ -52,7 +53,15 @@ import kotlinx.serialization.json.Json
 class WatchFacePaletteThumbnailTest {
   private val catalog: CapabilityCatalog = wffCatalog()
   private val reducer = UiBuilderEditorReducer(catalog)
-  private val ids = catalog.components.map { it.componentId }
+  /**
+   * The components this editor draws a sample for. A builtin the catalog declares only as data (its
+   * `xmlProjection` element) has no sample here: the catalog's own renderer draws it, and the panel
+   * shows its placeholder.
+   */
+  private val ids =
+    XmlProjection.from(catalog.statusSemantics).let { projection ->
+      catalog.components.map { it.componentId }.filter { projection?.element(it) == null }
+    }
 
   @Test
   fun `the catalog is the watch face one and offers every WFF element`() {

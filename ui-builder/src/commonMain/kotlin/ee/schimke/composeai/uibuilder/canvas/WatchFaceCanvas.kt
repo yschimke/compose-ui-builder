@@ -167,7 +167,10 @@ private fun WatchFaceNode(
       val scrub = previewClock?.scrubbed
       // `<Animation>`s play in an editor, or where the document lets time run, and only on a live
       // or scrubbed clock: an export, a `fixedTime` and ambient draw the settled frame.
-      val animations = remember(document.nodes) { document.wffAnimations() }
+      // The catalog's declared vocabulary, so a typed node is read as its XML is (an animation, a
+      // gradient).
+      val projection = LocalUiBuilderXmlProjection.current
+      val animations = remember(document.nodes, projection) { document.wffAnimations(projection) }
       val plays =
         !forExport && animations.isNotEmpty() && (previewClock != null || document.timeRuns)
       val startedAt =
@@ -204,6 +207,7 @@ private fun WatchFaceNode(
           plays,
           startedAt,
           playedOut,
+          projection,
         ) {
           val frozen = WffPreviewContext.of(node.string("previewTime"), fixedTime)
           val now =
@@ -226,6 +230,7 @@ private fun WatchFaceNode(
             .withConfiguration(settings)
             .withSimulated(simulated)
             .playingAt(played)
+            .withProjection(projection)
         }
       // Interactive and ambient cross-fade as the watch switches, rather than cut: while the
       // switch runs both are drawn, the mode being entered over the one being left.

@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -49,6 +50,12 @@ object WatchFaceXmlImporter {
     val wffVersion: Int = WatchFaceXmlExporter.DEFAULT_WFF_VERSION,
     val id: String = "imported-watch-face",
     val title: String = "Imported watch face",
+    /**
+     * The catalog's declarative projection: elements with a declaration there import as their
+     * builtin (and its placement, replacement, override and preset rules are undone) rather than as
+     * raw XML.
+     */
+    val projection: XmlProjection? = null,
   )
 
   sealed interface Result {
@@ -145,9 +152,6 @@ object WatchFaceXmlImporter {
       ?.takeIf { it.componentId == WatchFaceXmlExporter.TRANSFORM }
       ?.copy(id = id)
   }
-
-  /** An import holds the XML it is given, valid or not; the export is what judges the face. */
-  private val LENIENT = WatchFaceXmlExporter.Options(lenient = true)
 
   fun import(xml: String, options: Options = Options()): Result =
     try {
@@ -317,8 +321,7 @@ object WatchFaceXmlImporter {
    * of the wrong kind or outside the allowed values, the attribute orders) is held in the declared
    * `wffExtras` string, which the exporter reads back wherever the property is absent.
    */
-  private class Sink(component: String) {
-    private val declared = WatchFaceCatalogShape.DECLARED.getValue(component)
+  private class Sink(private val declared: Map<String, WatchFaceCatalogShape.Declared>) {
     private val props = linkedMapOf<String, JsonElement>()
     private val extras = linkedMapOf<String, String>()
 
@@ -380,6 +383,26 @@ object WatchFaceXmlImporter {
   )
 
   private class Importer(val options: Options) {
+    val projection = options.projection
+
+    /** An import holds the XML it is given, valid or not; the export is what judges the face. */
+    val lenient = WatchFaceXmlExporter.Options(lenient = true, projection = projection)
+
+    /**
+     * The builtins being placed, outermost first, with their properties: whose children these are.
+     */
+    val ancestors = mutableListOf<Pair<String, LinkedHashMap<String, JsonElement>>>()
+
+    /** The scene slot the outermost of [ancestors] sits in. */
+    var rootSlot = "content"
+
+    fun sink(component: String) =
+      Sink(WatchFaceCatalogShape.declared(component, projection).orEmpty())
+
+    /** The component a `<tag>` is, by this build's table and then the catalog's projection. */
+    fun componentFor(tag: String, allowed: Set<String>): String? =
+      componentOf(tag, allowed) ?: projection?.componentForTag(tag)
+
     val nodes = LinkedHashMap<String, UiBuilderNode>()
     var counter = 0
     val unmodelled = linkedMapOf<String, Int>()
@@ -411,7 +434,7 @@ object WatchFaceXmlImporter {
       if (sceneElement.children.any { it is WffText || it is WffCData })
         return Result.Failed(listOf("Scene: text content is not Watch Face Format"))
 
-      val sink = Sink(WatchFaceXmlExporter.SCENE)
+      val sink = sink(WatchFaceXmlExporter.SCENE)
       for (attribute in face.attributes) {
         val name =
           if (attribute.name in setOf("width", "height", "clipShape")) attribute.name
@@ -432,12 +455,27 @@ object WatchFaceXmlImporter {
       props["wffVersion"] = literal("int", JsonPrimitive(options.wffVersion))
       props["verbatim"] = literal("bool", JsonPrimitive(true))
 
-      val content = sceneElement.children.map { place(it, WatchFaceXmlExporter.SCENE_CONTENT) }
-      // The user configurations are builtins; `<Metadata>`, `<BitmapFonts>` and comments are raw.
-      fun aroundScene(node: WffNode): String =
-        if (node is WffElement && node.name == "UserConfigurations")
-          place(node, WatchFaceXmlExporter.FACE_CONTENT)
-        else raw(node)
+      val sceneContent =
+        WatchFaceXmlExporter.SCENE_CONTENT +
+          projection?.acceptedIn(WatchFaceXmlExporter.SCENE, "content").orEmpty()
+      val content = sceneElement.children.map { place(it, sceneContent) }
+      // The user configurations, and what the catalog's projection declares there, are builtins;
+      // `<Metadata>` and comments are raw.
+      val faceContent =
+        WatchFaceXmlExporter.FACE_CONTENT +
+          projection?.acceptedIn(WatchFaceXmlExporter.SCENE, WatchFaceXmlExporter.FACE).orEmpty()
+      fun aroundScene(node: WffNode): String {
+        if (node !is WffElement) return raw(node)
+        val component = componentFor(node.name, faceContent)
+        if (component == null || component !in faceContent || component == WatchFaceXmlExporter.RAW)
+          return raw(node)
+        rootSlot = WatchFaceXmlExporter.FACE
+        return try {
+          place(node, faceContent)
+        } finally {
+          rootSlot = "content"
+        }
+      }
       val before = face.children.subList(0, sceneIndex).map(::aroundScene)
       val after = face.children.subList(sceneIndex + 1, face.children.size).map(::aroundScene)
       val slots = buildMap {
@@ -452,7 +490,7 @@ object WatchFaceXmlImporter {
       val document = document(options)
 
       // The guarantee, checked whole: what the exporter writes for this design is this XML tree.
-      val rebuilt = WatchFaceXmlExporter.build(document, LENIENT)
+      val rebuilt = WatchFaceXmlExporter.build(document, lenient)
       return when {
         rebuilt is WatchFaceXmlExporter.Built.Refused ->
           Result.Failed(listOf("import would not export: ") + rebuilt.reasons)
@@ -551,7 +589,7 @@ object WatchFaceXmlImporter {
     /** [node] as the builtin it is exactly, if it is one [allowed] here, else as raw XML. */
     fun place(node: WffNode, allowed: Set<String>): String {
       if (node is WffElement) {
-        if (node.name in BUILTIN_TAGS) {
+        if (node.name in BUILTIN_TAGS || projection?.componentForTag(node.name) != null) {
           builtin(node, allowed)?.let {
             return it
           }
@@ -566,21 +604,38 @@ object WatchFaceXmlImporter {
 
     private fun builtin(element: WffElement, allowed: Set<String>): String? {
       why = null
-      componentOf(element.name, allowed)?.let {
+      val component = componentFor(element.name, allowed)
+      component?.let {
         if (it !in allowed) {
           why = "not valid here: $it does not go in this parent"
           return null
         }
       }
-      val candidate = candidate(element, allowed) ?: return null
-      if (candidate.component !in allowed) {
-        why = "not valid here: ${candidate.component} does not go in this parent"
+      // The catalog's rules undone: a replaced element put back, an override renamed back.
+      var source = element
+      var overridden = emptyMap<String, String>()
+      if (projection != null && component != null) {
+        source = projection.invertReplacement(source)
+        val (inverted, values) = projection.invertOverrides(component, source)
+        source = inverted
+        overridden = values
+      }
+      val found = candidate(source, allowed) ?: return null
+      if (found.component !in allowed) {
+        why = "not valid here: ${found.component} does not go in this parent"
         return null
       }
+      val candidate = withProjection(found, overridden)
       val mark = nodes.size
-      val slots = WatchFaceXmlExporter.slotsOf(candidate.component)
+      val slots = WatchFaceXmlExporter.slotsOf(candidate.component, projection)
       val accepted = slots.values.flatten().toSet()
-      val childIds = candidate.slotted.map { place(it, accepted) }
+      ancestors += candidate.component to candidate.props
+      val childIds =
+        try {
+          candidate.slotted.map { place(it, accepted) }
+        } finally {
+          ancestors.removeAt(ancestors.lastIndex)
+        }
       val placed = linkedMapOf<String, MutableList<String>>()
       for (childId in childIds) {
         val component = nodes.getValue(childId).componentId
@@ -616,13 +671,39 @@ object WatchFaceXmlImporter {
      * writes differently.
      */
     private fun writesBack(id: String, component: String, element: WffElement): String? {
-      // The element is written alone inside empty stand-ins for its ancestors, nearest first.
+      // The element is written alone inside empty stand-ins for its ancestors, nearest first; one
+      // the catalog's projection declares (or whose preset reads its parent) inside stand-ins for
+      // its real ancestors.
+      val node = nodes.getValue(id)
+      val real =
+        projection != null &&
+          (projection.declares(component) ||
+            projection.choosesPreset(
+              component,
+              WatchFaceXmlExporter.Props(node, mutableListOf()).values(),
+            ))
+      val ancestry = if (real) ancestors.reversed() else emptyList()
       val chain = buildList {
-        var at = component
-        while (true) {
-          val up = PARENTS[at] ?: break
-          add(up)
-          at = up.first
+        if (real) {
+          var below = component
+          for ((ancestor, _) in ancestry) {
+            val slot =
+              WatchFaceXmlExporter.slotsOf(ancestor, projection)
+                .entries
+                .firstOrNull {
+                  below in it.value
+                }
+                ?.key ?: "content"
+            add(ancestor to slot)
+            below = ancestor
+          }
+        } else {
+          var at = component
+          while (true) {
+            val up = PARENTS[at] ?: break
+            add(up)
+            at = up.first
+          }
         }
       }
       val empty = literal("string", JsonPrimitive(""))
@@ -640,6 +721,12 @@ object WatchFaceXmlImporter {
               }
               if (componentId == WatchFaceXmlExporter.SHAPE)
                 put("shape", literal("string", JsonPrimitive("ellipse")))
+              // A real ancestor keeps its values (a preset reads them), not where its own parts
+              // sit.
+              ancestry.getOrNull(index)?.second?.let {
+                putAll(withoutLayout(it))
+                put(ATTR_ORDER, empty)
+              }
             },
           ),
           slots = slots,
@@ -666,20 +753,27 @@ object WatchFaceXmlImporter {
             ),
             slots =
               mapOf(
-                (if (top == WatchFaceXmlExporter.USER_CONFIGURATIONS) WatchFaceXmlExporter.FACE
+                (if (
+                  top == WatchFaceXmlExporter.USER_CONFIGURATIONS ||
+                    (real && rootSlot == WatchFaceXmlExporter.FACE)
+                )
+                  WatchFaceXmlExporter.FACE
                 else "content") to listOf(below),
               ),
           ),
         )
       }
       val document = document(options).copy(roots = listOf("verify-scene"), nodes = scaffold)
-      val built = WatchFaceXmlExporter.build(document, LENIENT)
+      val built = WatchFaceXmlExporter.build(document, lenient)
       if (built !is WatchFaceXmlExporter.Built.Tree)
         return "the exporter refuses it: " +
           (built as WatchFaceXmlExporter.Built.Refused).reasons.firstOrNull().orEmpty()
       val top = chain.lastOrNull()?.first ?: component
+      val inFace =
+        top == WatchFaceXmlExporter.USER_CONFIGURATIONS ||
+          (real && rootSlot == WatchFaceXmlExporter.FACE)
       val outer =
-        if (top == WatchFaceXmlExporter.USER_CONFIGURATIONS) built.document.root
+        if (inFace) built.document.root
         else
           built.document.root.children.filterIsInstance<WffElement>().firstOrNull {
             it.name == "Scene"
@@ -687,8 +781,7 @@ object WatchFaceXmlImporter {
       // The element under test is the last child of each scaffold parent: a slot writes its bounds
       // element first.
       var written: WffNode? =
-        if (top == WatchFaceXmlExporter.USER_CONFIGURATIONS)
-          outer?.children?.firstOrNull { it is WffElement && it.name == "UserConfigurations" }
+        if (inFace) outer?.children?.firstOrNull { it is WffElement && it.name != "Scene" }
         else outer?.children?.singleOrNull()
       repeat(chain.size) {
         written = if (written is WffElement) (written as WffElement).children.lastOrNull() else null
@@ -737,8 +830,8 @@ object WatchFaceXmlImporter {
     // ---- Element to node ---------------------------------------------------------------------
 
     private fun candidate(e: WffElement, allowed: Set<String>): Candidate? {
-      val component = componentOf(e.name, allowed) ?: return null
-      val sink = Sink(component)
+      val component = componentFor(e.name, allowed) ?: return null
+      val sink = sink(component)
 
       fun no(reason: String): Candidate? {
         why = reason
@@ -1030,8 +1123,51 @@ object WatchFaceXmlImporter {
             Candidate(component, sink.finish(), it)
           }
         }
-        else -> null
+        // An element the catalog's projection declares: its attributes are its properties.
+        else ->
+          if (projection?.element(component) == null) null
+          else if (!top()) no("an attribute clashes with another")
+          else rest(emptySet())?.let { Candidate(component, sink.finish(), it) }
       }
+    }
+
+    /**
+     * [found] with the catalog's rules undone in its properties: placeholder values a replacement
+     * provided dropped, override values added, and properties a preset writes replaced by it.
+     */
+    private fun withProjection(found: Candidate, overridden: Map<String, String>): Candidate {
+      projection ?: return found
+      val props = LinkedHashMap(found.props)
+      props.entries.removeAll { (_, value) ->
+        ((value as? JsonObject)?.get("value") as? JsonPrimitive)?.contentOrNull ==
+          XmlProjection.PLACEHOLDER
+      }
+      for ((name, value) in overridden) props[name] = literal("string", JsonPrimitive(value))
+      fun values(of: Map<String, JsonElement>) =
+        WatchFaceXmlExporter.Props(UiBuilderNode("candidate", "", JsonObject(of)), mutableListOf())
+          .values()
+      projection
+        .matchPreset(found.component, values(props), ancestors.lastOrNull()?.second?.let(::values))
+        ?.let { (property, value, written) ->
+          written.forEach(props::remove)
+          props[property] = literal("string", JsonPrimitive(value))
+        }
+      return Candidate(found.component, props, found.slotted)
+    }
+
+    /** [props] without where the element's own parts sit among its children ([CORE_AT]). */
+    private fun withoutLayout(props: Map<String, JsonElement>): Map<String, JsonElement> {
+      val extras = props[WatchFaceXmlExporter.EXTRAS] ?: return props
+      val encoded = ((extras as? JsonObject)?.get("value") as? JsonPrimitive)?.contentOrNull
+      val parsed =
+        encoded?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+          ?: return props
+      return props +
+        (WatchFaceXmlExporter.EXTRAS to
+          literal(
+            "string",
+            JsonPrimitive((JsonObject(parsed - WatchFaceXmlExporter.CORE_AT)).toString()),
+          ))
     }
   }
 }
