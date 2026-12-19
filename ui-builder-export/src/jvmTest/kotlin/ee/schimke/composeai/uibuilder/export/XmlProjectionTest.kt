@@ -248,6 +248,19 @@ class XmlProjectionTest {
   }
 
   @Test
+  fun `only a pure fallback let gives its property back on import`() {
+    assertEquals("radius", XmlProjection.letSource("radius ?? 50"))
+    assertEquals("radius", XmlProjection.letSource("radius ?? (element.width / 2)"))
+    assertEquals("radius", XmlProjection.letSource("radius ?? -4"))
+    assertEquals("radius", XmlProjection.letSource("radius ?? other ?? 3"))
+    // `??` binds tighter than arithmetic: these do not keep the property's own value.
+    assertEquals(null, XmlProjection.letSource("radius ?? 50 * 2"))
+    assertEquals(null, XmlProjection.letSource("radius ?? 50 + 1"))
+    assertEquals(null, XmlProjection.letSource("radius ?? 50 - 1"))
+    assertEquals(null, XmlProjection.letSource("2 * radius ?? 50"))
+  }
+
+  @Test
   fun `an override's lets default from the written element, drop attributes and read back`() {
     val sized =
       WffElement(

@@ -591,9 +591,7 @@ internal constructor(
           val name =
             SINGLE_REFERENCE.matchEntire(template)?.groupValues?.get(1) ?: return@mapNotNull null
           val let = override.let.firstOrNull { it.first == name }
-          val property =
-            if (let == null) name
-            else LET_SOURCE.find(let.second)?.groupValues?.get(1) ?: return@mapNotNull null
+          val property = if (let == null) name else letSource(let.second) ?: return@mapNotNull null
           attribute to property
         }
       if (sources.size != override.attributes.size) continue
@@ -720,6 +718,28 @@ internal constructor(
 
     /** A let `property ?? fallback`: the property it reads first, what an import gives back. */
     private val LET_SOURCE = Regex("""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\?\?""")
+
+    /**
+     * The property a let gives back on import: only for a pure fallback, `property ?? fallback`
+     * with nothing but `??` outside parentheses, whose value is the property's own when it is set.
+     * `radius ?? 50 * 2` reads `(radius ?? 50) * 2`, which does not, so it gives nothing back.
+     */
+    internal fun letSource(expression: String): String? {
+      val property = LET_SOURCE.find(expression)?.groupValues?.get(1) ?: return null
+      var depth = 0
+      var previous = '?' // what precedes the next token: an operator, so a leading `-` is unary
+      for (c in expression) {
+        when {
+          c == ' ' -> continue
+          c == '(' -> depth++
+          c == ')' -> depth--
+          depth == 0 && (c == '+' || c == '*' || c == '/') -> return null
+          depth == 0 && c == '-' && previous !in "?(" -> return null
+        }
+        previous = c
+      }
+      return property
+    }
 
     /** A name a let expression reads. */
     private val LET_TOKEN = Regex("""[A-Za-z_][A-Za-z0-9_.]*""")
