@@ -923,7 +923,7 @@ public class PersistentUiBuilderService(
       UiBuilderImageBytes.sniff(write.bytes)
         ?: return serviceError(
           ServiceErrorCodeV1.BAD_REQUEST,
-          "asset bytes are not a ${UiBuilderImageBytes.KNOWN} image",
+          "asset bytes are not a ${UiBuilderImageBytes.KNOWN}",
         )
     val digest = UiBuilderAssetDigests.of(write.bytes)
     val binding =

@@ -63,6 +63,7 @@ import ee.schimke.composeai.uibuilder.export.UiDrawing
 import ee.schimke.composeai.uibuilder.export.UiExpressions
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WidgetAssetBytes
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.isWearScreen
 import ee.schimke.composeai.uibuilder.export.isWearWidget
 import ee.schimke.composeai.uibuilder.exportRecord
@@ -2307,7 +2308,13 @@ class UiBuilderEditorReducer(
       }
     }
     if (catalog.platform == UiBuilderCatalogPlatform.WATCH_FACE) {
-      return when (val result = WatchFaceXmlExporter.export(document)) {
+      return when (
+        val result =
+          WatchFaceXmlExporter.export(
+            document,
+            WatchFaceXmlExporter.Options(projection = XmlProjection.from(catalog.statusSemantics)),
+          )
+      ) {
         is WatchFaceXmlExporter.Result.Emitted -> EditorGeneratedCode.Source(result.xml)
         is WatchFaceXmlExporter.Result.Refused -> EditorGeneratedCode.Refused(result.reasons)
       }
@@ -2467,7 +2474,13 @@ class UiBuilderEditorReducer(
     // A watch face is written by `WatchFaceXmlExporter`, whose refusals are the issues: there is no
     // component record for the record gate to ask, so a valid face must not reach it.
     if (catalog.platform == UiBuilderCatalogPlatform.WATCH_FACE) {
-      return@runCatching when (val result = WatchFaceXmlExporter.export(document)) {
+      return@runCatching when (
+        val result =
+          WatchFaceXmlExporter.export(
+            document,
+            WatchFaceXmlExporter.Options(projection = XmlProjection.from(catalog.statusSemantics)),
+          )
+      ) {
         is WatchFaceXmlExporter.Result.Emitted ->
           ExportOutcome(
             dedicated = true,

@@ -209,3 +209,74 @@ not runtime-loaded code.
 
 Each step is independently shippable and lowers the gate's count. Step 1 is small enough to land as
 one pull request and proves the interface on the format whose code is freshest.
+
+## XML projection: a catalog states how its builtins become XML
+
+A catalog whose designs export to an XML format can say, as data, how each builtin is written and
+read back, so a new element of the format is a catalog change rather than code here. The block is
+`statusSemantics.xmlProjection` (`XmlProjection` in `:ui-builder-export`, read with
+`XmlProjection.from(statusSemantics)`). It is interpreted with the catalog's own
+`statusSemantics.builtins` table: each builtin's `properties` (`jsonType`, `allowedValues`),
+`traits` and `slots.*.acceptedTraits`. So the declared properties, their allowed values and which
+slot accepts which child come from the catalog, not from a copy in code. Nothing in the
+interpreter names a format or a catalog.
+
+```json
+"xmlProjection": {
+  "version": 1,
+  "builtins": {
+    "<component>": {
+      "element": {
+        "tag": "Needle",
+        "attributes": [
+          {"property": "drives", "attribute": "target"},
+          {"property": "value", "kind": "string", "required": true, "default": "0"}
+        ],
+        "slots": ["content"]
+      },
+      "placement": [
+        {"when": {"property": "drives", "in": ["ring"]}, "into": "Ring",
+         "refuse": "a needle driving the ring needs one; `{parent}` has none"}
+      ],
+      "replaces": {"element": "Face", "provides": [{"property": "face", "attribute": "name"}],
+                   "refuseIfSet": "face `{face}` and a `{child}` both draw the face"},
+      "overrides": [
+        {"when": {"property": "glyphs"}, "element": "Ring", "renameTo": "GlyphRing",
+         "attributes": {"set": "{glyphs}"}}
+      ],
+      "presets": {
+        "sweep": {
+          "passThrough": ["own"],
+          "let": {"from": "parent.start ?? 0", "to": "parent.end ?? 360", "span": "to - from"},
+          "set": {"drives": "ring", "value": "{from} {span:signed} * {share}"},
+          "values": {"half": {"share": "0.5"}},
+          "unresolved": "sweep `{value}` needs numeric angles"
+        }
+      },
+      "assets": {"src": "image", "family": "font"},
+      "after": ["Ring"]
+    }
+  }
+}
+```
+
+The keys:
+
+| Key | What it says | Export | Import |
+| --- | --- | --- | --- |
+| `element` | The tag, the attributes in order (`property`, `attribute` defaulting to the property name, `kind` `string`/`number`/`integer`/`boolean`, `required`, `default`) and the slots written inside it. | Written for a builtin with no code of its own; a `required` attribute left unset is refused by name. | The tag reads as the builtin; each attribute becomes a property. |
+| `placement` | A node whose property matches `when` (`in` a list, or set at all) is written inside its parent's first `<into>`: the parent itself, what the parent writes, or one of its direct children. | Moved there; with nowhere to go it is refused with `refuse` (`{parent}` and the node's own properties fill it). | Lenient: it stays where the source has it. |
+| `replaces` | The node's element takes the place of the parent's first `<element>`. The parent is written as if each `provides` property were set (so a parent that requires one does not refuse); `refuseIfSet` applies when the parent sets one itself. | Placeholder in, element swapped. | A placeholder `<element>` is put back before the parent is read, then dropped from its properties. |
+| `overrides` | While `when` holds on the builtin itself, its own `<element>` (not a slot child's) is renamed `renameTo` and its `attributes` set from templates. | Applied to what the builtin wrote. | Renamed back. An attribute that is exactly `{property}` gives that property back. |
+| `presets` | A property whose value writes other properties: `set` (property to template), from `let` (arithmetic: numbers, references, `+ - * /`, unary minus, parentheses, `a ?? b`; `parent.<property>` reads the parent node) and the chosen value's own variables in `values`. `passThrough` values write the node as it is. | Applied before the node is written, so a placement can then act on what it set. A property that is set but is not a number fails the `let`, and `unresolved` is the refusal. | Properties that are exactly a preset's output are replaced by the preset. |
+| `assets` | A property names a design asset of a kind (`image`, `font`, …), compared with the asset's media type (`image/png` is an `image`). | An asset of another kind is refused; `XmlProjection.assetReferences` lists what a host must pack, and as what. | — |
+| `after` | Tags an element is ordered after among its generated siblings. | Applied where an export assembles siblings itself (a watch face's frame). | — |
+
+Templates write `{name}` for a `let` number (`{name:signed}` writes `+ n` or `- n`), a preset
+value's variable, `value` (the chosen preset), or the node's own property.
+
+An exporter that has code for its builtins (the Watch Face Format exporter) passes the projection
+in its options: builtins without code are written from `element`, and the other rules apply to
+every element, coded or not. The editor and the runtime pass the pinned catalog's
+`statusSemantics`. The format's own schema check (wff-core's validator for a watch face) still
+judges the result at the export's version, so version gating needs no declaration.

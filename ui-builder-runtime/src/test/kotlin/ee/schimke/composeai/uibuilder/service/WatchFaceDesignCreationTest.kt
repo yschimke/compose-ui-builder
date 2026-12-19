@@ -3,6 +3,7 @@ package ee.schimke.composeai.uibuilder.service
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
+import ee.schimke.composeai.uibuilder.export.XmlProjection
 import ee.schimke.composeai.uibuilder.export.toUiBuilderDocument
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.SetPropertyMutationV1
@@ -87,7 +88,15 @@ class WatchFaceDesignCreationTest {
   private fun exported(service: PersistentUiBuilderService, designId: String): String {
     val document: UiBuilderDocument =
       snapshot(service, designId).state.document.toUiBuilderDocument()
-    return assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document)).xml
+    // The served catalog's projection: the import read its declared builtins by it.
+    val options =
+      WatchFaceXmlExporter.Options(
+        projection = assertNotNull(XmlProjection.from(composed.statusSemantics)),
+      )
+    return assertIs<WatchFaceXmlExporter.Result.Emitted>(
+        WatchFaceXmlExporter.export(document, options),
+      )
+      .xml
   }
 
   private fun faces(): Map<String, String> {

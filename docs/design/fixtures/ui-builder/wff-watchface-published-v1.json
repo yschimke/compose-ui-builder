@@ -149,6 +149,36 @@
         },
         "wff/raw": {
           "group": "Raw XML"
+        },
+        "wff/linear-gradient": {
+          "group": "Draw"
+        },
+        "wff/radial-gradient": {
+          "group": "Draw"
+        },
+        "wff/sweep-gradient": {
+          "group": "Draw"
+        },
+        "wff/photos-configuration": {
+          "group": "Configuration"
+        },
+        "wff/photos": {
+          "group": "Draw"
+        },
+        "wff/bitmap-fonts": {
+          "group": "Draw"
+        },
+        "wff/bitmap-font": {
+          "group": "Draw"
+        },
+        "wff/bitmap-character": {
+          "group": "Draw"
+        },
+        "wff/bitmap-word": {
+          "group": "Draw"
+        },
+        "wff/animation": {
+          "group": "Motion"
         }
       }
     },
@@ -189,6 +219,7 @@
           "face": {
             "acceptedTraits": [
               "WffUserConfigurations",
+              "WffBitmapFonts",
               "WffRaw"
             ]
           },
@@ -586,6 +617,7 @@
               "WffLaunch",
               "WffTransform",
               "WffGyro",
+              "WffPhotos",
               "WffRaw"
             ]
           }
@@ -643,7 +675,7 @@
             "name": "resource",
             "jsonType": "string",
             "required": false,
-            "notes": "The bitmap resource to draw (WFF `Image resource`). Required to export."
+            "notes": "The bitmap resource to draw (WFF `Image resource`). Required to export, unless a wff/photos child draws the wearer's photos instead (WFF v4)."
           },
           {
             "name": "tintColor",
@@ -750,7 +782,13 @@
             "name": "family",
             "jsonType": "string",
             "required": false,
-            "notes": "Font family; SYNC_TO_DEVICE by default."
+            "notes": "Font family: a system family (SYNC_TO_DEVICE, the default), or the name of a font asset the bundle carries as res/font/<name> (a TTF or OTF uploaded to the design)."
+          },
+          {
+            "name": "bitmapFont",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The name of a wff/bitmap-font to draw with instead of family: the text is written as `<BitmapFont family=...>`."
           },
           {
             "name": "align",
@@ -1104,7 +1142,13 @@
             "name": "family",
             "jsonType": "string",
             "required": false,
-            "notes": "Font family; SYNC_TO_DEVICE by default."
+            "notes": "Font family: a system family (SYNC_TO_DEVICE, the default), or the name of a font asset the bundle carries as res/font/<name> (a TTF or OTF uploaded to the design)."
+          },
+          {
+            "name": "bitmapFont",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The name of a wff/bitmap-font to draw with instead of family: the text is written as `<BitmapFont family=...>`."
           },
           {
             "name": "x",
@@ -1301,6 +1345,7 @@
         "slots": {
           "content": {
             "acceptedTraits": [
+              "WffAnimation",
               "WffRaw"
             ]
           }
@@ -1310,7 +1355,7 @@
             "name": "target",
             "jsonType": "string",
             "required": false,
-            "notes": "The attribute of the parent element this transform drives. Default angle when rotateWith names a preset.",
+            "notes": "The attribute of the parent element this transform drives. Default angle when rotateWith names a preset, endAngle when fillWith does. startAngle and endAngle drive an arc (a wff/part-draw with shape arc, or a wff/shape arc): the transform is written inside the `<Arc>`. thickness drives the stroke (written inside its `<Stroke>`).",
             "allowedValues": [
               "angle",
               "x",
@@ -1321,7 +1366,10 @@
               "pivotX",
               "pivotY",
               "scaleX",
-              "scaleY"
+              "scaleY",
+              "startAngle",
+              "endAngle",
+              "thickness"
             ]
           },
           {
@@ -1351,6 +1399,19 @@
             "allowedValues": [
               "TO",
               "BY"
+            ]
+          },
+          {
+            "name": "fillWith",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Fill with: a preset that sweeps an arc's endAngle from its startAngle towards its static endAngle by a fraction 0..1. ranged-value ([COMPLICATION.RANGED_VALUE_VALUE] over its MIN..MAX), goal-progress ([COMPLICATION.GOAL_PROGRESS_VALUE] over its target), battery ([BATTERY_PERCENT]/100), steps-goal ([STEP_PERCENT]/100); each clamped to 0..1. custom (or none) writes value. A preset wins over value and sets target to endAngle.",
+            "allowedValues": [
+              "ranged-value",
+              "goal-progress",
+              "battery",
+              "steps-goal",
+              "custom"
             ]
           },
           {
@@ -1577,6 +1638,7 @@
           "content": {
             "acceptedTraits": [
               "WffPaint",
+              "WffTransform",
               "WffRaw"
             ]
           }
@@ -1709,6 +1771,8 @@
         "slots": {
           "content": {
             "acceptedTraits": [
+              "WffGradient",
+              "WffTransform",
               "WffRaw"
             ]
           }
@@ -1740,6 +1804,8 @@
         "slots": {
           "content": {
             "acceptedTraits": [
+              "WffGradient",
+              "WffTransform",
               "WffRaw"
             ]
           }
@@ -2349,9 +2415,993 @@
           }
         ],
         "modifierCapabilities": []
+      },
+      "wff/linear-gradient": {
+        "role": "element",
+        "displayName": "LinearGradient",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffGradient"
+        ],
+        "slots": {
+          "content": {
+            "acceptedTraits": [
+              "WffTransform",
+              "WffRaw"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "startX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Start point x in px of the face (WFF `startX`)."
+          },
+          {
+            "name": "startY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Start point y in px (WFF `startY`)."
+          },
+          {
+            "name": "endX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "End point x in px (WFF `endX`)."
+          },
+          {
+            "name": "endY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "End point y in px (WFF `endY`)."
+          },
+          {
+            "name": "colors",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated colours, #RRGGBB, #AARRGGBB or [CONFIGURATION.<id>.<index>] (WFF `colors`). Required to export."
+          },
+          {
+            "name": "positions",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated stops 0..1, one per colour (WFF `positions`). Required to export."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/radial-gradient": {
+        "role": "element",
+        "displayName": "RadialGradient",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffGradient"
+        ],
+        "slots": {
+          "content": {
+            "acceptedTraits": [
+              "WffTransform",
+              "WffRaw"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x in px (WFF `centerX`)."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y in px (WFF `centerY`)."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Radius in px (WFF `radius`)."
+          },
+          {
+            "name": "colors",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated colours, #RRGGBB, #AARRGGBB or [CONFIGURATION.<id>.<index>] (WFF `colors`). Required to export."
+          },
+          {
+            "name": "positions",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated stops 0..1, one per colour (WFF `positions`). Required to export."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/sweep-gradient": {
+        "role": "element",
+        "displayName": "SweepGradient",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffGradient"
+        ],
+        "slots": {
+          "content": {
+            "acceptedTraits": [
+              "WffTransform",
+              "WffRaw"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x in px (WFF `centerX`)."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y in px (WFF `centerY`)."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Start angle in degrees (WFF `startAngle`)."
+          },
+          {
+            "name": "endAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "End angle in degrees (WFF `endAngle`)."
+          },
+          {
+            "name": "direction",
+            "jsonType": "string",
+            "required": false,
+            "notes": "WFF `direction`.",
+            "allowedValues": [
+              "CLOCKWISE",
+              "COUNTER_CLOCKWISE"
+            ]
+          },
+          {
+            "name": "colors",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated colours, #RRGGBB, #AARRGGBB or [CONFIGURATION.<id>.<index>] (WFF `colors`). Required to export."
+          },
+          {
+            "name": "positions",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Space-separated stops 0..1, one per colour (WFF `positions`). Required to export."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/photos-configuration": {
+        "role": "element",
+        "displayName": "PhotosConfiguration",
+        "group": "Configuration",
+        "canvas": "placeholder",
+        "traits": [
+          "WffConfiguration"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "id",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The configuration's id; a wff/photos names it as `[CONFIGURATION.<id>]`."
+          },
+          {
+            "name": "configType",
+            "jsonType": "string",
+            "required": false,
+            "notes": "One photo, or several the face cycles through (WFF `configType`). Required to export.",
+            "allowedValues": [
+              "SINGLE",
+              "MULTIPLE"
+            ]
+          },
+          {
+            "name": "displayName",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Name shown in the companion app (WFF v5 `displayName`)."
+          },
+          {
+            "name": "screenReaderText",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Accessibility text (WFF v5)."
+          },
+          {
+            "name": "icon",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Icon resource name (WFF v5)."
+          },
+          {
+            "name": "highlight",
+            "jsonType": "string",
+            "required": false,
+            "notes": "WFF v5 `highlight`."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/photos": {
+        "role": "element",
+        "displayName": "Photos",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffPhotos"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "source",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The photos configuration, `[CONFIGURATION.<id>]` (WFF `source`). Required to export."
+          },
+          {
+            "name": "defaultImageResource",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The bitmap shown until the wearer picks photos (WFF `defaultImageResource`). Required to export."
+          },
+          {
+            "name": "change",
+            "jsonType": "string",
+            "required": false,
+            "notes": "When the photo changes: space-separated TAP, ON_VISIBLE, ON_NEXT_SECOND, ON_NEXT_MINUTE, ON_NEXT_HOUR (WFF `change`)."
+          },
+          {
+            "name": "changeAfterEvery",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Change after this many events (WFF `changeAfterEvery`)."
+          },
+          {
+            "name": "width",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Width the photo is scaled to (WFF `width`)."
+          },
+          {
+            "name": "height",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Height the photo is scaled to (WFF `height`)."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/bitmap-fonts": {
+        "role": "element",
+        "displayName": "BitmapFonts",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffBitmapFonts"
+        ],
+        "slots": {
+          "content": {
+            "acceptedTraits": [
+              "WffBitmapFont",
+              "WffRaw"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/bitmap-font": {
+        "role": "element",
+        "displayName": "BitmapFont",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffBitmapFont"
+        ],
+        "slots": {
+          "content": {
+            "acceptedTraits": [
+              "WffBitmapGlyph",
+              "WffRaw"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "name",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The font's name; a part-text or time-text uses it as its bitmapFont. Required to export."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/bitmap-character": {
+        "role": "element",
+        "displayName": "Character",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffBitmapGlyph"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "name",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The character this image draws (WFF `name`). Required to export."
+          },
+          {
+            "name": "resource",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The bitmap resource (WFF `resource`). Required to export."
+          },
+          {
+            "name": "width",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Glyph width in px (WFF `width`). Required to export."
+          },
+          {
+            "name": "height",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Glyph height in px (WFF `height`). Required to export."
+          },
+          {
+            "name": "marginTop",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginTop`."
+          },
+          {
+            "name": "marginBottom",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginBottom`."
+          },
+          {
+            "name": "marginLeft",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginLeft`."
+          },
+          {
+            "name": "marginRight",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginRight`."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/bitmap-word": {
+        "role": "element",
+        "displayName": "Word",
+        "group": "Draw",
+        "canvas": "placeholder",
+        "traits": [
+          "WffBitmapGlyph"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "name",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The word this image draws (WFF `name`). Required to export."
+          },
+          {
+            "name": "resource",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The bitmap resource (WFF `resource`). Required to export."
+          },
+          {
+            "name": "width",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Glyph width in px (WFF `width`). Required to export."
+          },
+          {
+            "name": "height",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Glyph height in px (WFF `height`). Required to export."
+          },
+          {
+            "name": "marginTop",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginTop`."
+          },
+          {
+            "name": "marginBottom",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginBottom`."
+          },
+          {
+            "name": "marginLeft",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginLeft`."
+          },
+          {
+            "name": "marginRight",
+            "jsonType": "number",
+            "required": false,
+            "notes": "WFF v2 `marginRight`."
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
+      },
+      "wff/animation": {
+        "role": "element",
+        "displayName": "Animation",
+        "group": "Motion",
+        "canvas": "placeholder",
+        "traits": [
+          "WffAnimation"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "duration",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Seconds the transition takes (WFF `duration`). Required to export."
+          },
+          {
+            "name": "interpolation",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Easing (WFF `interpolation`).",
+            "allowedValues": [
+              "LINEAR",
+              "EASE_IN",
+              "EASE_OUT",
+              "EASE_IN_OUT",
+              "OVERSHOOT",
+              "CUBIC_BEZIER"
+            ]
+          },
+          {
+            "name": "controls",
+            "jsonType": "string",
+            "required": false,
+            "notes": "CUBIC_BEZIER control points, four numbers (WFF `controls`)."
+          },
+          {
+            "name": "repeat",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Times to repeat; -1 forever (WFF `repeat`)."
+          },
+          {
+            "name": "fps",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Frames per second (WFF `fps`)."
+          },
+          {
+            "name": "angleDirection",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Which way an angle animates (WFF `angleDirection`).",
+            "allowedValues": [
+              "NONE",
+              "CLOCKWISE",
+              "COUNTER_CLOCKWISE"
+            ]
+          },
+          {
+            "name": "wffExtras",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Import only: a JSON object of strings holding what has no property of its own: the attribute order (`wffAttrOrder`, `faceAttrOrder`, `<inner>AttrOrder`), attributes this vocabulary does not model (`renderMode`, `font:weight`) and values a typed property cannot carry (`2.0`, `[WEATHER.TEMPERATURE]`). Read wherever the named property is absent. An order is authoritative: an attribute it does not list is not written unless its property is set. Layout keys: `coreAt` (where the element's own part sits among its children), `shapeChildOrder`, `slotChildOrder`, and for a text template `templateCData` and `templateTail`."
+          }
+        ],
+        "modifierCapabilities": []
       }
     },
-    "components": {}
+    "components": {},
+    "xmlProjection": {
+      "version": 1,
+      "builtins": {
+        "wff/transform": {
+          "placement": [
+            {
+              "when": {
+                "property": "target",
+                "in": [
+                  "startAngle",
+                  "endAngle"
+                ]
+              },
+              "into": "Arc",
+              "refuse": "target `{target}` drives an arc: place this transform in a `wff/part-draw` with shape arc or in a `wff/shape` arc, where it is written inside the `<Arc>`; its parent `{parent}` draws no arc"
+            },
+            {
+              "when": {
+                "property": "target",
+                "in": [
+                  "thickness"
+                ]
+              },
+              "into": "Stroke",
+              "refuse": "target `thickness` drives a stroke: place this transform in a `wff/stroke`, or in a `wff/part-draw` with a strokeColor, where it is written inside the `<Stroke>`; its parent `{parent}` has none"
+            }
+          ],
+          "presets": {
+            "fillWith": {
+              "passThrough": [
+                "custom"
+              ],
+              "let": {
+                "start": "parent.startAngle ?? 0",
+                "end": "parent.endAngle ?? 360",
+                "sweep": "end - start"
+              },
+              "set": {
+                "target": "endAngle",
+                "value": "{start} {sweep:signed} * clamp({fraction}, 0, 1)"
+              },
+              "values": {
+                "ranged-value": {
+                  "fraction": "([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])"
+                },
+                "goal-progress": {
+                  "fraction": "[COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]"
+                },
+                "battery": {
+                  "fraction": "[BATTERY_PERCENT]/100"
+                },
+                "steps-goal": {
+                  "fraction": "[STEP_PERCENT]/100"
+                }
+              },
+              "unresolved": "fillWith `{value}` sweeps from the parent arc's static startAngle to its endAngle, so both must be plain numbers"
+            }
+          }
+        },
+        "wff/animation": {
+          "element": {
+            "tag": "Animation",
+            "attributes": [
+              {
+                "property": "duration",
+                "kind": "number",
+                "required": true
+              },
+              {
+                "property": "interpolation"
+              },
+              {
+                "property": "controls"
+              },
+              {
+                "property": "repeat",
+                "kind": "integer"
+              },
+              {
+                "property": "fps",
+                "kind": "integer"
+              },
+              {
+                "property": "angleDirection"
+              }
+            ]
+          }
+        },
+        "wff/linear-gradient": {
+          "element": {
+            "tag": "LinearGradient",
+            "attributes": [
+              {
+                "property": "startX",
+                "kind": "number"
+              },
+              {
+                "property": "startY",
+                "kind": "number"
+              },
+              {
+                "property": "endX",
+                "kind": "number"
+              },
+              {
+                "property": "endY",
+                "kind": "number"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/radial-gradient": {
+          "element": {
+            "tag": "RadialGradient",
+            "attributes": [
+              {
+                "property": "centerX",
+                "kind": "number"
+              },
+              {
+                "property": "centerY",
+                "kind": "number"
+              },
+              {
+                "property": "radius",
+                "kind": "number"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/sweep-gradient": {
+          "element": {
+            "tag": "SweepGradient",
+            "attributes": [
+              {
+                "property": "centerX",
+                "kind": "number"
+              },
+              {
+                "property": "centerY",
+                "kind": "number"
+              },
+              {
+                "property": "startAngle",
+                "kind": "number"
+              },
+              {
+                "property": "endAngle",
+                "kind": "number"
+              },
+              {
+                "property": "direction"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/photos-configuration": {
+          "element": {
+            "tag": "PhotosConfiguration",
+            "attributes": [
+              {
+                "property": "id",
+                "required": true
+              },
+              {
+                "property": "configType",
+                "required": true
+              },
+              {
+                "property": "displayName"
+              },
+              {
+                "property": "screenReaderText"
+              },
+              {
+                "property": "icon"
+              },
+              {
+                "property": "highlight"
+              }
+            ]
+          }
+        },
+        "wff/photos": {
+          "element": {
+            "tag": "Photos",
+            "attributes": [
+              {
+                "property": "source",
+                "required": true
+              },
+              {
+                "property": "defaultImageResource",
+                "required": true
+              },
+              {
+                "property": "change"
+              },
+              {
+                "property": "changeAfterEvery",
+                "kind": "integer"
+              },
+              {
+                "property": "width",
+                "kind": "integer"
+              },
+              {
+                "property": "height",
+                "kind": "integer"
+              }
+            ]
+          },
+          "replaces": {
+            "element": "Image",
+            "provides": [
+              {
+                "property": "resource",
+                "attribute": "resource"
+              }
+            ],
+            "refuseIfSet": "resource `{resource}`: this image draws the wearer's photos (its `{child}`); clear resource, or delete the photos to draw it"
+          },
+          "assets": {
+            "defaultImageResource": "image"
+          }
+        },
+        "wff/bitmap-fonts": {
+          "element": {
+            "tag": "BitmapFonts",
+            "attributes": [],
+            "slots": [
+              "content"
+            ]
+          },
+          "after": [
+            "UserConfigurations",
+            "Metadata"
+          ]
+        },
+        "wff/bitmap-font": {
+          "element": {
+            "tag": "BitmapFont",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/bitmap-character": {
+          "element": {
+            "tag": "Character",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              },
+              {
+                "property": "resource",
+                "required": true
+              },
+              {
+                "property": "width",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "height",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "marginTop",
+                "kind": "number"
+              },
+              {
+                "property": "marginBottom",
+                "kind": "number"
+              },
+              {
+                "property": "marginLeft",
+                "kind": "number"
+              },
+              {
+                "property": "marginRight",
+                "kind": "number"
+              }
+            ]
+          },
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/bitmap-word": {
+          "element": {
+            "tag": "Word",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              },
+              {
+                "property": "resource",
+                "required": true
+              },
+              {
+                "property": "width",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "height",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "marginTop",
+                "kind": "number"
+              },
+              {
+                "property": "marginBottom",
+                "kind": "number"
+              },
+              {
+                "property": "marginLeft",
+                "kind": "number"
+              },
+              {
+                "property": "marginRight",
+                "kind": "number"
+              }
+            ]
+          },
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/part-text": {
+          "overrides": [
+            {
+              "when": {
+                "property": "bitmapFont"
+              },
+              "element": "Font",
+              "renameTo": "BitmapFont",
+              "attributes": {
+                "family": "{bitmapFont}"
+              }
+            }
+          ],
+          "assets": {
+            "family": "font"
+          }
+        },
+        "wff/time-text": {
+          "overrides": [
+            {
+              "when": {
+                "property": "bitmapFont"
+              },
+              "element": "Font",
+              "renameTo": "BitmapFont",
+              "attributes": {
+                "family": "{bitmapFont}"
+              }
+            }
+          ],
+          "assets": {
+            "family": "font"
+          }
+        },
+        "wff/part-image": {
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/clock-hand": {
+          "assets": {
+            "resource": "image"
+          }
+        }
+      }
+    }
   },
   "diagnostics": []
 }
