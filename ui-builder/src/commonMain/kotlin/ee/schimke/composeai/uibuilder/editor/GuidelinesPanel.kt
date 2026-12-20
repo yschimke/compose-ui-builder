@@ -2,16 +2,15 @@ package ee.schimke.composeai.uibuilder.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,32 +24,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import ee.schimke.composeai.uibuilder.guidelines.DEFAULT_GUIDELINE_MODEL
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineController
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineFinding
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineRequest
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineResult
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineState
-import ee.schimke.composeai.uibuilder.guidelines.OPENROUTER_KEYS_URL
+import ee.schimke.composeai.uibuilder.guidelines.agentGuidelinesPrompt
 import ee.schimke.composeai.uibuilder.guidelines.describe
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /**
- * The Issues panel's guidelines section: a model checks the design against its platform's Android
- * design guides using the person's OpenRouter key, listing each broken rule with its guide.
- * Advisory only; never feeds the export gate.
+ * The Issues panel's guidelines section: checks the design against its platform's Android design
+ * guides through the user's own agent over MCP (`ui_builder_guidelines_prompt` +
+ * `ui_builder_record_guidelines`) or via the design host's server check where permitted. Advisory
+ * only; never feeds the export gate.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GuidelinesSection(
   controller: DesignGuidelineController,
@@ -59,8 +56,9 @@ internal fun GuidelinesSection(
   dispatch: (UiBuilderEditorEvent) -> Unit,
 ) {
   val state by controller.state.collectAsState()
+  val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
-  var settingsOpen by remember { mutableStateOf(false) }
+  var copiedAgentPrompt by remember(document.id) { mutableStateOf(false) }
   // The first item of the Issues list, which scrolls as one; no inner scroll box of its own.
   Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
     Text("Design guidelines", style = MaterialTheme.typography.labelLarge)
@@ -88,58 +86,95 @@ internal fun GuidelinesSection(
     }
     var local: DesignGuidelineResult? = null
     when (val current = state) {
-      is DesignGuidelineState.NeedsKey -> {
-        if (controller.canUseServer) {
-          TextButton(onClick = controller::useServer) { Text("Use this server's key") }
-        }
-        KeySetup(controller, current.notice, onTextInputFocusChanged)
-      }
-      is DesignGuidelineState.Ready -> {
-        local = current.result
+      DesignGuidelineState.AgentOnly -> {
         Text(
-          if (current.onServer)
-            "Checks this design against its catalog's design guidelines with ${current.model}, " +
-              "on this server's OpenRouter key, which your account may use. Findings are " +
-              "advice; they never block an export."
-          else
-            "Checks this design against the Android design guides with ${current.model}, on " +
-              "your OpenRouter key. Findings are advice; they never block an export.",
+          "Ask your own agent to check this design against its platform's Android design guides " +
+            "using ui_builder_guidelines_prompt and record findings with " +
+            "ui_builder_record_guidelines. Findings are advice; they never block an export.",
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           style = MaterialTheme.typography.bodySmall,
         )
-        Row(
+        FlowRow(
           Modifier.fillMaxWidth().padding(top = 4.dp),
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           OutlinedButton(
             onClick = {
               scope.launch {
-                controller.check(document, DesignGuidelineController.encode(document))
+                runCatching {
+                  clipboard.setClipEntry(plainTextClipEntry(agentGuidelinesPrompt(document.id)))
+                  copiedAgentPrompt = true
+                }
               }
             },
+          ) {
+            Text(if (copiedAgentPrompt) "Copied agent prompt" else "Copy agent prompt")
+          }
+          TextButton(
+            onClick = {
+              if (prompt is DesignGuidelineController.PromptView.Hidden) {
+                scope.launch {
+                  controller.preview(document, DesignGuidelineController.encode(document))
+                }
+              } else {
+                controller.hidePrompt()
+              }
+            },
+          ) {
+            Text(
+              if (prompt is DesignGuidelineController.PromptView.Hidden) "Show the prompt"
+              else "Hide the prompt",
+            )
+          }
+        }
+      }
+      is DesignGuidelineState.ServerReady -> {
+        local = current.result
+        val modelNote = current.model?.let { " with $it" }.orEmpty()
+        Text(
+          "Checks this design against its catalog's design guidelines$modelNote on this server, " +
+            "or ask your own agent over MCP. Findings are advice; they never block an export.",
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodySmall,
+        )
+        FlowRow(
+          Modifier.fillMaxWidth().padding(top = 4.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          OutlinedButton(
+            onClick = { scope.launch { controller.check(document) } },
             enabled = !current.running,
           ) {
             Text(if (current.running) "Checking…" else "Check guidelines")
           }
-          // Not while a check runs: its result would land on the source it started with and
-          // silently switch the person back.
-          if (current.onServer) {
-            TextButton(onClick = controller::useOwnKey, enabled = !current.running) {
-              Text("Use my own key")
-            }
-          } else {
-            if (controller.canUseServer) {
-              TextButton(onClick = controller::useServer, enabled = !current.running) {
-                Text("Use this server's key")
+          TextButton(
+            onClick = {
+              scope.launch {
+                runCatching {
+                  clipboard.setClipEntry(plainTextClipEntry(agentGuidelinesPrompt(document.id)))
+                  copiedAgentPrompt = true
+                }
               }
-            }
-            TextButton(onClick = { settingsOpen = !settingsOpen }) {
-              Text(if (settingsOpen) "Done" else "Model & key")
-            }
+            },
+          ) {
+            Text(if (copiedAgentPrompt) "Copied agent prompt" else "Copy agent prompt")
           }
-        }
-        if (settingsOpen && !current.onServer) {
-          ModelSettings(controller, current.model, onTextInputFocusChanged)
+          TextButton(
+            onClick = {
+              if (prompt is DesignGuidelineController.PromptView.Hidden) {
+                scope.launch {
+                  controller.preview(document, DesignGuidelineController.encode(document))
+                }
+              } else {
+                controller.hidePrompt()
+              }
+            },
+          ) {
+            Text(
+              if (prompt is DesignGuidelineController.PromptView.Hidden) "Show the prompt"
+              else "Hide the prompt",
+            )
+          }
         }
         current.notice?.let {
           Text(
@@ -149,21 +184,6 @@ internal fun GuidelinesSection(
           )
         }
       }
-    }
-    // What the model is asked, readable before anybody spends a key on it.
-    TextButton(
-      onClick = {
-        if (prompt is DesignGuidelineController.PromptView.Hidden) {
-          scope.launch { controller.preview(document, DesignGuidelineController.encode(document)) }
-        } else {
-          controller.hidePrompt()
-        }
-      },
-    ) {
-      Text(
-        if (prompt is DesignGuidelineController.PromptView.Hidden) "Show the prompt"
-        else "Hide the prompt",
-      )
     }
     PromptView(prompt)
     val overlay by controller.overlay.collectAsState()
@@ -179,106 +199,10 @@ internal fun GuidelinesSection(
         modifier = Modifier.semantics { contentDescription = "Show findings on the canvas" },
       )
     }
-    // This person's latest run, or else the design's latest recorded one — an agent's, another
-    // person's or the server's.
+    // This run, or else the design's latest recorded one — from an agent, a collaborator, or the
+    // server.
     (local ?: shared)?.let { result -> ResultSummary(result, document, dispatch) }
     HorizontalDivider(Modifier.padding(top = 8.dp))
-  }
-}
-
-@Composable
-private fun KeySetup(
-  controller: DesignGuidelineController,
-  notice: String?,
-  onTextInputFocusChanged: (Boolean) -> Unit,
-) {
-  val uriHandler = LocalUriHandler.current
-  var draft by remember { mutableStateOf("") }
-  Text(
-    "Check this design against the Android design guides (developer.android.com) with a model " +
-      "of your choice. It runs on your own OpenRouter account: connect it below, or create a key " +
-      "on openrouter.ai (Settings, then Keys) and paste it here. The key is kept for this tab only " +
-      "unless you choose to remember it on this device, and is sent only to openrouter.ai.",
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
-  )
-  notice?.let {
-    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-  }
-  Row(
-    Modifier.fillMaxWidth().padding(top = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-  ) {
-    if (controller.canSignIn) {
-      OutlinedButton(onClick = controller::signIn) { Text("Connect OpenRouter") }
-    }
-    TextButton(onClick = { uriHandler.openUri(OPENROUTER_KEYS_URL) }) { Text("Get a key") }
-  }
-  OutlinedTextField(
-    value = draft,
-    onValueChange = { draft = it },
-    singleLine = true,
-    label = { Text("OpenRouter key") },
-    placeholder = { Text("sk-or-…") },
-    visualTransformation = PasswordVisualTransformation(),
-    modifier =
-      Modifier.fillMaxWidth()
-        .onFocusChanged { onTextInputFocusChanged(it.isFocused) }
-        .semantics { contentDescription = "OpenRouter API key" },
-  )
-  RememberKeyToggle(controller)
-  TextButton(onClick = { controller.saveKey(draft) }, enabled = draft.isNotBlank()) {
-    Text("Save key")
-  }
-}
-
-/**
- * "Remember on this device": off by default, so the key lasts only as long as this tab. On keeps it
- * in storage every page on this origin can read; turning it off again removes that copy.
- */
-@Composable
-private fun RememberKeyToggle(controller: DesignGuidelineController) {
-  if (!controller.canRememberKey) return
-  val remembered by controller.keyRemembered.collectAsState()
-  Row(
-    Modifier.fillMaxWidth()
-      .toggleable(
-        value = remembered,
-        role = Role.Checkbox,
-        onValueChange = controller::setKeyRemembered,
-      ),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Checkbox(checked = remembered, onCheckedChange = null)
-    Text("Remember on this device", style = MaterialTheme.typography.bodySmall)
-  }
-}
-
-@Composable
-private fun ModelSettings(
-  controller: DesignGuidelineController,
-  model: String,
-  onTextInputFocusChanged: (Boolean) -> Unit,
-) {
-  var draft by remember(model) { mutableStateOf(model) }
-  Column(Modifier.fillMaxWidth()) {
-    OutlinedTextField(
-      value = draft,
-      onValueChange = { draft = it },
-      singleLine = true,
-      label = { Text("OpenRouter model") },
-      supportingText = { Text("Default $DEFAULT_GUIDELINE_MODEL. Any OpenRouter model id works.") },
-      modifier =
-        Modifier.fillMaxWidth().onFocusChanged { focus ->
-          onTextInputFocusChanged(focus.isFocused)
-          if (!focus.isFocused && draft != model) controller.setModel(draft)
-        },
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      TextButton(onClick = { controller.setModel(draft) }) { Text("Use model") }
-      TextButton(onClick = controller::forgetKey) { Text("Forget key") }
-    }
-    RememberKeyToggle(controller)
   }
 }
 

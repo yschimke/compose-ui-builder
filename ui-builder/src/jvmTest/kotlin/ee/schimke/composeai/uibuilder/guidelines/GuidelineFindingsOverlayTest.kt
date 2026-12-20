@@ -26,27 +26,11 @@ class GuidelineFindingsOverlayTest {
   private class Host : DesignGuidelineHost {
     var overlayStored: Boolean? = null
 
-    override fun storedKey(): String? = null
-
-    override fun storeKey(key: String?) {}
-
-    override fun storedModel(): String? = null
-
-    override fun storeModel(model: String?) {}
-
     override fun storedOverlay() = overlayStored
 
     override fun storeOverlay(shown: Boolean) {
       overlayStored = shown
     }
-
-    override val signIn: (() -> Unit)? = null
-
-    override suspend fun completeSignIn() = DesignGuidelineHost.SignInResult.NotReturning
-
-    override suspend fun complete(body: String, key: String) = error("not called")
-
-    override suspend fun picture(document: UiBuilderDocument): String? = null
 
     override suspend fun sharedResult() =
       DesignGuidelineRecord(
