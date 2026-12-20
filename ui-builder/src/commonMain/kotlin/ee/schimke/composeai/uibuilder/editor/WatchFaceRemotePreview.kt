@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,8 +92,21 @@ internal object WatchFaceRemotePreview : LocalDocumentPreview {
       modifier: Modifier,
       timeRunning: Boolean,
       onTimeRunningChange: ((Boolean) -> Unit)?,
+      onCommitProperties: ((nodeId: String, drafts: Map<String, String>) -> Unit)?,
     ) {
-      RemoteWatchFacePreviewPane(document, host, modifier, timeRunning, onTimeRunningChange)
+      val layoutStates = remember(document.nodes) { document.hasLayoutStates() }
+      Column(modifier) {
+        RemoteWatchFacePreviewPane(
+          document,
+          host,
+          Modifier.weight(1f).fillMaxWidth(),
+          timeRunning,
+          onTimeRunningChange,
+        )
+        if (layoutStates) {
+          WatchFaceTimelineLane(document, state, onCommitProperties, Modifier.fillMaxWidth())
+        }
+      }
     }
   }
 }
@@ -112,17 +126,36 @@ internal data class RemoteWatchFaceHost(
    * is, false once cleared (kept, so the player hears the 0).
    */
   val expanded: Map<Int, Boolean> = emptyMap(),
+  /** A held point in one state's transition, the timeline's scrub; null while the host plays. */
+  val scrub: RemoteWatchFaceScrub? = null,
 ) {
-  /** The player's named values, as a host sets them (`USER:` names). */
-  fun namedValues(): Map<String, RcNamedValue> =
-    mapOf(
-      "USER:$AMBIENT" to RcNamedValue.FloatValue(if (ambient) 1f else 0f),
-      "USER:$INSET_BOTTOM" to RcNamedValue.FloatValue(insetBottom),
-      "USER:$MOTION_REDUCED" to RcNamedValue.FloatValue(if (reducedMotion) 1f else 0f),
-    ) +
-      expanded.map { (slot, on) ->
-        "USER:${WatchFaceStates.expandedName(slot)}" to RcNamedValue.FloatValue(if (on) 1f else 0f)
+  /**
+   * The player's named values, as a host sets them (`USER:` names). While [scrub] holds a point,
+   * the face is told that state's value at that progress, with reduced motion on so its channel
+   * lands there at once: an exact still, and nothing else on.
+   */
+  fun namedValues(): Map<String, RcNamedValue> {
+    val scrubbed = scrub
+    val inset =
+      when {
+        scrubbed == null -> insetBottom
+        scrubbed.state == WatchFaceStates.INSET_BOTTOM_ID ->
+          scrubbed.progress * scrubbed.insetAuthored
+        else -> 0f
       }
+    val slots =
+      expanded.mapValues { (_, on) -> if (scrubbed == null && on) 1f else 0f } +
+        listOfNotNull(scrubbed?.slot?.let { it to scrubbed.progress })
+    return mapOf(
+      "USER:$AMBIENT" to RcNamedValue.FloatValue(if (ambient) 1f else 0f),
+      "USER:$INSET_BOTTOM" to RcNamedValue.FloatValue(inset),
+      "USER:$MOTION_REDUCED" to
+        RcNamedValue.FloatValue(if (reducedMotion || scrubbed != null) 1f else 0f),
+    ) +
+      slots.map { (slot, value) ->
+        "USER:${WatchFaceStates.expandedName(slot)}" to RcNamedValue.FloatValue(value)
+      }
+  }
 
   companion object {
     const val AMBIENT = "watchface.ambient"
@@ -141,6 +174,20 @@ internal data class RemoteWatchFaceHost(
 }
 
 /**
+ * The timeline's scrub: [state] (a layout state id) held at [progress], 0..1. An inset is held at
+ * that share of [insetAuthored], the strip its poses are authored for.
+ */
+internal data class RemoteWatchFaceScrub(
+  val state: String,
+  val progress: Float,
+  val insetAuthored: Float = WatchFaceStates.DEFAULT_INSET_BOTTOM,
+) {
+  /** The complication slot this expands, or null for the inset. */
+  val slot: Int?
+    get() = state.removePrefix("complication.").removeSuffix(".expanded").toIntOrNull()
+}
+
+/**
  * The simulated host a Preview session shares between every set of controls (each compact tab shows
  * its own): its [host] values and the media strip's pending reset, so a change made in any tab
  * cancels a strip started in another.
@@ -156,10 +203,44 @@ internal class RemoteWatchFaceHostState(
   private var strip: Job? = null
   private var expansion: Job? = null
 
-  /** Sets [host] as the viewer changed it, keeping a running strip unless the inset changed. */
+  /**
+   * Sets [host] as the viewer changed it, keeping a running strip unless the inset changed. Moving
+   * the inset releases a scrub: the viewer is driving the host again.
+   */
   fun update(next: RemoteWatchFaceHost) {
-    if (next.insetBottom != host.insetBottom) strip?.cancel()
+    if (next.insetBottom != host.insetBottom) {
+      strip?.cancel()
+      host = next.copy(scrub = null)
+      return
+    }
     host = next
+  }
+
+  /**
+   * Holds [state] at [progress] for the timeline: the face shows that exact point of the
+   * transition. A strip or an expansion the host was playing stops.
+   */
+  fun scrub(
+    state: String,
+    progress: Float,
+    insetAuthored: Float = WatchFaceStates.DEFAULT_INSET_BOTTOM,
+  ) {
+    strip?.cancel()
+    expansion?.cancel()
+    val scrub = RemoteWatchFaceScrub(state, progress.coerceIn(0f, 1f), insetAuthored)
+    host =
+      host.copy(
+        insetBottom = 0f,
+        // A scrubbed slot is kept, cleared, so the player hears its 0 once the scrub lets go.
+        expanded =
+          host.expanded.mapValues { false } + listOfNotNull(scrub.slot?.let { it to false }),
+        scrub = scrub,
+      )
+  }
+
+  /** Lets the host play again: the face eases back from the scrubbed point to rest. */
+  fun stopScrub() {
+    host = host.copy(scrub = null)
   }
 
   /**
@@ -168,7 +249,7 @@ internal class RemoteWatchFaceHostState(
    */
   fun mediaStrip() {
     strip?.cancel()
-    host = host.copy(insetBottom = RemoteWatchFaceHost.MEDIA_STRIP)
+    host = host.copy(insetBottom = RemoteWatchFaceHost.MEDIA_STRIP, scrub = null)
     strip = scope.launch {
       delay(stripMillis)
       host = host.copy(insetBottom = 0f)
@@ -181,7 +262,7 @@ internal class RemoteWatchFaceHostState(
    */
   fun expand(slot: Int) {
     expansion?.cancel()
-    host = host.copy(expanded = host.expanded.mapValues { false } + (slot to true))
+    host = host.copy(expanded = host.expanded.mapValues { false } + (slot to true), scrub = null)
     expansion = scope.launch {
       delay(expandedMillis)
       host = host.copy(expanded = host.expanded + (slot to false))

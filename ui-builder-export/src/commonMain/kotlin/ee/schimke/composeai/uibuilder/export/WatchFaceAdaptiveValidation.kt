@@ -27,6 +27,14 @@ object WatchFaceAdaptiveValidation {
     val code: String,
     val message: String,
     val nodeId: String? = null,
+    /**
+     * Where in each state's transition this was found, by state id: the progress from its first
+     * failing sample to its last, from the samples that move that state alone. Empty for a check
+     * that is not sampled (a duration) or that failed only with states blended.
+     */
+    val ranges: Map<String, ClosedFloatingPointRange<Float>> = emptyMap(),
+    /** The other nodes the finding involves (an overlap's second box), so either can show it. */
+    val related: List<String> = emptyList(),
   )
 
   const val SAFE_AREA = "ADAPTIVE_SAFE_AREA"
@@ -56,25 +64,39 @@ object WatchFaceAdaptiveValidation {
     if (scene.componentId != WatchFaceXmlExporter.SCENE) return emptyList()
     val face = Face.of(document, scene) ?: return emptyList()
     val found = linkedMapOf<Pair<String, String?>, Finding>()
-    fun report(finding: Finding) {
-      val key = finding.code to finding.nodeId
+    val ranges =
+      mutableMapOf<Pair<String, String?>, MutableMap<String, ClosedFloatingPointRange<Float>>>()
+    fun report(finding: Finding, sample: Map<String, Float> = emptyMap()) {
+      // One finding per check and node (per pair, for an overlap, so each participant keeps its
+      // own ranges): an error outranks a warning of the same check.
+      val key =
+        finding.code to
+          (listOfNotNull(finding.nodeId) + finding.related).joinToString(" ").ifEmpty { null }
       val existing = found[key]
-      // One finding per check and node: an error outranks a warning of the same check.
       if (
         existing == null ||
           (existing.severity == Severity.WARNING && finding.severity == Severity.ERROR)
       ) {
         found[key] = finding
       }
+      // A sample that moves one state alone places the finding on that state's timeline.
+      val moving = sample.filterValues { it > 0f }
+      if (moving.size == 1) {
+        val (state, p) = moving.entries.single()
+        val spans = ranges.getOrPut(key) { mutableMapOf() }
+        spans[state] = spans[state]?.let { minOf(it.start, p)..maxOf(it.endInclusive, p) } ?: p..p
+      }
     }
-    face.durations().forEach(::report)
+    face.durations().forEach { report(it) }
     val rest = face.boxes(emptyMap())
     for (sample in face.samples()) {
       val settled = sample.values.all { it == 0f || it == 1f }
-      face.check(sample, face.boxes(sample), rest, settled, ::report)
+      face.check(sample, face.boxes(sample), rest, settled) { report(it, sample) }
     }
-    face.insetClearance(::report)
-    return found.values.sortedBy { it.severity.ordinal }
+    face.insetClearance { finding, sample -> report(finding, sample) }
+    return found
+      .map { (key, finding) -> finding.copy(ranges = ranges[key].orEmpty()) }
+      .sortedBy { it.severity.ordinal }
   }
 
   /**
@@ -624,6 +646,7 @@ object WatchFaceAdaptiveValidation {
               "`${a.id}` and `${b.id}` overlap $at ($a and $b). Stage their windows so one " +
                 "makes room first, or move a pose.",
               a.id,
+              related = listOf(b.id),
             ),
           )
         } else if (settled && gap < MIN_GAP && (restGap == null || restGap >= MIN_GAP)) {
@@ -634,6 +657,7 @@ object WatchFaceAdaptiveValidation {
               "`${a.id}` and `${b.id}` come within ${format(gap)} px $at; keep content " +
                 "${format(MIN_GAP)} px apart.",
               a.id,
+              related = listOf(b.id),
             ),
           )
         }
@@ -672,7 +696,8 @@ object WatchFaceAdaptiveValidation {
     }
 
     /** Content left in the system's strip, at the authored inset and below it. */
-    fun insetClearance(report: (Finding) -> Unit) {
+    /** [report] hears each finding with the inset sample it was found at. */
+    fun insetClearance(report: (Finding, Map<String, Float>) -> Unit) {
       if (INSET !in states) return
       for (v in listOf(insetAuthored, 100f, 50f).distinct().filter { it in 0f..insetAuthored }) {
         val strip = height - v
@@ -687,6 +712,7 @@ object WatchFaceAdaptiveValidation {
                 "(y ≥ ${format(strip)}): its box $box. Move it above the strip in `$INSET`.",
               box.id,
             ),
+            sample,
           )
         }
       }

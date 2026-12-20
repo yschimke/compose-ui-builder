@@ -415,6 +415,35 @@ class WatchFaceAdaptiveValidationTest {
   }
 
   @Test
+  fun `a still node overlapped by two moving ones keeps both overlaps`() {
+    // The title stays; the clock rises into it, and so does the step count.
+    val document =
+      template
+        .without("title-group", "title-group-inset")
+        .with("clock-group-inset", "y" to -100, "scale" to 1)
+        .with("steps-inset", "y" to 60)
+    val overlaps = findings(document).filter { it.code == WatchFaceAdaptiveValidation.OVERLAP }
+    // The title's two overlaps are two findings, each with its own participant and range.
+    val participants = overlaps.map { setOf(it.nodeId) + it.related }
+    assertTrue(setOf("title", "time") in participants, "$overlaps")
+    assertTrue(setOf("title", "steps") in participants, "$overlaps")
+  }
+
+  @Test
+  fun `a finding says where in the transition it fails`() {
+    // The date's pose drops it into the strip only late in the move: the clearance fails at the
+    // end,
+    // and the overlap with the clock (which rises) somewhere along the way.
+    val found = findings(template.with("title-group-inset", "y" to 260, "windowStart" to 0.5))
+    val sampled = found.filter { "inset.bottom" in it.ranges }
+    assertTrue(sampled.isNotEmpty(), found.toString())
+    for (finding in sampled) {
+      val range = finding.ranges.getValue("inset.bottom")
+      assertTrue(range.start > 0f && range.endInclusive <= 1f, "$finding")
+    }
+  }
+
+  @Test
   fun `nested scales that cancel out leave text at its size`() {
     // 32 px text in groups scaled (2, 1) and then (1, 2), under a pose to 0.5: it draws at 32 px.
     fun box(id: String, content: List<String>, vararg values: Pair<String, Any>) =

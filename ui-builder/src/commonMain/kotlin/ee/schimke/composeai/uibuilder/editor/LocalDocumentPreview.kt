@@ -27,7 +27,9 @@ internal interface LocalDocumentPreviewSession {
 
   /**
    * The design, played. [timeRunning] lets its clock run rather than hold the design's time;
-   * [onTimeRunningChange], when given, is the viewer's toggle for it.
+   * [onTimeRunningChange], when given, is the viewer's toggle for it. [onCommitProperties], when
+   * given, writes plain properties of one node as one undoable edit, for a pane that offers direct
+   * edits (a timeline's windows); a pane without it is read-only.
    */
   @Composable
   fun Pane(
@@ -35,6 +37,7 @@ internal interface LocalDocumentPreviewSession {
     modifier: Modifier,
     timeRunning: Boolean,
     onTimeRunningChange: ((Boolean) -> Unit)?,
+    onCommitProperties: ((nodeId: String, drafts: Map<String, String>) -> Unit)? = null,
   )
 }
 
