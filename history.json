@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "34c430ee641a8f15e05a179f0f71c557e77a3929",
+    "generatedFrom": "c7f4bf4883bcb56850376e08f7723e0278113f05",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2171,6 +2171,13 @@
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview-916952ea.png",
             "versions": [
                 {
+                    "blob": "389dc1d2cf2257744ca5965f81e3c33a40e9700f",
+                    "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
+                    "date": "2026-12-20T19:52:27Z",
+                    "sourceSha": "22d7f51a",
+                    "commits": 1
+                },
+                {
                     "blob": "8d9d7565626fb615123c052cea2b4fa7c036993a",
                     "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
                     "date": "2026-12-20T18:03:24Z",
@@ -2206,13 +2213,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 5,
+            "observations": 6,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview_Mobile-9902b914.png",
             "versions": [
+                {
+                    "blob": "77b8a59c5eb04e1e6d9448d02e4a31a4be58dbbb",
+                    "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
+                    "date": "2026-12-20T19:52:27Z",
+                    "sourceSha": "22d7f51a",
+                    "commits": 1
+                },
                 {
                     "blob": "9901817a6f5b46af6e9db37f8df20e7a8fa61729",
                     "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
@@ -2242,13 +2256,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 4,
+            "observations": 5,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview": {
             "path": "renders/ui-builder/UiBuilderConnectAgentPreview-426ebce5.png",
             "versions": [
+                {
+                    "blob": "a0ae40cbb553e315ec2b275f2a02c9455eb57e12",
+                    "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
+                    "date": "2026-12-20T19:52:27Z",
+                    "sourceSha": "22d7f51a",
+                    "commits": 1
+                },
                 {
                     "blob": "8d6e0f5e0f9356c867fd4b428ba3389de62da9fa",
                     "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
@@ -2257,13 +2278,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 1,
+            "observations": 2,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderConnectAgentPreview_Mobile-87305643.png",
             "versions": [
+                {
+                    "blob": "7865af09cb302894f46da115b9a7d91280f3a094",
+                    "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
+                    "date": "2026-12-20T19:52:27Z",
+                    "sourceSha": "22d7f51a",
+                    "commits": 1
+                },
                 {
                     "blob": "63f6d23b29b5b675d4709b0eea916a83427128c8",
                     "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
@@ -2272,7 +2300,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 1,
+            "observations": 2,
             "unstable": false,
             "flapCount": 0
         },
