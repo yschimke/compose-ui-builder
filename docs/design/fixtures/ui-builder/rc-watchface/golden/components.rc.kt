@@ -31,9 +31,11 @@ import ee.schimke.watchface.remote.RemoteMoonPhase
 import ee.schimke.watchface.remote.RemoteNumeralRing
 import ee.schimke.watchface.remote.RemotePointer
 import ee.schimke.watchface.remote.RemotePointerDate
+import ee.schimke.watchface.remote.RemotePolygon
 import ee.schimke.watchface.remote.RemotePowerReserve
 import ee.schimke.watchface.remote.RemoteProgressRing
 import ee.schimke.watchface.remote.RemoteRailroadTrack
+import ee.schimke.watchface.remote.RemoteRepeat
 import ee.schimke.watchface.remote.RemoteRetrogradeDay
 import ee.schimke.watchface.remote.RemoteScale
 import ee.schimke.watchface.remote.RemoteScaleLabels
@@ -42,12 +44,14 @@ import ee.schimke.watchface.remote.RemoteSector
 import ee.schimke.watchface.remote.RemoteSectorDial
 import ee.schimke.watchface.remote.RemoteSegmentTime
 import ee.schimke.watchface.remote.RemoteSlotImage
+import ee.schimke.watchface.remote.RemoteStopwatchControl
 import ee.schimke.watchface.remote.RemoteStyledHands
 import ee.schimke.watchface.remote.RemoteStyledSecondsHand
 import ee.schimke.watchface.remote.RemoteSubdial
 import ee.schimke.watchface.remote.RemoteSunburstDial
 import ee.schimke.watchface.remote.RemoteTachymeterScale
 import ee.schimke.watchface.remote.RemoteTickRing
+import ee.schimke.watchface.remote.RemoteTimeWords
 import ee.schimke.watchface.remote.RemoteTourbillon
 import ee.schimke.watchface.remote.RemoteValueText
 import ee.schimke.watchface.remote.RemoteWatchFace
@@ -55,12 +59,16 @@ import ee.schimke.watchface.remote.RemoteWeightedArc
 import ee.schimke.watchface.remote.RemoteWordClock
 import ee.schimke.watchface.remote.RemoteWorldClock
 import ee.schimke.watchface.remote.RemoteWorldTimeRing
+import ee.schimke.watchface.remote.RepeatLayout
+import ee.schimke.watchface.remote.RepeatShape
 import ee.schimke.watchface.remote.ScaleMark
 import ee.schimke.watchface.remote.SecondHandStyle
 import ee.schimke.watchface.remote.SlotImageKind
+import ee.schimke.watchface.remote.StopwatchAction
 import ee.schimke.watchface.remote.SubdialKind
 import ee.schimke.watchface.remote.WatchFaceData
 import ee.schimke.watchface.remote.WatchFaceTextAlign
+import ee.schimke.watchface.remote.WordCase
 
 @Composable
 @RemoteComposable
@@ -121,6 +129,8 @@ fun ComponentScale() {
       majorWidth = 6f,
       majorColor = 0xFFFFFFFF,
       skip = emptySet(),
+      rotation = WatchFaceData.sourceOrNull(""),
+      rotationSweep = 360f,
     )
   }
 }
@@ -139,6 +149,9 @@ fun ComponentScaleLabels() {
       fontSize = 28f,
       color = 0xFFFFFFFF,
       orientation = LabelOrientation.UPRIGHT,
+      rotation = WatchFaceData.sourceOrNull(""),
+      rotationSweep = 360f,
+      family = "",
     )
   }
 }
@@ -194,6 +207,7 @@ fun ComponentValueText() {
       prefix = "",
       suffix = "",
       decimals = 0,
+      family = "",
     )
   }
 }
@@ -209,6 +223,93 @@ fun ComponentSlotImage() {
       y = 120f,
       width = 40f,
       height = 40f,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentPolygon() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemotePolygon(
+      centerX = 225f,
+      centerY = 225f,
+      radius = 120f,
+      sides = 6,
+      innerRadius = 1f,
+      rounding = 0f,
+      rotation = 0f,
+      color = 0xFF3F51B5,
+      strokeColor = null,
+      strokeWidth = 4f,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentRepeat() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteRepeat(
+      shape = RepeatShape.CAPSULE,
+      layout = RepeatLayout.RING,
+      count = 24,
+      centerX = 225f,
+      centerY = 225f,
+      radius = 180f,
+      startAngle = 0f,
+      angleStep = 0f,
+      columns = 8,
+      rows = 8,
+      x = 85f,
+      y = 85f,
+      spacingX = 40f,
+      spacingY = 40f,
+      shapeWidth = 8f,
+      shapeLength = 28f,
+      tilt = 0f,
+      tiltStep = 0f,
+      alternate = false,
+      color = 0xFF90A4AE,
+      rotation = WatchFaceData.sourceOrNull(""),
+      rotationSweep = 360f,
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentTimeWords() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteTimeWords(
+      x = 45f,
+      y = 165f,
+      width = 360f,
+      height = 120f,
+      fontSize = 34f,
+      color = 0xFFFFFFFF,
+      align = WatchFaceTextAlign.CENTER,
+      exact = false,
+      stacked = true,
+      case = WordCase.LOWER,
+      zone = "",
+      family = "",
+    )
+  }
+}
+
+@Composable
+@RemoteComposable
+fun ComponentStopwatchControl() {
+  RemoteWatchFace(width = 450, height = 450, backgroundColor = 0xFF000000, clipCircle = true) {
+    RemoteStopwatchControl(
+      action = StopwatchAction.TOGGLE,
+      x = 195f,
+      y = 330f,
+      width = 60f,
+      height = 60f,
+      color = 0x33FFFFFF,
+      runningColor = 0xFFFF5252,
     )
   }
 }
@@ -292,6 +393,8 @@ fun ComponentCurvedText() {
       fontSize = 24f,
       color = 0xFFFFFFFF,
       outside = false,
+      source = "",
+      family = "",
     )
   }
 }
@@ -414,6 +517,7 @@ fun ComponentNumeralRing() {
       radial = false,
       fourAsIIII = true,
       skip = emptySet(),
+      family = "",
     )
   }
 }

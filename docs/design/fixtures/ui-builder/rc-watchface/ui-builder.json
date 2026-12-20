@@ -208,6 +208,18 @@
         "rc/slot-image": {
           "group": "Primitives"
         },
+        "rc/polygon": {
+          "group": "Primitives"
+        },
+        "rc/repeat": {
+          "group": "Primitives"
+        },
+        "rc/time-words": {
+          "group": "Primitives"
+        },
+        "rc/stopwatch-control": {
+          "group": "Primitives"
+        },
         "rc/progress-ring": {
           "group": "Remote Compose"
         },
@@ -316,10 +328,10 @@
         "rc/daylight-dial": {
           "group": "Data dials"
         },
-        "rc/state-variant": {
+        "rc/layout-states": {
           "group": "Adaptive layout"
         },
-        "rc/layout-states": {
+        "rc/state-variant": {
           "group": "Adaptive layout"
         },
         "rc/expandable-slot": {
@@ -3188,13 +3200,19 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "value",
             "jsonType": "string",
             "required": false,
-            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a constant, or a value the host sets. Default `steps`."
+            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a clock name in another zone (`hour@+5:30`), `stopwatch.seconds` / `.minutes` / `.hours`, a constant, or a value the host sets. Default `steps`."
           },
           {
             "name": "centerX",
@@ -3282,7 +3300,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "slot",
@@ -3356,7 +3380,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "divisions",
@@ -3452,6 +3482,18 @@
             "jsonType": "string",
             "required": false,
             "notes": "Mark numbers left out, `0,15`."
+          },
+          {
+            "name": "rotation",
+            "jsonType": "string",
+            "required": false,
+            "notes": "A value that turns the whole ring (blank for none): `minute`, `seconds`, `hour@+1`, `complication.<slot>`, any source."
+          },
+          {
+            "name": "rotationSweep",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees the ring turns per whole value; negative turns anticlockwise. Default `360`."
           }
         ],
         "remoteCompose": {
@@ -3475,7 +3517,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "labels",
@@ -3529,11 +3577,29 @@
             "name": "orientation",
             "jsonType": "string",
             "required": false,
-            "notes": "Level, or turned with the angle. Default `upright`.",
+            "notes": "Level (kept level as the ring turns), or turned with the angle. Default `upright`.",
             "allowedValues": [
               "upright",
               "radial"
             ]
+          },
+          {
+            "name": "rotation",
+            "jsonType": "string",
+            "required": false,
+            "notes": "A value that turns the whole ring (blank for none): `minute`, `seconds`, `hour@+1`, `complication.<slot>`, any source."
+          },
+          {
+            "name": "rotationSweep",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees the ring turns per whole value; negative turns anticlockwise. Default `360`."
+          },
+          {
+            "name": "family",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Font family: empty for the player's default, or a typeface name, such as a font asset the host loads (`res/font/<name>`)."
           }
         ],
         "remoteCompose": {
@@ -3556,13 +3622,19 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "value",
             "jsonType": "string",
             "required": false,
-            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a constant, or a value the host sets. Default `hour`."
+            "notes": "What drives it, 0..1: `hour`, `minuteOfHour`, `minute`, `day`, `week`, `month`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (a ranged value), `complication.<slot>.goal`, a clock name in another zone (`hour@+5:30`), `stopwatch.seconds` / `.minutes` / `.hours`, a constant, or a value the host sets. Default `hour`."
           },
           {
             "name": "style",
@@ -3647,7 +3719,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -3711,13 +3789,19 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "value",
             "jsonType": "string",
             "required": false,
-            "notes": "`hour24`, `hour12`, `minute`, `second`, `dayOfMonth`, `dayOfWeek`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (its value), `complication.<slot>.text` or `.title`, a constant, or a value the host sets. Default `steps`."
+            "notes": "`hour24`, `hour12`, `minute`, `second`, `dayOfMonth`, `dayOfWeek`, `battery`, `steps`, `activeMinutes`, `calories`, `complication.<slot>` (its value), `complication.<slot>.text` or `.title`, `words` / `words.exact` (the time in words), `stopwatch.elapsed` and the other stopwatch values, a clock name in another zone (`hour24@+5:30`, `words@-8`), a constant, or a value the host sets. Default `steps`."
           },
           {
             "name": "x",
@@ -3783,6 +3867,12 @@
             "jsonType": "integer",
             "required": false,
             "notes": "Decimal places. Default `0`."
+          },
+          {
+            "name": "family",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Font family: empty for the player's default, or a typeface name, such as a font asset the host loads (`res/font/<name>`)."
           }
         ],
         "remoteCompose": {
@@ -3855,6 +3945,445 @@
           ]
         }
       },
+      "rc/polygon": {
+        "role": "element",
+        "displayName": "Polygon",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Corner radius from the centre, px. Default `120`."
+          },
+          {
+            "name": "sides",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Corners (points, for a star). Default `6`."
+          },
+          {
+            "name": "innerRadius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "A star's valleys as a fraction of the radius; 1 for a polygon. Default `1`."
+          },
+          {
+            "name": "rounding",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Corner rounding, 0 sharp to 1 (curves meeting mid-edge). Default `0`."
+          },
+          {
+            "name": "rotation",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees turned; 0 puts a corner at twelve o'clock. Default `0`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The fill; `none` for an outline only. Default `#FF3F51B5`."
+          },
+          {
+            "name": "strokeColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The outline; `none` for none. Default `none`."
+          },
+          {
+            "name": "strokeWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Outline width, px. Default `4`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemotePolygon",
+          "description": "A rounded regular polygon or star: hexagons, squircles, stars, scalloped cookie shapes.",
+          "seenOn": [
+            "smartwatch",
+            "minimal"
+          ]
+        }
+      },
+      "rc/repeat": {
+        "role": "element",
+        "displayName": "Repeat",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "shape",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The shape each copy is. Default `capsule`.",
+            "allowedValues": [
+              "dot",
+              "capsule",
+              "round-rect",
+              "line"
+            ]
+          },
+          {
+            "name": "layout",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Round a ring, or over a grid. Default `ring`.",
+            "allowedValues": [
+              "ring",
+              "grid"
+            ]
+          },
+          {
+            "name": "count",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Copies round the ring. Default `24`."
+          },
+          {
+            "name": "centerX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre x, face px. Default `225`."
+          },
+          {
+            "name": "centerY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Centre y, face px. Default `225`."
+          },
+          {
+            "name": "radius",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The ring's radius, px. Default `180`."
+          },
+          {
+            "name": "startAngle",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The first copy's angle on the ring. Default `0`."
+          },
+          {
+            "name": "angleStep",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees between copies on the ring; 0 spreads them evenly. Default `0`."
+          },
+          {
+            "name": "columns",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Grid columns. Default `8`."
+          },
+          {
+            "name": "rows",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "Grid rows. Default `8`."
+          },
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The first grid copy's centre x, px. Default `85`."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The first grid copy's centre y, px. Default `85`."
+          },
+          {
+            "name": "spacingX",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Grid column spacing, px. Default `40`."
+          },
+          {
+            "name": "spacingY",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Grid row spacing, px. Default `40`."
+          },
+          {
+            "name": "shapeWidth",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Each copy's width (a dot's diameter), px. Default `8`."
+          },
+          {
+            "name": "shapeLength",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Each copy's length, px. Default `28`."
+          },
+          {
+            "name": "tilt",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees each copy is turned (on a ring, from pointing at the centre). Default `0`."
+          },
+          {
+            "name": "tiltStep",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees more for each copy after the first. Default `0`."
+          },
+          {
+            "name": "alternate",
+            "jsonType": "boolean",
+            "required": false,
+            "notes": "Turn every other copy (a checkerboard on a grid) 90\u00b0 more. Default `false`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FF90A4AE`."
+          },
+          {
+            "name": "rotation",
+            "jsonType": "string",
+            "required": false,
+            "notes": "A value that turns the whole ring (blank for none): `minute`, `seconds`, `hour@+1`, `complication.<slot>`, any source."
+          },
+          {
+            "name": "rotationSweep",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Degrees the ring turns per whole value; negative turns anticlockwise. Default `360`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteRepeat",
+          "description": "One small shape repeated round a ring or over a grid, optionally turned by a value: radial bursts, dotted tracks, meshes and weaves.",
+          "seenOn": [
+            "smartwatch",
+            "minimal",
+            "novelty digital"
+          ]
+        }
+      },
+      "rc/time-words": {
+        "role": "element",
+        "displayName": "Time in words",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box left, px. Default `45`."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box top, px. Default `165`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box width, px. Default `360`."
+          },
+          {
+            "name": "height",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box height, px. Default `120`."
+          },
+          {
+            "name": "fontSize",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Text size, px. Default `34`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "`#aarrggbb` or `[CONFIGURATION.<id>.<n>]`. Default `#FFFFFFFF`."
+          },
+          {
+            "name": "align",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Where the text sits in its box. Default `center`.",
+            "allowedValues": [
+              "start",
+              "center",
+              "end"
+            ]
+          },
+          {
+            "name": "exact",
+            "jsonType": "boolean",
+            "required": false,
+            "notes": "To the minute (twenty-two minutes past); else five-minute steps. Default `false`."
+          },
+          {
+            "name": "stacked",
+            "jsonType": "boolean",
+            "required": false,
+            "notes": "Three lines (ten / past / four); else one line. Default `true`."
+          },
+          {
+            "name": "case",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Lower, sentence or upper case. Default `lower`.",
+            "allowedValues": [
+              "lower",
+              "sentence",
+              "upper"
+            ]
+          },
+          {
+            "name": "zone",
+            "jsonType": "string",
+            "required": false,
+            "notes": "A UTC offset such as `+5:30` or `-8` for another zone; blank for local."
+          },
+          {
+            "name": "family",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Font family: empty for the player's default, or a typeface name, such as a font asset the host loads (`res/font/<name>`)."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteTimeWords",
+          "description": "The time as English words \u2014 ten past four, quarter to five \u2014 on one line or three.",
+          "seenOn": [
+            "novelty digital",
+            "minimal"
+          ]
+        }
+      },
+      "rc/stopwatch-control": {
+        "role": "element",
+        "displayName": "Stopwatch pusher",
+        "group": "Primitives",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly"
+        ],
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
+        "properties": [
+          {
+            "name": "action",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Start/stop, or reset. Default `toggle`.",
+            "allowedValues": [
+              "toggle",
+              "reset"
+            ]
+          },
+          {
+            "name": "x",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box left, px. Default `195`."
+          },
+          {
+            "name": "y",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box top, px. Default `330`."
+          },
+          {
+            "name": "width",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box width, px. Default `60`."
+          },
+          {
+            "name": "height",
+            "jsonType": "number",
+            "required": false,
+            "notes": "Box height, px. Default `60`."
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The pusher disc; `none` for an invisible region. Default `#33FFFFFF`."
+          },
+          {
+            "name": "runningColor",
+            "jsonType": "string",
+            "required": false,
+            "notes": "A ring shown while running; `none` for none. Default `#FFFF5252`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.RemoteStopwatchControl",
+          "description": "A tap region that starts and stops (or resets) the face's stopwatch, read as `stopwatch.*` values.",
+          "seenOn": [
+            "chronograph",
+            "smartwatch"
+          ]
+        }
+      },
       "rc/progress-ring": {
         "role": "element",
         "displayName": "Progress ring",
@@ -3864,7 +4393,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "progress",
@@ -3933,7 +4468,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -3990,7 +4531,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4041,7 +4588,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "count",
@@ -4129,7 +4682,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "text",
@@ -4182,6 +4741,18 @@
               "inside",
               "outside"
             ]
+          },
+          {
+            "name": "source",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Shows a live string instead of `text`: `complication.<slot>.text` or `.title`, or any `rc/value-text` value (`words`, `steps`, `hour24@+5:30`, a value the host sets). Empty draws `text`."
+          },
+          {
+            "name": "family",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Font family: empty for the player's default, or a typeface name, such as a font asset the host loads (`res/font/<name>`)."
           }
         ],
         "remoteCompose": {
@@ -4202,7 +4773,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "label",
@@ -4271,7 +4848,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4322,14 +4905,20 @@
       },
       "rc/guilloche-dial": {
         "role": "element",
-        "displayName": "Guilloché dial",
+        "displayName": "Guilloch\u00e9 dial",
         "group": "Dial finishes",
         "canvas": "placeholder",
         "traits": [
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "pattern",
@@ -4390,14 +4979,20 @@
       },
       "rc/dial-vignette": {
         "role": "element",
-        "displayName": "Fumé dial",
+        "displayName": "Fum\u00e9 dial",
         "group": "Dial finishes",
         "canvas": "placeholder",
         "traits": [
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4449,7 +5044,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4530,7 +5131,7 @@
             "name": "intensity",
             "jsonType": "number",
             "required": false,
-            "notes": "0–1. Default `0.35`."
+            "notes": "0\u20131. Default `0.35`."
           }
         ],
         "remoteCompose": {
@@ -4552,7 +5153,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "style",
@@ -4636,7 +5243,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "numerals",
@@ -4705,6 +5318,12 @@
             "jsonType": "string",
             "required": false,
             "notes": "Hours left out, `3` or `3,6`."
+          },
+          {
+            "name": "family",
+            "jsonType": "string",
+            "required": false,
+            "notes": "Font family: empty for the player's default, or a typeface name, such as a font asset the host loads (`res/font/<name>`)."
           }
         ],
         "remoteCompose": {
@@ -4726,7 +5345,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4778,7 +5403,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -4836,7 +5467,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "style",
@@ -4922,7 +5559,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "style",
@@ -4999,7 +5642,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5051,7 +5700,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "x",
@@ -5134,7 +5789,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5175,7 +5836,7 @@
         ],
         "remoteCompose": {
           "composable": "ee.schimke.watchface.remote.RemotePointerDate",
-          "description": "Days 1–31 round the dial and a crescent-tipped hand.",
+          "description": "Days 1\u201331 round the dial and a crescent-tipped hand.",
           "seenOn": [
             "field",
             "haute horlogerie"
@@ -5191,7 +5852,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5254,7 +5921,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5278,7 +5951,7 @@
             "name": "level",
             "jsonType": "string",
             "required": false,
-            "notes": "What the hand shows, 0–1: `battery`, `steps`, a constant, or a value the host sets. Default `battery`."
+            "notes": "What the hand shows, 0\u20131: `battery`, `steps`, a constant, or a value the host sets. Default `battery`."
           },
           {
             "name": "startAngle",
@@ -5335,7 +6008,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5397,7 +6076,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "kind",
@@ -5473,7 +6158,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5529,7 +6220,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5597,7 +6294,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5679,7 +6382,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5754,7 +6463,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "x",
@@ -5853,7 +6568,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5928,7 +6649,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -5990,7 +6717,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "x",
@@ -6069,7 +6802,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "x",
@@ -6131,7 +6870,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "x",
@@ -6238,7 +6983,13 @@
           "WffDrawable",
           "RemoteComposeOnly"
         ],
-        "slots": {},
+        "slots": {
+          "variants": {
+            "acceptedTraits": [
+              "WffVariant"
+            ]
+          }
+        },
         "properties": [
           {
             "name": "centerX",
@@ -6290,6 +7041,54 @@
             "smartwatch",
             "travel"
           ]
+        }
+      },
+      "rc/layout-states": {
+        "role": "element",
+        "displayName": "Layout states",
+        "group": "Adaptive layout",
+        "canvas": "placeholder",
+        "traits": [
+          "WffDrawable",
+          "RemoteComposeOnly",
+          "DroppedInWff"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "insetBottom",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The height in px of the bottom strip the inset poses are authored for (a host's `watchface.inset.bottom`); a smaller inset moves content that share of the way. Default `150`."
+          },
+          {
+            "name": "insetDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of the inset takes, in ms; it lands at once under reduced motion or in ambient. Default `250`."
+          },
+          {
+            "name": "expandedDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of an expanded complication slot takes, in ms (a host's `watchface.complication.<slot>.expanded`). Default `450`."
+          },
+          {
+            "name": "editingSettings",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The user-style settings a watch face editor steps through, comma-separated, in the order of their indexes (`watchface.editing.setting`): `style, accent, complications`. Each gets an `editing.setting.<index>` state. Published in `adaptive.json`."
+          },
+          {
+            "name": "editingDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of an editing pose takes, in ms. Default `300`."
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.WatchFaceStates",
+          "description": "The layout states the face supports and how they move. One per face; it draws nothing."
         }
       },
       "rc/state-variant": {
@@ -6406,54 +7205,6 @@
         "remoteCompose": {
           "composable": "ee.schimke.watchface.remote.WatchFacePose",
           "description": "Where its parent group or complication slot is in one layout state. WFF draws it at rest."
-        }
-      },
-      "rc/layout-states": {
-        "role": "element",
-        "displayName": "Layout states",
-        "group": "Adaptive layout",
-        "canvas": "placeholder",
-        "traits": [
-          "WffDrawable",
-          "RemoteComposeOnly",
-          "DroppedInWff"
-        ],
-        "slots": {},
-        "properties": [
-          {
-            "name": "insetBottom",
-            "jsonType": "number",
-            "required": false,
-            "notes": "The height in px of the bottom strip the inset poses are authored for (a host's `watchface.inset.bottom`); a smaller inset moves content that share of the way. Default `150`."
-          },
-          {
-            "name": "insetDurationMs",
-            "jsonType": "integer",
-            "required": false,
-            "notes": "How long the move into or out of the inset takes, in ms; it lands at once under reduced motion or in ambient. Default `250`."
-          },
-          {
-            "name": "expandedDurationMs",
-            "jsonType": "integer",
-            "required": false,
-            "notes": "How long the move into or out of an expanded complication slot takes, in ms (a host's `watchface.complication.<slot>.expanded`). Default `450`."
-          },
-          {
-            "name": "editingSettings",
-            "jsonType": "string",
-            "required": false,
-            "notes": "The user-style settings a watch face editor steps through, comma-separated, in the order of their indexes (`watchface.editing.setting`): `style, accent, complications`. Each gets an `editing.setting.<index>` state. Published in `adaptive.json`."
-          },
-          {
-            "name": "editingDurationMs",
-            "jsonType": "integer",
-            "required": false,
-            "notes": "How long the move into or out of an editing pose takes, in ms. Default `300`."
-          }
-        ],
-        "remoteCompose": {
-          "composable": "ee.schimke.watchface.remote.WatchFaceStates",
-          "description": "The layout states the face supports and how they move. One per face; it draws nothing."
         }
       },
       "rc/expandable-slot": {
@@ -6610,6 +7361,459 @@
       }
     },
     "components": {},
+    "xmlProjection": {
+      "version": 1,
+      "extrasProperty": "wffExtras",
+      "builtins": {
+        "wff/transform": {
+          "placement": [
+            {
+              "when": {
+                "property": "target",
+                "in": [
+                  "startAngle",
+                  "endAngle"
+                ]
+              },
+              "into": "Arc",
+              "refuse": "target `{target}` drives an arc: place this transform in a `wff/part-draw` with shape arc or in a `wff/shape` arc, where it is written inside the `<Arc>`; its parent `{parent}` draws no arc"
+            },
+            {
+              "when": {
+                "property": "target",
+                "in": [
+                  "thickness"
+                ]
+              },
+              "into": "Stroke",
+              "parentProperties": {
+                "wff/part-draw": {
+                  "thickness": "strokeWidth"
+                }
+              },
+              "refuse": "target `thickness` drives a stroke: place this transform in a `wff/stroke`, or in a `wff/part-draw` with a strokeColor, where it is written inside the `<Stroke>`; its parent `{parent}` has none"
+            }
+          ],
+          "presets": {
+            "fillWith": {
+              "passThrough": [
+                "custom"
+              ],
+              "let": {
+                "start": "parent.startAngle ?? 0",
+                "end": "parent.endAngle ?? 360",
+                "sweep": "end - start"
+              },
+              "set": {
+                "target": "endAngle",
+                "value": "{start} {sweep:signed} * clamp({fraction}, 0, 1)"
+              },
+              "values": {
+                "ranged-value": {
+                  "fraction": "([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])"
+                },
+                "goal-progress": {
+                  "fraction": "[COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]"
+                },
+                "battery": {
+                  "fraction": "[BATTERY_PERCENT]/100"
+                },
+                "steps-goal": {
+                  "fraction": "[STEP_PERCENT]/100"
+                }
+              },
+              "unresolved": "fillWith `{value}` sweeps from the parent arc's static startAngle to its endAngle, so both must be plain numbers"
+            }
+          }
+        },
+        "wff/animation": {
+          "element": {
+            "tag": "Animation",
+            "attributes": [
+              {
+                "property": "duration",
+                "kind": "number",
+                "required": true
+              },
+              {
+                "property": "interpolation"
+              },
+              {
+                "property": "controls"
+              },
+              {
+                "property": "repeat",
+                "kind": "integer"
+              },
+              {
+                "property": "fps",
+                "kind": "integer"
+              },
+              {
+                "property": "angleDirection"
+              }
+            ]
+          }
+        },
+        "wff/linear-gradient": {
+          "element": {
+            "tag": "LinearGradient",
+            "attributes": [
+              {
+                "property": "startX",
+                "kind": "number"
+              },
+              {
+                "property": "startY",
+                "kind": "number"
+              },
+              {
+                "property": "endX",
+                "kind": "number"
+              },
+              {
+                "property": "endY",
+                "kind": "number"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/radial-gradient": {
+          "element": {
+            "tag": "RadialGradient",
+            "attributes": [
+              {
+                "property": "centerX",
+                "kind": "number"
+              },
+              {
+                "property": "centerY",
+                "kind": "number"
+              },
+              {
+                "property": "radius",
+                "kind": "number"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/sweep-gradient": {
+          "element": {
+            "tag": "SweepGradient",
+            "attributes": [
+              {
+                "property": "centerX",
+                "kind": "number"
+              },
+              {
+                "property": "centerY",
+                "kind": "number"
+              },
+              {
+                "property": "startAngle",
+                "kind": "number"
+              },
+              {
+                "property": "endAngle",
+                "kind": "number"
+              },
+              {
+                "property": "direction"
+              },
+              {
+                "property": "colors",
+                "required": true
+              },
+              {
+                "property": "positions",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/photos-configuration": {
+          "element": {
+            "tag": "PhotosConfiguration",
+            "attributes": [
+              {
+                "property": "id",
+                "required": true
+              },
+              {
+                "property": "configType",
+                "required": true
+              },
+              {
+                "property": "displayName"
+              },
+              {
+                "property": "screenReaderText"
+              },
+              {
+                "property": "icon"
+              },
+              {
+                "property": "highlight"
+              }
+            ]
+          }
+        },
+        "wff/photos": {
+          "element": {
+            "tag": "Photos",
+            "attributes": [
+              {
+                "property": "source",
+                "required": true
+              },
+              {
+                "property": "defaultImageResource",
+                "required": true
+              },
+              {
+                "property": "change"
+              },
+              {
+                "property": "changeAfterEvery",
+                "kind": "integer"
+              },
+              {
+                "property": "width",
+                "kind": "integer"
+              },
+              {
+                "property": "height",
+                "kind": "integer"
+              }
+            ]
+          },
+          "replaces": {
+            "element": "Image",
+            "provides": [
+              {
+                "property": "resource",
+                "attribute": "resource"
+              }
+            ],
+            "refuseIfSet": "resource `{resource}`: this image draws the wearer's photos (its `{child}`); clear resource, or delete the photos to draw it"
+          },
+          "assets": {
+            "defaultImageResource": "image"
+          }
+        },
+        "wff/bitmap-fonts": {
+          "element": {
+            "tag": "BitmapFonts",
+            "attributes": [],
+            "slots": [
+              "content"
+            ]
+          },
+          "after": [
+            "UserConfigurations",
+            "Metadata"
+          ]
+        },
+        "wff/bitmap-font": {
+          "element": {
+            "tag": "BitmapFont",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              }
+            ],
+            "slots": [
+              "content"
+            ]
+          }
+        },
+        "wff/bitmap-character": {
+          "element": {
+            "tag": "Character",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              },
+              {
+                "property": "resource",
+                "required": true
+              },
+              {
+                "property": "width",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "height",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "marginTop",
+                "kind": "number"
+              },
+              {
+                "property": "marginBottom",
+                "kind": "number"
+              },
+              {
+                "property": "marginLeft",
+                "kind": "number"
+              },
+              {
+                "property": "marginRight",
+                "kind": "number"
+              }
+            ]
+          },
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/bitmap-word": {
+          "element": {
+            "tag": "Word",
+            "attributes": [
+              {
+                "property": "name",
+                "required": true
+              },
+              {
+                "property": "resource",
+                "required": true
+              },
+              {
+                "property": "width",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "height",
+                "kind": "integer",
+                "required": true
+              },
+              {
+                "property": "marginTop",
+                "kind": "number"
+              },
+              {
+                "property": "marginBottom",
+                "kind": "number"
+              },
+              {
+                "property": "marginLeft",
+                "kind": "number"
+              },
+              {
+                "property": "marginRight",
+                "kind": "number"
+              }
+            ]
+          },
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/part-text": {
+          "overrides": [
+            {
+              "when": {
+                "property": "circleStartAngle"
+              },
+              "element": "Text",
+              "renameTo": "TextCircular",
+              "let": {
+                "cx": "circleCenterX ?? (element.width / 2)",
+                "cy": "circleCenterY ?? (element.height / 2)",
+                "w": "circleWidth ?? element.width",
+                "h": "circleHeight ?? element.height"
+              },
+              "attributes": {
+                "centerX": "{cx}",
+                "centerY": "{cy}",
+                "width": "{w}",
+                "height": "{h}",
+                "startAngle": "{circleStartAngle}",
+                "endAngle": "{circleEndAngle}",
+                "direction": "{circleDirection}"
+              },
+              "drop": [
+                "maxLines",
+                "lineSpacing"
+              ],
+              "owned": true
+            },
+            {
+              "when": {
+                "property": "bitmapFont"
+              },
+              "element": "Font",
+              "renameTo": "BitmapFont",
+              "attributes": {
+                "family": "{bitmapFont}"
+              }
+            }
+          ],
+          "assets": {
+            "family": "font"
+          }
+        },
+        "wff/time-text": {
+          "overrides": [
+            {
+              "when": {
+                "property": "bitmapFont"
+              },
+              "element": "Font",
+              "renameTo": "BitmapFont",
+              "attributes": {
+                "family": "{bitmapFont}"
+              }
+            }
+          ],
+          "assets": {
+            "family": "font"
+          }
+        },
+        "wff/part-image": {
+          "assets": {
+            "resource": "image"
+          }
+        },
+        "wff/clock-hand": {
+          "assets": {
+            "resource": "image"
+          }
+        }
+      }
+    },
     "documentFormat": {
       "adapter": "remote-compose-watch-face-source",
       "version": 1
@@ -6768,7 +7972,8 @@
           "function": "RemoteScale",
           "imports": [
             "ee.schimke.watchface.remote.RemoteScale",
-            "ee.schimke.watchface.remote.ScaleMark"
+            "ee.schimke.watchface.remote.ScaleMark",
+            "ee.schimke.watchface.remote.WatchFaceData"
           ],
           "arguments": [
             {
@@ -6870,6 +8075,19 @@
               "property": "skip",
               "value": "intSet",
               "default": ""
+            },
+            {
+              "parameter": "rotation",
+              "property": "rotation",
+              "value": "string",
+              "default": "",
+              "template": "WatchFaceData.sourceOrNull(%s)"
+            },
+            {
+              "parameter": "rotationSweep",
+              "property": "rotationSweep",
+              "value": "float",
+              "default": "360"
             }
           ]
         },
@@ -6877,7 +8095,8 @@
           "function": "RemoteScaleLabels",
           "imports": [
             "ee.schimke.watchface.remote.RemoteScaleLabels",
-            "ee.schimke.watchface.remote.LabelOrientation"
+            "ee.schimke.watchface.remote.LabelOrientation",
+            "ee.schimke.watchface.remote.WatchFaceData"
           ],
           "arguments": [
             {
@@ -6938,6 +8157,25 @@
                 "upright",
                 "radial"
               ]
+            },
+            {
+              "parameter": "rotation",
+              "property": "rotation",
+              "value": "string",
+              "default": "",
+              "template": "WatchFaceData.sourceOrNull(%s)"
+            },
+            {
+              "parameter": "rotationSweep",
+              "property": "rotationSweep",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "family",
+              "property": "family",
+              "value": "string",
+              "default": ""
             }
           ]
         },
@@ -7151,6 +8389,12 @@
               "default": "0",
               "min": 0,
               "max": 4
+            },
+            {
+              "parameter": "family",
+              "property": "family",
+              "value": "string",
+              "default": ""
             }
           ]
         },
@@ -7204,6 +8448,388 @@
               "property": "height",
               "value": "float",
               "default": "40"
+            }
+          ]
+        },
+        "rc/polygon": {
+          "function": "RemotePolygon",
+          "imports": [
+            "ee.schimke.watchface.remote.RemotePolygon"
+          ],
+          "arguments": [
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "120"
+            },
+            {
+              "parameter": "sides",
+              "property": "sides",
+              "value": "int",
+              "default": "6",
+              "min": 3,
+              "max": 128
+            },
+            {
+              "parameter": "innerRadius",
+              "property": "innerRadius",
+              "value": "float",
+              "default": "1"
+            },
+            {
+              "parameter": "rounding",
+              "property": "rounding",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "rotation",
+              "property": "rotation",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "optionalColor",
+              "default": "#FF3F51B5"
+            },
+            {
+              "parameter": "strokeColor",
+              "property": "strokeColor",
+              "value": "optionalColor",
+              "default": "none"
+            },
+            {
+              "parameter": "strokeWidth",
+              "property": "strokeWidth",
+              "value": "float",
+              "default": "4"
+            }
+          ]
+        },
+        "rc/repeat": {
+          "function": "RemoteRepeat",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteRepeat",
+            "ee.schimke.watchface.remote.RepeatShape",
+            "ee.schimke.watchface.remote.RepeatLayout",
+            "ee.schimke.watchface.remote.WatchFaceData"
+          ],
+          "arguments": [
+            {
+              "parameter": "shape",
+              "property": "shape",
+              "value": "enum",
+              "default": "capsule",
+              "template": "RepeatShape.%s",
+              "allowedValues": [
+                "dot",
+                "capsule",
+                "round-rect",
+                "line"
+              ]
+            },
+            {
+              "parameter": "layout",
+              "property": "layout",
+              "value": "enum",
+              "default": "ring",
+              "template": "RepeatLayout.%s",
+              "allowedValues": [
+                "ring",
+                "grid"
+              ]
+            },
+            {
+              "parameter": "count",
+              "property": "count",
+              "value": "int",
+              "default": "24",
+              "min": 1,
+              "max": 720
+            },
+            {
+              "parameter": "centerX",
+              "property": "centerX",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "centerY",
+              "property": "centerY",
+              "value": "float",
+              "default": "225"
+            },
+            {
+              "parameter": "radius",
+              "property": "radius",
+              "value": "float",
+              "default": "180"
+            },
+            {
+              "parameter": "startAngle",
+              "property": "startAngle",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "angleStep",
+              "property": "angleStep",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "columns",
+              "property": "columns",
+              "value": "int",
+              "default": "8",
+              "min": 1,
+              "max": 720
+            },
+            {
+              "parameter": "rows",
+              "property": "rows",
+              "value": "int",
+              "default": "8",
+              "min": 1,
+              "max": 720
+            },
+            {
+              "parameter": "x",
+              "property": "x",
+              "value": "float",
+              "default": "85"
+            },
+            {
+              "parameter": "y",
+              "property": "y",
+              "value": "float",
+              "default": "85"
+            },
+            {
+              "parameter": "spacingX",
+              "property": "spacingX",
+              "value": "float",
+              "default": "40"
+            },
+            {
+              "parameter": "spacingY",
+              "property": "spacingY",
+              "value": "float",
+              "default": "40"
+            },
+            {
+              "parameter": "shapeWidth",
+              "property": "shapeWidth",
+              "value": "float",
+              "default": "8"
+            },
+            {
+              "parameter": "shapeLength",
+              "property": "shapeLength",
+              "value": "float",
+              "default": "28"
+            },
+            {
+              "parameter": "tilt",
+              "property": "tilt",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "tiltStep",
+              "property": "tiltStep",
+              "value": "float",
+              "default": "0"
+            },
+            {
+              "parameter": "alternate",
+              "property": "alternate",
+              "value": "boolean",
+              "default": "false"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FF90A4AE"
+            },
+            {
+              "parameter": "rotation",
+              "property": "rotation",
+              "value": "string",
+              "default": "",
+              "template": "WatchFaceData.sourceOrNull(%s)"
+            },
+            {
+              "parameter": "rotationSweep",
+              "property": "rotationSweep",
+              "value": "float",
+              "default": "360"
+            }
+          ]
+        },
+        "rc/time-words": {
+          "function": "RemoteTimeWords",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteTimeWords",
+            "ee.schimke.watchface.remote.WatchFaceTextAlign",
+            "ee.schimke.watchface.remote.WordCase"
+          ],
+          "arguments": [
+            {
+              "parameter": "x",
+              "property": "x",
+              "value": "float",
+              "default": "45"
+            },
+            {
+              "parameter": "y",
+              "property": "y",
+              "value": "float",
+              "default": "165"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "360"
+            },
+            {
+              "parameter": "height",
+              "property": "height",
+              "value": "float",
+              "default": "120"
+            },
+            {
+              "parameter": "fontSize",
+              "property": "fontSize",
+              "value": "float",
+              "default": "34"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "color",
+              "default": "#FFFFFFFF"
+            },
+            {
+              "parameter": "align",
+              "property": "align",
+              "value": "enum",
+              "default": "center",
+              "template": "WatchFaceTextAlign.%s",
+              "allowedValues": [
+                "start",
+                "center",
+                "end"
+              ]
+            },
+            {
+              "parameter": "exact",
+              "property": "exact",
+              "value": "boolean",
+              "default": "false"
+            },
+            {
+              "parameter": "stacked",
+              "property": "stacked",
+              "value": "boolean",
+              "default": "true"
+            },
+            {
+              "parameter": "case",
+              "property": "case",
+              "value": "enum",
+              "default": "lower",
+              "template": "WordCase.%s",
+              "allowedValues": [
+                "lower",
+                "sentence",
+                "upper"
+              ]
+            },
+            {
+              "parameter": "zone",
+              "property": "zone",
+              "value": "string",
+              "default": ""
+            },
+            {
+              "parameter": "family",
+              "property": "family",
+              "value": "string",
+              "default": ""
+            }
+          ]
+        },
+        "rc/stopwatch-control": {
+          "function": "RemoteStopwatchControl",
+          "imports": [
+            "ee.schimke.watchface.remote.RemoteStopwatchControl",
+            "ee.schimke.watchface.remote.StopwatchAction"
+          ],
+          "arguments": [
+            {
+              "parameter": "action",
+              "property": "action",
+              "value": "enum",
+              "default": "toggle",
+              "template": "StopwatchAction.%s",
+              "allowedValues": [
+                "toggle",
+                "reset"
+              ]
+            },
+            {
+              "parameter": "x",
+              "property": "x",
+              "value": "float",
+              "default": "195"
+            },
+            {
+              "parameter": "y",
+              "property": "y",
+              "value": "float",
+              "default": "330"
+            },
+            {
+              "parameter": "width",
+              "property": "width",
+              "value": "float",
+              "default": "60"
+            },
+            {
+              "parameter": "height",
+              "property": "height",
+              "value": "float",
+              "default": "60"
+            },
+            {
+              "parameter": "color",
+              "property": "color",
+              "value": "optionalColor",
+              "default": "#33FFFFFF"
+            },
+            {
+              "parameter": "runningColor",
+              "property": "runningColor",
+              "value": "optionalColor",
+              "default": "#FFFF5252"
             }
           ]
         },
@@ -7479,6 +9105,18 @@
               "value": "boolean",
               "default": "inside",
               "trueWhen": "outside"
+            },
+            {
+              "parameter": "source",
+              "property": "source",
+              "value": "string",
+              "default": ""
+            },
+            {
+              "parameter": "family",
+              "property": "family",
+              "value": "string",
+              "default": ""
             }
           ]
         },
@@ -7904,6 +9542,12 @@
               "parameter": "skip",
               "property": "skip",
               "value": "intSet",
+              "default": ""
+            },
+            {
+              "parameter": "family",
+              "property": "family",
+              "value": "string",
               "default": ""
             }
           ]
@@ -9181,459 +10825,6 @@
               "default": "#FFE0E0E0"
             }
           ]
-        }
-      }
-    },
-    "xmlProjection": {
-      "version": 1,
-      "extrasProperty": "wffExtras",
-      "builtins": {
-        "wff/transform": {
-          "placement": [
-            {
-              "when": {
-                "property": "target",
-                "in": [
-                  "startAngle",
-                  "endAngle"
-                ]
-              },
-              "into": "Arc",
-              "refuse": "target `{target}` drives an arc: place this transform in a `wff/part-draw` with shape arc or in a `wff/shape` arc, where it is written inside the `<Arc>`; its parent `{parent}` draws no arc"
-            },
-            {
-              "when": {
-                "property": "target",
-                "in": [
-                  "thickness"
-                ]
-              },
-              "into": "Stroke",
-              "parentProperties": {
-                "wff/part-draw": {
-                  "thickness": "strokeWidth"
-                }
-              },
-              "refuse": "target `thickness` drives a stroke: place this transform in a `wff/stroke`, or in a `wff/part-draw` with a strokeColor, where it is written inside the `<Stroke>`; its parent `{parent}` has none"
-            }
-          ],
-          "presets": {
-            "fillWith": {
-              "passThrough": [
-                "custom"
-              ],
-              "let": {
-                "start": "parent.startAngle ?? 0",
-                "end": "parent.endAngle ?? 360",
-                "sweep": "end - start"
-              },
-              "set": {
-                "target": "endAngle",
-                "value": "{start} {sweep:signed} * clamp({fraction}, 0, 1)"
-              },
-              "values": {
-                "ranged-value": {
-                  "fraction": "([COMPLICATION.RANGED_VALUE_VALUE]-[COMPLICATION.RANGED_VALUE_MIN])/([COMPLICATION.RANGED_VALUE_MAX]-[COMPLICATION.RANGED_VALUE_MIN])"
-                },
-                "goal-progress": {
-                  "fraction": "[COMPLICATION.GOAL_PROGRESS_VALUE]/[COMPLICATION.GOAL_PROGRESS_TARGET_VALUE]"
-                },
-                "battery": {
-                  "fraction": "[BATTERY_PERCENT]/100"
-                },
-                "steps-goal": {
-                  "fraction": "[STEP_PERCENT]/100"
-                }
-              },
-              "unresolved": "fillWith `{value}` sweeps from the parent arc's static startAngle to its endAngle, so both must be plain numbers"
-            }
-          }
-        },
-        "wff/animation": {
-          "element": {
-            "tag": "Animation",
-            "attributes": [
-              {
-                "property": "duration",
-                "kind": "number",
-                "required": true
-              },
-              {
-                "property": "interpolation"
-              },
-              {
-                "property": "controls"
-              },
-              {
-                "property": "repeat",
-                "kind": "integer"
-              },
-              {
-                "property": "fps",
-                "kind": "integer"
-              },
-              {
-                "property": "angleDirection"
-              }
-            ]
-          }
-        },
-        "wff/linear-gradient": {
-          "element": {
-            "tag": "LinearGradient",
-            "attributes": [
-              {
-                "property": "startX",
-                "kind": "number"
-              },
-              {
-                "property": "startY",
-                "kind": "number"
-              },
-              {
-                "property": "endX",
-                "kind": "number"
-              },
-              {
-                "property": "endY",
-                "kind": "number"
-              },
-              {
-                "property": "colors",
-                "required": true
-              },
-              {
-                "property": "positions",
-                "required": true
-              }
-            ],
-            "slots": [
-              "content"
-            ]
-          }
-        },
-        "wff/radial-gradient": {
-          "element": {
-            "tag": "RadialGradient",
-            "attributes": [
-              {
-                "property": "centerX",
-                "kind": "number"
-              },
-              {
-                "property": "centerY",
-                "kind": "number"
-              },
-              {
-                "property": "radius",
-                "kind": "number"
-              },
-              {
-                "property": "colors",
-                "required": true
-              },
-              {
-                "property": "positions",
-                "required": true
-              }
-            ],
-            "slots": [
-              "content"
-            ]
-          }
-        },
-        "wff/sweep-gradient": {
-          "element": {
-            "tag": "SweepGradient",
-            "attributes": [
-              {
-                "property": "centerX",
-                "kind": "number"
-              },
-              {
-                "property": "centerY",
-                "kind": "number"
-              },
-              {
-                "property": "startAngle",
-                "kind": "number"
-              },
-              {
-                "property": "endAngle",
-                "kind": "number"
-              },
-              {
-                "property": "direction"
-              },
-              {
-                "property": "colors",
-                "required": true
-              },
-              {
-                "property": "positions",
-                "required": true
-              }
-            ],
-            "slots": [
-              "content"
-            ]
-          }
-        },
-        "wff/photos-configuration": {
-          "element": {
-            "tag": "PhotosConfiguration",
-            "attributes": [
-              {
-                "property": "id",
-                "required": true
-              },
-              {
-                "property": "configType",
-                "required": true
-              },
-              {
-                "property": "displayName"
-              },
-              {
-                "property": "screenReaderText"
-              },
-              {
-                "property": "icon"
-              },
-              {
-                "property": "highlight"
-              }
-            ]
-          }
-        },
-        "wff/photos": {
-          "element": {
-            "tag": "Photos",
-            "attributes": [
-              {
-                "property": "source",
-                "required": true
-              },
-              {
-                "property": "defaultImageResource",
-                "required": true
-              },
-              {
-                "property": "change"
-              },
-              {
-                "property": "changeAfterEvery",
-                "kind": "integer"
-              },
-              {
-                "property": "width",
-                "kind": "integer"
-              },
-              {
-                "property": "height",
-                "kind": "integer"
-              }
-            ]
-          },
-          "replaces": {
-            "element": "Image",
-            "provides": [
-              {
-                "property": "resource",
-                "attribute": "resource"
-              }
-            ],
-            "refuseIfSet": "resource `{resource}`: this image draws the wearer's photos (its `{child}`); clear resource, or delete the photos to draw it"
-          },
-          "assets": {
-            "defaultImageResource": "image"
-          }
-        },
-        "wff/bitmap-fonts": {
-          "element": {
-            "tag": "BitmapFonts",
-            "attributes": [],
-            "slots": [
-              "content"
-            ]
-          },
-          "after": [
-            "UserConfigurations",
-            "Metadata"
-          ]
-        },
-        "wff/bitmap-font": {
-          "element": {
-            "tag": "BitmapFont",
-            "attributes": [
-              {
-                "property": "name",
-                "required": true
-              }
-            ],
-            "slots": [
-              "content"
-            ]
-          }
-        },
-        "wff/bitmap-character": {
-          "element": {
-            "tag": "Character",
-            "attributes": [
-              {
-                "property": "name",
-                "required": true
-              },
-              {
-                "property": "resource",
-                "required": true
-              },
-              {
-                "property": "width",
-                "kind": "integer",
-                "required": true
-              },
-              {
-                "property": "height",
-                "kind": "integer",
-                "required": true
-              },
-              {
-                "property": "marginTop",
-                "kind": "number"
-              },
-              {
-                "property": "marginBottom",
-                "kind": "number"
-              },
-              {
-                "property": "marginLeft",
-                "kind": "number"
-              },
-              {
-                "property": "marginRight",
-                "kind": "number"
-              }
-            ]
-          },
-          "assets": {
-            "resource": "image"
-          }
-        },
-        "wff/bitmap-word": {
-          "element": {
-            "tag": "Word",
-            "attributes": [
-              {
-                "property": "name",
-                "required": true
-              },
-              {
-                "property": "resource",
-                "required": true
-              },
-              {
-                "property": "width",
-                "kind": "integer",
-                "required": true
-              },
-              {
-                "property": "height",
-                "kind": "integer",
-                "required": true
-              },
-              {
-                "property": "marginTop",
-                "kind": "number"
-              },
-              {
-                "property": "marginBottom",
-                "kind": "number"
-              },
-              {
-                "property": "marginLeft",
-                "kind": "number"
-              },
-              {
-                "property": "marginRight",
-                "kind": "number"
-              }
-            ]
-          },
-          "assets": {
-            "resource": "image"
-          }
-        },
-        "wff/part-text": {
-          "overrides": [
-            {
-              "when": {
-                "property": "circleStartAngle"
-              },
-              "element": "Text",
-              "renameTo": "TextCircular",
-              "let": {
-                "cx": "circleCenterX ?? (element.width / 2)",
-                "cy": "circleCenterY ?? (element.height / 2)",
-                "w": "circleWidth ?? element.width",
-                "h": "circleHeight ?? element.height"
-              },
-              "attributes": {
-                "centerX": "{cx}",
-                "centerY": "{cy}",
-                "width": "{w}",
-                "height": "{h}",
-                "startAngle": "{circleStartAngle}",
-                "endAngle": "{circleEndAngle}",
-                "direction": "{circleDirection}"
-              },
-              "drop": [
-                "maxLines",
-                "lineSpacing"
-              ],
-              "owned": true
-            },
-            {
-              "when": {
-                "property": "bitmapFont"
-              },
-              "element": "Font",
-              "renameTo": "BitmapFont",
-              "attributes": {
-                "family": "{bitmapFont}"
-              }
-            }
-          ],
-          "assets": {
-            "family": "font"
-          }
-        },
-        "wff/time-text": {
-          "overrides": [
-            {
-              "when": {
-                "property": "bitmapFont"
-              },
-              "element": "Font",
-              "renameTo": "BitmapFont",
-              "attributes": {
-                "family": "{bitmapFont}"
-              }
-            }
-          ],
-          "assets": {
-            "family": "font"
-          }
-        },
-        "wff/part-image": {
-          "assets": {
-            "resource": "image"
-          }
-        },
-        "wff/clock-hand": {
-          "assets": {
-            "resource": "image"
-          }
         }
       }
     }

@@ -88,6 +88,8 @@ fun RemoteComposeWatchFace() {
       fontSize = 18f,
       color = 0xFFB0BEC5,
       outside = false,
+      source = "",
+      family = "",
     )
     RemoteWorldClock(
       label = "UTC",
