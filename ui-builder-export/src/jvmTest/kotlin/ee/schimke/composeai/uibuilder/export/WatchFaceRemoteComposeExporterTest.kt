@@ -384,6 +384,19 @@ class WatchFaceRemoteComposeExporterTest {
   }
 
   @Test
+  fun `a face with an edit highlight is still written to WFF, at rest`() {
+    val result = WatchFaceXmlExporter.export(editingDesign())
+    val wff =
+      assertIs<WatchFaceXmlExporter.Result.Emitted>(
+        result,
+        (result as? WatchFaceXmlExporter.Result.Refused)?.reasons.toString(),
+      )
+    assertTrue("rc/" !in wff.xml, wff.xml)
+    assertTrue("<ComplicationSlot" in wff.xml, wff.xml)
+    assertTrue(wff.notes.any { "steps-ring" in it }, wff.notes.toString())
+  }
+
+  @Test
   fun `a face that lists settings but poses nothing for them still tells its host`() {
     val document = editingDesign()
     val bare =
