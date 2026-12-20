@@ -266,7 +266,7 @@ composeai-preview-daemon = "3.30.8"
 # snapshot as DesignDocumentV1 refused the value the editor itself writes.
 # 3.49.0 carries `remoteJson` on the catalog policy and `statusSemantics` (contracts #260): a
 # catalog published by compose-ai-tools 2.112.0 or later names it, and 3.48.0 refuses the key.
-composeai-contracts = "3.49.1"
+composeai-contracts = "3.52.0"
 # 1.65.0 is the first release publishing `rc-players-bom`. (1.64.0 is a tag and a GitHub Release
 # whose Maven coordinates never reached Central -- rc-players#211 -- so it cannot be pinned.)
 # 2.3.0 redraws clock-driven layout canvases every frame (rc-players#601), which a played preview

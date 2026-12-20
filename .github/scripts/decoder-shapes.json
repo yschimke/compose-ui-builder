@@ -390,6 +390,10 @@
                                     "LIBRARY"
                                 ]
                             },
+                            "ownerIsObject": {
+                                "kind": "boolean",
+                                "optional": true
+                            },
                             "receiver": {
                                 "kind": "string",
                                 "optional": true,
