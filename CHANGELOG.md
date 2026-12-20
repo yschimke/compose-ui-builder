@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.182.0](https://github.com/yschimke/compose-ui-builder/compare/v3.181.0...v3.182.0) (2026-12-20)
+
+
+### Features
+
+* add ACP local agent transport ([#1602](https://github.com/yschimke/compose-ui-builder/issues/1602)) ([8be93db](https://github.com/yschimke/compose-ui-builder/commit/8be93dbdbe8b4c66952c984df2479be9eb38057f))
+* add host deep links to Connect agent ([#1600](https://github.com/yschimke/compose-ui-builder/issues/1600)) ([22d7f51](https://github.com/yschimke/compose-ui-builder/commit/22d7f51ac735acd14c3bd0eb3f0ace547d3bcdd6))
+* remove browser OpenRouter sign-in from design guidelines ([#1601](https://github.com/yschimke/compose-ui-builder/issues/1601)) ([16cb529](https://github.com/yschimke/compose-ui-builder/commit/16cb5293bf7ed7a3c6dd437042f23f428e2ef14f))
+
 ## [3.181.0](https://github.com/yschimke/compose-ui-builder/compare/v3.180.0...v3.181.0) (2026-12-20)
 
 
