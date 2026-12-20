@@ -1,24 +1,35 @@
 # Agent handoff and presence
 
-The desktop editor offers [local Claude Code, Codex and OpenCode sessions](UI_BUILDER_LOCAL_AGENTS.md).
-Those use installed harnesses and local authentication; no provider token goes to the design host.
-The shared JVM view can opt into the same adapter for remote designs with a live comment feed.
+The desktop editor offers [local Claude Code, Codex and OpenCode sessions](UI_BUILDER_LOCAL_AGENTS.md)
+alongside a **Your agent** tab for the prompt panel. Those local sessions use installed harnesses
+and local authentication; no provider token goes to the design host. The shared JVM view can opt
+into the same adapter for remote designs with a live comment feed.
 
-The web editor's **Connect agent** action opens browser-owned chat when the host offers it, with an
-**External agent** tab for the prompt panel. [Browser chat](UI_BUILDER_BROWSER_CHAT.md) keeps provider
-credentials and conversation history in the browser and offers opt-in comment monitoring while
-the page is open. One toolbar control owns connection and activity; there is no separate invitation
-bar above the workspace. Sharing also lives in the main toolbar: a **Private**/**Public** control
-with the full access rule in its tooltip. At compact widths a visibility icon stays beside the title,
-and **More → Sharing** opens the same host-owned sharing page. These controls replace the former
+The web editor's **Connect agent** action opens the prompt panel directly, with no in-browser chat
+tab. One toolbar control owns connection and activity; there is no separate invitation bar above
+the workspace. Sharing also lives in the main toolbar: a **Private**/**Public** control with the
+full access rule in its tooltip. At compact widths a visibility icon stays beside the title, and
+**More → Sharing** opens the same host-owned sharing page. These controls replace the former
 sharing strip; access, revision and error notices retain their existing status strip.
 
-The agent control shows a recent agent's reported name, or **OpenRouter** for browser chat,
-with an extra-participant count when both are available. Browser work and monitoring identify
-OpenRouter explicitly; tooltips and accessibility descriptions include reported model names and
-browser chat's selected model. Unavailable activity is distinct from a known empty roster.
-Clicking a named external agent opens its activity/handoff tab; ongoing browser work opens chat.
-The panel lists browser viewers and recent agent activity, and offers full setup or minimal prompts.
+The agent control shows a recent agent's reported name, with an extra-participant count when more
+than one agent is active, or **Connect agent** when none are reported. Tooltips and accessibility
+descriptions include reported model names. Unavailable activity is distinct from a known empty
+roster. Clicking the control opens the prompt panel, which also lists browser viewers and recent
+agent activity and offers full setup or minimal prompts.
+
+## Working with your agent
+
+The editor hands off to the agent you already run (Claude, ChatGPT, Codex, Cursor, and other MCP
+clients) instead of running a model of its own:
+
+1. Open **Connect agent** and copy the prompt into your agent. When **Include setup** is ticked,
+   the prompt carries the MCP connection details alongside **Agent setup** and **Add to VS Code**.
+2. Talk to the agent through comments on the canvas. Use **Copy monitoring prompt** to have your
+   agent watch the design with `ui_builder_await_comments`, pick up new human comments, and draft
+   replies or design proposals in its own runtime.
+3. In hosts that support MCP Apps, the editor can also render inline inside the agent's own chat
+   surface; see [MCP App host](UI_BUILDER_MCP_APP_HOST.md).
 
 Prompt preferences are stored on this browser's origin, separate from the design document:
 `ui-builder.agent.preferences` stores the setup history, legacy invitation dismissal and general

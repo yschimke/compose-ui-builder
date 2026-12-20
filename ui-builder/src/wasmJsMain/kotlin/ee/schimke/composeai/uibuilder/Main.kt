@@ -227,7 +227,6 @@ fun main() {
     // the guidelines panel awaits it, so a slow exchange never holds the editor up.
     if (liveSession) {
       startOpenRouterSignInAtBoot(this)
-      startBrowserChatSignInAtBoot(this)
     }
     bootPhase("Starting the editor")
     recordStartupMark("compose-start")
