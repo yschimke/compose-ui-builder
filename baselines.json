@@ -1023,6 +1023,22 @@
     "sha256": "96543e9d019878835aaeec9a6ebcda95a101fbf23c24e28943f227e20e3f4134",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderFocusedCanvasPreview.kt"
   },
+  "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderGuidelinesPreviewKt.UiBuilderGuidelinesAgentPreview": {
+    "captureLabel": "",
+    "functionName": "UiBuilderGuidelinesAgentPreview",
+    "module": "ui-builder",
+    "renderBasename": "UiBuilderGuidelinesAgentPreview-28c0cb9a.png",
+    "sha256": "c5f42753c1f66af3ff59d7926e323daf90a48c97cc61ca38ab79e2d7c644ef7a",
+    "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderGuidelinesPreview.kt"
+  },
+  "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderGuidelinesPreviewKt.UiBuilderGuidelinesServerPreview": {
+    "captureLabel": "",
+    "functionName": "UiBuilderGuidelinesServerPreview",
+    "module": "ui-builder",
+    "renderBasename": "UiBuilderGuidelinesServerPreview-47b85d87.png",
+    "sha256": "0957db0ee33489998f8804a0b8759e742cdc3b223ad50ee94fa8ce4558ed08b0",
+    "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderGuidelinesPreview.kt"
+  },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderReferencePreviewKt.UiBuilderReferenceComponentPiecePreview": {
     "captureLabel": "",
     "functionName": "UiBuilderReferenceComponentPiecePreview",
