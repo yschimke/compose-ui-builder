@@ -60,8 +60,13 @@ Browser presence continues using the existing WebSocket protocol and its expiry 
 
 ## Browser launch
 
-The VS Code action opens its documented `vscode:mcp/install` URL with a public HTTP MCP endpoint.
-It installs connection configuration after VS Code's review. It does not start a task or paste the
-prompt. Other clients use the combined setup guide, which links canonical skills from
-yschimke/skills and hosted MCP wiring from yschimke/compose-agent-plugins, with separate Claude Code,
-Codex, Antigravity and Other paths. A local host's prompt and install link use that host's endpoint.
+- **Open in Claude** (`https://claude.ai/new?q=…`), **Open in ChatGPT** (`https://chatgpt.com/?q=…`),
+  and **Open in Codex** (`codex://new?prompt=…`) prefill the current prompt in that host's composer
+  without sending it automatically or carrying browser credentials.
+- **Add to VS Code** (`vscode:mcp/install?…`) and **Add to Cursor**
+  (`cursor://anysphere.cursor-deeplink/mcp/install?name=…&config=…`) open documented MCP install
+  links with only the public HTTP MCP endpoint, so the host prompts the user to review and install
+  the server.
+- Other clients use **Agent setup**, which links canonical skills from `yschimke/skills` and hosted
+  MCP wiring from `yschimke/compose-agent-plugins`, with separate Claude Code, Codex, Antigravity
+  and Other paths. A local host's prompt and install link use that host's endpoint.

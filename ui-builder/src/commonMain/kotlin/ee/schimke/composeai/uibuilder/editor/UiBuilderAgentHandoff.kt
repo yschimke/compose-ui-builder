@@ -1,5 +1,10 @@
 package ee.schimke.composeai.uibuilder.editor
 
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
 /** Browser-local preferences. Document instructions override the general instructions when set. */
 data class UiBuilderAgentPreferences(
   val connectedBefore: Boolean = false,
@@ -10,6 +15,65 @@ data class UiBuilderAgentPreferences(
   fun instructions(): String = documentInstructions.ifBlank { generalInstructions }
 }
 
+/** Agent hosts that accept a prefilled prompt via a documented URL without auto-sending it. */
+enum class UiBuilderAgentPromptTarget(val label: String) {
+  Claude("Open in Claude"),
+  ChatGpt("Open in ChatGPT"),
+  Codex("Open in Codex"),
+}
+
+private const val MAX_DEEP_LINK_PROMPT_CHARS = 12_000
+
+internal fun agentPromptDeepLink(target: UiBuilderAgentPromptTarget, prompt: String): String {
+  val encoded = encodeUriQueryComponent(prompt.trim().take(MAX_DEEP_LINK_PROMPT_CHARS))
+  return when (target) {
+    UiBuilderAgentPromptTarget.Claude -> "https://claude.ai/new?q=$encoded"
+    UiBuilderAgentPromptTarget.ChatGpt -> "https://chatgpt.com/?q=$encoded"
+    UiBuilderAgentPromptTarget.Codex -> "codex://new?prompt=$encoded"
+  }
+}
+
+internal fun vsCodeMcpInstallDeepLink(endpoint: String, name: String): String {
+  val config = buildJsonObject {
+    put("name", name)
+    put("type", "http")
+    put("url", endpoint)
+  }
+  return "vscode:mcp/install?${encodeUriQueryComponent(config.toString())}"
+}
+
+@OptIn(ExperimentalEncodingApi::class)
+internal fun cursorMcpInstallDeepLink(endpoint: String, name: String): String {
+  val config = buildJsonObject { put("url", endpoint) }
+  val encodedConfig = Base64.encode(config.toString().encodeToByteArray())
+  return "cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeUriQueryComponent(name)}&config=${encodeUriQueryComponent(encodedConfig)}"
+}
+
+private fun encodeUriQueryComponent(value: String): String {
+  val bytes = value.encodeToByteArray()
+  val hex = "0123456789ABCDEF"
+  return buildString(bytes.size) {
+    for (byte in bytes) {
+      val code = byte.toInt() and 0xFF
+      val unreserved =
+        code in 'A'.code..'Z'.code ||
+          code in 'a'.code..'z'.code ||
+          code in '0'.code..'9'.code ||
+          code == '-'.code ||
+          code == '_'.code ||
+          code == '.'.code ||
+          code == '~'.code
+      if (unreserved) {
+        append(code.toChar())
+      } else {
+        append('%')
+        append(hex[code ushr 4])
+        append(hex[code and 0x0F])
+      }
+    }
+  }
+}
+
 /** Origin and clipboard belong to the host; the editor owns the invitation and prompt panel. */
 interface UiBuilderAgentHost {
   val local: UiBuilderLocalAgentHost?
@@ -17,6 +81,12 @@ interface UiBuilderAgentHost {
 
   val monitoringHandoffAvailable: Boolean
     get() = true
+
+  val promptTargets: List<UiBuilderAgentPromptTarget>
+    get() = emptyList()
+
+  val cursorInstallAvailable: Boolean
+    get() = false
 
   val preferences: UiBuilderAgentPreferences
   /** Null means this host has not supplied presence, rather than an empty room. */
@@ -30,7 +100,11 @@ interface UiBuilderAgentHost {
 
   suspend fun copy(text: String): String
 
+  fun openPrompt(target: UiBuilderAgentPromptTarget, prompt: String) {}
+
   fun openSetup()
 
   fun connectVsCode()
+
+  fun connectCursor() {}
 }

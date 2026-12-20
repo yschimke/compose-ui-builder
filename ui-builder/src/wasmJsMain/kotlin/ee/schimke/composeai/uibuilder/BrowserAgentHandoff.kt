@@ -98,14 +98,9 @@ internal suspend fun fetchAgentPresence(designId: String): List<UiBuilderCollabo
     .agents
     .map { it.collaborator() }
 
-/** A user gesture opens the documented MCP install link, with only the public endpoint. */
-@JsFun(
-  """(endpoint, name) => {
-  const config = {name, type: 'http', url: endpoint};
-  globalThis.location.href = 'vscode:mcp/install?' + encodeURIComponent(JSON.stringify(config));
-}""",
-)
-internal external fun connectAgentVsCode(endpoint: String, name: String)
+/** A user gesture opens a documented protocol URL (vscode:, cursor://, codex://). */
+@JsFun("(url) => { globalThis.location.href = url; }")
+internal external fun openAgentProtocol(url: String)
 
 @JsFun("(url) => { globalThis.open(url, '_blank', 'noopener,noreferrer'); }")
 internal external fun openAgentSetup(url: String)
