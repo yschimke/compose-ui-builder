@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "c7f4bf4883bcb56850376e08f7723e0278113f05",
+    "generatedFrom": "42fb4e4b868ddfe418f48ceddd2c0874f5145b09",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -7407,6 +7407,36 @@
             "observations": 3,
             "unstable": false,
             "flapCount": 1
+        },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderGuidelinesPreviewKt.UiBuilderGuidelinesAgentPreview": {
+            "path": "renders/ui-builder/UiBuilderGuidelinesAgentPreview-28c0cb9a.png",
+            "versions": [
+                {
+                    "blob": "8027f1acdfcd0be4250a8dc801695af1824571ee",
+                    "commit": "42fb4e4b868ddfe418f48ceddd2c0874f5145b09",
+                    "date": "2026-12-20T20:01:52Z",
+                    "sourceSha": "8be93dbd",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
+            "unstable": false,
+            "flapCount": 0
+        },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderGuidelinesPreviewKt.UiBuilderGuidelinesServerPreview": {
+            "path": "renders/ui-builder/UiBuilderGuidelinesServerPreview-47b85d87.png",
+            "versions": [
+                {
+                    "blob": "14bc0d84f66f8eaf83be1b29ee4bb263ef093eef",
+                    "commit": "42fb4e4b868ddfe418f48ceddd2c0874f5145b09",
+                    "date": "2026-12-20T20:01:52Z",
+                    "sourceSha": "8be93dbd",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
+            "unstable": false,
+            "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderReferencePreviewKt.UiBuilderReferenceComponentPiecePreview": {
             "path": "renders/ui-builder/UiBuilderReferenceComponentPiecePreview-609aa754.png",
