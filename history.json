@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "be31247345191f919d2b5adb29749118ed7e78cd",
+    "generatedFrom": "66b28eda8c0cdd0a4a676271432f43319d25a539",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2171,6 +2171,13 @@
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview-916952ea.png",
             "versions": [
                 {
+                    "blob": "8d9d7565626fb615123c052cea2b4fa7c036993a",
+                    "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
+                    "date": "2026-12-20T18:03:24Z",
+                    "sourceSha": "377a0a5e",
+                    "commits": 1
+                },
+                {
                     "blob": "421bd47e39ed0ea5e654795815c3ee31e80736cb",
                     "commit": "3343677b8e690ac0de96f7e6a4ce269fd8c67db1",
                     "date": "2026-10-10T14:49:35Z",
@@ -2199,13 +2206,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 4,
+            "observations": 5,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview_Mobile-9902b914.png",
             "versions": [
+                {
+                    "blob": "9901817a6f5b46af6e9db37f8df20e7a8fa61729",
+                    "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
+                    "date": "2026-12-20T18:03:24Z",
+                    "sourceSha": "377a0a5e",
+                    "commits": 1
+                },
                 {
                     "blob": "62c92c08cb62b3752735e6c4d9a69aea2e148a8e",
                     "commit": "3343677b8e690ac0de96f7e6a4ce269fd8c67db1",
@@ -2228,7 +2242,37 @@
                     "commits": 1
                 }
             ],
-            "observations": 3,
+            "observations": 4,
+            "unstable": false,
+            "flapCount": 0
+        },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview": {
+            "path": "renders/ui-builder/UiBuilderConnectAgentPreview-426ebce5.png",
+            "versions": [
+                {
+                    "blob": "8d6e0f5e0f9356c867fd4b428ba3389de62da9fa",
+                    "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
+                    "date": "2026-12-20T18:03:24Z",
+                    "sourceSha": "377a0a5e",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
+            "unstable": false,
+            "flapCount": 0
+        },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview_Mobile": {
+            "path": "renders/ui-builder/UiBuilderConnectAgentPreview_Mobile-87305643.png",
+            "versions": [
+                {
+                    "blob": "63f6d23b29b5b675d4709b0eea916a83427128c8",
+                    "commit": "66b28eda8c0cdd0a4a676271432f43319d25a539",
+                    "date": "2026-12-20T18:03:24Z",
+                    "sourceSha": "377a0a5e",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
             "unstable": false,
             "flapCount": 0
         },
