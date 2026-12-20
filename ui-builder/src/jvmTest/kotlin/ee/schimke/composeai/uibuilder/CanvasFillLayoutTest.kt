@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,8 +16,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.editor.PinnedDesignCanvas
 import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
+import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.reference.ReferenceOverlayState
@@ -152,6 +155,52 @@ class CanvasFillLayoutTest {
       waitForIdle()
       assertTrue(canvasHeight == 360, "short branch extent: $canvasHeight")
       assertChildSize(inspection)
+    }
+
+  @Test
+  fun `a watch face keeps its frame however far its content reaches`() =
+    runDesktopComposeUiTest(width = 1200, height = 1200) {
+      org.junit.Assume.assumeTrue(
+        "Enable with -PuiBuilderRemoteCompose=true",
+        UiBuilderBuildFeatures.remoteCompose,
+      )
+      // The same 800 dp branch that grows a screen's extent: a watch face never scrolls, so its
+      // canvas stays the frame and Fit fills the workspace's width with it.
+      val saved = sample(1f)
+      val tallBranch =
+        saved.nodes
+          .getValue("Second")
+          .copy(
+            modifiers =
+              Json.parseToJsonElement(
+                  """[{"type":"fillMaxWidth"},{"type":"height","heightDp":800}]""",
+                )
+                .jsonArray,
+          )
+      val document =
+        saved.copy(
+          nodes = saved.nodes + ("Second" to tallBranch),
+          stateVariables =
+            JsonObject(
+              mapOf(
+                "page" to
+                  JsonObject(
+                    saved.stateVariables.getValue("page").jsonObject +
+                      ("initialValue" to JsonPrimitive(20)),
+                  ),
+              ),
+            ),
+        )
+      var canvasHeight = 0
+      setContent {
+        CompositionLocalProvider(
+          LocalUiBuilderCatalogPlatform provides UiBuilderCatalogPlatform.WATCH_FACE.wireValue,
+        ) {
+          Canvas(document, {}, { canvasHeight = it })
+        }
+      }
+      waitForIdle()
+      assertTrue(canvasHeight == 360, "a watch face's extent: $canvasHeight")
     }
 
   private fun sample(designDensity: Float): UiBuilderDocument {
