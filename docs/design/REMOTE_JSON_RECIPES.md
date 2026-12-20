@@ -141,6 +141,30 @@ as the main-axis value the player reads (a row's `horizontalAlignment`, a column
 `spacedBy`; a `space*` one places its children by itself and writes no gap, as the canvas and the
 Kotlin lane ignore it there. Any other value is refused with its path.
 
+A box's `contentAlignment` (`topStart` … `bottomEnd`) is written as the box's two alignments.
+
+An `asset/image` becomes the state profile's `image` component (compose-ai-tools'
+`remotecompose-json`, after 2.113.4): its picture is declared once in `resources.bitmaps` as
+`{"base64": …}` and drawn with `"bitmap": "@bitmaps.<name>"`, `contentScale` as the builder names it
+(`crop` by default, as the canvas draws it) and its `contentDescription`. An embedded asset's bytes
+come from the document; an uploaded one's from the host, through the `WidgetAssetBytes` the export
+is handed (the server reads its asset store). A picture with no readable bytes, or one that is not a
+PNG or JPEG, is refused by key.
+
+Modifiers: `offset` (dp to pixels), `alpha`, `background` and the `remoteCall` `graphicsLayer`, with
+every attribute the state profile maps (`scaleX`/`Y`, `rotationX`/`Y`/`Z`, `transformOriginX`/`Y`,
+`translationX`/`Y`/`Z`, `shadowElevation`, `alpha`, `cameraDistance`), all written as given — layer
+translations are pixels, as the editor and the Kotlin lane draw them. An unsaid transform origin is
+written centred, as `RemoteModifier.graphicsLayer` writes it, since the operation's own default is
+the top start. A `background` theme colour (`{"type": "colorToken", "value": "accent"}`) reads the
+catalog's theme as its recipe book's `colors` declare it (`transparent` needs no entry); a token the
+book does not declare is refused with the list it does.
+
+A modifier value may be computed (`expr`, `system`, a `state` read): it is evaluated at the design's
+preview state, fixed time and device, as the canvas draws it, so the played document holds the
+still frame a PNG is. Lowering such a value to a player expression, so that it follows the host's
+state, is the gap left; the Kotlin lane writes it live.
+
 A `draw/canvas` and its `ops` become a `canvas` and its `commands`, the inverse of
 `RemoteJsonImporter`:
 
