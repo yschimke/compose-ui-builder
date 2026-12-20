@@ -1488,6 +1488,7 @@ private fun BrowserDesignsPanel(
   }
   val pending = confirmingDelete
   if (pending != null && onDelete != null) {
+    TrackEditorOverlay(true)
     AlertDialog(
       onDismissRequest = { confirmingDelete = null },
       title = { Text("Delete ${pending.title.ifBlank { pending.designId }}?") },

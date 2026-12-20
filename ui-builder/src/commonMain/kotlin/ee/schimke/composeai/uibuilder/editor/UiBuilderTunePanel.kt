@@ -155,6 +155,7 @@ private fun TunableSlider(
         ) {
           Text("⋯")
         }
+        TrackEditorOverlay(menuOpen)
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
           DropdownMenuItem(
             text = { Text("Edit range and default") },
@@ -328,6 +329,7 @@ internal fun TuneFieldButton(
         modifier = Modifier.width(56.dp),
       )
     }
+    TrackEditorOverlay(open)
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
       if (tunables.size < MAX_DESIGN_TUNABLES) {
         DropdownMenuItem(

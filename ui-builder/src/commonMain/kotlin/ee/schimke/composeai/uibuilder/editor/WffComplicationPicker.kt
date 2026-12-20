@@ -140,6 +140,7 @@ private fun PickerMenu(
       ) {
         Text(current, maxLines = 1)
       }
+      TrackEditorOverlay(open)
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         options.forEach { (value, text) ->
           DropdownMenuItem(
