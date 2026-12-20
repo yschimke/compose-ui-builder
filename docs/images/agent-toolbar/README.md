@@ -9,7 +9,7 @@ and the viewer list ("Viewers · N") move into More so the agent control and Mor
 clipped.
 
 AgentToolbarTest checks Sharing callbacks in both layouts, access notices and Sign in, named
-agent activity, browser chat readiness/work, and the external activity tab. It regenerates these
+agent activity, and the Connect agent dialog. It regenerates these
 captures under ui-builder/build/agent-toolbar. Direct access to ui.coo.ee was blocked in the
 execution environment; these are local component captures.
 

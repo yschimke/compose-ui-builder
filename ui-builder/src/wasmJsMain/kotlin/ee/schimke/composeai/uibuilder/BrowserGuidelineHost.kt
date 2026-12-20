@@ -414,7 +414,7 @@ private external fun writeSessionSetting(key: String, value: String)
     sessionStorage.setItem(storageKey, verifier);
     const back = new URL(globalThis.location.href);
     // Keep boot configuration and private selectors in this tab, never in the provider URL.
-    for (const name of ['token', 'code', 'openrouter-callback', 'openrouter-chat-callback'])
+    for (const name of ['token', 'code', 'openrouter-callback'])
       back.searchParams.delete(name);
     sessionStorage.setItem(storageKey + '.page', back.toString());
     back.hash = '';
@@ -442,7 +442,6 @@ internal external fun beginOpenRouterSignIn(
   const returned = new URL(globalThis.location.href);
   const flows = [
     ['openrouter-callback', 'ui-builder.guidelines.pkce-verifier'],
-    ['openrouter-chat-callback', 'ui-builder.chat.pkce-verifier'],
   ];
   for (const [marker, storageKey] of flows) {
     if (returned.searchParams.get(marker) !== '1') continue;
@@ -452,7 +451,7 @@ internal external fun beginOpenRouterSignIn(
       if (!saved) continue;
       const page = new URL(saved);
       if (page.origin !== returned.origin || page.pathname !== returned.pathname) continue;
-      for (const name of ['token', 'code', 'openrouter-callback', 'openrouter-chat-callback'])
+      for (const name of ['token', 'code', 'openrouter-callback'])
         page.searchParams.delete(name);
       page.searchParams.set(marker, '1');
       const code = returned.searchParams.get('code');

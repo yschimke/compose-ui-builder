@@ -24,11 +24,10 @@ import kotlinx.serialization.json.JsonObject
 
 @OptIn(ExperimentalTestApi::class)
 class AgentToolbarTest {
-  private class ChatHost : UiBuilderChatHost {
-    override var connected by mutableStateOf(false)
+  private class LocalChatHost : UiBuilderChatHost {
+    override val connected = true
     override val rememberConnection = false
-    override val monitoringAvailable = true
-    var requests = 0
+    override val monitoringAvailable = false
 
     override fun connect() {}
 
@@ -36,9 +35,7 @@ class AgentToolbarTest {
 
     override fun rememberConnection(remember: Boolean) {}
 
-    override fun disconnect() {
-      connected = false
-    }
+    override fun disconnect() {}
 
     override fun load() = UiBuilderChatSession()
 
@@ -46,13 +43,11 @@ class AgentToolbarTest {
 
     override fun clear(): String? = null
 
-    override suspend fun complete(model: String, messages: List<UiBuilderChatMessage>): String {
-      requests++
-      return CompletableDeferred<String>().await()
-    }
+    override suspend fun complete(model: String, messages: List<UiBuilderChatMessage>): String =
+      CompletableDeferred<String>().await()
   }
 
-  private class Host(override val chat: UiBuilderChatController? = null) : UiBuilderAgentHost {
+  private class Host(override val local: UiBuilderLocalAgentHost? = null) : UiBuilderAgentHost {
     override val preferences = UiBuilderAgentPreferences()
     override var agents: List<UiBuilderCollaborator>? by mutableStateOf(emptyList())
 
@@ -77,60 +72,89 @@ class AgentToolbarTest {
       "Claude Sonnet",
     )
 
+  private val codex =
+    UiBuilderCollaborator(
+      "codex",
+      "Codex",
+      "#654321",
+      emptyList(),
+      UiBuilderParticipantKind.Agent,
+      "GPT-5",
+    )
+
   @Test
-  fun `agent name opens external presence even when browser chat is available`() =
+  fun `agent toolbar shows connect, reported agents, and unavailable state`() = runComposeUiTest {
+    lateinit var host: Host
+    setContent {
+      host = remember { Host() }
+      MaterialTheme { AgentToolbarAction(host, {}) }
+    }
+    onNodeWithText("Connect agent").assertExists()
+    assertEquals("Connect an agent", agentToolbarDescription(host))
+    runOnIdle { host.agents = listOf(claude) }
+    onNodeWithText("Claude Code").assertExists()
+    assertTrue(agentToolbarDescription(host).contains("Claude Code · Claude Sonnet (reported)"))
+    runOnIdle { host.agents = listOf(claude, codex) }
+    onNodeWithText("Claude Code +1").assertExists()
+    runOnIdle { host.agents = null }
+    onNodeWithText("Agents").assertExists()
+    assertTrue(agentToolbarDescription(host).contains("unavailable"))
+  }
+
+  @Test
+  fun `agent prompt dialog without local agent shows prompt directly with no tab row`() =
     runComposeUiTest {
       lateinit var host: Host
       var opened by mutableStateOf(false)
-      val provider = ChatHost()
       setContent {
-        val scope = rememberCoroutineScope()
-        host = remember {
-          Host(UiBuilderChatController(provider, scope)).apply { agents = listOf(claude) }
-        }
+        host = remember { Host().apply { agents = listOf(claude) } }
         MaterialTheme {
           AgentToolbarAction(host, { opened = true })
           if (opened) AgentPromptDialog(host, { opened = false }) {}
         }
       }
       onNodeWithText("Claude Code").performSemanticsAction(SemanticsActions.OnClick) { it() }
+      onNodeWithText("Local agent").assertDoesNotExist()
+      onNodeWithText("Your agent").assertDoesNotExist()
+      onNodeWithText("Browser chat").assertDoesNotExist()
+      onNodeWithText("External agent").assertDoesNotExist()
+      onNodeWithText("Copy prompt").assertExists()
       onNodeWithText("Active on this design").assertExists()
       assertTrue(
         onAllNodesWithText("Claude Sonnet (reported)", substring = true)
           .fetchSemanticsNodes()
           .isNotEmpty(),
       )
-      assertEquals(0, provider.requests)
     }
 
   @Test
-  fun `browser readiness and work stay distinct from reported external agents`() =
+  fun `agent prompt dialog with local agent shows Local agent and Your agent tabs`() =
     runComposeUiTest {
-      lateinit var host: Host
-      val provider = ChatHost()
       setContent {
         val scope = rememberCoroutineScope()
-        host = remember { Host(UiBuilderChatController(provider, scope)) }
-        MaterialTheme { AgentToolbarAction(host, {}) }
+        val local = remember {
+          object : UiBuilderLocalAgentHost {
+            override val harnesses = listOf(UiBuilderLocalHarness("codex", "Codex", true))
+            override val selected = "codex"
+            override val conversation = UiBuilderChatController(LocalChatHost(), scope)
+
+            override fun select(id: String) {}
+
+            override fun refresh() {}
+
+            override fun openSetup() {}
+          }
+        }
+        val host = remember { Host(local = local) }
+        MaterialTheme { AgentPromptDialog(host, {}) {} }
       }
-      onNodeWithText("Connect agent").assertExists()
-      runOnIdle { provider.connected = true }
-      onNodeWithText("OpenRouter").assertExists()
-      runOnIdle { host.agents = listOf(claude) }
-      onNodeWithText("Claude Code +1").assertExists()
-      runOnIdle { host.chat!!.send("Review") }
-      onNodeWithText("OpenRouter +1 · working").assertExists()
-      runOnIdle {
-        host.chat!!.stop()
-        host.agents = emptyList()
-      }
-      onNodeWithText("OpenRouter").assertExists()
-      runOnIdle {
-        provider.connected = false
-        host.agents = null
-      }
-      onNodeWithText("Agents").assertExists()
-      assertTrue(agentToolbarDescription(host).contains("unavailable"))
+      onNodeWithText("Local agent").assertExists()
+      onNodeWithText("Your agent").assertExists()
+      onNodeWithText("Browser chat").assertDoesNotExist()
+      onNodeWithText("External agent").assertDoesNotExist()
+      onNodeWithText("Copy prompt").assertDoesNotExist()
+      onNodeWithText("Your agent").performClick()
+      onNodeWithText("Copy prompt").assertExists()
     }
 
   @Test

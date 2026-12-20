@@ -4,6 +4,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,6 +15,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -35,7 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Presence names are reported by the agent; a browser key is readiness, not remote presence. */
+/** Presence names are reported by the agent. */
 internal fun agentToolbarLabel(host: UiBuilderAgentHost): String {
   host.local?.let { local ->
     val name = local.harnesses.firstOrNull { it.id == local.selected }?.name ?: "Local agent"
@@ -46,26 +49,12 @@ internal fun agentToolbarLabel(host: UiBuilderAgentHost): String {
       else -> name
     }
   }
-  val agents = host.agents.orEmpty()
-  val chat = host.chat
-  val browserReady = chat?.host?.connected == true
-  val browserActive = chat?.busy == true || chat?.monitoring == true
-  val primary = if (browserActive || agents.isEmpty()) null else agents.first()
-  val name =
-    primary?.displayName?.trim()?.ifBlank { "Agent" } ?: if (browserReady) "OpenRouter" else null
-  if (name == null) return if (host.agents == null) "Agents" else "Connect agent"
-  val others =
-    agents.size - (if (primary != null) 1 else 0) + (if (primary != null && browserReady) 1 else 0)
+  val agents = host.agents ?: return "Agents"
+  val primary = agents.firstOrNull() ?: return "Connect agent"
+  val name = primary.displayName.trim().ifBlank { "Agent" }
+  val others = agents.size - 1
   val count = if (others > 0) " +$others" else ""
-  val state =
-    if (primary != null) ""
-    else
-      when {
-        chat?.busy == true -> " · working"
-        chat?.monitoring == true -> " · monitoring"
-        else -> ""
-      }
-  return name + count + state
+  return name + count
 }
 
 internal fun agentToolbarDescription(host: UiBuilderAgentHost): String = buildList {
@@ -76,21 +65,10 @@ internal fun agentToolbarDescription(host: UiBuilderAgentHost): String = buildLi
   host.agents?.forEach { agent ->
     add(listOfNotNull(agent.displayName, agent.modelName).joinToString(" · ") + " (reported)")
   }
-  if (host.chat?.host?.connected == true) {
-    add(
-      "OpenRouter · " +
-        host.chat!!.session.model +
-        when {
-          host.chat!!.busy -> " · working"
-          host.chat!!.monitoring -> " · monitoring"
-          else -> " · browser chat ready"
-        },
-    )
-  }
   if (host.agents == null) add("Agent activity unavailable")
 }
   .joinToString("; ")
-  .ifBlank { "Connect an agent or browser chat" }
+  .ifBlank { "Connect an agent" }
 
 @Composable
 internal fun AgentToolbarAction(
@@ -125,42 +103,24 @@ internal fun AgentPromptDialog(
   onDismiss: () -> Unit,
   onNotice: (String) -> Unit,
 ) {
-  var tab by remember {
-    mutableStateOf(
-      when {
-        host.local != null -> "local"
-        host.chat?.busy == true || host.chat?.monitoring == true -> "browser"
-        host.agents?.isNotEmpty() == true -> "external"
-        host.chat != null -> "browser"
-        else -> "external"
-      },
-    )
-  }
+  var tab by remember { mutableStateOf(if (host.local != null) "local" else "external") }
   TrackEditorOverlay(true)
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("Work with your agent") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (host.chat != null || host.local != null) {
+        if (host.local != null) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (host.local != null) {
-              TextButton(onClick = { tab = "local" }, enabled = tab != "local") {
-                Text("Local agent")
-              }
-            }
-            if (host.chat != null) {
-              TextButton(onClick = { tab = "browser" }, enabled = tab != "browser") {
-                Text("Browser chat")
-              }
+            TextButton(onClick = { tab = "local" }, enabled = tab != "local") {
+              Text("Local agent")
             }
             TextButton(onClick = { tab = "external" }, enabled = tab != "external") {
-              Text("External agent")
+              Text("Your agent")
             }
           }
         }
         if (tab == "local" && host.local != null) LocalAgentContents(host.local!!)
-        else if (tab == "browser" && host.chat != null) BrowserChatContents(host.chat!!)
         else AgentPromptContents(host, onNotice)
       }
     },
@@ -169,6 +129,7 @@ internal fun AgentPromptDialog(
 }
 
 /** Also rendered directly by the preview: popup content is not captured by static previews. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) -> Unit) {
   var draft by remember(host.preferences) { mutableStateOf(host.preferences) }
@@ -193,25 +154,55 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
     Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Text("You · browser", style = MaterialTheme.typography.labelMedium)
-    host.viewers.forEach { viewer ->
-      Text(
-        "${viewer.displayName} · ${if (viewer.kind == UiBuilderParticipantKind.Browser) "browser" else "participant"}",
-        style = MaterialTheme.typography.bodySmall,
-      )
+    Text(
+      "Work on this design from your own agent (Claude, ChatGPT, Codex, Cursor…). Copy this prompt into it.",
+      style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedTextField(
+      value = prompt,
+      onValueChange = { prompt = it },
+      label = { Text("Prompt") },
+      supportingText = { Text("Click to copy") },
+      modifier = Modifier.fillMaxWidth(),
+      minLines = 5,
+      maxLines = 6,
+      textStyle = MaterialTheme.typography.bodySmall,
+      interactionSource = promptInteraction,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      TextButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
     }
-    when (val agents = host.agents) {
-      null -> Text("Activity unavailable", style = MaterialTheme.typography.bodySmall)
-      else -> {
+    if (host.monitoringHandoffAvailable) {
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Talk to it on the canvas", style = MaterialTheme.typography.labelMedium)
         Text(
-          if (agents.isEmpty()) "No recent activity" else "Active on this design",
-          style = MaterialTheme.typography.labelMedium,
+          "Leave comments on the canvas to talk with your agent — it picks them up while it watches this design.",
+          style = MaterialTheme.typography.bodySmall,
         )
-        agents.forEach { agent ->
-          Text(
-            listOfNotNull(agent.displayName, agent.modelName?.let { "$it (reported)" })
-              .joinToString(" · "),
-          )
+        TextButton(
+          onClick = {
+            host.save(draft)?.let(onNotice)
+            scope.launch {
+              onNotice(
+                host.copy(
+                  host.prompt(
+                    includeSetup,
+                    draft.instructions() +
+                      "\n" +
+                      "Run on my machine or in my personal cloud environment, not on the shared design server. " +
+                      "Monitor this design's comments using ui_builder_await_comments. Keep your conversation " +
+                      "and last processed comment sequence in your own runtime. Read new human comments, " +
+                      "draft replies and propose design suggestions; ask before posting replies, resolving " +
+                      "threads or applying changes to the main design. Use a scoped, expiring grant for this " +
+                      "design and stop when I ask or access expires. Do not send provider credentials or " +
+                      "private conversation history to the design server.",
+                  ),
+                ),
+              )
+            }
+          },
+        ) {
+          Text("Copy monitoring prompt")
         }
       }
     }
@@ -245,6 +236,14 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
         Text("Customize", style = MaterialTheme.typography.bodySmall)
       }
     }
+    if (includeSetup) {
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = host::openSetup) { Text("Agent setup") }
+        if (host.local == null) {
+          TextButton(onClick = host::connectVsCode) { Text("Add to VS Code") }
+        }
+      }
+    }
     if (customizePrompt) {
       OutlinedTextField(
         value = draft.generalInstructions,
@@ -265,55 +264,35 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
         if (host.local != null) "Saved for this session." else "Saved on this browser.",
         style = MaterialTheme.typography.bodySmall,
       )
-    }
-    OutlinedTextField(
-      value = prompt,
-      onValueChange = { prompt = it },
-      label = { Text("Prompt") },
-      supportingText = { Text("Click to copy") },
-      modifier = Modifier.fillMaxWidth(),
-      minLines = 5,
-      maxLines = 6,
-      textStyle = MaterialTheme.typography.bodySmall,
-      interactionSource = promptInteraction,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      TextButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
-      if (customizePrompt) {
-        TextButton(onClick = { onNotice(host.save(draft) ?: "Prompt preferences saved") }) {
-          Text("Save preferences")
-        }
+      TextButton(onClick = { onNotice(host.save(draft) ?: "Prompt preferences saved") }) {
+        Text("Save preferences")
       }
     }
-    if (host.monitoringHandoffAvailable)
-      TextButton(
-        onClick = {
-          host.save(draft)?.let(onNotice)
-          scope.launch {
-            onNotice(
-              host.copy(
-                host.prompt(
-                  includeSetup,
-                  draft.instructions() +
-                    "\n" +
-                    "Run on my machine or in my personal cloud environment, not on the shared design server. " +
-                    "Monitor this design's comments using ui_builder_await_comments. Keep your conversation " +
-                    "and last processed comment sequence in your own runtime. Read new human comments, " +
-                    "draft replies and propose design suggestions; ask before posting replies, resolving " +
-                    "threads or applying changes to the main design. Use a scoped, expiring grant for this " +
-                    "design and stop when I ask or access expires. Do not send provider credentials or " +
-                    "private conversation history to the design server.",
-                ),
-              ),
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      when (val agents = host.agents) {
+        null -> Text("Activity unavailable", style = MaterialTheme.typography.bodySmall)
+        else -> {
+          Text(
+            if (agents.isEmpty()) "No recent activity" else "Active on this design",
+            style = MaterialTheme.typography.labelMedium,
+          )
+          agents.forEach { agent ->
+            Text(
+              listOfNotNull(agent.displayName, agent.modelName?.let { "$it (reported)" })
+                .joinToString(" · "),
+              style = MaterialTheme.typography.bodySmall,
             )
           }
-        },
-      ) {
-        Text("Copy monitoring prompt")
+        }
       }
-    if (includeSetup) {
-      TextButton(onClick = host::openSetup) { Text("Agent setup") }
-      if (host.local == null) TextButton(onClick = host::connectVsCode) { Text("Add to VS Code") }
+      Text("You · browser", style = MaterialTheme.typography.labelMedium)
+      host.viewers.forEach { viewer ->
+        Text(
+          "${viewer.displayName} · ${if (viewer.kind == UiBuilderParticipantKind.Browser) "browser" else "participant"}",
+          style = MaterialTheme.typography.bodySmall,
+        )
+      }
     }
   }
 }

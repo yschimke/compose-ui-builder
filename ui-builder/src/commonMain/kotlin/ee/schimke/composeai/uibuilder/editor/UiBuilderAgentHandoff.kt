@@ -18,9 +18,6 @@ interface UiBuilderAgentHost {
   val monitoringHandoffAvailable: Boolean
     get() = true
 
-  val chat: UiBuilderChatController?
-    get() = null
-
   val preferences: UiBuilderAgentPreferences
   /** Null means this host has not supplied presence, rather than an empty room. */
   val agents: List<UiBuilderCollaborator>?

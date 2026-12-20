@@ -75,13 +75,14 @@ class AgentPromptContentsTest {
   fun `customization survives collapsing and setup has one remembered choice`() = runComposeUiTest {
     val host = Host()
     setContent { MaterialTheme { AgentPromptContents(host) {} } }
-    onNodeWithText("Customize").performClick()
+    onNodeWithText("Talk to it on the canvas").performScrollTo().assertExists()
+    onNodeWithText("Customize").performScrollTo().performClick()
     onNodeWithText("Instructions for this design")
       .performScrollTo()
       .performTextReplacement("Use purple")
     onNodeWithText("Customize").performScrollTo().performClick()
     onNodeWithText("Instructions for this design").assertDoesNotExist()
-    onNodeWithText("Include setup").performClick()
+    onNodeWithText("Include setup").performScrollTo().performClick()
     onNodeWithText("Copy prompt").performScrollTo().performClick()
     waitForIdle()
     assertEquals("Design prompt; setup=true; Use purple", host.copied)

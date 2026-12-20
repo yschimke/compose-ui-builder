@@ -33,7 +33,6 @@ printf '%s' '{"type":"result","is_error":false,"result":"Private review","sessio
           { mapOf(LocalHarness.Claude to cli) },
         )
       val first = host()
-      assertNull(first.chat) // Local chat is never accidentally presented as OpenRouter chat.
       assertEquals("claude", first.selected)
       assertTrue(first.conversation.session.messages.isEmpty())
       first.conversation.send("Review this")
