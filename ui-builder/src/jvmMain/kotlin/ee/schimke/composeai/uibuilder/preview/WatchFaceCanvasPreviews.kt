@@ -1,15 +1,25 @@
 package ee.schimke.composeai.uibuilder.preview
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
@@ -17,6 +27,7 @@ import ee.schimke.composeai.uibuilder.canvas.LocalWffPreviewClock
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.canvas.WffPreviewClockState
 import ee.schimke.composeai.uibuilder.canvas.WffScrubTime
+import ee.schimke.composeai.uibuilder.editor.WffCanvasControls
 import ee.schimke.composeai.uibuilder.editor.WffPreviewClockControls
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import kotlinx.serialization.json.JsonObject
@@ -180,5 +191,40 @@ fun WffPreviewClockControlsPreview() {
   val clock = remember { WffPreviewClockState().apply { scrubbed = WffScrubTime(10, 8, 0.5) } }
   MaterialTheme(darkColorScheme()) {
     Surface { WffPreviewClockControls(clock, Modifier.padding(12.dp)) }
+  }
+}
+
+/**
+ * The watch face canvas's controls at a phone's width: one row above the canvas, which starts below
+ * them, so the face (here a stand-in disc, fitted as the canvas fits it) is never under a chip.
+ */
+@Preview(name = "Canvas controls above the face, phone width", widthDp = 412, heightDp = 520)
+@Composable
+fun WffCanvasControlsPhonePreview() {
+  val clock = remember { WffPreviewClockState() }
+  var controls by remember { mutableStateOf(0.dp) }
+  MaterialTheme(darkColorScheme()) {
+    Surface(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize()) {
+        Box(
+          Modifier.fillMaxSize().padding(top = controls),
+          contentAlignment = Alignment.Center,
+        ) {
+          Box(
+            Modifier.fillMaxWidth()
+              .aspectRatio(1f)
+              .clip(CircleShape)
+              .background(MaterialTheme.colorScheme.secondaryContainer),
+          )
+        }
+        WffCanvasControls(
+          ambient = false,
+          onAmbientChange = {},
+          clock = clock,
+          onHeight = { controls = it },
+          modifier = Modifier.align(Alignment.TopStart),
+        )
+      }
+    }
   }
 }

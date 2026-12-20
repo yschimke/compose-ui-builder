@@ -2279,12 +2279,22 @@ fun UiBuilderEditor(
   // it moves are on screen together whichever dock is open.
   val canvas: @Composable (Modifier, Alignment) -> Unit = { modifier, alignment ->
     Box(modifier) {
-      designCanvas(Modifier.fillMaxSize(), alignment)
-      if (drawnDocument.isWatchFace()) {
-        Column(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-          WffAmbientToggle(ambient = canvasAmbient, onAmbientChange = { canvasAmbient = it })
-          WffPreviewClockControls(wffPreviewClock)
-        }
+      val watchFace = drawnDocument.isWatchFace()
+      // A watch face's mode and clock controls sit above the face, not over it: the canvas starts
+      // below them, so Fit frames the face in the room that is left.
+      var overlayHeight by remember { mutableStateOf(0.dp) }
+      designCanvas(
+        Modifier.fillMaxSize().padding(top = if (watchFace) overlayHeight else 0.dp),
+        alignment,
+      )
+      if (watchFace) {
+        WffCanvasControls(
+          ambient = canvasAmbient,
+          onAmbientChange = { canvasAmbient = it },
+          clock = wffPreviewClock,
+          onHeight = { overlayHeight = it },
+          modifier = Modifier.align(Alignment.TopStart),
+        )
         val slot =
           state.selectedNodeId
             ?.let { drawnDocument.nodes[it] }
