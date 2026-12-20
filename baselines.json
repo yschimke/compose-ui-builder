@@ -956,7 +956,7 @@
     "functionName": "UiBuilderLaptopWindowPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderLaptopWindowPreview-4044873a.png",
-    "sha256": "e63c4c516c9e0f73d27ee8cd2267918e40dc337f048f9fd7c2277560c1ed8454",
+    "sha256": "dfa51254ef321c704462f472aa5081f60b980118ffa31c4d18bc26a5efaf18cc",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderEditorScenarioPreviews.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorScenarioPreviewsKt.UiBuilderLightThemePreview": {
