@@ -836,7 +836,7 @@
     "functionName": "UiBuilderNewDesignFromLinkPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderNewDesignFromLinkPreview-8a588154.png",
-    "sha256": "6f211fdb665ad2ee5b95413bcbc55c8d63d20068d9c47bba7cee71c36694e9fa",
+    "sha256": "2e78a77cf89e18eb9e1667a7fe87797799d774e7c0534100d6d327892c9e9776",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderEditorChromePreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPhonePreview": {
@@ -844,7 +844,7 @@
     "functionName": "UiBuilderNewDesignPhonePreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderNewDesignPhonePreview-eff465c5.png",
-    "sha256": "357b38996b6ac2ccba0327257f36f1f2dc19f4b27575dff0d11244f9a56de3dc",
+    "sha256": "2ec81eb5eea88e0c1a140deeb873de0e00fa4c3e627494762390f2b6018e80cc",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderEditorChromePreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPreview": {
@@ -852,7 +852,7 @@
     "functionName": "UiBuilderNewDesignPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderNewDesignPreview-7e7db055.png",
-    "sha256": "d0fb8d8e5a92b23470ad0ca3bdd809721925a2417af400182b6bfb452e5deeff",
+    "sha256": "e400e3b5b1680703248189d5928875625dd8aec664d47953d2f19b4adefa1b3a",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderEditorChromePreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderPreviewModePreview": {
@@ -1127,6 +1127,14 @@
     "sha256": "f33d13cece0ad7abd99178e5e8d55a37962a9f4596ac7ecae7c45964c49b8ac3",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/WatchFaceCanvasPreviews.kt"
   },
+  "ui-builder/ee.schimke.composeai.uibuilder.preview.WatchFaceCanvasPreviewsKt.WffCanvasControlsPhonePreview_Canvas controls above the face, phone width": {
+    "captureLabel": "",
+    "functionName": "WffCanvasControlsPhonePreview",
+    "module": "ui-builder",
+    "renderBasename": "WffCanvasControlsPhonePreview_Canvas_controls_above_the_face_phone_width-f28af380.png",
+    "sha256": "85bc43aa99aa0f0d195e5d6ec3d79179f1254a036383421abd13d646d346f32a",
+    "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/WatchFaceCanvasPreviews.kt"
+  },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.WatchFaceCanvasPreviewsKt.WffPreviewClockControlsPreview_Preview clock, scrubbed": {
     "captureLabel": "",
     "functionName": "WffPreviewClockControlsPreview",
@@ -1140,7 +1148,7 @@
     "functionName": "WatchFaceEditorPreviewClockPreview",
     "module": "ui-builder",
     "renderBasename": "WatchFaceEditorPreviewClockPreview-f9741397.png",
-    "sha256": "6731f109b6136ba16068b5aad5900f7b133e214173fa88801f5ed7060b4db606",
+    "sha256": "e36571eb587d2fb7b0b865f12e87ad9d3bd17ee8ae7f88ff06fd5c8679371b62",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/WatchFaceEditorClockPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.WatchFaceNativePanePreviewsKt.WatchFaceClippedComplicationPreview": {
