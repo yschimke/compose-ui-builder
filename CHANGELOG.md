@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.181.0](https://github.com/yschimke/compose-ui-builder/compare/v3.180.0...v3.181.0) (2026-12-20)
+
+
+### Features
+
+* lower ha-cards designs to Remote JSON (images, offset, graphicsLayer, theme colours, computed values) ([#1599](https://github.com/yschimke/compose-ui-builder/issues/1599)) ([3e5222b](https://github.com/yschimke/compose-ui-builder/commit/3e5222bff67246abbb538f5a5251afa65b95e476))
+* remove the browser chat; Connect agent hands off to your own agent ([#1597](https://github.com/yschimke/compose-ui-builder/issues/1597)) ([377a0a5](https://github.com/yschimke/compose-ui-builder/commit/377a0a5ee83628ffe747aaacd0fa883fb909fb1f))
+
+
+### Bug Fixes
+
+* keep the fitted frame above a lane stacked over the zoom bar ([#1594](https://github.com/yschimke/compose-ui-builder/issues/1594)) ([a726cc8](https://github.com/yschimke/compose-ui-builder/commit/a726cc8422872d409c37c5b593a5ac22ba7074f6))
+* name the design's home server in the agent handoff prompt ([#1598](https://github.com/yschimke/compose-ui-builder/issues/1598)) ([24a264a](https://github.com/yschimke/compose-ui-builder/commit/24a264abb6ec6cbc4dc3ca627b3350efca56b754))
+
 ## [3.180.0](https://github.com/yschimke/compose-ui-builder/compare/v3.179.0...v3.180.0) (2026-12-20)
 
 
