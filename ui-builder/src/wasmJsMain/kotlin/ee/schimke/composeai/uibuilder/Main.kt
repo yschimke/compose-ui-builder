@@ -69,6 +69,7 @@ import ee.schimke.composeai.uibuilder.editor.wearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.NEW_DESIGN_ID
 import ee.schimke.composeai.uibuilder.export.NewDesignState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
 import ee.schimke.composeai.uibuilder.export.UiBuilderNewDesignSeed
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
@@ -2326,14 +2327,16 @@ internal fun agentUiBuilderPrompt(
   designId: String,
   includeSetup: Boolean = true,
   instructions: String = "",
+  pageOrigin: String? = null,
 ): String {
+  val sameServer = sameServerNote(mcpEndpoint, pageOrigin)
   val handoff =
     if (!includeSetup)
       """
   Work with the Compose UI Builder design `$designId`:
   $designUrl
 
-  Use `$UI_BUILDER_MCP_SERVER_NAME` at $mcpEndpoint and follow the `compose-ui-builder` skill. If setup is missing, see $AGENT_SETUP_URL. Read the design and comments before editing, then verify the Compose export.
+  Use `$UI_BUILDER_MCP_SERVER_NAME` at $mcpEndpoint$sameServer and follow the `compose-ui-builder` skill. If setup is missing, see $AGENT_SETUP_URL. Read the design and comments before editing, then verify the Compose export.
   """
         .trimIndent()
     else
@@ -2341,7 +2344,7 @@ internal fun agentUiBuilderPrompt(
   Work with the Compose UI Builder design `$designId`:
   $designUrl
 
-  Use the `$UI_BUILDER_MCP_SERVER_NAME` MCP server, $mcpEndpoint. If your tools do not include it, stop and ask me to add it and restart this session, for example:
+  Use the `$UI_BUILDER_MCP_SERVER_NAME` MCP server, $mcpEndpoint$sameServer. If your tools do not include it, stop and ask me to add it and restart this session, for example:
   claude mcp add --transport http $UI_BUILDER_MCP_SERVER_NAME $mcpEndpoint
 
   Set up your agent and install the `compose-ui-builder` skill using $AGENT_SETUP_URL (Claude, Codex, Antigravity or Other). The canonical skill is https://github.com/yschimke/skills/tree/main/skills/compose-ui-builder; follow its collaboration and MCP guidance.
@@ -2350,6 +2353,38 @@ internal fun agentUiBuilderPrompt(
   """
         .trimIndent()
   return handoff + if (instructions.isBlank()) "" else "\n\n${instructions.trim()}"
+}
+
+/**
+ * The MCP endpoint a handoff names: the design's recorded home server when it is a server home for
+ * this same design, otherwise the page's own origin. A host can be reached under more than one name
+ * (ha.coo.ee and preview.coo.ee are one server), and the home is the name the design was saved
+ * under, so an agent that already has that server configured needs no second guess.
+ */
+internal fun agentMcpEndpoint(
+  home: UiBuilderDocumentHome?,
+  designId: String,
+  pageOrigin: String,
+): String {
+  val origin =
+    (home as? UiBuilderDocumentHome.Server)
+      ?.takeIf { it.designId == designId }
+      ?.url
+      ?.let(::httpOrigin) ?: pageOrigin.trimEnd('/')
+  return "$origin/mcp"
+}
+
+/** The scheme, host and port of an http(s) URL, or null for anything else. */
+internal fun httpOrigin(url: String): String? {
+  val match = Regex("""^(https?://[^/?#\s]+)""", RegexOption.IGNORE_CASE).find(url.trim())
+  return match?.groupValues?.get(1)?.lowercase()
+}
+
+/** ` (the same server as <page origin>)` when the endpoint's origin is not the page's. */
+private fun sameServerNote(mcpEndpoint: String, pageOrigin: String?): String {
+  val page = pageOrigin?.let(::httpOrigin) ?: return ""
+  val endpoint = httpOrigin(mcpEndpoint) ?: return ""
+  return if (endpoint == page) "" else " (this is the same server as $page)"
 }
 
 /**

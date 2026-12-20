@@ -2,6 +2,7 @@
 
 package ee.schimke.composeai.uibuilder
 
+import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -65,6 +66,86 @@ class BrowserRequestUrlTest {
         "claude mcp add --transport http compose-preview-catalog https://preview.example/mcp",
       ),
     )
+  }
+
+  @Test
+  fun `the handoff names the design's home server, and says it is this page's server`() {
+    val home = UiBuilderDocumentHome.Server(url = "https://preview.coo.ee", designId = "garage")
+    val endpoint = agentMcpEndpoint(home, "garage", pageOrigin = "https://ha.coo.ee")
+    assertEquals("https://preview.coo.ee/mcp", endpoint)
+
+    val prompt =
+      agentUiBuilderPrompt(
+        mcpEndpoint = endpoint,
+        designUrl = "https://ha.coo.ee/ui-builder/garage",
+        designId = "garage",
+        pageOrigin = "https://ha.coo.ee",
+      )
+    assertTrue(
+      prompt.contains(
+        "`compose-preview-catalog` MCP server, https://preview.coo.ee/mcp " +
+          "(this is the same server as https://ha.coo.ee).",
+      ),
+      prompt,
+    )
+    assertTrue(
+      prompt.contains(
+        "claude mcp add --transport http compose-preview-catalog https://preview.coo.ee/mcp",
+      ),
+      prompt,
+    )
+    assertFalse(prompt.contains("https://ha.coo.ee/mcp"), prompt)
+
+    val minimal =
+      agentUiBuilderPrompt(
+        endpoint,
+        "https://ha.coo.ee/ui-builder/garage",
+        "garage",
+        includeSetup = false,
+        pageOrigin = "https://ha.coo.ee/",
+      )
+    assertTrue(minimal.contains("(this is the same server as https://ha.coo.ee)"), minimal)
+  }
+
+  @Test
+  fun `the handoff falls back to the page origin without a matching server home`() {
+    assertEquals(
+      "https://ha.coo.ee/mcp",
+      agentMcpEndpoint(null, "garage", pageOrigin = "https://ha.coo.ee/"),
+    )
+    // A home recorded for another design (a copy's provenance) is not this design's server.
+    assertEquals(
+      "https://ha.coo.ee/mcp",
+      agentMcpEndpoint(
+        UiBuilderDocumentHome.Server("https://preview.coo.ee", "original"),
+        "garage",
+        pageOrigin = "https://ha.coo.ee",
+      ),
+    )
+    assertEquals(
+      "https://ha.coo.ee/mcp",
+      agentMcpEndpoint(
+        UiBuilderDocumentHome.Repo("designs/garage.uid"),
+        "garage",
+        "https://ha.coo.ee",
+      ),
+    )
+    // A home with a path still names only its origin; the same origin adds no note.
+    val endpoint =
+      agentMcpEndpoint(
+        UiBuilderDocumentHome.Server("https://Preview.coo.ee/ui-builder/garage", "garage"),
+        "garage",
+        pageOrigin = "https://preview.coo.ee",
+      )
+    assertEquals("https://preview.coo.ee/mcp", endpoint)
+    val prompt =
+      agentUiBuilderPrompt(
+        endpoint,
+        "https://preview.coo.ee/ui-builder/garage",
+        "garage",
+        pageOrigin = "https://preview.coo.ee",
+      )
+    assertFalse(prompt.contains("same server"), prompt)
   }
 
   @Test
