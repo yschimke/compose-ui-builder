@@ -1613,11 +1613,12 @@ private fun LiveSessionApp(
 
           override fun prompt(includeSetup: Boolean, instructions: String) =
             agentUiBuilderPrompt(
-              "${pageOrigin().trimEnd('/')}/mcp",
+              agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
               shareableUrl(designUrlPath(config.designId, basePath = uiBuilderBasePath)),
               config.designId,
               includeSetup,
               instructions,
+              pageOrigin = pageOrigin(),
             )
 
           override fun save(preferences: UiBuilderAgentPreferences): String? {
@@ -1631,13 +1632,17 @@ private fun LiveSessionApp(
           override fun openSetup() = openAgentSetup(AGENT_SETUP_URL)
 
           override fun connectVsCode() =
-            connectAgentVsCode("${pageOrigin().trimEnd('/')}/mcp", UI_BUILDER_MCP_SERVER_NAME)
+            connectAgentVsCode(
+              agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
+              UI_BUILDER_MCP_SERVER_NAME,
+            )
         }
-    LaunchedEffect(config.designId, agentPreferences) {
+    // Keyed on the home too: it arrives with the design, after the first publish.
+    LaunchedEffect(config.designId, agentPreferences, document?.home) {
       if (agentHost != null)
         publishAgentHandoff(
           config.designId,
-          "${pageOrigin().trimEnd('/')}/mcp",
+          agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
           AGENT_SETUP_URL,
           agentHost.prompt(false, ""),
         )
@@ -1881,10 +1886,11 @@ private fun LiveSessionApp(
             {
               copyAiPrompt(
                 agentUiBuilderPrompt(
-                  mcpEndpoint = "${pageOrigin().trimEnd('/')}/mcp",
+                  mcpEndpoint = agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
                   designUrl =
                     shareableUrl(designUrlPath(config.designId, basePath = uiBuilderBasePath)),
                   designId = config.designId,
+                  pageOrigin = pageOrigin(),
                 ),
               )
             }
