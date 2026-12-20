@@ -31,6 +31,47 @@ object RemoteDocumentJsonExporter {
   /** A node's share of its row or column, as a property. */
   private const val WEIGHT = "weight"
 
+  /** The foundation picture component, drawn from the design's asset registry. */
+  private const val IMAGE = "asset/image"
+
+  /** A box's placement of its children, as a property. */
+  private const val CONTENT_ALIGNMENT = "contentAlignment"
+
+  /** A box's `contentAlignment`, as the player's horizontal and vertical alignments. */
+  private val BOX_ALIGNMENTS: Map<String, Pair<String, String>> =
+    linkedMapOf(
+      "topStart" to ("start" to "top"),
+      "topCenter" to ("center" to "top"),
+      "topEnd" to ("end" to "top"),
+      "centerStart" to ("start" to "center"),
+      "center" to ("center" to "center"),
+      "centerEnd" to ("end" to "center"),
+      "bottomStart" to ("start" to "bottom"),
+      "bottomCenter" to ("center" to "bottom"),
+      "bottomEnd" to ("end" to "bottom"),
+    )
+
+  /** An image's `contentScale`s, as the builder names them and the state profile reads them. */
+  private val IMAGE_SCALES =
+    listOf("crop", "fit", "fillBounds", "inside", "fillWidth", "fillHeight", "none")
+
+  /** The `graphicsLayer` keys AndroidX's JSON parser maps without a profile. */
+  private val BASE_GRAPHICS_LAYER_ATTRIBUTES =
+    setOf("scaleX", "scaleY", "rotationZ", "translationX", "translationY", "alpha")
+
+  /** Every `graphicsLayer` key the state profile maps (compose-ai-tools' remotecompose-json). */
+  private val GRAPHICS_LAYER_ATTRIBUTES =
+    BASE_GRAPHICS_LAYER_ATTRIBUTES +
+      setOf(
+        "rotationX",
+        "rotationY",
+        "transformOriginX",
+        "transformOriginY",
+        "translationZ",
+        "shadowElevation",
+        "cameraDistance",
+      )
+
   /** A row's main-axis arrangements, as the builder names them and the player reads them. */
   private val ROW_ARRANGEMENTS =
     setOf("start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly")
@@ -53,7 +94,19 @@ object RemoteDocumentJsonExporter {
    * Lowers [document] with the recipes its [catalog] declares (`statusSemantics.remoteJson`). A
    * catalog component without one is refused, as is a malformed declaration.
    */
-  fun export(document: DesignDocumentV1, catalog: CatalogCapabilityV1): Result {
+  fun export(document: DesignDocumentV1, catalog: CatalogCapabilityV1): Result =
+    export(document, catalog, WidgetAssetBytes { null })
+
+  /**
+   * As [export], with [assets] answering the bytes of a design's uploaded pictures (an
+   * `asset/image`): a design's `assets` hold metadata, and only the host's store has the bytes.
+   * Embedded pictures are read from the document whatever [assets] answers.
+   */
+  fun export(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+    assets: WidgetAssetBytes,
+  ): Result {
     val recipes =
       try {
         RemoteJsonRecipeBook.of(catalog.statusSemantics)
@@ -65,12 +118,13 @@ object RemoteDocumentJsonExporter {
           ),
         )
       }
-    return export(document, recipes)
+    return export(document, recipes, assets)
   }
 
   fun export(
     document: DesignDocumentV1,
     recipes: RemoteJsonRecipeBook = RemoteJsonRecipeBook.EMPTY,
+    assets: WidgetAssetBytes = WidgetAssetBytes { null },
   ): Result {
     val unsupported = buildList {
       if (document.tokenBindings.isNotEmpty())
@@ -86,7 +140,7 @@ object RemoteDocumentJsonExporter {
       }
     }
     if (unsupported.isNotEmpty()) return Result.Refused(unsupported)
-    return export(document.toUiBuilderDocument(), recipes)
+    return export(document.toUiBuilderDocument(), recipes, assets)
   }
 
   /**
@@ -96,14 +150,19 @@ object RemoteDocumentJsonExporter {
   fun export(
     document: UiBuilderDocument,
     recipes: RemoteJsonRecipeBook = RemoteJsonRecipeBook.EMPTY,
+    assets: WidgetAssetBytes = WidgetAssetBytes { null },
   ): Result =
     try {
-      Emitter(document, recipes).export()
+      Emitter(document, recipes, assets).export()
     } catch (e: IllegalArgumentException) {
       Result.Refused(listOf("document: malformed Remote JSON input: ${e.message}"))
     }
 
-  private class Emitter(val document: UiBuilderDocument, val recipes: RemoteJsonRecipeBook) {
+  private class Emitter(
+    val document: UiBuilderDocument,
+    val recipes: RemoteJsonRecipeBook,
+    val assets: WidgetAssetBytes,
+  ) {
     val errors = mutableListOf<String>()
     /**
      * The recipe states (scope path, property) [bound] is declaring, to refuse one reading itself.
@@ -130,6 +189,10 @@ object RemoteDocumentJsonExporter {
     }
     /** Recipe colours by resource name, declared as the recipes use them. */
     val colors = linkedMapOf<String, JsonElement>()
+    /** Pictures by resource name (`{"base64": …}`), declared as `asset/image` nodes draw them. */
+    val bitmaps = linkedMapOf<String, JsonElement>()
+    /** The resource name each asset key was declared under, so nodes sharing a picture share it. */
+    val bitmapNames = linkedMapOf<String, String>()
     /** Root operations recipe instances declare ahead of the layout. */
     val declarations = mutableListOf<JsonElement>()
     /** What enclosing recipe slots give their children, innermost last. */
@@ -189,6 +252,7 @@ object RemoteDocumentJsonExporter {
             buildJsonObject {
               put("type", "resources")
               if (colors.isNotEmpty()) put("colors", JsonObject(colors))
+              if (bitmaps.isNotEmpty()) put("bitmaps", JsonObject(bitmaps))
               put("integers", JsonObject(integers))
               put("variables", JsonObject(floats))
             },
@@ -500,6 +564,7 @@ object RemoteDocumentJsonExporter {
         return recipe(node, recipe, arguments)
       }
       if (node.componentId == UiDrawing.CANVAS) return canvas(node, arguments)
+      if (node.componentId == IMAGE) return image(node, arguments)
       val type =
         when (node.componentId) {
           "layout/box" -> "box"
@@ -526,7 +591,7 @@ object RemoteDocumentJsonExporter {
           when (axis) {
             "row" -> setOf("verticalAlignment", "horizontalSpacingDp", "horizontalArrangement")
             "column" -> setOf("horizontalAlignment", "verticalSpacingDp", "verticalArrangement")
-            else -> emptySet()
+            else -> if (type == "box") setOf(CONTENT_ALIGNMENT) else emptySet()
           }
       node.properties.keys
         .filter { it !in allowedProperties }
@@ -586,6 +651,9 @@ object RemoteDocumentJsonExporter {
           errors += "$path.eventBindings.$event: only click actions have a JSON mapping"
         else onClick(emptyList(), value, "$path.eventBindings.$event")?.let { modifiers += it }
       }
+      // A box places its children by its `contentAlignment` (`topStart` … `bottomEnd`), which the
+      // player reads as the box's two alignments.
+      val boxAlignment = if (type == "box") contentAlignment(node) else null
       return buildJsonObject {
         put("type", type)
         // The player reads a row's horizontal and a column's vertical "alignment" as its main-axis
@@ -593,22 +661,212 @@ object RemoteDocumentJsonExporter {
         put(
           "horizontalAlignment",
           if (axis == "row") arrangement!!
-          else alignment(node, "horizontalAlignment", "start", setOf("start", "center", "end")),
+          else
+            boxAlignment?.first
+              ?: alignment(node, "horizontalAlignment", "start", setOf("start", "center", "end")),
         )
         put(
           "verticalAlignment",
           if (axis == "column") arrangement!!
           else
-            alignment(
-              node,
-              "verticalAlignment",
-              if (axis == "row") "center" else "top",
-              setOf("top", "center", "bottom"),
-            ),
+            boxAlignment?.second
+              ?: alignment(
+                node,
+                "verticalAlignment",
+                if (axis == "row") "center" else "top",
+                setOf("top", "center", "bottom"),
+              ),
         )
         put("modifiers", JsonArray(modifiers))
         if (contents.isNotEmpty()) put("children", JsonArray(contents))
       }
+    }
+
+    /**
+     * A box's `contentAlignment` as the player's (horizontal, vertical) pair, or the top start when
+     * the box does not say.
+     */
+    fun contentAlignment(node: UiBuilderNode): Pair<String, String> {
+      val property = node.properties[CONTENT_ALIGNMENT] ?: return "start" to "top"
+      val value = ((property as? JsonObject)?.get("value") as? JsonPrimitive)?.contentOrNull
+      return BOX_ALIGNMENTS[value]
+        ?: run {
+          errors +=
+            "nodes.${node.id}.properties.$CONTENT_ALIGNMENT: expected one of " +
+              BOX_ALIGNMENTS.keys.joinToString()
+          "start" to "top"
+        }
+    }
+
+    /**
+     * An `asset/image` as the state profile's `image` component, drawing the picture declared once
+     * in `resources.bitmaps` scaled into the node, as the Kotlin lane's `RemoteImage` does.
+     *
+     * The bytes are the design's own (an embedded asset) or the host's ([assets], for an uploaded
+     * one); a PNG or JPEG is inlined, since the played document carries no app resources.
+     */
+    fun image(node: UiBuilderNode, arguments: JsonObject): JsonObject? {
+      val path = "nodes.${node.id}"
+      node.properties.keys
+        .filter { it !in setOf("assetKey", "contentDescription", "contentScale", WEIGHT) }
+        .forEach { errors += "$path.properties.$it: property lowering is not available" }
+      node.slots.keys.forEach { errors += "$path.slots.$it: unsupported slot" }
+      val key =
+        ((node.properties["assetKey"] as? JsonObject)?.get("value") as? JsonPrimitive)
+          ?.contentOrNull
+          .orEmpty()
+      if (key.isBlank()) {
+        errors += "$path.properties.assetKey: an image needs an asset"
+        return null
+      }
+      val binding = document.assets[key] as? JsonObject
+      if (binding == null) {
+        errors += "$path.properties.assetKey: the design declares no asset `$key`"
+        return null
+      }
+      val mediaType = (binding["mediaType"] as? JsonPrimitive)?.contentOrNull
+      if (mediaType != null && mediaType !in setOf("image/png", "image/jpeg")) {
+        errors += "$path.properties.assetKey: `$key` is $mediaType; JSON export inlines PNG or JPEG"
+        return null
+      }
+      val name =
+        bitmapNames[key]
+          ?: run {
+            val source = binding["source"] as? JsonObject
+            val base64 =
+              (source?.get("base64") as? JsonPrimitive)
+                ?.takeIf { source["type"] == JsonPrimitive("embedded") }
+                ?.contentOrNull ?: assets.base64(key)
+            if (base64 == null) {
+              errors +=
+                "$path.properties.assetKey: the bytes of `$key` " +
+                  "(${(source?.get("type") as? JsonPrimitive)?.contentOrNull ?: "no"} source) " +
+                  "could not be read, and a played document carries its pictures inline"
+              return null
+            }
+            val resource = "asset_${bitmapNames.size}"
+            bitmapNames[key] = resource
+            bitmaps[resource] = buildJsonObject { put("base64", base64) }
+            resource
+          }
+      usesStateProfile = true
+      // The builder's default is `crop`, as the canvas and the Kotlin lane draw it.
+      val scale = choice(node, "contentScale", IMAGE_SCALES, "crop")
+      val description =
+        ((node.properties["contentDescription"] as? JsonObject)?.get("value") as? JsonPrimitive)
+          ?.contentOrNull
+      val modifiers = authoredModifiers(node).toMutableList()
+      node.eventBindings.forEach { (event, value) ->
+        if (event != "click")
+          errors += "$path.eventBindings.$event: only click actions have a JSON mapping"
+        else onClick(emptyList(), value, "$path.eventBindings.$event")?.let { modifiers += it }
+      }
+      return buildJsonObject {
+        put("type", "image")
+        put("bitmap", "@bitmaps.$name")
+        put("contentScale", scale)
+        if (!description.isNullOrEmpty()) put("contentDescription", description)
+        put("modifiers", JsonArray(modifiers))
+      }
+    }
+
+    /**
+     * [value] as a number: a literal, a typed literal wrapper, or a computed value (`expr`,
+     * `system`, a `state` read) evaluated at the design's preview state, its fixed time and its
+     * device, the way the canvas draws it. Null, with an error at [path], for anything else.
+     *
+     * A played document therefore draws a computed modifier value as it stands in the preview: the
+     * still frame a PNG is. Lowering it to a player expression, so that it follows the host's
+     * state, is the gap left; until then a design that needs the value live is exported from the
+     * Kotlin lane, which writes it as a Remote expression.
+     */
+    fun evaluated(value: JsonElement?, path: String, default: Double): Double {
+      if (value == null || value is JsonNull) return default
+      val wrapper = value as? JsonObject
+      val type = (wrapper?.get("type") as? JsonPrimitive)?.contentOrNull
+      if (wrapper != null && (type == "float" || type == "int"))
+        return number(wrapper["value"], path, default)
+      if (wrapper == null || !(UiExpressions.isComputed(wrapper) || type == "state"))
+        return number(value, path, default)
+      val result =
+        when (val checked = UiExpressions.check(wrapper, expressionScope, path)) {
+          is UiExpressions.Checked.Issue -> {
+            errors += checked.message
+            return default
+          }
+          is UiExpressions.Checked.Ok ->
+            if (UiExpressions.readsCanvas(checked.expr)) null
+            else
+              runCatching { UiExpressions.evaluate(checked.expr, previewEnvironment) }.getOrNull()
+        }
+      val number = (result as? Number)?.toDouble()
+      if (number == null || !number.isFinite()) {
+        errors += "$path: expected an expression that evaluates to a finite number at preview"
+        return default
+      }
+      return number
+    }
+
+    val expressionScope: UiExpressions.Scope by lazy { UiExpressions.Scope.of(document) }
+
+    /** What [evaluated] reads: the declared initial state, the fixed time and the device. */
+    val previewEnvironment: UiExpressions.Environment by lazy {
+      UiExpressions.Environment(
+        state =
+          document.stateVariables.mapValues { (_, declaration) ->
+            ((declaration as? JsonObject)?.get("initialValue") as? JsonPrimitive)?.contentOrNull
+          },
+        clock =
+          UiExpressions.Clock.of(
+            (document.environment["fixedTime"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
+          ),
+        device = UiExpressions.Device.of(document.environment),
+      )
+    }
+
+    /**
+     * A `remoteCall` modifier the JSON dialect plays: `graphicsLayer`, every attribute the state
+     * profile maps, each value [evaluated]. Its `transformOrigin*` are fractions of the node
+     * (centred when unsaid, as `RemoteModifier.graphicsLayer` defaults them) and its
+     * `cameraDistance` is as that call takes it, so both are written as given.
+     */
+    fun remoteCall(modifier: JsonObject, path: String): List<JsonElement> {
+      val name = (modifier["name"] as? JsonPrimitive)?.contentOrNull
+      if (name != "graphicsLayer") {
+        errors += "$path.name: the remoteCall `$name` has no JSON mapping (graphicsLayer has)"
+        return emptyList()
+      }
+      modifier.keys
+        .filter { it !in setOf("type", "name", "args") }
+        .forEach { errors += "$path.$it: modifier field lowering is not available" }
+      val args = modifier["args"] as? JsonObject ?: JsonObject(emptyMap())
+      val layer = buildJsonObject {
+        args.forEach { (key, value) ->
+          if (key !in GRAPHICS_LAYER_ATTRIBUTES) {
+            errors +=
+              "$path.args.$key: graphicsLayer takes ${GRAPHICS_LAYER_ATTRIBUTES.joinToString()}"
+            return@forEach
+          }
+          val default = if (key == "alpha" || key.startsWith("scale")) 1.0 else 0.0
+          val number = evaluated(value, "$path.args.$key", default)
+          if (key == "alpha" && number !in 0.0..1.0)
+            errors += "$path.args.alpha: expected a value in 0..1"
+          if (key !in BASE_GRAPHICS_LAYER_ATTRIBUTES) usesStateProfile = true
+          // Translations are lengths, in dp in the design and pixels in the document.
+          put(key, if (key.startsWith("translation")) number * density else number)
+        }
+        // `RemoteModifier.graphicsLayer` writes every attribute, a centred transform origin among
+        // them; the operation's own default is the top start. Written here when the design leaves
+        // it out, so a rotation turns about the same point the Kotlin lane's does.
+        for (origin in listOf("transformOriginX", "transformOriginY")) {
+          if (origin !in args) {
+            put(origin, 0.5)
+            usesStateProfile = true
+          }
+        }
+      }
+      return if (layer.isEmpty()) emptyList()
+      else listOf(buildJsonObject { put("graphicsLayer", layer) })
     }
 
     // ---- Canvas ------------------------------------------------------------------------------
@@ -2209,8 +2467,10 @@ object RemoteDocumentJsonExporter {
           "padding" -> setOf("startDp", "topDp", "endDp", "bottomDp")
           "background" -> setOf("color")
           "alpha" -> setOf("alpha")
+          "offset" -> setOf("xDp", "yDp")
           else -> emptySet()
         }
+      if (type == "remoteCall") return remoteCall(modifier!!, path)
       modifier
         ?.entries
         ?.filter { it.key != "type" && it.key !in fields && it.value !is JsonNull }
@@ -2247,11 +2507,34 @@ object RemoteDocumentJsonExporter {
           )
         "background" -> {
           val authored = modifier?.get("color")
-          if (authored is JsonObject && authored["type"] != JsonPrimitive("color")) {
+          val token =
+            (authored as? JsonObject)
+              ?.takeIf { it["type"] == JsonPrimitive(UiExpressions.COLOR_TOKEN) }
+              ?.let { (it["value"] as? JsonPrimitive)?.contentOrNull }
+          if (
+            authored is JsonObject &&
+              token == null &&
+              authored["type"] !in listOf(JsonPrimitive("color"), JsonPrimitive("string"))
+          ) {
             errors += "$path.color: catalog tokens must be resolved before JSON export"
           }
+          // A theme role reads the catalog's theme: the colours its recipe book declares.
+          val themed = token?.let {
+            if (it == "transparent") JsonPrimitive("#00000000")
+            else
+              recipes.colors[it]?.value?.let(::JsonPrimitive)
+                ?: run {
+                  errors +=
+                    "$path.color: the theme colour `$it` is not one the catalog's Remote JSON " +
+                      "theme declares (statusSemantics.remoteJson.colors: " +
+                      "${recipes.colors.keys.sorted().joinToString()})"
+                  return emptyList()
+                }
+          }
           val color =
-            (authored as? JsonObject)?.get("value") as? JsonPrimitive ?: authored as? JsonPrimitive
+            themed
+              ?: (authored as? JsonObject)?.get("value") as? JsonPrimitive
+              ?: authored as? JsonPrimitive
           if (
             color?.isString == true &&
               Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?").matches(color.content)
@@ -2262,10 +2545,18 @@ object RemoteDocumentJsonExporter {
             emptyList()
           }
         }
-        "alpha" ->
+        "alpha" -> {
+          val alpha = evaluated(modifier?.get("alpha"), "$path.alpha", 1.0)
+          if (alpha !in 0.0..1.0) errors += "$path.alpha: expected a value in 0..1"
+          single("graphicsLayer", buildJsonObject { put("alpha", alpha) })
+        }
+        "offset" ->
           single(
-            "graphicsLayer",
-            buildJsonObject { put("alpha", number(modifier?.get("alpha"), "$path.alpha", 1.0)) },
+            "offset",
+            buildJsonObject {
+              put("x", evaluated(modifier?.get("xDp"), "$path.xDp", 0.0) * density)
+              put("y", evaluated(modifier?.get("yDp"), "$path.yDp", 0.0) * density)
+            },
           )
         else -> {
           errors += "$path: modifier $type has no JSON mapping"
