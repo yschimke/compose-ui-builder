@@ -580,7 +580,7 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview-916952ea.png",
-    "sha256": "4e87270af3156b995d4d32b62902242658b280c01bfeb760464aca7ed73708e5",
+    "sha256": "cab8eeb1f76d0005fd87840145bd0761dde3f67dddb4151a0880fb4c185e729f",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
@@ -588,7 +588,23 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview_Mobile-9902b914.png",
-    "sha256": "ad87144ccb92a15d88f97e117c4408e4c684c1831639c5b458e63859b7f7bf63",
+    "sha256": "a4ce100bc1d46341bbfa0870a00204e2f1b2fe4578e5129744395a1a13f0ff2e",
+    "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
+  },
+  "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview": {
+    "captureLabel": "",
+    "functionName": "UiBuilderConnectAgentPreview",
+    "module": "ui-builder",
+    "renderBasename": "UiBuilderConnectAgentPreview-426ebce5.png",
+    "sha256": "ae25875c3a6ac0c3d96a85e81e32d65b5f82b3625007bf4d22546cd4cd8c77dd",
+    "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
+  },
+  "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview_Mobile": {
+    "captureLabel": "",
+    "functionName": "UiBuilderConnectAgentPreview",
+    "module": "ui-builder",
+    "renderBasename": "UiBuilderConnectAgentPreview_Mobile-87305643.png",
+    "sha256": "761a6712678fccf72a8ba49fb5417a821f2254b63c22356f2a66d332521fe8e0",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderChromeMockPreviewKt.UiBuilderChromeMockPreview": {
