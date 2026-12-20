@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.180.0](https://github.com/yschimke/compose-ui-builder/compare/v3.179.0...v3.180.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* drop catalog previews beneath every editor dialog and menu ([#1592](https://github.com/yschimke/compose-ui-builder/issues/1592)) ([68ff924](https://github.com/yschimke/compose-ui-builder/commit/68ff92410aab3fbbfe751d8ae9c3d68ba5576550))
+* put a watch face canvas's mode and clock chips above the face, not on it ([#1591](https://github.com/yschimke/compose-ui-builder/issues/1591)) ([a2f4ff9](https://github.com/yschimke/compose-ui-builder/commit/a2f4ff9b9e74a97661b9236a92d6d096aa4b8eb1))
+
 ## [3.179.0](https://github.com/yschimke/compose-ui-builder/compare/v3.178.0...v3.179.0) (2026-12-20)
 
 
