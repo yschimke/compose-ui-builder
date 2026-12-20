@@ -2297,10 +2297,7 @@ fun UiBuilderEditor(
           onAmbientChange = { canvasAmbient = it },
           clock = wffPreviewClock,
           onHeight = { overlayHeight = it },
-          // A selected slot's picker takes the top end: the row wraps before reaching it.
-          modifier =
-            Modifier.align(Alignment.TopStart)
-              .padding(end = if (slot != null) WFF_COMPLICATION_PICKER_ROOM else 0.dp),
+          modifier = Modifier.align(Alignment.TopStart),
         )
         if (slot != null) {
           WffComplicationPicker(
@@ -2311,7 +2308,8 @@ fun UiBuilderEditor(
                 if (pick == null) complicationPicks - slot.id
                 else complicationPicks + (slot.id to pick)
             },
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            // Below the controls, which keep the canvas's whole width to lay out in.
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = overlayHeight).padding(8.dp),
           )
         }
       }

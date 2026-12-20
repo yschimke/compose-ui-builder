@@ -161,6 +161,3 @@ private fun typeLabel(type: String): String =
 
 /** The complication picker's width on the watch face canvas. */
 internal val WFF_COMPLICATION_PICKER_WIDTH = 260.dp
-
-/** The room the picker takes at the canvas's top end: its width and the padding round it. */
-internal val WFF_COMPLICATION_PICKER_ROOM = WFF_COMPLICATION_PICKER_WIDTH + 16.dp
