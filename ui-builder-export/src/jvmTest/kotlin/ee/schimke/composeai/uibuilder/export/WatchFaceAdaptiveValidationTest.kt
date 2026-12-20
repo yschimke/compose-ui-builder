@@ -334,7 +334,11 @@ class WatchFaceAdaptiveValidationTest {
         it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
       }
     assertEquals(Severity.ERROR, found.single().severity, found.toString())
-    assertEquals(setOf("editing"), found.single().ranges.keys, found.toString())
+    val ranges = found.single().ranges
+    assertTrue("editing" in ranges, found.toString())
+    // In an open session the clock starts small, and setting 0's pose restores it early on.
+    val setting = ranges["editing.setting.0"]
+    assertTrue(setting == null || setting.endInclusive < 0.2f, found.toString())
   }
 
   @Test
@@ -350,6 +354,21 @@ class WatchFaceAdaptiveValidationTest {
         mapOf("editing" to 1f, "editing.setting.0" to 1f),
       )
     assertEquals(104f * 0.2f, sampled.getValue("time")[4], 0.01f)
+  }
+
+  @Test
+  fun `a setting is checked as it moves in an already open session`() {
+    // The session hides the clock (scale 0, alpha 0); setting 0 shows it at 0.25, 26 px. Rising
+    // together they never leave it small and visible, but in an open session the setting's
+    // stage 0.6 leaves 104 × 0.15 = 15.6 px at opacity 0.6.
+    val document =
+      editing(sessionScale = 0f, settingScale = 0.25f).with("clock-editing", "alpha" to 0)
+    val found =
+      findings(document).filter {
+        it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
+      }
+    assertTrue(found.isNotEmpty(), findings(document).toString())
+    assertEquals(setOf("editing.setting.0"), found.single().ranges.keys, found.toString())
   }
 
   @Test
