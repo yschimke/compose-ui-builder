@@ -580,7 +580,7 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview-916952ea.png",
-    "sha256": "cab8eeb1f76d0005fd87840145bd0761dde3f67dddb4151a0880fb4c185e729f",
+    "sha256": "992b440cb99b38ab9f8f4242f9c65f45b9807a8f20657138a23009c694f319af",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
@@ -588,7 +588,7 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview_Mobile-9902b914.png",
-    "sha256": "a4ce100bc1d46341bbfa0870a00204e2f1b2fe4578e5129744395a1a13f0ff2e",
+    "sha256": "5c7de919d1158f77df0df323a95bfb080b836f6ee5d0f77fdc13acae409cf4c3",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview": {
@@ -596,7 +596,7 @@
     "functionName": "UiBuilderConnectAgentPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderConnectAgentPreview-426ebce5.png",
-    "sha256": "ae25875c3a6ac0c3d96a85e81e32d65b5f82b3625007bf4d22546cd4cd8c77dd",
+    "sha256": "3f5d5f4c2c8eb837333e92ce35775a2bc6e2a6a99cc1e7fbbf4fb57e75b0c285",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview_Mobile": {
@@ -604,7 +604,7 @@
     "functionName": "UiBuilderConnectAgentPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderConnectAgentPreview_Mobile-87305643.png",
-    "sha256": "761a6712678fccf72a8ba49fb5417a821f2254b63c22356f2a66d332521fe8e0",
+    "sha256": "6e15b1fa59da53a4649fd53a79edddb5a46d4d66bdda9f7f2ed71a026830d380",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderChromeMockPreviewKt.UiBuilderChromeMockPreview": {
