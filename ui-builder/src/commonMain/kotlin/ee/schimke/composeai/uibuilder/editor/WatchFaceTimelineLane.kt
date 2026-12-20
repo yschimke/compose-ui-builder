@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
+import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation
 import ee.schimke.watchface.remote.WatchFaceAdaptive
 import ee.schimke.watchface.remote.WatchFaceExpandableDefaults
@@ -98,11 +99,21 @@ internal fun UiBuilderDocument.timelineBars(
   }
   // A finding names the node the check measured, often the text or part inside the group a pose
   // moves: it belongs to the bar of its nearest ancestor that moves in this state.
+  val slot = stateId.removePrefix("complication.").removeSuffix(".expanded").toIntOrNull()
+  // The expandable slot that wraps [slot]'s complication, which has fixed bars in its own state.
+  fun wrapsSlot(node: UiBuilderNode): Boolean =
+    slot != null &&
+      node.componentId == "rc/expandable-slot" &&
+      node.slots["compact"].orEmpty().mapNotNull(nodes::get).any {
+        it.componentId == "wff/complication-slot" &&
+          (it.text("slotId")?.toFloatOrNull()?.toInt() ?: 0) == slot
+      }
+  // Only a node with a bar in this state owns a finding: an expandable slot only in its own state,
+  // so in the inset a finding inside one goes on to the group that moves it.
   val owners =
     nodes.values
       .filter {
-        (it.componentId == "rc/state-variant" && it.text("state") == stateId) ||
-          it.componentId == "rc/expandable-slot"
+        (it.componentId == "rc/state-variant" && it.text("state") == stateId) || wrapsSlot(it)
       }
       .mapNotNull { if (it.componentId == "rc/expandable-slot") it.id else parents[it.id] }
       .toSet()
@@ -155,16 +166,9 @@ internal fun UiBuilderDocument.timelineBars(
         error = error,
       )
   }
-  val slot = stateId.removePrefix("complication.").removeSuffix(".expanded").toIntOrNull()
   if (slot != null) {
     for (node in nodes.values) {
-      if (node.componentId != "rc/expandable-slot") continue
-      val compact = node.slots["compact"].orEmpty().mapNotNull(nodes::get)
-      val wraps = compact.any {
-        it.componentId == "wff/complication-slot" &&
-          (it.text("slotId")?.toFloatOrNull()?.toInt() ?: 0) == slot
-      }
-      if (!wraps) continue
+      if (!wrapsSlot(node)) continue
       val (ranges, error) = failing(node.id)
       for ((label, window) in
         listOf(
@@ -188,7 +192,7 @@ internal fun UiBuilderDocument.timelineBars(
   return bars.sortedWith(compareBy({ it.start }, { it.end }, { it.label }))
 }
 
-private fun ee.schimke.composeai.uibuilder.export.UiBuilderNode.text(name: String): String? =
+private fun UiBuilderNode.text(name: String): String? =
   when (val value = properties[name]) {
       is JsonObject -> (value["value"] as? JsonPrimitive)?.contentOrNull
       is JsonPrimitive -> value.contentOrNull

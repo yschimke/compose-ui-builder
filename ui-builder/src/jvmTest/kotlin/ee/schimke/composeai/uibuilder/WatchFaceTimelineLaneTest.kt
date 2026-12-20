@@ -180,6 +180,67 @@ class WatchFaceTimelineLaneTest {
   }
 
   @Test
+  fun `a finding inside an expandable slot goes to the group that moves it in the inset`() {
+    // The expandable slot sits in a group with an inset pose, and the slot has none of its own.
+    val base = withExpandable()
+    val root = base.roots.single()
+    val scene = base.nodes.getValue(root)
+    val steps = base.nodes.getValue("steps")
+    val document =
+      base.copy(
+        nodes =
+          base.nodes - "steps-inset" +
+            mapOf(
+              root to
+                scene.copy(
+                  slots =
+                    scene.slots +
+                      ("content" to
+                        scene.slots.getValue("content").map {
+                          if (it == "expandable") "outer" else it
+                        }),
+                ),
+              "steps" to
+                steps.copy(slots = steps.slots.mapValues { (_, ids) -> ids - "steps-inset" }),
+              "outer" to
+                UiBuilderNode(
+                  id = "outer",
+                  componentId = "wff/group",
+                  slots = mapOf("content" to listOf("expandable", "outer-inset")),
+                ),
+              "outer-inset" to
+                UiBuilderNode(
+                  id = "outer-inset",
+                  componentId = "rc/state-variant",
+                  properties =
+                    kotlinx.serialization.json.JsonObject(
+                      mapOf(
+                        "state" to
+                          kotlinx.serialization.json.JsonObject(
+                            mapOf(
+                              "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+                              "value" to kotlinx.serialization.json.JsonPrimitive("inset.bottom"),
+                            ),
+                          ),
+                      ),
+                    ),
+                ),
+            ),
+      )
+    val finding =
+      WatchFaceAdaptiveValidation.Finding(
+        WatchFaceAdaptiveValidation.Severity.ERROR,
+        WatchFaceAdaptiveValidation.TEXT_SIZE,
+        "too small",
+        nodeId = "steps-text",
+        ranges = mapOf("inset.bottom" to 0.5f..1f),
+      )
+    val outer =
+      document.timelineBars("inset.bottom", listOf(finding)).single { it.nodeId == "outer" }
+    assertEquals(listOf(0.5f..1f), outer.failing)
+  }
+
+  @Test
   fun `a node left under the strip is marked where the clearance fails`() {
     val document = template.with("steps-inset", "y" to 380)
     val findings = WatchFaceAdaptiveValidation.findings(document)

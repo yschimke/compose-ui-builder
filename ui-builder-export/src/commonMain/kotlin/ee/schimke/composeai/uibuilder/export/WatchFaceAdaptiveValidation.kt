@@ -67,9 +67,12 @@ object WatchFaceAdaptiveValidation {
     val ranges =
       mutableMapOf<Pair<String, String?>, MutableMap<String, ClosedFloatingPointRange<Float>>>()
     fun report(finding: Finding, sample: Map<String, Float> = emptyMap()) {
-      val key = finding.code to finding.nodeId
+      // One finding per check and node (per pair, for an overlap, so each participant keeps its
+      // own ranges): an error outranks a warning of the same check.
+      val key =
+        finding.code to
+          (listOfNotNull(finding.nodeId) + finding.related).joinToString(" ").ifEmpty { null }
       val existing = found[key]
-      // One finding per check and node: an error outranks a warning of the same check.
       if (
         existing == null ||
           (existing.severity == Severity.WARNING && finding.severity == Severity.ERROR)
