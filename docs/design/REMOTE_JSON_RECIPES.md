@@ -153,7 +153,8 @@ PNG or JPEG, is refused by key.
 
 Modifiers: `offset` (dp to pixels), `alpha`, `background` and the `remoteCall` `graphicsLayer`, with
 every attribute the state profile maps (`scaleX`/`Y`, `rotationX`/`Y`/`Z`, `transformOriginX`/`Y`,
-`translationX`/`Y`/`Z`, `shadowElevation`, `alpha`, `cameraDistance`). An unsaid transform origin is
+`translationX`/`Y`/`Z`, `shadowElevation`, `alpha`, `cameraDistance`), all written as given — layer
+translations are pixels, as the editor and the Kotlin lane draw them. An unsaid transform origin is
 written centred, as `RemoteModifier.graphicsLayer` writes it, since the operation's own default is
 the top start. A `background` theme colour (`{"type": "colorToken", "value": "accent"}`) reads the
 catalog's theme as its recipe book's `colors` declare it (`transparent` needs no entry); a token the

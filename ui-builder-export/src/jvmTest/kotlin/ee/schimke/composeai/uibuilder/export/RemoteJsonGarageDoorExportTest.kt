@@ -127,6 +127,7 @@ class RemoteJsonGarageDoorExportTest {
                 put("transformOriginY", literal("float", 0.0))
                 put("cameraDistance", literal("float", 12.0))
                 put("alpha", literal("float", 1.0))
+                put("translationY", literal("float", 6.0))
               }
             },
           ),
@@ -310,6 +311,22 @@ class RemoteJsonGarageDoorExportTest {
     assertEquals(12.0, open.getValue("cameraDistance").jsonPrimitive.double)
     assertEquals(1.0, open.getValue("alpha").jsonPrimitive.double)
     assertEquals(0.0, layer(false).getValue("rotationX").jsonPrimitive.double)
+  }
+
+  @Test
+  fun `graphicsLayer translations are pixels, written as given at density 2`() {
+    // Unlike `offset`'s dp, a graphicsLayer translation is pixels in the design, as the editor's
+    // canvas and the Kotlin lane draw it, so density 2 leaves it as authored.
+    val layer =
+      emitted(garage(density = 2))
+        .components()
+        .flatMap { c ->
+          if (c["type"]?.jsonPrimitive?.content == "image") c.modifiers() else emptyList()
+        }
+        .single { "graphicsLayer" in it }
+        .getValue("graphicsLayer")
+        .jsonObject
+    assertEquals(6.0, layer.getValue("translationY").jsonPrimitive.double)
   }
 
   @Test

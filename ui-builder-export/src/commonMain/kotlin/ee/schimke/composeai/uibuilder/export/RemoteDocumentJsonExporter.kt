@@ -852,8 +852,9 @@ object RemoteDocumentJsonExporter {
           if (key == "alpha" && number !in 0.0..1.0)
             errors += "$path.args.alpha: expected a value in 0..1"
           if (key !in BASE_GRAPHICS_LAYER_ATTRIBUTES) usesStateProfile = true
-          // Translations are lengths, in dp in the design and pixels in the document.
-          put(key, if (key.startsWith("translation")) number * density else number)
+          // Written as given: graphicsLayer translations are pixels in the design, as in the
+          // editor's canvas and the Kotlin lane (only `offset` takes dp).
+          put(key, number)
         }
         // `RemoteModifier.graphicsLayer` writes every attribute, a centred transform origin among
         // them; the operation's own default is the top start. Written here when the design leaves
