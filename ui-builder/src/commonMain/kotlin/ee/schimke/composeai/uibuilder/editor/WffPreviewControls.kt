@@ -157,6 +157,7 @@ private fun FanOutSelector(
       ) {
         Text(active.label)
       }
+      TrackEditorOverlay(open)
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         for (choice in choices) {
           DropdownMenuItem(
@@ -197,6 +198,7 @@ private fun ComplicationPresetSelector(
       ) {
         Text(current.label)
       }
+      TrackEditorOverlay(open)
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         for (preset in WffPreviewComplicationPreset.entries) {
           DropdownMenuItem(
@@ -226,6 +228,7 @@ private fun WatchStateControl(
     ) {
       Text(if (modified) "Watch state *" else "Watch state")
     }
+    TrackEditorOverlay(open)
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
       Column(
         Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 8.dp),

@@ -136,6 +136,7 @@ internal fun AgentPromptDialog(
       },
     )
   }
+  TrackEditorOverlay(true)
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("Work with your agent") },

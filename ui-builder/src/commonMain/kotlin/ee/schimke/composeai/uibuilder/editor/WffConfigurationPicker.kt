@@ -171,6 +171,7 @@ private fun FlavorSelect(
       ) {
         Text(active?.displayName ?: "Custom")
       }
+      TrackEditorOverlay(open)
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         for (flavor in flavors) DropdownMenuItem(
           text = { Text(flavor.displayName) },
@@ -265,6 +266,7 @@ private fun ListSelect(
     OutlinedButton(onClick = { open = true }) {
       Text(configuration.option(shown)?.displayName ?: shown)
     }
+    TrackEditorOverlay(open)
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
       for (option in configuration.options) DropdownMenuItem(
         text = { Text(option.displayName) },
