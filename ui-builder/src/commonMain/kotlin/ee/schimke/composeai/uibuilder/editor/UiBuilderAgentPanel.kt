@@ -169,8 +169,18 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
       textStyle = MaterialTheme.typography.bodySmall,
       interactionSource = promptInteraction,
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       TextButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
+      host.promptTargets.forEach { target ->
+        TextButton(
+          onClick = {
+            host.save(draft)?.let(onNotice)
+            host.openPrompt(target, prompt)
+          },
+        ) {
+          Text(target.label)
+        }
+      }
     }
     if (host.monitoringHandoffAvailable) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -241,6 +251,9 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
         TextButton(onClick = host::openSetup) { Text("Agent setup") }
         if (host.local == null) {
           TextButton(onClick = host::connectVsCode) { Text("Add to VS Code") }
+          if (host.cursorInstallAvailable) {
+            TextButton(onClick = host::connectCursor) { Text("Add to Cursor") }
+          }
         }
       }
     }

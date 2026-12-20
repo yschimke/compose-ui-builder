@@ -1607,6 +1607,9 @@ private fun LiveSessionApp(
       if (localSession != null || !isDesignUrlPathSafe(config.designId)) null
       else
         object : UiBuilderAgentHost {
+          override val promptTargets =
+            ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget.entries
+          override val cursorInstallAvailable = true
           override val preferences = agentPreferences
           override val agents = activeAgents
           override val viewers = collaborators
@@ -1629,12 +1632,30 @@ private fun LiveSessionApp(
 
           override suspend fun copy(text: String) = copyAiPrompt(text)
 
+          override fun openPrompt(
+            target: ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget,
+            prompt: String,
+          ) {
+            val url = ee.schimke.composeai.uibuilder.editor.agentPromptDeepLink(target, prompt)
+            if (url.startsWith("https://")) openAgentSetup(url) else openAgentProtocol(url)
+          }
+
           override fun openSetup() = openAgentSetup(AGENT_SETUP_URL)
 
           override fun connectVsCode() =
-            connectAgentVsCode(
-              agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
-              UI_BUILDER_MCP_SERVER_NAME,
+            openAgentProtocol(
+              ee.schimke.composeai.uibuilder.editor.vsCodeMcpInstallDeepLink(
+                agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
+                UI_BUILDER_MCP_SERVER_NAME,
+              ),
+            )
+
+          override fun connectCursor() =
+            openAgentProtocol(
+              ee.schimke.composeai.uibuilder.editor.cursorMcpInstallDeepLink(
+                agentMcpEndpoint(document?.home, config.designId, pageOrigin()),
+                UI_BUILDER_MCP_SERVER_NAME,
+              ),
             )
         }
     // Keyed on the home too: it arrives with the design, after the first publish.

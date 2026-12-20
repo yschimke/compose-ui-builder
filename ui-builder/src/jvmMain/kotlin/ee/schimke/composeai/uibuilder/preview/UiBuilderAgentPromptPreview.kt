@@ -13,6 +13,7 @@ import ee.schimke.composeai.uibuilder.editor.AgentPromptContents
 import ee.schimke.composeai.uibuilder.editor.AgentToolbarAction
 import ee.schimke.composeai.uibuilder.editor.UiBuilderAgentHost
 import ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPreferences
+import ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget
 import ee.schimke.composeai.uibuilder.editor.UiBuilderCollaborator
 import ee.schimke.composeai.uibuilder.editor.UiBuilderParticipantKind
 
@@ -22,6 +23,8 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderParticipantKind
 fun UiBuilderAgentPromptPreview() {
   val host =
     object : UiBuilderAgentHost {
+      override val promptTargets = UiBuilderAgentPromptTarget.entries
+      override val cursorInstallAvailable = true
       override val preferences = UiBuilderAgentPreferences(connectedBefore = true)
       override val agents =
         listOf(
@@ -60,6 +63,8 @@ fun UiBuilderAgentPromptPreview() {
 fun UiBuilderConnectAgentPreview() {
   val host =
     object : UiBuilderAgentHost {
+      override val promptTargets = UiBuilderAgentPromptTarget.entries
+      override val cursorInstallAvailable = true
       override val preferences = UiBuilderAgentPreferences(connectedBefore = false)
       override val agents = emptyList<UiBuilderCollaborator>()
 
