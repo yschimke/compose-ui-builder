@@ -1850,6 +1850,9 @@ internal const val VARIANT_LABEL_ROOM_DP = 18f
 /** The workspace's bottom band the zoom controls are drawn over: their 12dp inset and their row. */
 internal const val ZOOM_CONTROLS_ROOM_DP = 64f
 
+/** The zoom label at its widest, which the label always takes the width of. */
+private const val ZOOM_LABEL_WIDEST = "Fit · 888%"
+
 /** How wide the editor that follows the selection is, and how much room it needs under a node. */
 internal val HOVER_EDITOR_WIDTH = 268.dp
 
@@ -1995,7 +1998,17 @@ internal fun CanvasZoomControls(
         onClick = { onZoomChanged(1f) },
         modifier = Modifier.semantics { contentDescription = "Zoom to 100%" },
       ) {
-        Text(canvasZoomLabel(scale, fitting), style = MaterialTheme.typography.labelLarge)
+        // One width at every scale: the bar's width decides whether a lane fits beside it, and that
+        // decides the room Fit leaves, so a label that grew or shrank with the scale could flip the
+        // lane between rows on every frame.
+        Box(contentAlignment = Alignment.Center) {
+          Text(
+            ZOOM_LABEL_WIDEST,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+          )
+          Text(canvasZoomLabel(scale, fitting), style = MaterialTheme.typography.labelLarge)
+        }
       }
       ToolbarIconAction("Zoom in", "", UiBuilderChromeIcon.Add, scale < MAX_CANVAS_ZOOM) {
         onZoomChanged(canvasZoomStep(scale, zoomIn = true))
