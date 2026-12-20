@@ -39,6 +39,19 @@ object WatchFaceRemoteComposeExporter {
   /** The bottom-inset state's id, as an `rc/state-variant` names it. */
   const val INSET_BOTTOM = "inset.bottom"
 
+  /** The editing session's state id: on while a watch face editor is open on the face. */
+  const val EDITING = "editing"
+
+  /** The state id of the face's user-style setting [index] while the editor is on it. */
+  fun editingSettingId(index: Int): String = "editing.setting.$index"
+
+  /** The setting index of an [editingSettingId], or null for another id. */
+  internal fun editingSetting(id: String): Int? =
+    Regex("""editing\.setting\.(\d+)""").matchEntire(id)?.groupValues?.get(1)?.toIntOrNull()
+
+  /** How a complication slot's editing highlight is drawn: read by watchface-remote's player. */
+  const val EDIT_HIGHLIGHT = "rc/edit-highlight"
+
   /** A complication slot that grows into a card while the host expands it. */
   const val EXPANDABLE_SLOT = "rc/expandable-slot"
 
@@ -293,9 +306,9 @@ object WatchFaceRemoteComposeExporter {
       node.slots.values.flatten().mapNotNull(document.nodes::get)
 
     /**
-     * The `val` each layout state is held in, highest priority first (the inset, then expanded
-     * slots by slot id), for the states the design's `rc/state-variant`s and `rc/expandable-slot`s
-     * name; empty when nothing moves.
+     * The `val` each layout state is held in, highest priority first (the editing session, its
+     * settings by index, the inset, then expanded slots by slot id), for the states the design's
+     * `rc/state-variant`s and `rc/expandable-slot`s name; empty when nothing moves.
      */
     private val stateValues: Map<String, String> by lazy {
       val named =
@@ -306,12 +319,40 @@ object WatchFaceRemoteComposeExporter {
             else -> null
           }
         }
+      val session = listOfNotNull(EDITING.takeIf { it in named }).associateWith { "editing" }
+      val settings =
+        named.mapNotNull(::editingSetting).distinct().sorted().associate {
+          editingSettingId(it) to "editingSetting$it"
+        }
       val inset = listOfNotNull(INSET_BOTTOM.takeIf { it in named }).associateWith { "insetBottom" }
       val expanded =
         named.mapNotNull(::expandedSlot).distinct().sorted().associate {
           expandedId(it) to "expanded$it"
         }
-      inset + expanded
+      session + settings + inset + expanded
+    }
+
+    /**
+     * The user-style settings an editor steps through, by index, as `rc/layout-states` lists them
+     * (`editingSettings`, comma-separated); empty when it lists none.
+     */
+    private val editingSettings: List<String> by lazy {
+      document.nodes.values
+        .firstOrNull { it.componentId == LAYOUT_STATES }
+        ?.let { props(it)["editingSettings"] }
+        .orEmpty()
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    }
+
+    /**
+     * Whether the face takes part in editing, as watchface-remote decides it: a pose names an
+     * editing state, or `rc/layout-states` lists the settings.
+     */
+    private val editable: Boolean by lazy {
+      editingSettings.isNotEmpty() ||
+        stateValues.keys.any { it == EDITING || editingSetting(it) != null }
     }
 
     /** The complication slot an `rc/expandable-slot` wraps: the first in its `compact` slot. */
@@ -325,10 +366,25 @@ object WatchFaceRemoteComposeExporter {
 
     /** The `WatchFaceAdaptive(…)` a host reads, or null when the face has no layout state. */
     fun adaptive(root: UiBuilderNode): String? {
-      if (stateValues.isEmpty()) return null
+      if (stateValues.isEmpty() && !editable) return null
       lib("WatchFaceAdaptive")
       val declared = layoutStates(root)?.let(::props).orEmpty()
       val args = buildList {
+        if (editable) {
+          // Every setting a pose names is listed, by index, though the design names fewer.
+          val count =
+            maxOf(
+              editingSettings.size,
+              (stateValues.keys.mapNotNull(::editingSetting).maxOrNull() ?: -1) + 1,
+            )
+          val names = (0 until count).map { i -> editingSettings.getOrNull(i) ?: "setting$i" }
+          val ms = declared.number("editingDurationMs")?.toIntLiteral() ?: "300"
+          add(
+            "editing = WatchFaceAdaptive.Editing(listOf(" +
+              names.joinToString(", ") { kotlinString(it) } +
+              "), $ms)",
+          )
+        }
         if (INSET_BOTTOM in stateValues) {
           val authored = declared.float("insetBottom") ?: "150f"
           val ms = declared.number("insetDurationMs")?.toIntLiteral() ?: "250"
@@ -372,8 +428,14 @@ object WatchFaceRemoteComposeExporter {
           lib("WatchFaceStates")
           val created =
             stateValues.keys.map { id ->
+              val setting = editingSetting(id)
               val args = buildList {
-                if (id == INSET_BOTTOM) {
+                if (id == EDITING || setting != null) {
+                  setting?.let { add("index" to it.toString()) }
+                  declared.number("editingDurationMs")?.let {
+                    add("durationMillis" to it.toIntLiteral())
+                  }
+                } else if (id == INSET_BOTTOM) {
                   declared.float("insetBottom")?.let { add("authored" to it) }
                   declared.number("insetDurationMs")?.let {
                     add("durationMillis" to it.toIntLiteral())
@@ -385,7 +447,13 @@ object WatchFaceRemoteComposeExporter {
                   }
                 }
               }
-              val factory = if (id == INSET_BOTTOM) "insetBottom" else "expanded"
+              val factory =
+                when {
+                  id == EDITING -> "editing"
+                  setting != null -> "editingSetting"
+                  id == INSET_BOTTOM -> "insetBottom"
+                  else -> "expanded"
+                }
               "WatchFaceStates.$factory(" +
                 args.joinToString(", ") { "${it.first} = ${it.second}" } +
                 ")"
@@ -817,6 +885,7 @@ object WatchFaceRemoteComposeExporter {
         WatchFaceXmlExporter.VARIANT,
         WatchFaceXmlExporter.GYRO,
         STATE_VARIANT -> Unit // read by the parent through motion()
+        EDIT_HIGHLIGHT -> Unit // the player's highlight ring; see complicationSlot()
         LAYOUT_STATES -> Unit // written once, at the top of the face
         EXPANDABLE_SLOT -> expandableSlot(node, p)
         WatchFaceXmlExporter.RAW -> note(node, "raw WFF has no Remote Compose form; skipped")
@@ -1148,6 +1217,13 @@ object WatchFaceRemoteComposeExporter {
         note(node, "no layout for the default type $type; the host-filled slot is exported")
       }
       note(node, "complication data comes from the host as `watchface.complication.$slotId.*`")
+      if (editable) {
+        note(
+          node,
+          "the editing highlight (the slot's growth and ring) is drawn by watchface-remote's " +
+            "RemoteWatchFaceTree; this source draws the slot without it",
+        )
+      }
       val opacity = mapOf("alpha" to (shown.alpha * 255f).toString())
       // The host-filled placeholder, at [origin] in its box, faded with the slot.
       fun placeholder(origin: List<Pair<String?, String>>) =

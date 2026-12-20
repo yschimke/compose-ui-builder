@@ -128,6 +128,8 @@ internal data class RemoteWatchFaceHost(
   val expanded: Map<Int, Boolean> = emptyMap(),
   /** A held point in one state's transition, the timeline's scrub; null while the host plays. */
   val scrub: RemoteWatchFaceScrub? = null,
+  /** The simulated watch face editor, open on the face; null while none is. */
+  val editing: RemoteWatchFaceEditing? = null,
 ) {
   /**
    * The player's named values, as a host sets them (`USER:` names). While [scrub] holds a point,
@@ -146,11 +148,24 @@ internal data class RemoteWatchFaceHost(
     val slots =
       expanded.mapValues { (_, on) -> if (scrubbed == null && on) 1f else 0f } +
         listOfNotNull(scrubbed?.slot?.let { it to scrubbed.progress })
+    // A scrubbed setting is held in its session, as the editor only ever shows one inside one.
+    val session =
+      when {
+        scrubbed == null -> if (editing != null) 1f else 0f
+        scrubbed.state == WatchFaceStates.EDITING_ID || scrubbed.setting != null ->
+          scrubbed.progress
+        else -> 0f
+      }
+    val setting = if (scrubbed == null) editing?.setting ?: -1 else scrubbed.setting ?: -1
+    val focused = if (scrubbed == null) editing?.slot ?: -1 else -1
     return mapOf(
       "USER:$AMBIENT" to RcNamedValue.FloatValue(if (ambient) 1f else 0f),
       "USER:$INSET_BOTTOM" to RcNamedValue.FloatValue(inset),
       "USER:$MOTION_REDUCED" to
         RcNamedValue.FloatValue(if (reducedMotion || scrubbed != null) 1f else 0f),
+      "USER:${WatchFaceStates.EDITING}" to RcNamedValue.FloatValue(session),
+      "USER:${WatchFaceStates.EDITING_SLOT}" to RcNamedValue.FloatValue(focused.toFloat()),
+      "USER:${WatchFaceStates.EDITING_SETTING}" to RcNamedValue.FloatValue(setting.toFloat()),
     ) +
       slots.map { (slot, value) ->
         "USER:${WatchFaceStates.expandedName(slot)}" to RcNamedValue.FloatValue(value)
@@ -174,6 +189,13 @@ internal data class RemoteWatchFaceHost(
 }
 
 /**
+ * A watch face editor's session on the face, as a host tells it: the complication [slot] its user
+ * is focused on and the user-style [setting] being edited, by the index the face publishes; -1 for
+ * none.
+ */
+internal data class RemoteWatchFaceEditing(val slot: Int = -1, val setting: Int = -1)
+
+/**
  * The timeline's scrub: [state] (a layout state id) held at [progress], 0..1. An inset is held at
  * that share of [insetAuthored], the strip its poses are authored for.
  */
@@ -182,9 +204,23 @@ internal data class RemoteWatchFaceScrub(
   val progress: Float,
   val insetAuthored: Float = WatchFaceStates.DEFAULT_INSET_BOTTOM,
 ) {
-  /** The complication slot this expands, or null for the inset. */
+  /** The complication slot this expands, or null for another state. */
   val slot: Int?
-    get() = state.removePrefix("complication.").removeSuffix(".expanded").toIntOrNull()
+    get() =
+      state
+        .takeIf { it.startsWith("complication.") && it.endsWith(".expanded") }
+        ?.removePrefix("complication.")
+        ?.removeSuffix(".expanded")
+        ?.toIntOrNull()
+
+  /** The user-style setting this edits, by index, or null for another state. */
+  val setting: Int?
+    get() =
+      state.takeIf { it.startsWith(SETTING_PREFIX) }?.removePrefix(SETTING_PREFIX)?.toIntOrNull()
+
+  private companion object {
+    const val SETTING_PREFIX = "editing.setting."
+  }
 }
 
 /**
@@ -258,15 +294,47 @@ internal class RemoteWatchFaceHostState(
 
   /**
    * An important update on complication [slot]: the host expands it for a few seconds, then clears
-   * it. At most one slot is expanded, as a host's policy keeps it; another clears the first.
+   * it. At most one slot is expanded, as a host's policy keeps it; another clears the first. An
+   * open editor closes first: a host expands nothing while one is open.
    */
   fun expand(slot: Int) {
     expansion?.cancel()
-    host = host.copy(expanded = host.expanded.mapValues { false } + (slot to true), scrub = null)
+    host =
+      host.copy(
+        expanded = host.expanded.mapValues { false } + (slot to true),
+        scrub = null,
+        editing = null,
+      )
     expansion = scope.launch {
       delay(expandedMillis)
       host = host.copy(expanded = host.expanded + (slot to false))
     }
+  }
+
+  /**
+   * Opens the simulated editor on the face, or closes it ([open] false). As a host's policy keeps
+   * it, an expanded slot is cleared while it opens; an inset may stay.
+   */
+  fun editing(open: Boolean) {
+    expansion?.cancel()
+    host =
+      host.copy(
+        expanded = host.expanded.mapValues { false },
+        scrub = null,
+        editing = if (open) host.editing ?: RemoteWatchFaceEditing() else null,
+      )
+  }
+
+  /** In the open editor, focuses complication [slot] (-1 for none): its highlight follows. */
+  fun focusSlot(slot: Int) {
+    val editing = host.editing ?: return
+    host = host.copy(editing = editing.copy(slot = slot), scrub = null)
+  }
+
+  /** In the open editor, moves to user-style setting [index] (-1 for none). */
+  fun editSetting(index: Int) {
+    val editing = host.editing ?: return
+    host = host.copy(editing = editing.copy(setting = index), scrub = null)
   }
 }
 
@@ -303,11 +371,32 @@ internal fun UiBuilderDocument.remoteWatchFaceTree(): WatchFaceNode? {
 internal fun UiBuilderDocument.hasLayoutStates(): Boolean =
   nodes.values.any { it.componentId in ADAPTIVE_NODES }
 
+/**
+ * The settings an editor steps through on [this] design, by index, as watchface-remote tells its
+ * host; null when the face takes no part in editing.
+ */
+internal fun UiBuilderDocument.editingSettings(): List<String>? =
+  remoteWatchFaceTree()?.let { WatchFaceAdaptive.of(it).editing?.settings }
+
+/** The complication slot ids [this] design places, in order: the slots an editor focuses. */
+internal fun UiBuilderDocument.complicationSlotIds(): List<Int> =
+  nodes.values
+    .filter { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }
+    .map {
+      ((it.properties["slotId"] as? JsonObject)?.get("value") as? JsonPrimitive)
+        ?.contentOrNull
+        ?.toFloatOrNull()
+        ?.toInt() ?: 0
+    }
+    .distinct()
+    .sorted()
+
 /** The complication slots [this] design may expand, as watchface-remote tells its host. */
 internal fun UiBuilderDocument.expandableSlots(): List<Int> =
   remoteWatchFaceTree()?.let { WatchFaceAdaptive.of(it).expandable.map { e -> e.slot } }.orEmpty()
 
-private val ADAPTIVE_NODES = setOf("rc/state-variant", "rc/layout-states", "rc/expandable-slot")
+private val ADAPTIVE_NODES =
+  setOf("rc/state-variant", "rc/layout-states", "rc/expandable-slot", "rc/edit-highlight")
 
 internal const val REMOTE_WATCH_FACE_PREVIEW_TAG = "remote-watch-face-preview"
 internal const val REMOTE_WATCH_FACE_CONTROLS_TAG = "remote-watch-face-controls"
@@ -461,6 +550,8 @@ internal fun RemoteWatchFaceHostControls(
 ) {
   val layoutStates = remember(document.nodes) { document.hasLayoutStates() }
   val expandable = remember(document.nodes) { document.expandableSlots() }
+  val settings = remember(document.nodes) { document.editingSettings() }
+  val slotIds = remember(document.nodes) { document.complicationSlotIds() }
   val host = state.host
   val onHostChange = state::update
   Row(
@@ -487,6 +578,33 @@ internal fun RemoteWatchFaceHostControls(
         modifier = Modifier.semantics { contentDescription = "Simulate a media strip" },
       ) {
         Text("Media strip", style = MaterialTheme.typography.labelMedium)
+      }
+      if (settings != null) {
+        FilterChip(
+          selected = host.editing != null,
+          onClick = { state.editing(host.editing == null) },
+          label = { Text("Edit face", style = MaterialTheme.typography.labelMedium) },
+          modifier = Modifier.semantics { contentDescription = "Simulate the watch face editor" },
+        )
+        host.editing?.let { editing ->
+          for (slot in slotIds) {
+            FilterChip(
+              selected = editing.slot == slot,
+              onClick = { state.focusSlot(if (editing.slot == slot) -1 else slot) },
+              label = { Text("Slot $slot", style = MaterialTheme.typography.labelMedium) },
+              modifier =
+                Modifier.semantics { contentDescription = "Focus slot $slot in the editor" },
+            )
+          }
+          settings.forEachIndexed { index, name ->
+            FilterChip(
+              selected = editing.setting == index,
+              onClick = { state.editSetting(if (editing.setting == index) -1 else index) },
+              label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+              modifier = Modifier.semantics { contentDescription = "Edit the setting $name" },
+            )
+          }
+        }
       }
       for (slot in expandable) {
         OutlinedButton(

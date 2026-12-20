@@ -79,8 +79,16 @@ object WatchFaceAdaptiveValidation {
       ) {
         found[key] = finding
       }
-      // A sample that moves one state alone places the finding on that state's timeline.
-      val moving = sample.filterValues { it > 0f }
+      // A sample that moves one state alone places the finding on that state's timeline; a
+      // setting's session rises with it, so that sample is the setting's.
+      val moving =
+        sample
+          .filterValues { it > 0f }
+          .let { m ->
+            if (m.size == 2 && EDITING in m && m.keys.any { editingSetting(it) != null })
+              m - EDITING
+            else m
+          }
       if (moving.size == 1) {
         val (state, p) = moving.entries.single()
         val spans = ranges.getOrPut(key) { mutableMapOf() }
@@ -290,7 +298,7 @@ object WatchFaceAdaptiveValidation {
     ): Float {
       var value = rest
       var held = 1f
-      for (state in states) {
+      for (state in ranked(poses)) {
         val pose = poses.firstOrNull { it.state == state }
         val p = sample[state] ?: 0f
         val e = if (pose != null) stage(p, pose.start, pose.end) else stage(p)
@@ -298,6 +306,22 @@ object WatchFaceAdaptiveValidation {
         held *= 1f - e
       }
       return value
+    }
+
+    /**
+     * [states] in the order a node with [poses] blends them, as watchface-remote ranks them: the
+     * editing settings it has a pose for, then the session, then the settings it has none for, so a
+     * setting's pose holds the session's back; every other state in its own order.
+     */
+    fun ranked(poses: List<Pose>): List<String> {
+      val posed = poses.map { it.state }.toSet()
+      return states.sortedBy {
+        when {
+          editingSetting(it) != null -> if (it in posed) 0 else 2
+          it == EDITING -> 1
+          else -> 3
+        }
+      }
     }
 
     /** [state]'s gated stage over a window, as an expandable slot's morph and fades take it. */
@@ -574,11 +598,30 @@ object WatchFaceAdaptiveValidation {
 
     /** Each state alone from 0 to 1, and every pair of states over an 11 × 11 grid. */
     fun samples(): Sequence<Map<String, Float>> = sequence {
-      for (s in states) for (k in 1..STEPS) yield(mapOf(s to k / STEPS.toFloat()))
+      // A setting is only on in a session: the host's session rises with it.
+      fun withSession(sample: Map<String, Float>): Map<String, Float> {
+        val setting =
+          sample.entries.filter { editingSetting(it.key) != null }.maxOfOrNull { it.value }
+        return if (setting == null || EDITING in sample) sample else sample + (EDITING to setting)
+      }
+      for (s in states) for (k in 1..STEPS) yield(withSession(mapOf(s to k / STEPS.toFloat())))
+      val settings = states.filter { editingSetting(it) != null }
       for (i in states.indices) for (j in i + 1 until states.size) {
+        // The session with a setting is sampled above; two settings only cross-fade, below.
+        if (editingTier(states[i]) && editingTier(states[j])) continue
         for (a in 0..GRID) for (b in 0..GRID) {
           if (a == 0 || b == 0) continue
-          yield(mapOf(states[i] to a / GRID.toFloat(), states[j] to b / GRID.toFloat()))
+          yield(
+            withSession(mapOf(states[i] to a / GRID.toFloat(), states[j] to b / GRID.toFloat())),
+          )
+        }
+      }
+      // Stepping from one setting to the next, as the editor does, in the open session.
+      for (i in settings.indices) for (j in settings.indices) {
+        if (i == j) continue
+        for (k in 1 until GRID) {
+          val t = k / GRID.toFloat()
+          yield(mapOf(EDITING to 1f, settings[i] to 1f - t, settings[j] to t))
         }
       }
     }
@@ -750,7 +793,7 @@ object WatchFaceAdaptiveValidation {
           ),
         )
       }
-      if (states.any { it != INSET } && expandedMillis !in 200..600) {
+      if (states.any { EXPANDED.matches(it) } && expandedMillis !in 200..600) {
         add(
           Finding(
             Severity.WARNING,
@@ -794,8 +837,13 @@ object WatchFaceAdaptiveValidation {
             .mapNotNull { EXPANDED.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
             .distinct()
             .sorted()
+        val settings = named.mapNotNull(::editingSetting).distinct().sorted()
+        // Highest priority first: the editing session, its settings, the inset, expanded slots.
         val states =
-          listOfNotNull(INSET.takeIf { it in named }) + expanded.map { "complication.$it.expanded" }
+          listOfNotNull(EDITING.takeIf { it in named }) +
+            settings.map { "editing.setting.$it" } +
+            listOfNotNull(INSET.takeIf { it in named }) +
+            expanded.map { "complication.$it.expanded" }
         if (states.isEmpty()) return null
         val sp = probe.props(scene)
         val declared =
@@ -821,6 +869,15 @@ object WatchFaceAdaptiveValidation {
   private const val LAYOUT_STATES = "rc/layout-states"
   private const val EXPANDABLE_SLOT = "rc/expandable-slot"
   private val EXPANDED = Regex("""complication\.(\d+)\.expanded""")
+  private const val EDITING = "editing"
+  private val SETTING = Regex("""editing\.setting\.(\d+)""")
+
+  /** The index of an `editing.setting.<i>` state id, or null for another id. */
+  private fun editingSetting(id: String): Int? =
+    SETTING.matchEntire(id)?.groupValues?.get(1)?.toIntOrNull()
+
+  /** Whether [id] is the editing session or one of its settings: one tier, none gating another. */
+  private fun editingTier(id: String): Boolean = id == EDITING || editingSetting(id) != null
 
   private fun WatchFaceXmlExporter.Props.float(name: String): Float? =
     if (has(name)) number(name)?.toFloatOrNull() else null

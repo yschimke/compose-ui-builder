@@ -300,6 +300,116 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
+  /**
+   * The adaptive template taking part in editing: the clock fades for the whole session, the title
+   * shrinks while setting 1 is edited, `rc/layout-states` lists two settings and the step slot
+   * restyles its highlight ring.
+   */
+  private fun editingDesign(): UiBuilderDocument {
+    val base = design("rc-watchface", "adaptive-watch-face")
+    fun value(v: Any): JsonObject =
+      JsonObject(
+        mapOf(
+          "type" to JsonPrimitive(if (v is String) "string" else "float"),
+          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+        ),
+      )
+    fun node(id: String, component: String, properties: Map<String, Any>) =
+      UiBuilderNode(
+        id = id,
+        componentId = component,
+        properties = JsonObject(properties.mapValues { value(it.value) }),
+      )
+    fun withChild(id: String, slot: String, child: String): UiBuilderNode {
+      val at = base.nodes.getValue(id)
+      return at.copy(slots = at.slots + (slot to at.slots[slot].orEmpty() + child))
+    }
+    val states = base.nodes.getValue("states")
+    return base.copy(
+      nodes =
+        base.nodes +
+          mapOf(
+            "clock-editing" to
+              node(
+                "clock-editing",
+                "rc/state-variant",
+                mapOf("state" to "editing", "alpha" to 102),
+              ),
+            "title-setting" to
+              node(
+                "title-setting",
+                "rc/state-variant",
+                mapOf("state" to "editing.setting.1", "scale" to 0.8),
+              ),
+            "steps-ring" to
+              node("steps-ring", "rc/edit-highlight", mapOf("shape" to "roundRect", "stroke" to 3)),
+            "clock-group" to withChild("clock-group", "content", "clock-editing"),
+            "title-group" to withChild("title-group", "content", "title-setting"),
+            "steps" to withChild("steps", "variants", "steps-ring"),
+            "states" to
+              states.copy(
+                properties =
+                  JsonObject(
+                    states.properties +
+                      mapOf(
+                        "editingSettings" to value("style, accent"),
+                        "editingDurationMs" to value(350),
+                      ),
+                  ),
+              ),
+          ),
+    )
+  }
+
+  @Test
+  fun `editing states are written above the inset, with the settings the host steps through`() {
+    val result = emitted(editingDesign())
+    val source = result.source
+    for (expected in
+      listOf(
+        "val (editing, editingSetting1, insetBottom) =",
+        "WatchFaceStates.editing(durationMillis = 350)",
+        "WatchFaceStates.editingSetting(index = 1, durationMillis = 350)",
+        "WatchFacePose(editing, alpha = 0.4f)",
+        "WatchFacePose(editingSetting1, scale = 0.8f)",
+        "WatchFaceAdaptive(editing = WatchFaceAdaptive.Editing(listOf(\"style\", \"accent\"), 350), " +
+          "insetBottom = WatchFaceAdaptive.Inset(150f, 250))",
+      )) {
+      assertTrue(expected in source, "no `$expected` in\n$source")
+    }
+    assertTrue(source.indexOf("WatchFaceStates.editing(") < source.indexOf("insetBottom("), source)
+    assertTrue("rc/edit-highlight" !in source, "the ring is the player's: $source")
+    assertTrue(result.notes.any { "editing highlight" in it }, result.notes.toString())
+    assertTrue(result.notes.none { "no layout state" in it }, result.notes.toString())
+  }
+
+  @Test
+  fun `a face that lists settings but poses nothing for them still tells its host`() {
+    val document = editingDesign()
+    val bare =
+      document.copy(nodes = document.nodes - "clock-editing" - "title-setting").let { d ->
+        d.copy(
+          nodes =
+            d.nodes +
+              listOf("clock-group", "title-group").associateWith { id ->
+                val at = d.nodes.getValue(id)
+                at.copy(
+                  slots =
+                    at.slots.mapValues { (_, ids) ->
+                      ids - "clock-editing" - "title-setting"
+                    },
+                )
+              },
+        )
+      }
+    val source = emitted(bare).source
+    assertTrue(
+      "editing = WatchFaceAdaptive.Editing(listOf(\"style\", \"accent\"), 350)" in source,
+      source,
+    )
+    assertTrue("WatchFaceStates.editing(" !in source, source)
+  }
+
   @Test
   fun `an expandable slot's cue is written to the source and kept at rest in WFF`() {
     val document = cuedDesign()
