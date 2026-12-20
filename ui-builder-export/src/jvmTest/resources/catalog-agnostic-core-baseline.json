@@ -13,7 +13,7 @@
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/LiveExpressionEvaluator.kt": 12,
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/NewDesignTypes.kt": 3,
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/PreviewTime.kt": 10,
-    "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/UiBuilderEditor.kt": 28,
+    "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/UiBuilderEditor.kt": 27,
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/UiBuilderEditorCanvas.kt": 2,
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/UiBuilderEditorReducerSupport.kt": 1,
     "ui-builder/src/commonMain/kotlin/ee/schimke/composeai/uibuilder/editor/UiBuilderEditorState.kt": 29,

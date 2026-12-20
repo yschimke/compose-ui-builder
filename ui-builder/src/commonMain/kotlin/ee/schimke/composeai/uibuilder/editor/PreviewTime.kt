@@ -2,10 +2,7 @@ package ee.schimke.composeai.uibuilder.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -25,11 +22,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.rcplayer.compose.LocalRcTimeSource
 import ee.schimke.composeai.rcplayer.runtime.RcTimeSnapshot
@@ -87,32 +81,6 @@ internal fun WffAmbientToggle(
       label = { Text("Ambient") },
       modifier = Modifier.semantics { contentDescription = "Draw the face ambient" },
     )
-  }
-}
-
-/**
- * A watch face editing canvas's own controls, Interactive or Ambient and the preview clock, in one
- * row that wraps on a narrow screen. [onHeight] hears the room they take, padding included, so the
- * canvas can start below them rather than draw the face under them.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun WffCanvasControls(
-  ambient: Boolean,
-  onAmbientChange: (Boolean) -> Unit,
-  clock: WffPreviewClockState,
-  onHeight: (Dp) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val density = LocalDensity.current
-  FlowRow(
-    modifier.padding(8.dp).onSizeChanged {
-      onHeight(with(density) { it.height.toDp() } + 16.dp)
-    },
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    WffAmbientToggle(ambient = ambient, onAmbientChange = onAmbientChange)
-    WffPreviewClockControls(clock)
   }
 }
 
