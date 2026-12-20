@@ -295,15 +295,13 @@ internal fun PinnedDesignCanvas(
   // there is; a widget has no list to pop out either.
   val deviceViewOffered = document.wearWidgetScaffoldSize() == null
   val deviceView = deviceViewOffered && canvasView == EditorCanvasView.Device
+  val platform = LocalUiBuilderCatalogPlatform.current
+  // A watch face is the whole screen at every moment: it clips at its frame and never scrolls, so
+  // nothing it draws past the frame (a hand's tail, an off-face part) grows the canvas.
+  val fixedFrame = platform == UiBuilderCatalogPlatform.WATCH_FACE.wireValue
   // A watch at its frame is a round screen, and the square frame's corners are not part of it: the
   // scaffold clips itself, and without this the editor's surface showed in the four corners.
-  val roundFrame =
-    deviceView &&
-      LocalUiBuilderCatalogPlatform.current in
-        setOf(
-          UiBuilderCatalogPlatform.WEAR.wireValue,
-          UiBuilderCatalogPlatform.WATCH_FACE.wireValue,
-        )
+  val roundFrame = deviceView && (fixedFrame || platform == UiBuilderCatalogPlatform.WEAR.wireValue)
   // The container the selection scrolls inside, which is what comes out beside the frame. It
   // follows the selection and nothing else: select outside it and it goes back in.
   val scrollers = LocalUiBuilderCatalogScrollers.current
@@ -326,9 +324,10 @@ internal fun PinnedDesignCanvas(
     }
     // Only a design that outgrows its frame gets the second pane. One that fits would be drawn
     // twice identically, and two identical pictures side by side say nothing the one said.
-    val overflowsFrame = !deviceView && expandedHeightDp > sourceHeight + 0.5f
-    // The device view draws the frame and never grows it: what does not fit is what scrolls.
-    val frameHeightDp = if (deviceView) sourceHeight else expandedHeightDp
+    val overflowsFrame = !deviceView && !fixedFrame && expandedHeightDp > sourceHeight + 0.5f
+    // The device view draws the frame and never grows it: what does not fit is what scrolls. A
+    // watch face is always its frame.
+    val frameHeightDp = if (deviceView || fixedFrame) sourceHeight else expandedHeightDp
     // The frame's unclipped root box. Pop-out size and offset are read as a share of it, since it
     // and the inspection come from the same layout pass and stay consistent mid-zoom.
     var frameRootBounds by remember(document.id) { mutableStateOf(Rect.Zero) }
@@ -595,8 +594,9 @@ internal fun PinnedDesignCanvas(
                 // view uses the frame size and the pop-out for the rest.
                 .requiredWidth((sourceWidth * densityRatio).dp)
                 .then(
-                  if (deviceView) Modifier.requiredHeight((sourceHeight * densityRatio).dp)
-                  else Modifier.requiredHeightIn(min = (sourceHeight * densityRatio).dp),
+                  if (deviceView || fixedFrame) {
+                    Modifier.requiredHeight((sourceHeight * densityRatio).dp)
+                  } else Modifier.requiredHeightIn(min = (sourceHeight * densityRatio).dp),
                 )
                 // Back into the design's own dp — the unit the environment states the frame in and
                 // the one the extent is compared against above — rather than the workspace's.
