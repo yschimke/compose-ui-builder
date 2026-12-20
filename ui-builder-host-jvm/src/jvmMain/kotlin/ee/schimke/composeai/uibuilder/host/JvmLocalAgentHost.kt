@@ -27,6 +27,7 @@ internal constructor(
   private val monitoringAvailable: Boolean,
   private val context: () -> String,
   private val discover: () -> Map<LocalHarness, Path>,
+  private val discoverAcp: () -> Map<AcpHarness, Path> = { emptyMap() },
 ) : UiBuilderAgentHost, UiBuilderLocalAgentHost, AutoCloseable {
   constructor(
     storageRoot: Path,
@@ -34,20 +35,70 @@ internal constructor(
     scope: CoroutineScope,
     monitoringAvailable: Boolean,
     context: () -> String,
-  ) : this(storageRoot, actorId, scope, monitoringAvailable, context, { discoverLocalHarnesses() })
+  ) : this(
+    storageRoot,
+    actorId,
+    scope,
+    monitoringAvailable,
+    context,
+    { discoverLocalHarnesses() },
+    { discoverAcpHarnesses() },
+  )
+
+  private sealed interface SelectedHarness {
+    val id: String
+    val setupUrl: String
+
+    fun validateSessionId(sessionId: String)
+
+    data class Native(val harness: LocalHarness) : SelectedHarness {
+      override val id: String
+        get() = harness.id
+
+      override val setupUrl: String
+        get() =
+          when (harness) {
+            LocalHarness.Codex -> "https://developers.openai.com/codex/cli/"
+            LocalHarness.Claude -> "https://code.claude.com/docs/en/setup"
+            LocalHarness.OpenCode -> "https://opencode.ai/docs/"
+          }
+
+      override fun validateSessionId(sessionId: String) = harness.validateSessionId(sessionId)
+    }
+
+    data class Acp(val harness: AcpHarness) : SelectedHarness {
+      override val id: String
+        get() = harness.id
+
+      override val setupUrl: String
+        get() = harness.setupUrl
+
+      override fun validateSessionId(sessionId: String) = validateAcpSessionId(sessionId)
+    }
+  }
 
   private var executables by mutableStateOf(discover())
-  private var harness by mutableStateOf(executables.keys.firstOrNull() ?: LocalHarness.Codex)
+  private var acpExecutables by mutableStateOf(discoverAcp())
+  private var selectedHarness by
+    mutableStateOf<SelectedHarness>(
+      executables.keys.firstOrNull()?.let(SelectedHarness::Native)
+        ?: acpExecutables.keys.firstOrNull()?.let(SelectedHarness::Acp)
+        ?: SelectedHarness.Native(LocalHarness.Codex),
+    )
   override val local
     get() = this
 
   override val monitoringHandoffAvailable = false
 
   override val harnesses
-    get() = LocalHarness.entries.map { UiBuilderLocalHarness(it.id, it.label, it in executables) }
+    get() =
+      LocalHarness.entries.map { UiBuilderLocalHarness(it.id, it.label, it in executables) } +
+        AcpHarness.entries
+          .filter { it in acpExecutables }
+          .map { UiBuilderLocalHarness(it.id, it.label, true) }
 
   override val selected
-    get() = harness.id
+    get() = selectedHarness.id
 
   override var preferences by mutableStateOf(UiBuilderAgentPreferences(connectedBefore = true))
     private set
@@ -56,13 +107,16 @@ internal constructor(
   override var conversation by mutableStateOf(newChat())
     private set
 
-  private fun newChat() = UiBuilderChatController(LocalChatHost(harness), scope, actorId)
+  private fun newChat() = UiBuilderChatController(LocalChatHost(selectedHarness), scope, actorId)
 
   override fun select(id: String) {
-    val next = LocalHarness.entries.firstOrNull { it.id == id } ?: return
-    if (next == harness || conversation.busy) return
+    val next: SelectedHarness =
+      LocalHarness.entries.firstOrNull { it.id == id }?.let(SelectedHarness::Native)
+        ?: AcpHarness.entries.firstOrNull { it.id == id }?.let(SelectedHarness::Acp)
+        ?: return
+    if (next == selectedHarness || conversation.busy) return
     conversation.stop()
-    harness = next
+    selectedHarness = next
     conversation = newChat()
   }
 
@@ -70,6 +124,7 @@ internal constructor(
     if (conversation.busy) return
     conversation.stop()
     executables = discover()
+    acpExecutables = discoverAcp()
     conversation = newChat()
   }
 
@@ -96,28 +151,21 @@ internal constructor(
     .getOrDefault("Could not copy")
 
   override fun openSetup() {
-    runCatching {
-      Desktop.getDesktop()
-        .browse(
-          URI(
-            when (harness) {
-              LocalHarness.Codex -> "https://developers.openai.com/codex/cli/"
-              LocalHarness.Claude -> "https://code.claude.com/docs/en/setup"
-              LocalHarness.OpenCode -> "https://opencode.ai/docs/"
-            },
-          ),
-        )
-    }
+    runCatching { Desktop.getDesktop().browse(URI(selectedHarness.setupUrl)) }
   }
 
   override fun connectVsCode() = openSetup()
 
-  private inner class LocalChatHost(private val provider: LocalHarness) : UiBuilderChatHost {
+  private inner class LocalChatHost(private val provider: SelectedHarness) : UiBuilderChatHost {
     private val directory = storageRoot.resolve(provider.id)
     private val store = directory.resolve("chat.json")
     private var record = loadRecord()
     override val connected
-      get() = provider in executables
+      get() =
+        when (provider) {
+          is SelectedHarness.Native -> provider.harness in executables
+          is SelectedHarness.Acp -> provider.harness in acpExecutables
+        }
 
     override val rememberConnection = false
     override val monitoringAvailable = this@JvmLocalAgentHost.monitoringAvailable
@@ -147,7 +195,6 @@ internal constructor(
     }
 
     override suspend fun complete(model: String, messages: List<UiBuilderChatMessage>): String {
-      val executable = requireNotNull(executables[provider])
       val resume = record.sessionId
       val snapshot = context().take(64_000)
       val snapshotHash =
@@ -159,15 +206,18 @@ internal constructor(
       // the app's last known history, rather than silently resuming that partial turn.
       record = record.copy(sessionId = null)
       check(persist() == null) { "Cannot save local session reference" }
-      val input = buildString {
+      fun buildInput(resumed: Boolean): String = buildString {
         append(UiBuilderChatController.DEFAULT_INSTRUCTIONS).append('\n')
         append(
           "Use only this supplied snapshot. No tool calls, local file access or shared writes.\n",
         )
         append(preferences.instructions().take(4_000)).append('\n')
-        append(if (unchanged) "Design snapshot unchanged since the last turn." else snapshot)
+        append(
+            if (resumed && unchanged) "Design snapshot unchanged since the last turn."
+            else snapshot,
+          )
           .append('\n')
-        val turns = if (resume == null) messages else messages.takeLast(1)
+        val turns = if (!resumed) messages else messages.takeLast(1)
         var remaining = 48_000
         turns
           .asReversed()
@@ -181,8 +231,30 @@ internal constructor(
       lastFailure = "Agent failed. Check its local login and update the CLI."
       val result =
         try {
-          LocalAgentRunner()
-            .run(provider, executable, directory.resolve("workspace"), input, resume)
+          when (provider) {
+            is SelectedHarness.Native -> {
+              val executable = requireNotNull(executables[provider.harness])
+              LocalAgentRunner()
+                .run(
+                  provider.harness,
+                  executable,
+                  directory.resolve("workspace"),
+                  buildInput(resume != null),
+                  resume,
+                )
+            }
+            is SelectedHarness.Acp -> {
+              val executable = requireNotNull(acpExecutables[provider.harness])
+              AcpLocalAgentRunner().run(
+                provider.harness,
+                executable,
+                directory.resolve("workspace"),
+                resume,
+              ) { resumed ->
+                buildInput(resumed)
+              }
+            }
+          }
         } catch (failure: UnsupportedLocalAgentException) {
           lastFailure = "CLI version unsupported. Update the local agent."
           throw failure
