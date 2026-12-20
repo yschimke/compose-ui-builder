@@ -606,6 +606,8 @@ object WatchFaceAdaptiveValidation {
       }
       for (s in states) for (k in 1..STEPS) yield(withSession(mapOf(s to k / STEPS.toFloat())))
       val settings = states.filter { editingSetting(it) != null }
+      // The editor opens first and then moves to a setting: each setting in an open session.
+      for (s in settings) for (k in 1..STEPS) yield(mapOf(EDITING to 1f, s to k / STEPS.toFloat()))
       for (i in states.indices) for (j in i + 1 until states.size) {
         // The session with a setting is sampled above; two settings only cross-fade, below.
         if (editingTier(states[i]) && editingTier(states[j])) continue
