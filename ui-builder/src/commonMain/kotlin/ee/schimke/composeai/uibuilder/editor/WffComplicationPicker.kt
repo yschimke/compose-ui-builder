@@ -54,7 +54,7 @@ internal fun WffComplicationPicker(
     )
   val provider = pick.provider ?: slot.string("defaultSystemProvider")
   Surface(
-    modifier.width(260.dp),
+    modifier.width(WFF_COMPLICATION_PICKER_WIDTH),
     shape = MaterialTheme.shapes.medium,
     tonalElevation = 2.dp,
     shadowElevation = 4.dp,
@@ -158,3 +158,9 @@ private fun PickerMenu(
 /** `RANGED_VALUE` → "Ranged value". */
 private fun typeLabel(type: String): String =
   type.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+
+/** The complication picker's width on the watch face canvas. */
+internal val WFF_COMPLICATION_PICKER_WIDTH = 260.dp
+
+/** The room the picker takes at the canvas's top end: its width and the padding round it. */
+internal val WFF_COMPLICATION_PICKER_ROOM = WFF_COMPLICATION_PICKER_WIDTH + 16.dp

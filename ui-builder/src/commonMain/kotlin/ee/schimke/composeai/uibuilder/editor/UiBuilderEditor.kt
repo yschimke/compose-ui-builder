@@ -2288,17 +2288,20 @@ fun UiBuilderEditor(
         alignment,
       )
       if (watchFace) {
+        val slot =
+          state.selectedNodeId
+            ?.let { drawnDocument.nodes[it] }
+            ?.takeIf { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }
         WffCanvasControls(
           ambient = canvasAmbient,
           onAmbientChange = { canvasAmbient = it },
           clock = wffPreviewClock,
           onHeight = { overlayHeight = it },
-          modifier = Modifier.align(Alignment.TopStart),
+          // A selected slot's picker takes the top end: the row wraps before reaching it.
+          modifier =
+            Modifier.align(Alignment.TopStart)
+              .padding(end = if (slot != null) WFF_COMPLICATION_PICKER_ROOM else 0.dp),
         )
-        val slot =
-          state.selectedNodeId
-            ?.let { drawnDocument.nodes[it] }
-            ?.takeIf { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }
         if (slot != null) {
           WffComplicationPicker(
             slot = slot,
