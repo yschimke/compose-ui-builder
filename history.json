@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "66b28eda8c0cdd0a4a676271432f43319d25a539",
+    "generatedFrom": "34c430ee641a8f15e05a179f0f71c557e77a3929",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -4419,6 +4419,13 @@
             "path": "renders/ui-builder/UiBuilderNewDesignFromLinkPreview-8a588154.png",
             "versions": [
                 {
+                    "blob": "8cb49f8b129f3052ac89d590bb822942ec61e56b",
+                    "commit": "34c430ee641a8f15e05a179f0f71c557e77a3929",
+                    "date": "2026-12-20T19:23:00Z",
+                    "sourceSha": "d92935e5",
+                    "commits": 1
+                },
+                {
                     "blob": "55066f7d968b9345994f71aaa2566788e2800d06",
                     "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
                     "date": "2026-12-20T12:52:49Z",
@@ -4727,13 +4734,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 44,
+            "observations": 45,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPhonePreview": {
             "path": "renders/ui-builder/UiBuilderNewDesignPhonePreview-eff465c5.png",
             "versions": [
+                {
+                    "blob": "a4bd4c7d57ace017f1eae2d6f34852451c7bf1b5",
+                    "commit": "34c430ee641a8f15e05a179f0f71c557e77a3929",
+                    "date": "2026-12-20T19:23:00Z",
+                    "sourceSha": "d92935e5",
+                    "commits": 1
+                },
                 {
                     "blob": "ee793295ef079ac7517e529e946f4e0fca849655",
                     "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
@@ -5127,13 +5141,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 56,
+            "observations": 57,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPreview": {
             "path": "renders/ui-builder/UiBuilderNewDesignPreview-7e7db055.png",
             "versions": [
+                {
+                    "blob": "5e0f2f1b33ea4d44256ccb08f4290bc020660f46",
+                    "commit": "34c430ee641a8f15e05a179f0f71c557e77a3929",
+                    "date": "2026-12-20T19:23:00Z",
+                    "sourceSha": "d92935e5",
+                    "commits": 1
+                },
                 {
                     "blob": "d56a0e87484dd0f717c458170a0b48f295901823",
                     "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
@@ -5604,7 +5625,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 67,
+            "observations": 68,
             "unstable": false,
             "flapCount": 0
         },
