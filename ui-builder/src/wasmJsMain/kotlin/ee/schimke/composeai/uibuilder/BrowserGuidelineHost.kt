@@ -6,52 +6,20 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineHost
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineRecord
 import ee.schimke.composeai.uibuilder.guidelines.DesignGuidelineRequest
-import ee.schimke.composeai.uibuilder.guidelines.GuidelineKeyStore
-import ee.schimke.composeai.uibuilder.guidelines.GuidelineKeyValueStore
 import kotlin.js.JsString
 import kotlin.js.Promise
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * The browser half of the guidelines check: the person's OpenRouter key in `sessionStorage` (in
- * `localStorage` only on "Remember on this device", since the origin serves other apps),
- * OpenRouter's PKCE sign-in, and the request sent straight to openrouter.ai (allowed by
- * `connect-src`), so the key never reaches the design host.
- *
- * [designId] and [hostedByServer] supply the picture visual rules need: a same-origin thumbnail on
- * compose-preview-server; elsewhere only tree-based rules run.
+ * The browser half of the guidelines section: reads the design's recorded results, fetches the
+ * server-built prompt preview and optional server-key check, and persists the canvas overlay
+ * toggle.
  */
 internal class BrowserGuidelineHost(
   private val designId: String,
   private val hostedByServer: Boolean,
 ) : DesignGuidelineHost {
-  override fun storedKey(): String? = browserKeyStore.key()
-
-  override fun storeKey(key: String?) {
-    browserKeyStore.storeKey(key)
-  }
-
-  override val canRememberKey: Boolean
-    get() = true
-
-  override fun keyRemembered(): Boolean = browserKeyStore.remembered
-
-  override fun rememberKey(remember: Boolean) {
-    browserKeyStore.setRemembered(remember)
-  }
-
-  override fun storedModel(): String? =
-    readGuidelineSetting(MODEL_STORAGE).takeIf { it.isNotBlank() }
-
-  override fun storeModel(model: String?) {
-    writeGuidelineSetting(MODEL_STORAGE, model.orEmpty())
-  }
-
   override fun storedOverlay(): Boolean? =
     when (readGuidelineSetting(OVERLAY_STORAGE)) {
       "1" -> true
@@ -61,26 +29,6 @@ internal class BrowserGuidelineHost(
 
   override fun storeOverlay(shown: Boolean) {
     writeGuidelineSetting(OVERLAY_STORAGE, if (shown) "1" else "0")
-  }
-
-  override val signIn: (() -> Unit) = {
-    beginOpenRouterSignIn(VERIFIER_STORAGE, "openrouter-callback")
-  }
-
-  /**
-   * The sign-in [finishOpenRouterSignInAtBoot] finished at page load, if any, otherwise one
-   * finished now. The key is saved at startup, independent of this panel.
-   */
-  override suspend fun completeSignIn(): DesignGuidelineHost.SignInResult {
-    val started = bootSignIn ?: return exchangeOpenRouterSignIn()
-    bootSignIn = null
-    return started.await()
-  }
-
-  override suspend fun complete(body: String, key: String): DesignGuidelineHost.Response {
-    val raw = awaitCommentString(openRouterComplete(OPENROUTER_CHAT_COMPLETIONS, body, key))
-    val wire = guidelineJson.decodeFromString(ResponseWire.serializer(), raw)
-    return DesignGuidelineHost.Response(wire.status, wire.body)
   }
 
   override suspend fun picture(document: UiBuilderDocument): String? {
@@ -142,32 +90,6 @@ internal class BrowserGuidelineHost(
     serverGet("/guidelines")?.let {
       guidelineJson.decodeFromString(DesignGuidelineRecord.serializer(), it)
     }
-
-  /**
-   * Posts a run on this person's key to the design's shared record; the server stamps who and when,
-   * and refuses readers without write access. The person keeps their own result either way.
-   */
-  override suspend fun recordResult(record: DesignGuidelineRecord): DesignGuidelineRecord? {
-    val url = designUrl("/guidelines") ?: return null
-    return try {
-      val wire =
-        guidelineJson.decodeFromString(
-          ResponseWire.serializer(),
-          awaitCommentString(
-            commentFetch(
-              "POST",
-              url,
-              guidelineJson.encodeToString(DesignGuidelineRecord.serializer(), record),
-              true,
-            ),
-          ),
-        )
-      if (wire.status !in 200..299) null
-      else guidelineJson.decodeFromString(DesignGuidelineRecord.serializer(), wire.body)
-    } catch (_: Exception) {
-      null
-    }
-  }
 
   override suspend fun serverAccess(): DesignGuidelineHost.ServerCheckAccess? =
     serverGet("/guidelines/access")?.let {
@@ -242,16 +164,6 @@ internal class BrowserGuidelineHost(
     }
   }
 
-  @Serializable
-  internal data class SignInWire(
-    val state: String,
-    val status: Int? = null,
-    val body: String? = null,
-    val reason: String? = null,
-  )
-
-  @Serializable internal data class KeyWire(val key: String? = null)
-
   @Serializable private data class ResponseWire(val status: Int, val body: String)
 
   @Serializable
@@ -265,114 +177,11 @@ internal class BrowserGuidelineHost(
 
   @Serializable private data class ErrorWire(val message: String? = null, val error: String? = null)
 
-  internal companion object {
-    const val MODEL_STORAGE = "ui-builder.guidelines.model"
+  private companion object {
     const val OVERLAY_STORAGE = "ui-builder.guidelines.overlay"
-    const val VERIFIER_STORAGE = "ui-builder.guidelines.pkce-verifier"
-    const val OPENROUTER_CHAT_COMPLETIONS = "https://openrouter.ai/api/v1/chat/completions"
     val guidelineJson = Json { ignoreUnknownKeys = true }
   }
 }
-
-/**
- * The sign-in started at startup, held until the guidelines panel asks; deferred so it runs beside
- * startup, not in front of it.
- */
-private var bootSignIn: Deferred<DesignGuidelineHost.SignInResult>? = null
-
-/** The key in `sessionStorage`, or in `localStorage` when the person opted in to remembering it. */
-private val browserKeyStore =
-  GuidelineKeyStore(
-    device =
-      object : GuidelineKeyValueStore {
-        override fun get(key: String) = readGuidelineSetting(key).takeIf { it.isNotEmpty() }
-
-        override fun set(key: String, value: String?) = writeGuidelineSetting(key, value.orEmpty())
-      },
-    session =
-      object : GuidelineKeyValueStore {
-        override fun get(key: String) = readSessionSetting(key).takeIf { it.isNotEmpty() }
-
-        override fun set(key: String, value: String?) = writeSessionSetting(key, value.orEmpty())
-      },
-  )
-
-/**
- * Called from `main` at startup: if this page is OpenRouter's sign-in returning, trades the code
- * for a key in [scope] and saves it, without blocking the editor. Each step is logged.
- */
-internal fun startOpenRouterSignInAtBoot(scope: CoroutineScope) {
-  bootSignIn = scope.async {
-    val result =
-      withTimeoutOrNull(SIGN_IN_TIMEOUT_MS) { exchangeOpenRouterSignIn() }
-        ?: DesignGuidelineHost.SignInResult.Failed(
-          "OpenRouter did not answer the sign-in in time; try Connect again or paste a key.",
-        )
-    when (result) {
-      DesignGuidelineHost.SignInResult.NotReturning -> Unit
-      is DesignGuidelineHost.SignInResult.Signed -> {
-        browserKeyStore.storeKey(result.key)
-        logGuidelines(
-          if (browserKeyStore.remembered)
-            "OpenRouter sign-in finished; the key is remembered on this device."
-          else "OpenRouter sign-in finished; the key is kept for this tab.",
-        )
-      }
-      is DesignGuidelineHost.SignInResult.Failed ->
-        logGuidelines("OpenRouter sign-in did not finish: ${result.reason}")
-    }
-    result
-  }
-}
-
-/** How long the sign-in exchange may take before the panel offers the manual key instead. */
-private const val SIGN_IN_TIMEOUT_MS = 20_000L
-
-internal suspend fun exchangeOpenRouterSignIn(
-  storageKey: String = BrowserGuidelineHost.VERIFIER_STORAGE,
-  callbackMarker: String = "openrouter-callback",
-): DesignGuidelineHost.SignInResult {
-  val json = Json { ignoreUnknownKeys = true }
-  val raw =
-    try {
-      awaitCommentString(finishOpenRouterSignIn(storageKey, callbackMarker))
-    } catch (e: Exception) {
-      return DesignGuidelineHost.SignInResult.Failed("OpenRouter sign-in failed: ${e.message}")
-    }
-  val outcome =
-    try {
-      json.decodeFromString(BrowserGuidelineHost.SignInWire.serializer(), raw)
-    } catch (_: Exception) {
-      return DesignGuidelineHost.SignInResult.Failed("OpenRouter sign-in answered unreadably.")
-    }
-  return when (outcome.state) {
-    "none" -> DesignGuidelineHost.SignInResult.NotReturning
-    "ok" -> {
-      val key =
-        try {
-          json
-            .decodeFromString(BrowserGuidelineHost.KeyWire.serializer(), outcome.body.orEmpty())
-            .key
-        } catch (_: Exception) {
-          null
-        }
-      if (key.isNullOrBlank()) {
-        DesignGuidelineHost.SignInResult.Failed("OpenRouter did not hand back a key.")
-      } else {
-        DesignGuidelineHost.SignInResult.Signed(key)
-      }
-    }
-    else ->
-      DesignGuidelineHost.SignInResult.Failed(
-        outcome.reason
-          ?: "OpenRouter refused the sign-in (${outcome.status ?: "no answer"}); try again or " +
-            "paste a key.",
-      )
-  }
-}
-
-@JsFun("(message) => console.info('[ui-builder guidelines] ' + message)")
-private external fun logGuidelines(message: String)
 
 @JsFun("(key) => { try { return localStorage.getItem(key) || ''; } catch (_) { return ''; } }")
 private external fun readGuidelineSetting(key: String): String
@@ -386,152 +195,15 @@ private external fun readGuidelineSetting(key: String): String
 )
 private external fun writeGuidelineSetting(key: String, value: String)
 
-@JsFun("(key) => { try { return sessionStorage.getItem(key) || ''; } catch (_) { return ''; } }")
-private external fun readSessionSetting(key: String): String
-
-@JsFun(
-  """(key, value) => {
-  try {
-    if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key);
-  } catch (_) {}
-}""",
-)
-private external fun writeSessionSetting(key: String, value: String)
-
-/**
- * OpenRouter's PKCE sign-in, step one: a random verifier kept in `sessionStorage`, its SHA-256
- * challenge sent along, and the page handed to openrouter.ai, which returns here with `?code=` and
- * the `openrouter-callback` marker [finishOpenRouterSignIn] looks for.
- */
-@JsFun(
-  """(storageKey, callbackMarker) => {
-  const b64url = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  const verifier = b64url(bytes);
-  crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)).then((digest) => {
-    sessionStorage.setItem(storageKey, verifier);
-    const back = new URL(globalThis.location.href);
-    // Keep boot configuration and private selectors in this tab, never in the provider URL.
-    for (const name of ['token', 'code', 'openrouter-callback'])
-      back.searchParams.delete(name);
-    sessionStorage.setItem(storageKey + '.page', back.toString());
-    back.hash = '';
-    // Carry only editor selectors back. Never put an application token in a provider callback.
-    const selectors = ['revision', 'node'].map(name => [name, back.searchParams.get(name)]);
-    back.search = '';
-    for (const [name, value] of selectors) if (value !== null) back.searchParams.set(name, value);
-    back.searchParams.set(callbackMarker, '1');
-    globalThis.location.href = 'https://openrouter.ai/auth?callback_url=' +
-      encodeURIComponent(back.toString()) + '&code_challenge=' + b64url(digest) +
-      '&code_challenge_method=S256';
-  });
-}""",
-)
-internal external fun beginOpenRouterSignIn(
-  storageKey: String,
-  callbackMarker: String,
-)
-
-/**
- * Restore this tab's editor configuration before boot reads identity, storage mode or selectors.
- */
-@JsFun(
-  """() => {
-  const returned = new URL(globalThis.location.href);
-  const flows = [
-    ['openrouter-callback', 'ui-builder.guidelines.pkce-verifier'],
-  ];
-  for (const [marker, storageKey] of flows) {
-    if (returned.searchParams.get(marker) !== '1') continue;
-    try {
-      const saved = sessionStorage.getItem(storageKey + '.page');
-      sessionStorage.removeItem(storageKey + '.page');
-      if (!saved) continue;
-      const page = new URL(saved);
-      if (page.origin !== returned.origin || page.pathname !== returned.pathname) continue;
-      for (const name of ['token', 'code', 'openrouter-callback'])
-        page.searchParams.delete(name);
-      page.searchParams.set(marker, '1');
-      const code = returned.searchParams.get('code');
-      if (code !== null) page.searchParams.set('code', code);
-      globalThis.history.replaceState(globalThis.history.state, '', page.toString());
-      return;
-    } catch (_) {}
-  }
-}""",
-)
-internal external fun restoreOpenRouterPageAtBoot()
-
-/**
- * Step two, on the returned page: strip the code from the address (so reloads and shared links
- * never carry it) and trade it with the stored verifier for a key.
- */
-@JsFun(
-  """(storageKey, callbackMarker) => {
-  const url = new URL(globalThis.location.href);
-  if (url.searchParams.get(callbackMarker) !== '1') {
-    return Promise.resolve(JSON.stringify({ state: 'none' }));
-  }
-  const code = url.searchParams.get('code');
-  url.searchParams.delete('code');
-  url.searchParams.delete(callbackMarker);
-  globalThis.history.replaceState(globalThis.history.state, '', url.toString());
-  let verifier = null;
-  try { verifier = sessionStorage.getItem(storageKey); sessionStorage.removeItem(storageKey); } catch (_) {}
-  if (!code || !verifier) {
-    return Promise.resolve(JSON.stringify({
-      state: 'failed',
-      reason: 'OpenRouter came back without a sign-in this page started; try Connect again.',
-    }));
-  }
-  return fetch('https://openrouter.ai/api/v1/auth/keys', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }),
-  }).then((response) => response.text().then((body) => JSON.stringify({
-    state: response.ok ? 'ok' : 'failed',
-    status: response.status,
-    body,
-  }))).catch((error) => JSON.stringify({ state: 'failed', reason: String(error) }));
-}""",
-)
-private external fun finishOpenRouterSignIn(
-  storageKey: String,
-  callbackMarker: String,
-): Promise<JsString>
-
-/** One chat completion, credential-free apart from the bearer: no cookies leave for OpenRouter. */
-@JsFun(
-  """(url, body, key) => fetch(url, {
-    method: 'POST',
-    credentials: 'omit',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + key,
-      'X-Title': 'Compose UI Builder guidelines check',
-      // No X-OpenRouter-Metadata here: OpenRouter's CORS preflight does not allow that header, so
-      // a browser request carrying it is blocked outright. The served model, provider and cost
-      // still come back in the body; only a router's routing reason needs the header, and the
-      // server-side check (no CORS) sends it.
-    },
-    body,
-  }).then((response) => response.text().then((text) => JSON.stringify({
-    status: response.status,
-    body: text,
-  })))""",
-)
-private external fun openRouterComplete(url: String, body: String, key: String): Promise<JsString>
-
+/** Same-origin PNG fetch turned into a `data:image/png;base64,…` URL for visual rules. */
 @JsFun(
   """(url) => fetch(url, { credentials: 'same-origin' })
-    .then((response) => response.ok ? response.blob() : null)
-    .then((blob) => blob ? new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(blob);
-    }) : '')""",
+  .then((res) => res.ok ? res.blob() : Promise.reject(new Error('HTTP ' + res.status)))
+  .then((blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsDataURL(blob);
+  }))""",
 )
 private external fun fetchAsDataUrl(url: String): Promise<JsString>

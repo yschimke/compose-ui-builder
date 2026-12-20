@@ -45,7 +45,7 @@ internal fun GuidelineFindingsOverlay(
   if (!shown) return
   val state by controller.state.collectAsState()
   val shared by controller.shared.collectAsState()
-  val result = (state as? DesignGuidelineState.Ready)?.result ?: shared ?: return
+  val result = (state as? DesignGuidelineState.ServerReady)?.result ?: shared ?: return
   val bounds =
     inspection?.nodes?.mapNotNull { node -> node.bounds?.let { node.nodeId to it } }?.toMap()
       ?: return

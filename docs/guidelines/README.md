@@ -1,62 +1,46 @@
 # Design guidelines check
 
-The editor's **Issues** panel can check the design on screen against the Android design guides for
-its platform: Wear OS for the `wear-m3` and `remote-m3` catalogs, AI glasses for `glimmer`, and
-phones and tablets (adaptive layout) for `m3`. A model
-reached through [OpenRouter](https://openrouter.ai) reads the design and answers one yes/no
-question per rule. Each rule it judges broken is listed with the guidance it comes from and a link
-to that guide. Findings are advice: they never block an export.
+The editor's **Issues** panel shows design-guideline findings for the design on screen against the
+Android design guides for its platform: Wear OS for the `wear-m3` and `remote-m3` catalogs, AI
+glasses for `glimmer`, and phones and tablets (adaptive layout) for `m3`. A model reads the design
+and answers one yes/no question per rule. Each rule it judges broken is listed with the guidance it
+comes from and a link to that guide. Findings are advice: they never block an export.
 
-## Running it in the editor (your own key)
+## Running it with your own agent (MCP)
 
-The check runs on **your** OpenRouter account. Anyone can use it, and nothing goes through the
-design host:
+The editor does not store a model API key in the browser. Instead, your own agent (Claude, ChatGPT,
+Codex, Cursor, or any MCP client) checks the design with its own model:
 
 1. Open a design and choose **Issues** on the inspector rail.
-2. Under **Design guidelines**, either:
-   - press **Connect OpenRouter**. You sign in at openrouter.ai and approve the editor, and
-     OpenRouter returns you with a key. This is OpenRouter's
-     [OAuth PKCE](https://openrouter.ai/docs/use-cases/oauth-pkce) flow, so there is no client
-     secret and no server involved; or
-   - press **Get a key**, which opens [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys).
-     Create a key (a small credit limit is sensible), paste it into **OpenRouter key**, and press
-     **Save key**.
-3. Press **Check guidelines**.
-
-The key is kept in this tab's `sessionStorage`, so it is gone when the tab closes, and is sent
-only to `openrouter.ai`. Tick **Remember on this device** to keep it in `localStorage` instead;
-that storage is shared by every page on the editor's origin, which can serve other apps, so it is
-an opt-in, and unticking it removes the remembered copy. A key an earlier version stored in
-`localStorage` is moved into the tab's `sessionStorage` the first time it is read. **Model &
-key** changes the model (default `typesafe/jev-router`, TypeSafe's Jev decision model; any
-OpenRouter model id works) or forgets the key. A key OpenRouter rejects is forgotten automatically.
-
-When the editor is served by compose-preview-server, two more things go with the design tree: the
-Jetpack Compose source the design exports to (from `export.compose`), so rules about code are
-judged on the real calls, and the design's thumbnail, so the `visual` rules are judged too. Anywhere else, only the `structure` rules run and the panel says how
-many visual rules were left out.
+2. Under **Design guidelines**, press **Copy agent prompt** and paste it into your agent.
+3. The agent calls `ui_builder_guidelines_prompt` to fetch the rules, the exported Compose source
+   (`export.compose`), and the rendered pictures, judges each asked rule, and records the result
+   with `ui_builder_record_guidelines`.
+4. The findings appear in **Issues** and, when **Show findings on the canvas** is on, as clickable
+   badges over the design.
 
 ## Running it on the server (shared key)
 
-compose-preview-server's `ui_builder_check_design` MCP tool takes `checks: ["guidelines"]`. That
+compose-preview-server's `ui_builder_check_design` MCP tool takes `checks: ["guidelines"]`, and
+authorized accounts on the hosted editor also see a **Check guidelines** button in **Issues**. That
 check runs on the operator's key, only for the GitHub users and organizations the operator names.
 See `deploy/image/README.md` → *UI-builder guidelines check* in compose-preview-server. It sends
 the same request built from the same rules.
 
 ## Seeing the prompt, and sharing the result
 
-**Show the prompt** in the Issues panel builds the exact request without sending it, so it needs no
-key. It shows the system prompt, the user message, the pictures attached and one sentence on where
-each part comes from, and **Copy prompt** puts the request on the clipboard as JSON without the
-picture bytes. On compose-preview-server the request comes from the server
+**Show the prompt** in the Issues panel builds the exact request without running a model. It shows
+the system prompt, the user message, the pictures attached and one sentence on where each part comes
+from, and **Copy prompt** puts the request on the clipboard as JSON without the picture bytes. On
+compose-preview-server the request comes from the server
 (`GET /api/ui-builder/v1/designs/{id}/guidelines/prompt`), with the native device and unrolled
 pictures. It is the same request an agent gets from `ui_builder_guidelines_prompt`.
 
-Each design keeps one shared result: its latest run, whoever ran it. A run on your own key is posted
-back to it. So is a `ui_builder_check_design` run on the server key, and so is an agent's verdict
-list recorded with `ui_builder_record_guidelines` after judging the prompt with its own model. The
-panel shows that result with its model and who ran it, and says when it was checked against an
-earlier revision. The shape is `compose-ui-builder/guidelines-result/v1` (`DesignGuidelineRecord`).
+Each design keeps one shared result: its latest run, whoever ran it — whether recorded by an agent
+via `ui_builder_record_guidelines` or run on the server key via `ui_builder_check_design` or the
+**Check guidelines** button. The panel shows that result with its model and who ran it, and says
+when it was checked against an earlier revision. The shape is
+`compose-ui-builder/guidelines-result/v1` (`DesignGuidelineRecord`).
 
 ## The rules
 

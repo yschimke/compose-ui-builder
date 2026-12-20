@@ -1647,16 +1647,14 @@ private fun LiveSessionApp(
           agentHost.prompt(false, ""),
         )
     }
-    // The Issues panel's guidelines check, using the person's own OpenRouter key: requests go
-    // straight to openrouter.ai, never via the design host. A sign-in return code is exchanged
-    // first.
+    // The Issues panel's guidelines section: reads recorded results (from an agent or the server)
+    // and checks whether this account may trigger a server-hosted check.
     val guidelines =
       remember(config.designId, config.localStorage) {
         DesignGuidelineController(
           BrowserGuidelineHost(config.designId, hostedByServer = !config.localStorage),
         )
       }
-    LaunchedEffect(guidelines) { guidelines.completeSignIn() }
     // Read when the design opens (not when the Issues panel does) so the canvas overlay shows a
     // recorded finding at once.
     LaunchedEffect(guidelines) {

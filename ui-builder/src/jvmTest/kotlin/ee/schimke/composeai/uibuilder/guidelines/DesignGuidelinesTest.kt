@@ -12,12 +12,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 
 class DesignGuidelinesTest {
   @Test
@@ -101,45 +98,6 @@ class DesignGuidelinesTest {
   }
 
   @Test
-  fun `a check without a picture leaves the visual rules out and says how many`() = runBlocking {
-    val host = FakeHost(key = "sk-or-1")
-    var sent = ""
-    host.respond = { body ->
-      sent = body
-      DesignGuidelineHost.Response(
-        200,
-        completion(
-          """{"verdicts":[{"ruleId":"wear.layout.time-text-shown","verdict":"pass",""" +
-            """"confidence":0.9,"nodeIds":[],"reason":""}]}""",
-        ),
-      )
-    }
-    val controller = DesignGuidelineController(host)
-    val document = wearDocument()
-
-    controller.check(document, DesignGuidelineController.encode(document))
-
-    val ready = assertIs<DesignGuidelineState.Ready>(controller.state.value)
-    val result = ready.result!!
-    val visual = DesignGuidelineRuleSet.Bundled.forPlatform("wear", "screen").filter { it.visual }
-    assertEquals(visual.size, result.visualSkipped)
-    visual.forEach { assertFalse(it.id in sent, it.id) }
-    assertEquals("sk-or-1", host.lastKey)
-    assertEquals(DEFAULT_GUIDELINE_MODEL, result.model)
-    // One rule answered: the rest are unanswered, which is unchecked rather than passed.
-    assertEquals(1, result.judged)
-    val structural =
-      DesignGuidelineRuleSet.Bundled.forPlatform("wear", "screen").filterNot { it.visual }
-    assertEquals(structural.size - 1, result.unanswered.size)
-
-    // No verdict for any rule asked is a failure, not a clean result.
-    host.respond = { DesignGuidelineHost.Response(200, completion("""{"verdicts":[]}""")) }
-    controller.check(document, DesignGuidelineController.encode(document))
-    val failed = assertIs<DesignGuidelineState.Ready>(controller.state.value)
-    assertTrue("no verdict" in failed.notice!!, failed.notice)
-  }
-
-  @Test
   fun `a component's body is outlined once, and each placement names it`() {
     val document =
       Json.parseToJsonElement(
@@ -167,75 +125,34 @@ class DesignGuidelinesTest {
   }
 
   @Test
-  fun `a refused key is forgotten, and other refusals are a sentence`() = runBlocking {
-    val host = FakeHost(key = "sk-or-bad")
-    host.respond = {
-      DesignGuidelineHost.Response(401, """{"error":{"message":"No auth credentials found"}}""")
-    }
-    val controller = DesignGuidelineController(host)
-    controller.check(wearDocument(), DesignGuidelineController.encode(wearDocument()))
-    val needs = assertIs<DesignGuidelineState.NeedsKey>(controller.state.value)
-    assertTrue("No auth credentials" in needs.notice!!, needs.notice)
-    assertNull(host.storedKey())
-
-    controller.saveKey(" sk-or-good ")
-    assertEquals("sk-or-good", host.storedKey())
-    host.respond = { DesignGuidelineHost.Response(402, """{"error":{"message":"No credits"}}""") }
-    controller.check(wearDocument(), DesignGuidelineController.encode(wearDocument()))
-    val ready = assertIs<DesignGuidelineState.Ready>(controller.state.value)
-    assertTrue("No credits" in ready.notice!!, ready.notice)
-    assertFalse(ready.running)
-  }
-
-  @Test
-  fun `the generated source goes with the tree when the host can export it`(): Unit = runBlocking {
-    val host = FakeHost(key = "sk-or-1")
-    var sent = ""
-    host.respond = { body ->
-      sent = body
-      DesignGuidelineHost.Response(
-        200,
-        completion(
-          """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"pass",""" +
-            """"confidence":0.9,"nodeIds":[],"reason":""}]}""",
-        ),
-      )
-    }
-    val controller = DesignGuidelineController(host)
-    val document = wearDocument()
-
-    controller.check(document, DesignGuidelineController.encode(document))
-    val without = assertIs<DesignGuidelineState.Ready>(controller.state.value).result!!
-    assertFalse(without.sourceAttached)
-    assertFalse("```kotlin" in sent)
-
-    host.sourceText = "@Composable fun Workout() { Button(Modifier.width(80.dp)) {} }"
-    controller.check(document, DesignGuidelineController.encode(document))
-    val with = assertIs<DesignGuidelineState.Ready>(controller.state.value).result!!
-    assertTrue(with.sourceAttached)
-    assertTrue("Modifier.width(80.dp)" in sent, sent)
-  }
-
-  @Test
-  fun `a sign-in OpenRouter returned from stores the key`() = runBlocking {
-    val host = FakeHost(key = null)
-    host.signInResult = DesignGuidelineHost.SignInResult.Signed("sk-or-pkce")
-    val controller = DesignGuidelineController(host)
-    assertIs<DesignGuidelineState.NeedsKey>(controller.state.value)
-    controller.completeSignIn()
-    assertIs<DesignGuidelineState.Ready>(controller.state.value)
-    assertEquals("sk-or-pkce", host.storedKey())
-  }
-
-  @Test
-  fun `the prompt is shown without a key, and says where each part comes from`(): Unit =
+  fun `the prompt preview includes generated source when the host can export it`(): Unit =
     runBlocking {
-      val host = FakeHost(key = null)
+      val host = FakeHost()
       val controller = DesignGuidelineController(host)
       val document = wearDocument()
 
       controller.preview(document, DesignGuidelineController.encode(document))
+      val without =
+        assertIs<DesignGuidelineController.PromptView.Shown>(controller.prompt.value).request
+      assertFalse(without.sourceAttached)
+      assertTrue(without.provenance.any { "No Compose source" in it })
 
+      host.sourceText = "@Composable fun Workout() { Button(Modifier.width(80.dp)) {} }"
+      controller.preview(document, DesignGuidelineController.encode(document))
+      val with =
+        assertIs<DesignGuidelineController.PromptView.Shown>(controller.prompt.value).request
+      assertTrue(with.sourceAttached)
+      assertTrue("Modifier.width(80.dp)" in with.userText, with.userText)
+    }
+
+  @Test
+  fun `the prompt is shown without a server key, and prefers the host's request`(): Unit =
+    runBlocking {
+      val host = FakeHost()
+      val controller = DesignGuidelineController(host)
+      val document = wearDocument()
+
+      controller.preview(document, DesignGuidelineController.encode(document))
       val shown = assertIs<DesignGuidelineController.PromptView.Shown>(controller.prompt.value)
       val request = shown.request
       assertEquals(DesignGuidelineRequest.SCHEMA, request.schema)
@@ -245,66 +162,34 @@ class DesignGuidelinesTest {
         request.provenance.any { "No picture is attached" in it },
         request.provenance.toString(),
       )
-      assertTrue(request.provenance.any { "No Compose source" in it })
       assertTrue("ruleId: wear.layout.responsive-width" in request.userText)
-      assertNull(host.lastKey, "a preview spends no key")
+
+      host.hosted =
+        request.copy(
+          pictures =
+            listOf(
+              DesignGuidelinePicture(
+                DesignGuidelinePicture.UNROLLED,
+                "Picture 2 (unrolled picture)",
+                192,
+                768,
+                "data:image/png;base64,BBBB",
+              ),
+            ),
+        )
+      controller.preview(document, DesignGuidelineController.encode(document))
+      assertEquals(
+        host.hosted,
+        assertIs<DesignGuidelineController.PromptView.Shown>(controller.prompt.value).request,
+      )
+
       controller.hidePrompt()
       assertIs<DesignGuidelineController.PromptView.Hidden>(controller.prompt.value)
     }
 
   @Test
-  fun `the host's request is preferred, and a run is recorded for everyone`(): Unit = runBlocking {
-    val host = FakeHost(key = "sk-or-1")
-    val document = wearDocument()
-    val local =
-      DesignGuidelinePrompt.prepare(
-        DesignGuidelineRuleSet.Bundled,
-        "workout",
-        3,
-        DesignGuidelineController.encode(document),
-        "data:image/png;base64,AAAA",
-        null,
-      )
-    host.hosted =
-      local.copy(
-        pictures =
-          local.pictures +
-            DesignGuidelinePicture(
-              DesignGuidelinePicture.UNROLLED,
-              "Picture 2 (unrolled picture)",
-              192,
-              768,
-              "data:image/png;base64,BBBB",
-            ),
-      )
-    var sent = ""
-    host.respond = { body ->
-      sent = body
-      DesignGuidelineHost.Response(
-        200,
-        completion(
-          """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"fail",""" +
-            """"confidence":0.9,"nodeIds":["stop"],"reason":"Fixed width."}]}""",
-        ),
-      )
-    }
-    val controller = DesignGuidelineController(host)
-
-    controller.check(document, DesignGuidelineController.encode(document))
-
-    assertTrue("BBBB" in sent && "AAAA" in sent, "both pictures go to the model")
-    val recorded = host.recorded!!
-    assertEquals(3, recorded.revision)
-    assertEquals(listOf("wear.layout.responsive-width"), recorded.verdicts.map { it.ruleId })
-    val result = assertIs<DesignGuidelineState.Ready>(controller.state.value).result!!
-    assertEquals("github:someone", result.ranBy)
-    assertEquals(host.hosted, result.request)
-    assertEquals("github:someone", controller.shared.value!!.ranBy)
-  }
-
-  @Test
   fun `a recorded result reads back as findings`(): Unit = runBlocking {
-    val host = FakeHost(key = null)
+    val host = FakeHost()
     host.recorded =
       DesignGuidelineRecord(
         designId = "workout",
@@ -339,54 +224,57 @@ class DesignGuidelinesTest {
   }
 
   @Test
-  fun `an account the server allows checks on the server's key, with no key asked for`(): Unit =
+  fun `an account the server allows checks on the server's key`(): Unit = runBlocking {
+    val host = FakeHost()
+    host.access = DesignGuidelineHost.ServerCheckAccess(true, "deepseek/deepseek-v4.1-flash", null)
+    host.serverOutcome =
+      DesignGuidelineHost.ServerCheckOutcome.Recorded(
+        DesignGuidelineRecord(
+          revision = 3,
+          model = "deepseek/deepseek-v4.1-flash",
+          rulesVersion = 6,
+          asked = listOf("wear.layout.responsive-width"),
+          verdicts =
+            DesignGuidelinePrompt.parseVerdicts(
+              """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"fail",""" +
+                """"confidence":0.9,"nodeIds":["stop"],"reason":"Fixed width."}]}""",
+            ),
+          ranBy = "github:yschimke",
+          servedModel = "deepseek/deepseek-v4.1-flash",
+        ),
+      )
+    val controller = DesignGuidelineController(host)
+    assertIs<DesignGuidelineState.AgentOnly>(controller.state.value)
+
+    controller.loadAccess()
+    assertIs<DesignGuidelineState.ServerReady>(controller.state.value)
+    assertTrue(controller.canUseServer)
+    controller.check(wearDocument())
+
+    val result = assertIs<DesignGuidelineState.ServerReady>(controller.state.value).result!!
+    assertEquals(listOf("wear.layout.responsive-width"), result.findings.map { it.rule.id })
+    assertEquals("github:yschimke", result.ranBy)
+    assertEquals("github:yschimke", controller.shared.value!!.ranBy)
+  }
+
+  @Test
+  fun `an account the server does not allow stays in agent-only handoff state`(): Unit =
     runBlocking {
-      val host = FakeHost(key = null)
+      val host = FakeHost()
       host.access =
-        DesignGuidelineHost.ServerCheckAccess(true, "deepseek/deepseek-v4.1-flash", null)
-      host.serverOutcome =
-        DesignGuidelineHost.ServerCheckOutcome.Recorded(
-          DesignGuidelineRecord(
-            revision = 3,
-            model = "deepseek/deepseek-v4.1-flash",
-            rulesVersion = 6,
-            asked = listOf("wear.layout.responsive-width"),
-            verdicts =
-              DesignGuidelinePrompt.parseVerdicts(
-                """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"fail",""" +
-                  """"confidence":0.9,"nodeIds":["stop"],"reason":"Fixed width."}]}""",
-              ),
-            ranBy = "github:yschimke",
-            servedModel = "deepseek/deepseek-v4.1-flash",
-          ),
-        )
+        DesignGuidelineHost.ServerCheckAccess(false, null, "not enabled for this account")
       val controller = DesignGuidelineController(host)
-      assertIs<DesignGuidelineState.NeedsKey>(controller.state.value)
-
       controller.loadAccess()
-      val ready = assertIs<DesignGuidelineState.Ready>(controller.state.value)
-      assertTrue(ready.onServer)
-      controller.check(wearDocument(), DesignGuidelineController.encode(wearDocument()))
-
-      val result = assertIs<DesignGuidelineState.Ready>(controller.state.value).result!!
-      assertEquals(listOf("wear.layout.responsive-width"), result.findings.map { it.rule.id })
-      assertEquals("github:yschimke", result.ranBy)
-      assertNull(host.lastKey, "no OpenRouter key was used in this browser")
-
-      controller.useOwnKey()
-      assertIs<DesignGuidelineState.NeedsKey>(controller.state.value)
-      controller.useServer()
-      assertTrue(assertIs<DesignGuidelineState.Ready>(controller.state.value).onServer)
+      assertIs<DesignGuidelineState.AgentOnly>(controller.state.value)
+      assertFalse(controller.canUseServer)
     }
 
   @Test
-  fun `an account the server does not allow is asked for its own key`(): Unit = runBlocking {
-    val host = FakeHost(key = null)
-    host.access = DesignGuidelineHost.ServerCheckAccess(false, null, "not enabled for this account")
-    val controller = DesignGuidelineController(host)
-    controller.loadAccess()
-    assertIs<DesignGuidelineState.NeedsKey>(controller.state.value)
-    assertFalse(controller.canUseServer)
+  fun `agent guidelines prompt names the design and both MCP tools`() {
+    val prompt = agentGuidelinesPrompt("workout-screen")
+    assertTrue("workout-screen" in prompt)
+    assertTrue("ui_builder_guidelines_prompt" in prompt)
+    assertTrue("ui_builder_record_guidelines" in prompt)
   }
 
   @Test
@@ -408,81 +296,24 @@ class DesignGuidelinesTest {
     assertTrue(finding.rule.guidance.isNotBlank(), "the renamed rule's guidance is found")
   }
 
-  private class FakeHost(key: String?) : DesignGuidelineHost {
-    private var key: String? = key
-    private var model: String? = null
-    var lastKey: String? = null
-    var respond: (String) -> DesignGuidelineHost.Response = { error("no response set") }
-    var signInResult: DesignGuidelineHost.SignInResult =
-      DesignGuidelineHost.SignInResult.NotReturning
-
-    override fun storedKey() = key
-
-    override fun storeKey(key: String?) {
-      this.key = key
-    }
-
-    override fun storedModel() = model
-
-    override fun storeModel(model: String?) {
-      this.model = model
-    }
-
-    override val signIn: (() -> Unit)? = null
-
-    override suspend fun completeSignIn() = signInResult
-
-    override suspend fun complete(body: String, key: String): DesignGuidelineHost.Response {
-      lastKey = key
-      return respond(body)
-    }
-
-    override suspend fun picture(document: UiBuilderDocument): String? = null
-
+  private class FakeHost : DesignGuidelineHost {
     var sourceText: String? = null
-
-    override suspend fun source(document: UiBuilderDocument): String? = sourceText
-
     var hosted: DesignGuidelineRequest? = null
     var recorded: DesignGuidelineRecord? = null
+    var access: DesignGuidelineHost.ServerCheckAccess? = null
+    var serverOutcome: DesignGuidelineHost.ServerCheckOutcome =
+      DesignGuidelineHost.ServerCheckOutcome.Refused("none")
+
+    override suspend fun source(document: UiBuilderDocument) = sourceText
 
     override suspend fun hostedRequest(document: UiBuilderDocument) = hosted
 
     override suspend fun sharedResult() = recorded
 
-    var access: DesignGuidelineHost.ServerCheckAccess? = null
-    var serverOutcome: DesignGuidelineHost.ServerCheckOutcome =
-      DesignGuidelineHost.ServerCheckOutcome.Refused("none")
-
     override suspend fun serverAccess() = access
 
     override suspend fun runServerCheck(document: UiBuilderDocument) = serverOutcome
-
-    override suspend fun recordResult(record: DesignGuidelineRecord): DesignGuidelineRecord {
-      recorded = record.copy(ranBy = "github:someone", recordedAtEpochMillis = 1L)
-      return recorded!!
-    }
   }
-
-  private fun completion(content: String): String = buildJsonObject {
-    put(
-      "choices",
-      buildJsonArray {
-        add(
-          buildJsonObject {
-            put(
-              "message",
-              buildJsonObject {
-                put("role", "assistant")
-                put("content", content)
-              },
-            )
-          },
-        )
-      },
-    )
-  }
-    .toString()
 
   private fun wearDocument(): UiBuilderDocument =
     Json.decodeFromString(

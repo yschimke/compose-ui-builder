@@ -10,56 +10,21 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /**
- * What the guidelines check needs from wherever the editor runs: storage for the person's own
- * OpenRouter key, a way to get one, and a way to send requests with it. The key is kept in this tab
- * (on this device only if they opt in) and sent only to OpenRouter, never the design host.
+ * What the guidelines section needs from wherever the editor runs: the design's latest recorded
+ * result, prompt preview inputs, overlay preference, and optional server-key check.
  */
 interface DesignGuidelineHost {
-  /** The stored key, or null when this person has not added one. */
-  fun storedKey(): String?
-
-  fun storeKey(key: String?)
-
-  /** Whether this host can keep the key beyond the current session when the person asks it to. */
-  val canRememberKey: Boolean
-    get() = false
-
-  /** Whether the person chose to keep the key on this device rather than for this session only. */
-  fun keyRemembered(): Boolean = false
-
-  /**
-   * Keeps the key on this device ([remember] true) or for this session only (false); turning it off
-   * removes the remembered copy.
-   */
-  fun rememberKey(remember: Boolean) {}
-
-  fun storedModel(): String?
-
-  fun storeModel(model: String?)
-
   /** Whether this person last chose to see findings over the design; null when never chosen. */
   fun storedOverlay(): Boolean? = null
 
   fun storeOverlay(shown: Boolean) {}
 
-  /**
-   * Starts OpenRouter's sign-in (OAuth PKCE): the page leaves for openrouter.ai and comes back with
-   * a code [completeSignIn] trades for a key. Null where the host cannot navigate.
-   */
-  val signIn: (() -> Unit)?
-
-  /** Finishes a sign-in this page started, returning the key or a sentence saying why not. */
-  suspend fun completeSignIn(): SignInResult
-
-  /** POSTs [body] to OpenRouter's chat completions with [key]. */
-  suspend fun complete(body: String, key: String): Response
-
   /** A PNG of [document] as a `data:` URL, for the visual rules; null where none can be made. */
-  suspend fun picture(document: UiBuilderDocument): String?
+  suspend fun picture(document: UiBuilderDocument): String? = null
 
   /**
-   * The Jetpack Compose source [document] exports to, shown to the model beside the design tree.
-   * Null where the host can't export it or the gate refuses; the model then sees only the tree.
+   * The Jetpack Compose source [document] exports to, shown in the prompt preview beside the design
+   * tree. Null where the host can't export it or the gate refuses.
    */
   suspend fun source(document: UiBuilderDocument): String? = null
 
@@ -73,12 +38,9 @@ interface DesignGuidelineHost {
   /** The design's latest recorded result, whoever ran it; null where the host keeps none. */
   suspend fun sharedResult(): DesignGuidelineRecord? = null
 
-  /** Records [record] as the design's latest result, so agents and other people see it. */
-  suspend fun recordResult(record: DesignGuidelineRecord): DesignGuidelineRecord? = null
-
   /**
-   * Whether this person may run the check on the design host's own OpenRouter key, and on which
-   * model; null where the host has no such check (the person then needs a key of their own).
+   * Whether this person may run the check on the design host's own key, and on which model; null
+   * where the host has no such check.
    */
   suspend fun serverAccess(): ServerCheckAccess? = null
 
@@ -96,37 +58,18 @@ interface DesignGuidelineHost {
 
     data class Refused(val reason: String) : ServerCheckOutcome
   }
-
-  data class Response(val status: Int, val body: String)
-
-  sealed interface SignInResult {
-    data object NotReturning : SignInResult
-
-    data class Signed(val key: String) : SignInResult
-
-    data class Failed(val reason: String) : SignInResult
-  }
 }
 
-/** Where to get a key, shown beside the field. */
-const val OPENROUTER_KEYS_URL: String = "https://openrouter.ai/settings/keys"
-
-/** The model a person starts with; any OpenRouter model id works. */
-// Called directly rather than through `typesafe/jev-router`, which picks models at random (through
-// dearer providers) and reads only text, ignoring the pictures visual rules need.
-const val DEFAULT_GUIDELINE_MODEL: String = "deepseek/deepseek-v4.1-flash"
-
 sealed interface DesignGuidelineState {
-  /** No key yet: the panel explains how to get one. */
-  data class NeedsKey(val notice: String? = null) : DesignGuidelineState
+  /** No server check available for this account/host; hand off to the user's own agent over MCP. */
+  data object AgentOnly : DesignGuidelineState
 
-  data class Ready(
-    val model: String,
+  /** The design host allows this account to run the check on its server key. */
+  data class ServerReady(
+    val model: String? = null,
     val result: DesignGuidelineResult? = null,
     val running: Boolean = false,
     val notice: String? = null,
-    /** The check runs on the design host's key, which this account may use; no key is asked for. */
-    val onServer: Boolean = false,
   ) : DesignGuidelineState
 }
 
@@ -150,33 +93,27 @@ data class DesignGuidelineResult(
   val served: DesignGuidelineServed? = null,
 )
 
+/** A pasteable prompt telling the user's own MCP agent to review and record design guidelines. */
+internal fun agentGuidelinesPrompt(designId: String): String =
+  """
+  Check the Compose UI Builder design `$designId` against its platform's Android design guidelines.
+
+  1. Call `ui_builder_guidelines_prompt` for `$designId` to read the rules, exported Compose source, and rendered pictures.
+  2. Judge each asked rule with your own model.
+  3. Record your verdicts with `ui_builder_record_guidelines` so the findings appear in the editor and on the canvas, then summarize any broken rules.
+  """
+    .trimIndent()
+
 /**
- * The browser half of the guidelines check: holds the person's key and model, runs a check of the
- * design on screen, and keeps the last result. Requests go from this page straight to OpenRouter.
+ * The editor half of the guidelines check: reads the design's recorded results, builds the prompt
+ * preview for inspection or agent handoff, and triggers server-hosted checks where allowed.
  */
 class DesignGuidelineController(
   private val host: DesignGuidelineHost,
   private val rules: DesignGuidelineRuleSet = DesignGuidelineRuleSet.Bundled,
 ) {
-  private val _state =
-    MutableStateFlow(
-      host.storedKey()?.let { DesignGuidelineState.Ready(currentModel()) }
-        ?: DesignGuidelineState.NeedsKey(),
-    )
+  private val _state = MutableStateFlow<DesignGuidelineState>(DesignGuidelineState.AgentOnly)
   val state: StateFlow<DesignGuidelineState> = _state.asStateFlow()
-
-  private val _keyRemembered = MutableStateFlow(host.keyRemembered())
-
-  /** Whether the key is kept on this device; off means it is gone when the session ends. */
-  val keyRemembered: StateFlow<Boolean> = _keyRemembered.asStateFlow()
-
-  val canRememberKey: Boolean
-    get() = host.canRememberKey
-
-  fun setKeyRemembered(remember: Boolean) {
-    host.rememberKey(remember)
-    _keyRemembered.value = host.keyRemembered()
-  }
 
   private val _prompt = MutableStateFlow<PromptView>(PromptView.Hidden)
 
@@ -195,7 +132,7 @@ class DesignGuidelineController(
 
   private val _shared = MutableStateFlow<DesignGuidelineResult?>(null)
 
-  /** The design's latest recorded result — from this person, another, or an agent. */
+  /** The design's latest recorded result — from an agent, another collaborator, or the server. */
   val shared: StateFlow<DesignGuidelineResult?> = _shared.asStateFlow()
 
   sealed interface PromptView {
@@ -210,21 +147,17 @@ class DesignGuidelineController(
 
   private var serverAccess: DesignGuidelineHost.ServerCheckAccess? = null
 
-  /**
-   * Asks the host whether this account may run the check on the host's own key; if so, no
-   * OpenRouter key is needed, though [useOwnKey] stays available.
-   */
+  /** Asks the host whether this account may run the check on the host's own key. */
   suspend fun loadAccess() {
     val access = runCatching { host.serverAccess() }.getOrNull() ?: return
     serverAccess = access
     if (!access.serverCheck) return
     val current = _state.value
-    if (current is DesignGuidelineState.Ready && current.running) return
+    if (current is DesignGuidelineState.ServerReady && current.running) return
     _state.value =
-      DesignGuidelineState.Ready(
-        model = access.model ?: currentModel(),
-        result = (current as? DesignGuidelineState.Ready)?.result,
-        onServer = true,
+      DesignGuidelineState.ServerReady(
+        model = access.model,
+        result = (current as? DesignGuidelineState.ServerReady)?.result,
       )
   }
 
@@ -232,26 +165,13 @@ class DesignGuidelineController(
   val canUseServer: Boolean
     get() = serverAccess?.serverCheck == true
 
-  /** Leaves the host's key for the person's own: their stored key, or the key setup. */
-  fun useOwnKey() {
-    _state.value =
-      host.storedKey()?.let { DesignGuidelineState.Ready(currentModel()) }
-        ?: DesignGuidelineState.NeedsKey()
-  }
-
-  /** Back to the host's key, when it offered it. */
-  fun useServer() {
-    val access = serverAccess?.takeIf { it.serverCheck } ?: return
-    _state.value = DesignGuidelineState.Ready(access.model ?: currentModel(), onServer = true)
-  }
-
   /** Reads the design's latest recorded result from the host, when it keeps one. */
   suspend fun loadShared() {
     val record = runCatching { host.sharedResult() }.getOrNull() ?: return
     _shared.value = record.toResult(rules)
   }
 
-  /** Builds the request [document] would send, without sending it — no key needed. */
+  /** Builds the request [document] would send, without sending it. */
   suspend fun preview(document: UiBuilderDocument, encoded: JsonObject) {
     _prompt.value = PromptView.Loading
     _prompt.value =
@@ -290,75 +210,8 @@ class DesignGuidelineController(
         )
       }
 
-  val canSignIn: Boolean
-    get() = host.signIn != null
-
-  fun signIn() {
-    host.signIn?.invoke()
-  }
-
-  /** Called once when the page loads, in case it is coming back from OpenRouter's sign-in. */
-  suspend fun completeSignIn() {
-    when (val result = host.completeSignIn()) {
-      DesignGuidelineHost.SignInResult.NotReturning -> Unit
-      is DesignGuidelineHost.SignInResult.Signed -> {
-        host.storeKey(result.key)
-        _state.value =
-          DesignGuidelineState.Ready(currentModel(), notice = "Connected to OpenRouter.")
-      }
-      is DesignGuidelineHost.SignInResult.Failed ->
-        _state.value = DesignGuidelineState.NeedsKey(result.reason)
-    }
-  }
-
-  fun saveKey(key: String) {
-    val trimmed = key.trim()
-    if (trimmed.isEmpty()) {
-      _state.value = DesignGuidelineState.NeedsKey("Paste a key that starts with sk-or-.")
-      return
-    }
-    host.storeKey(trimmed)
-    _state.value = DesignGuidelineState.Ready(currentModel())
-  }
-
-  fun forgetKey() {
-    host.storeKey(null)
-    _state.value = DesignGuidelineState.NeedsKey("The key was removed from this browser.")
-  }
-
-  fun setModel(model: String) {
-    val trimmed = model.trim().ifEmpty { DEFAULT_GUIDELINE_MODEL }
-    host.storeModel(trimmed.takeIf { it != DEFAULT_GUIDELINE_MODEL })
-    (_state.value as? DesignGuidelineState.Ready)?.let { _state.value = it.copy(model = trimmed) }
-  }
-
-  suspend fun check(document: UiBuilderDocument, encoded: JsonObject) {
-    val ready = _state.value as? DesignGuidelineState.Ready ?: return
-    if (ready.onServer) return checkOnServer(document, ready)
-    val key = host.storedKey() ?: return run { _state.value = DesignGuidelineState.NeedsKey() }
-    _state.value = ready.copy(running = true, notice = null)
-    _state.value =
-      try {
-        ready.copy(result = judge(document, encoded, key, ready.model), running = false)
-      } catch (cancelled: CancellationException) {
-        _state.value = ready.copy(running = false)
-        throw cancelled
-      } catch (failure: GuidelineCheckFailure) {
-        if (failure.status == 401) {
-          host.storeKey(null)
-          DesignGuidelineState.NeedsKey("OpenRouter refused the key: ${failure.message}")
-        } else {
-          ready.copy(running = false, notice = failure.message)
-        }
-      } catch (thrown: Exception) {
-        ready.copy(running = false, notice = "The check could not run: ${thrown.message}")
-      }
-  }
-
-  private suspend fun checkOnServer(
-    document: UiBuilderDocument,
-    ready: DesignGuidelineState.Ready,
-  ) {
+  suspend fun check(document: UiBuilderDocument) {
+    val ready = _state.value as? DesignGuidelineState.ServerReady ?: return
     _state.value = ready.copy(running = true, notice = null)
     _state.value =
       try {
@@ -378,90 +231,6 @@ class DesignGuidelineController(
         ready.copy(running = false, notice = "The check could not run: ${thrown.message}")
       }
   }
-
-  private suspend fun judge(
-    document: UiBuilderDocument,
-    encoded: JsonObject,
-    key: String,
-    model: String,
-  ): DesignGuidelineResult {
-    val request = prepare(document, encoded)
-    if (_prompt.value !is PromptView.Hidden) _prompt.value = PromptView.Shown(request)
-    // A catalog with no guidelines written, or none this host could judge without a picture.
-    if (request.platform == null || request.rules.asked.isEmpty()) {
-      return DesignGuidelineResult(
-        document.revision,
-        null,
-        emptyList(),
-        0,
-        0,
-        model,
-        request = request,
-      )
-    }
-    val asked = request.rules.asked
-    val response = host.complete(DesignGuidelinePrompt.body(request, model).toString(), key)
-    if (response.status !in 200..299) {
-      throw GuidelineCheckFailure(
-        response.status,
-        "OpenRouter answered ${response.status}: " +
-          DesignGuidelinePrompt.errorMessage(response.body),
-      )
-    }
-    val served = DesignGuidelinePrompt.parseServed(response.body)
-    val verdicts =
-      DesignGuidelinePrompt.parseCompletion(response.body).getOrElse {
-        throw GuidelineCheckFailure(
-          response.status,
-          "$model did not answer with the verdict list asked for. Try another model.",
-        )
-      }
-    val answered = DesignGuidelinePrompt.answered(verdicts, asked)
-    if (answered.isEmpty()) {
-      throw GuidelineCheckFailure(
-        response.status,
-        "$model returned no verdict for any of the ${asked.size} rules. Try another model.",
-      )
-    }
-    val result =
-      DesignGuidelineResult(
-        revision = document.revision,
-        platform = request.platform,
-        findings = DesignGuidelinePrompt.findings(answered, asked, document.nodes.keys),
-        judged = answered.size,
-        unanswered = asked.map { it.id } - answered.map { it.ruleId }.toSet(),
-        visualSkipped = request.rules.visualSkipped,
-        model = model,
-        sourceAttached = request.sourceAttached,
-        request = request,
-        served = served,
-      )
-    // Shared with agents and other people: the design's latest result is whoever ran it last.
-    val recorded = runCatching {
-      host.recordResult(
-        DesignGuidelineRecord(
-          designId = document.id,
-          revision = document.revision,
-          model = model,
-          rulesVersion = request.rules.version,
-          asked = asked.map { it.id },
-          verdicts = answered,
-          servedModel = served.model,
-          provider = served.provider,
-          costUsd = served.costUsd,
-          generationId = served.generationId,
-          routing = served.routing,
-        ),
-      )
-    }
-      .getOrNull()
-    if (recorded != null) _shared.value = recorded.toResult(rules)
-    return result.copy(ranBy = recorded?.ranBy)
-  }
-
-  private fun currentModel(): String = host.storedModel() ?: DEFAULT_GUIDELINE_MODEL
-
-  private class GuidelineCheckFailure(val status: Int, message: String) : Exception(message)
 
   companion object {
     /** The document as the protocol writes it, which is what the outline reads. */
