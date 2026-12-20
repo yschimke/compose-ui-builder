@@ -72,11 +72,30 @@ internal data class WatchFaceTimelineBar(
   val error: Boolean = false,
 )
 
-/** The layout states [this] design moves in: the inset, then each expandable slot. */
+/**
+ * The layout states [this] design moves in, highest priority first: the editing session and each
+ * setting a pose names, the inset, then each expandable slot.
+ */
 internal fun UiBuilderDocument.timelineStates(): List<WatchFaceTimelineState> {
   val tree = remoteWatchFaceTree() ?: return emptyList()
   val adaptive = WatchFaceAdaptive.of(tree)
+  val named =
+    nodes.values.filter { it.componentId == "rc/state-variant" }.mapNotNull { it.text("state") }
   return buildList {
+    adaptive.editing?.let { editing ->
+      if (WatchFaceStates.EDITING_ID in named) {
+        add(WatchFaceTimelineState(WatchFaceStates.EDITING_ID, "Editing"))
+      }
+      val settings =
+        named
+          .mapNotNull { it.removePrefix("editing.setting.").takeIf { i -> i != it }?.toIntOrNull() }
+          .distinct()
+          .sorted()
+      for (index in settings) {
+        val name = editing.settings.getOrNull(index) ?: "setting $index"
+        add(WatchFaceTimelineState(WatchFaceStates.editingSettingId(index), "Editing $name"))
+      }
+    }
     adaptive.insetBottom?.let {
       add(WatchFaceTimelineState(WatchFaceStates.INSET_BOTTOM_ID, "Inset", it.authored))
     }

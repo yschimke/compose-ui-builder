@@ -324,6 +324,9 @@
         },
         "rc/expandable-slot": {
           "group": "Adaptive layout"
+        },
+        "rc/edit-highlight": {
+          "group": "Adaptive layout"
         }
       }
     },
@@ -6305,8 +6308,17 @@
             "name": "state",
             "jsonType": "string",
             "required": false,
-            "notes": "The layout state this pose is for. While several are on, the higher one wins: the inset, then expanded slots by slot id.",
+            "notes": "The layout state this pose is for. While several are on, the higher one wins: editing (the session, then each setting by index), the inset, then expanded slots by slot id. An editing pose fades or scales; it should not move what is being edited.",
             "allowedValues": [
+              "editing",
+              "editing.setting.0",
+              "editing.setting.1",
+              "editing.setting.2",
+              "editing.setting.3",
+              "editing.setting.4",
+              "editing.setting.5",
+              "editing.setting.6",
+              "editing.setting.7",
               "inset.bottom",
               "complication.0.expanded",
               "complication.1.expanded",
@@ -6425,6 +6437,18 @@
             "jsonType": "integer",
             "required": false,
             "notes": "How long the move into or out of an expanded complication slot takes, in ms (a host's `watchface.complication.<slot>.expanded`). Default `450`."
+          },
+          {
+            "name": "editingSettings",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The user-style settings a watch face editor steps through, comma-separated, in the order of their indexes (`watchface.editing.setting`): `style, accent, complications`. Each gets an `editing.setting.<index>` state. Published in `adaptive.json`."
+          },
+          {
+            "name": "editingDurationMs",
+            "jsonType": "integer",
+            "required": false,
+            "notes": "How long the move into or out of an editing pose takes, in ms. Default `300`."
           }
         ],
         "remoteCompose": {
@@ -6524,6 +6548,64 @@
         "remoteCompose": {
           "composable": "ee.schimke.watchface.remote.WatchFaceExpandableSlot",
           "description": "A complication slot that grows into a card while the host expands it (`watchface.complication.<slot>.expanded`): its box morphs from the slot to the card, the compact layout fades out and the card's content, which reads the slot's data, fades in. The `cue` (the slot's shape, in its colour) does not fade: it shrinks with the box into a badge in the card's corner, so the card reads as the slot it grew from. WFF keeps the compact slot and the cue at rest."
+        }
+      },
+      "rc/edit-highlight": {
+        "role": "element",
+        "displayName": "Edit highlight",
+        "group": "Adaptive layout",
+        "canvas": "placeholder",
+        "traits": [
+          "WffVariant",
+          "RemoteComposeOnly",
+          "DroppedInWff"
+        ],
+        "slots": {},
+        "properties": [
+          {
+            "name": "shape",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The ring's shape round the slot. Default `circle`.",
+            "allowedValues": [
+              "circle",
+              "roundRect"
+            ]
+          },
+          {
+            "name": "color",
+            "jsonType": "string",
+            "required": false,
+            "notes": "The ring's colour. Default `#ffffffff`."
+          },
+          {
+            "name": "stroke",
+            "jsonType": "number",
+            "required": false,
+            "notes": "The ring's width, px. Default `4`.",
+            "editor": {
+              "control": "number",
+              "minimum": 1,
+              "maximum": 16,
+              "step": 0.5
+            }
+          },
+          {
+            "name": "padding",
+            "jsonType": "number",
+            "required": false,
+            "notes": "How far outside the grown slot the ring sits, px. Default `6`.",
+            "editor": {
+              "control": "number",
+              "minimum": 0,
+              "maximum": 40,
+              "step": 1
+            }
+          }
+        ],
+        "remoteCompose": {
+          "composable": "ee.schimke.watchface.remote.WatchFaceStates.editingHighlight",
+          "description": "How its complication slot is highlighted while a watch face editor focuses it (`watchface.editing.slot`): a ring drawn round the slot as it grows by 8 %. Every slot of a face that takes part in editing has the default ring; this restyles it. WFF draws its own."
         }
       }
     },

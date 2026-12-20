@@ -303,6 +303,70 @@ class WatchFaceAdaptiveValidationTest {
         JsonObject((listOf("state" to state) + values).toMap().mapValues { value(it.value) }),
     )
 
+  /**
+   * The template with the clock shrunk to [sessionScale] for the whole editing session and, while
+   * setting 0 is edited, set back to [settingScale].
+   */
+  private fun editing(sessionScale: Float, settingScale: Float): UiBuilderDocument {
+    val clock = template.nodes.getValue("clock-group")
+    return template.copy(
+      nodes =
+        template.nodes +
+          mapOf(
+            "clock-editing" to pose("clock-editing", "editing", "scale" to sessionScale),
+            "clock-setting" to pose("clock-setting", "editing.setting.0", "scale" to settingScale),
+            "clock-group" to
+              clock.copy(
+                slots =
+                  clock.slots +
+                    ("content" to
+                      clock.slots["content"].orEmpty() + "clock-editing" + "clock-setting"),
+              ),
+          ),
+    )
+  }
+
+  @Test
+  fun `a setting's pose holds the session's back while that setting is edited`() {
+    // The session's 0.2 leaves the 104 px time at 20.8 px; setting 0's own pose keeps it at 104.
+    val found =
+      findings(editing(sessionScale = 0.2f, settingScale = 1f)).filter {
+        it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
+      }
+    assertEquals(Severity.ERROR, found.single().severity, found.toString())
+    assertEquals(setOf("editing"), found.single().ranges.keys, found.toString())
+  }
+
+  @Test
+  fun `a setting is checked in its session and placed on its own lane`() {
+    val found =
+      findings(editing(sessionScale = 1f, settingScale = 0.2f)).filter {
+        it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
+      }
+    assertEquals(setOf("editing.setting.0"), found.single().ranges.keys, found.toString())
+    val sampled =
+      WatchFaceAdaptiveValidation.boxesAt(
+        editing(sessionScale = 1f, settingScale = 0.2f),
+        mapOf("editing" to 1f, "editing.setting.0" to 1f),
+      )
+    assertEquals(104f * 0.2f, sampled.getValue("time")[4], 0.01f)
+  }
+
+  @Test
+  fun `editing states are not held back by the inset, and an editing face has no slot duration`() {
+    // In the session, the inset's raise of the clock is held back by the session's own pose.
+    val document = editing(sessionScale = 0.9f, settingScale = 0.9f)
+    val both =
+      WatchFaceAdaptiveValidation.boxesAt(document, mapOf("editing" to 1f, "inset.bottom" to 1f))
+    val alone = WatchFaceAdaptiveValidation.boxesAt(document, mapOf("editing" to 1f))
+    assertEquals(alone.getValue("time"), both.getValue("time"))
+    assertTrue(
+      findings(document.with("states", "expandedDurationMs" to 900)).none {
+        it.code == WatchFaceAdaptiveValidation.DURATION
+      },
+    )
+  }
+
   private fun group(id: String, content: List<String>, vararg values: Pair<String, Any>) =
     UiBuilderNode(
       id = id,

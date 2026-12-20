@@ -305,6 +305,106 @@ class WatchFaceTimelineLaneTest {
     assertEquals(RcNamedValue.FloatValue(0f), expanded())
   }
 
+  /**
+   * The template taking part in editing: the clock fades in the session, the title shrinks while
+   * setting 1 ("accent") is edited, and `rc/layout-states` lists two settings.
+   */
+  private fun withEditing(): UiBuilderDocument {
+    fun text(v: String) =
+      kotlinx.serialization.json.JsonObject(
+        mapOf(
+          "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+          "value" to kotlinx.serialization.json.JsonPrimitive(v),
+        ),
+      )
+    fun pose(id: String, state: String) =
+      UiBuilderNode(
+        id = id,
+        componentId = "rc/state-variant",
+        properties = kotlinx.serialization.json.JsonObject(mapOf("state" to text(state))),
+      )
+    fun withChild(id: String, child: String): UiBuilderNode {
+      val at = template.nodes.getValue(id)
+      return at.copy(slots = at.slots + ("content" to at.slots["content"].orEmpty() + child))
+    }
+    val states = template.nodes.getValue("states")
+    return template
+      .copy(
+        nodes =
+          template.nodes +
+            mapOf(
+              "clock-editing" to pose("clock-editing", "editing"),
+              "title-setting" to pose("title-setting", "editing.setting.1"),
+              "clock-group" to withChild("clock-group", "clock-editing"),
+              "title-group" to withChild("title-group", "title-setting"),
+              "states" to
+                states.copy(
+                  properties =
+                    kotlinx.serialization.json.JsonObject(
+                      states.properties + ("editingSettings" to text("style, accent")),
+                    ),
+                ),
+            ),
+      )
+      .with("clock-editing", "alpha" to 102)
+      .with("title-setting", "scale" to 0.8)
+  }
+
+  @Test
+  fun `editing lanes come first, named by the settings the face publishes`() {
+    val states = withEditing().timelineStates()
+    assertEquals(
+      listOf("editing", "editing.setting.1", "inset.bottom"),
+      states.map { it.id },
+    )
+    assertEquals(listOf("Editing", "Editing accent", "Inset"), states.map { it.label })
+    assertEquals(
+      listOf("title-setting"),
+      withEditing().timelineBars("editing.setting.1").map { it.variantId },
+    )
+  }
+
+  @Test
+  fun `the simulated editor tells the face its session, focused slot and setting`() {
+    fun RemoteWatchFaceHost.value(name: String) =
+      (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
+    val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
+    assertEquals(0f, state.host.value("watchface.editing"))
+    assertEquals(-1f, state.host.value("watchface.editing.slot"))
+    state.expand(2)
+    state.editing(true)
+    assertEquals(1f, state.host.value("watchface.editing"))
+    assertEquals(0f, state.host.value("watchface.complication.2.expanded"), "no slot is expanded")
+    state.focusSlot(0)
+    state.editSetting(1)
+    assertEquals(0f, state.host.value("watchface.editing.slot"))
+    assertEquals(1f, state.host.value("watchface.editing.setting"))
+    state.expand(2)
+    assertEquals(null, state.host.editing, "an update closes the editor")
+    state.editing(true)
+    state.editing(false)
+    assertEquals(0f, state.host.value("watchface.editing"))
+    assertEquals(-1f, state.host.value("watchface.editing.setting"))
+  }
+
+  @Test
+  fun `a scrubbed setting is held in its session, with nothing focused`() {
+    fun RemoteWatchFaceHost.value(name: String) =
+      (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
+    val held =
+      RemoteWatchFaceHost(
+        editing = ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceEditing(slot = 3),
+        scrub = RemoteWatchFaceScrub("editing.setting.1", 0.3f),
+      )
+    assertEquals(0.3f, held.value("watchface.editing"))
+    assertEquals(1f, held.value("watchface.editing.setting"))
+    assertEquals(-1f, held.value("watchface.editing.slot"))
+    assertEquals(null, RemoteWatchFaceScrub("editing.setting.1", 0.3f).slot)
+    val session = RemoteWatchFaceHost(scrub = RemoteWatchFaceScrub("editing", 0.6f))
+    assertEquals(0.6f, session.value("watchface.editing"))
+    assertEquals(-1f, session.value("watchface.editing.setting"))
+  }
+
   @Test
   fun `a strip or an expansion releases the scrub`() {
     val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))

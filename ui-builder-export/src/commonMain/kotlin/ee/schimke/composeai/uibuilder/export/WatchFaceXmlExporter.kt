@@ -65,7 +65,9 @@ object WatchFaceXmlExporter {
    * face's layout states and where a group is in each. A face is whole without them, so this export
    * drops them, with a note, and writes the face at rest rather than refusing it.
    */
-  val DROPPED_ADAPTIVE: Set<String> = setOf("rc/layout-states", "rc/state-variant")
+  val DROPPED_ADAPTIVE: Set<String> =
+    // An edit highlight restyles the ring the Remote Compose player draws; WFF draws its own.
+    setOf("rc/layout-states", "rc/state-variant", "rc/edit-highlight")
 
   /**
    * A complication slot that grows into a card in Remote Compose: WFF keeps its `compact`
