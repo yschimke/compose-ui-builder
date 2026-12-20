@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "24bfaa767aac06c8131a17db2237c478a1cedbef",
+    "generatedFrom": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -4375,6 +4375,13 @@
             "path": "renders/ui-builder/UiBuilderNewDesignFromLinkPreview-8a588154.png",
             "versions": [
                 {
+                    "blob": "55066f7d968b9345994f71aaa2566788e2800d06",
+                    "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
+                    "date": "2026-12-20T12:52:49Z",
+                    "sourceSha": "a4af61df",
+                    "commits": 1
+                },
+                {
                     "blob": "0e87e283f59d9b562982dacc0004c25f83931d35",
                     "commit": "24bfaa767aac06c8131a17db2237c478a1cedbef",
                     "date": "2026-12-20T10:31:35Z",
@@ -4676,13 +4683,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 43,
+            "observations": 44,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPhonePreview": {
             "path": "renders/ui-builder/UiBuilderNewDesignPhonePreview-eff465c5.png",
             "versions": [
+                {
+                    "blob": "ee793295ef079ac7517e529e946f4e0fca849655",
+                    "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
+                    "date": "2026-12-20T12:52:49Z",
+                    "sourceSha": "a4af61df",
+                    "commits": 1
+                },
                 {
                     "blob": "62af5ce54c4bcdb76420a31c1445ba3da4cf3062",
                     "commit": "24bfaa767aac06c8131a17db2237c478a1cedbef",
@@ -5069,13 +5083,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 55,
+            "observations": 56,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderEditorChromePreviewKt.UiBuilderNewDesignPreview": {
             "path": "renders/ui-builder/UiBuilderNewDesignPreview-7e7db055.png",
             "versions": [
+                {
+                    "blob": "d56a0e87484dd0f717c458170a0b48f295901823",
+                    "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
+                    "date": "2026-12-20T12:52:49Z",
+                    "sourceSha": "a4af61df",
+                    "commits": 1
+                },
                 {
                     "blob": "9727079524da389e61cdf5f686674973953f76f6",
                     "commit": "24bfaa767aac06c8131a17db2237c478a1cedbef",
@@ -5539,7 +5560,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 66,
+            "observations": 67,
             "unstable": false,
             "flapCount": 0
         },
@@ -7794,6 +7815,21 @@
             "unstable": false,
             "flapCount": 0
         },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.WatchFaceCanvasPreviewsKt.WffCanvasControlsPhonePreview_Canvas controls above the face, phone width": {
+            "path": "renders/ui-builder/WffCanvasControlsPhonePreview_Canvas_controls_above_the_face_phone_width-f28af380.png",
+            "versions": [
+                {
+                    "blob": "51f5bd08c21ff74940aea50f25767facf4bfa4cc",
+                    "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
+                    "date": "2026-12-20T12:52:49Z",
+                    "sourceSha": "a4af61df",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
+            "unstable": false,
+            "flapCount": 0
+        },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.WatchFaceCanvasPreviewsKt.WffPreviewClockControlsPreview_Preview clock, scrubbed": {
             "path": "renders/ui-builder/WffPreviewClockControlsPreview_Preview_clock_scrubbed-37e216fb.png",
             "versions": [
@@ -7813,6 +7849,13 @@
             "path": "renders/ui-builder/WatchFaceEditorPreviewClockPreview-f9741397.png",
             "versions": [
                 {
+                    "blob": "659f1218afa6847c6f000114f5add46dd1e33314",
+                    "commit": "f0f0babe54dce85151ccfe83314fbeb5748eb37f",
+                    "date": "2026-12-20T12:52:49Z",
+                    "sourceSha": "a4af61df",
+                    "commits": 1
+                },
+                {
                     "blob": "5bfd40570e300fe4f6f76be9928b97c9d3d617d2",
                     "commit": "8d1ad0da6c7dc35a1bc25429346c8a883c4f51ea",
                     "date": "2026-11-20T09:48:53Z",
@@ -7827,7 +7870,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 2,
+            "observations": 3,
             "unstable": false,
             "flapCount": 0
         },
