@@ -255,6 +255,71 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
+  /** [expandableDesign] with a pink shape round the step slot as its cue, 65 wide at (24, 24). */
+  private fun cuedDesign(): UiBuilderDocument {
+    val base = expandableDesign()
+    fun value(v: Any): JsonObject =
+      JsonObject(
+        mapOf(
+          "type" to JsonPrimitive(if (v is String) "string" else "float"),
+          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+        ),
+      )
+    val shape =
+      UiBuilderNode(
+        id = "cue-shape",
+        componentId = "wff/part-draw",
+        properties =
+          JsonObject(
+            mapOf(
+              "shape" to value("ellipse"),
+              "x" to value(160),
+              "y" to value(318),
+              "width" to value(130),
+              "height" to value(70),
+              "fillColor" to value("#ffffc4d6"),
+            ),
+          ),
+      )
+    val expandable = base.nodes.getValue("expandable")
+    return base.copy(
+      nodes =
+        base.nodes +
+          mapOf(
+            "cue-shape" to shape,
+            "expandable" to
+              expandable.copy(
+                properties =
+                  JsonObject(
+                    expandable.properties +
+                      mapOf("cueX" to value(24), "cueY" to value(24), "cueSize" to value(65)),
+                  ),
+                slots = expandable.slots + ("cue" to listOf("cue-shape")),
+              ),
+          ),
+    )
+  }
+
+  @Test
+  fun `an expandable slot's cue is written to the source and kept at rest in WFF`() {
+    val document = cuedDesign()
+    val source = emitted(document).source
+    for (expected in
+      listOf(
+        "cueAt = WatchFaceExpandableCue(x = 24f, y = 24f, size = 65f),",
+        "import ee.schimke.watchface.remote.WatchFaceExpandableCue",
+        "cue = {",
+      )) {
+      assertTrue(expected in source, "no `$expected` in\n$source")
+    }
+    assertTrue(source.indexOf("cue = {") < source.indexOf("compact = {"), source)
+    val wff =
+      assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document)).xml
+    val shape = wff.indexOf("<Ellipse")
+    assertTrue(shape >= 0, "the cue's shape is drawn in WFF: $wff")
+    assertTrue(shape < wff.indexOf("<ComplicationSlot"), "before the slot it sits under: $wff")
+  }
+
   @Test
   fun `an expandable slot writes its card, gated below the inset, and WFF keeps its slot`() {
     val document = expandableDesign()

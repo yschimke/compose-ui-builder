@@ -287,6 +287,15 @@ object WatchFaceXmlExporter {
     val verbatim = scene.bool("verbatim") == true
 
     val seen = mutableSetOf<String>()
+    /**
+     * [ids] with each expandable slot's `cue` placed just before it: WFF draws the cue at rest, as
+     * Remote Compose does before the card grows, beside the compact slot it keeps.
+     */
+    fun withCues(ids: List<String>): List<String> = ids.flatMap { id ->
+      val node = document.nodes[id]
+      if (node?.componentId == EXPANDABLE_SLOT) node.slots["cue"].orEmpty() + id else listOf(id)
+    }
+
     fun element(
       id: String,
       parent: String,
@@ -373,7 +382,7 @@ object WatchFaceXmlExporter {
       val children = mutableListOf<XmlProjection.Child>()
       for (slot in declaredSlots) {
         val accepted = slots[slot].orEmpty()
-        for (childId in node.slots[slot].orEmpty()) {
+        for (childId in withCues(node.slots[slot].orEmpty())) {
           val childComponent = document.nodes[childId]?.componentId
           if (
             childComponent != null &&
@@ -417,7 +426,7 @@ object WatchFaceXmlExporter {
     }
 
     val sceneChildren =
-      root.slots["content"].orEmpty().mapNotNull { child ->
+      withCues(root.slots["content"].orEmpty()).mapNotNull { child ->
         val childComponent = document.nodes[child]?.componentId
         if (
           childComponent != null &&

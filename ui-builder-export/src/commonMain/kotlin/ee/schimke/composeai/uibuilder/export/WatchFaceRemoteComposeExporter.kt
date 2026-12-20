@@ -1089,11 +1089,29 @@ object WatchFaceRemoteComposeExporter {
           lib("WatchFacePose")
           add("poses" to "listOf(${poses.joinToString(", ")})")
         }
+        if (children(node, "cue").isNotEmpty()) {
+          val at =
+            listOfNotNull(
+              p.float("cueX")?.let { "x = $it" },
+              p.float("cueY")?.let { "y = $it" },
+              p.float("cueSize")?.let { "size = $it" },
+            )
+          if (at.isNotEmpty()) {
+            lib("WatchFaceExpandableCue")
+            add("cueAt" to "WatchFaceExpandableCue(${at.joinToString(", ")})")
+          }
+        }
       }
       lib("WatchFaceExpandableSlot")
       line("WatchFaceExpandableSlot(")
       depth++
       args.forEach { (k, v) -> line("$k = $v,") }
+      if (children(node, "cue").isNotEmpty()) {
+        // The slot's shape, which shrinks into the card's corner; it reads the slot's data too.
+        block("cue =") { within(slot = slotId) { children(node, "cue").forEach(::node) } }
+        out.setLength(out.length - 1)
+        out.appendLine(",")
+      }
       block("compact =") { listOf(slot).forEach(::node) }
       out.setLength(out.length - 1)
       out.appendLine(",")

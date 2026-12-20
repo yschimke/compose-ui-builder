@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder.export
 
 import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation.Severity
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -549,6 +550,56 @@ class WatchFaceAdaptiveValidationTest {
     val boxes = WatchFaceAdaptiveValidation.boxesAt(document, emptyMap())
     assertTrue("title" in boxes, boxes.keys.toString())
     assertTrue("clash" !in boxes, "the comparison's branch is not drawn: ${boxes.keys}")
+  }
+
+  @Test
+  fun `a cue is checked at rest and as the badge it shrinks into`() {
+    // A label over the step slot (160, 318, 130 x 70) as the cue, 65 wide at (24, 24) in the card.
+    // The validator measures text, so a cue's text is checked at the size it shrinks to.
+    val base = expandable(clockFades = true)
+    val card = base.nodes.getValue("expandable")
+    val shape =
+      UiBuilderNode(
+        id = "cue-shape",
+        componentId = "wff/part-text",
+        properties =
+          JsonObject(
+            mapOf(
+              "x" to value(160),
+              "y" to value(318),
+              "width" to value(130),
+              "height" to value(70),
+              "fontSize" to value(60),
+            ),
+          ),
+      )
+    val document =
+      base.copy(
+        nodes =
+          base.nodes +
+            mapOf(
+              "cue-shape" to shape,
+              "expandable" to
+                card.copy(
+                  properties =
+                    JsonObject(
+                      card.properties +
+                        mapOf("cueX" to value(24), "cueY" to value(24), "cueSize" to value(65)),
+                    ),
+                  slots = card.slots + ("cue" to listOf("cue-shape")),
+                ),
+            ),
+      )
+    val rest = WatchFaceAdaptiveValidation.boxesAt(document, emptyMap()).getValue("cue-shape")
+    assertEquals(listOf(160f, 318f, 290f, 388f), rest.take(4))
+    val badge =
+      WatchFaceAdaptiveValidation.boxesAt(document, mapOf("complication.0.expanded" to 1f))
+        .getValue("cue-shape")
+    // The card is at (60, 140): the badge lands at (84, 164), half size, its 60 px text at 30 px.
+    assertEquals(
+      listOf(84f, 164f, 149f, 199f, 30f),
+      badge.take(5).map { (it * 100).roundToInt() / 100f },
+    )
   }
 
   @Test

@@ -489,6 +489,27 @@ object WatchFaceAdaptiveValidation {
       val compactShown = slotAlpha * (1f - gated(state, sample, 0.25f, 0.45f))
       layoutOf(slot)?.let { walkInside(it, "content", places + place, compactShown, moves) }
       val morph = gated(state, sample, 0.35f, 0.85f)
+      // The cue (the slot's shape) does not fade: it shrinks with the box from the slot's rect into
+      // a badge cueSize wide at (cueX, cueY) in the card, about the slot's top left corner.
+      if (children(node, "cue").isNotEmpty()) {
+        val np = props(node)
+        val (left, top) = place.apply(0f, 0f)
+        val size = np.float("cueSize") ?: 64f
+        val scale = 1f + morph * ((if (w > 0f) size / w else 1f) - 1f)
+        val cardLeft = (np.float("cardX") ?: x) + (np.float("cueX") ?: 20f)
+        val cardTop = (np.float("cardY") ?: y) + (np.float("cueY") ?: 20f)
+        val cue =
+          Place.group(
+            morph * (cardLeft - left),
+            morph * (cardTop - top),
+            0f,
+            scale,
+            scale,
+            left,
+            top,
+          )
+        walkInside(node, "cue", places + cue, alpha, moves)
+      }
       if (morph <= 0f) {
         if (!empty) out += compact
         return
