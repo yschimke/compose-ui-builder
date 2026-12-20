@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -9,13 +10,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.editor.PinnedDesignCanvas
 import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
@@ -201,6 +205,48 @@ class CanvasFillLayoutTest {
       }
       waitForIdle()
       assertTrue(canvasHeight == 360, "a watch face's extent: $canvasHeight")
+    }
+
+  @Test
+  fun `a lane stacked above the zoom bar is kept clear of the fitted frame`() =
+    runDesktopComposeUiTest(width = 412, height = 450) {
+      // Too wide to sit beside the zoom bar at a phone's width, so it takes a row above it: Fit
+      // keeps the frame above that row, not under it. Short enough that Fit is height-bound.
+      var frame = androidx.compose.ui.geometry.Rect.Zero
+      setContent {
+        PinnedDesignCanvas(
+          document = sample(1f),
+          selectedNodeId = null,
+          onNodeSelected = {},
+          onCanvasMetrics = { _, _, _ -> },
+          onCanvasBounds = { frame = it },
+          dropHovered = false,
+          showSelectionOverlay = false,
+          reference = ReferenceOverlayState(),
+          onMarkDrawn = { _, _ -> },
+          onPieceMoved = { _, _, _ -> },
+          collaborators = emptyList(),
+          commentThreads = emptyList(),
+          selectedThreadId = null,
+          onCommentThreadSelected = {},
+          onInspectionSnapshot = null,
+          onInspectionInvalidated = null,
+          selectionMenu = { emptyList() },
+          hoverEditor = null,
+          zoom = null,
+          onZoomChanged = {},
+          bottomLane = {
+            androidx.compose.foundation.layout.Box(
+              Modifier.size(380.dp, 56.dp).testTag("lane"),
+            )
+          },
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
+      waitForIdle()
+      val lane = onNodeWithTag("lane").fetchSemanticsNode().boundsInRoot
+      assertTrue(frame.height > 0f, "the frame was drawn: $frame")
+      assertTrue(frame.bottom <= lane.top + 0.5f, "the frame ($frame) ends above the lane ($lane)")
     }
 
   private fun sample(designDensity: Float): UiBuilderDocument {

@@ -386,7 +386,12 @@ internal fun PinnedDesignCanvas(
         (if (showPopOut) popOutWidthDp + CANVAS_PANE_GAP_DP.value else 0f)
     // Fit frames the design above the zoom controls rather than under them: they sit over the
     // workspace's bottom edge, and a fitted frame reaching it had its corner covered.
-    val fitHeight = (workspaceHeight.value - ZOOM_CONTROLS_ROOM_DP).coerceAtLeast(1f)
+    // The bottom chrome's measured height: the zoom bar, and a lane stacked above it when the lane
+    // does not fit beside it (a watch face's configurations on a phone). Never less than the bar's
+    // own band, so a first frame before it is measured fits as it always did.
+    var bottomChromeDp by remember { mutableStateOf(ZOOM_CONTROLS_ROOM_DP) }
+    val bottomRoomDp = maxOf(ZOOM_CONTROLS_ROOM_DP, bottomChromeDp)
+    val fitHeight = (workspaceHeight.value - bottomRoomDp).coerceAtLeast(1f)
     // The width always fits; the height only down to a readable floor, then the canvas scrolls.
     val fitScale =
       minOf(
@@ -580,7 +585,7 @@ internal fun PinnedDesignCanvas(
         // scroll room below a zoomed-in design, so its last row can be brought out from under them.
         Modifier.widthIn(min = workspaceWidth)
           .heightIn(min = workspaceHeight)
-          .padding(bottom = ZOOM_CONTROLS_ROOM_DP.dp),
+          .padding(bottom = bottomRoomDp.dp),
         contentAlignment = contentAlignment,
       ) {
         Row(
@@ -1175,7 +1180,12 @@ internal fun PinnedDesignCanvas(
           },
         )
       },
-      modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(12.dp),
+      modifier =
+        Modifier.align(Alignment.BottomEnd)
+          .fillMaxWidth()
+          .padding(12.dp)
+          // Its content and the padding under it: the room the frame keeps clear of it.
+          .onSizeChanged { bottomChromeDp = with(density) { it.height.toDp().value } + 12f },
     )
   }
 }
