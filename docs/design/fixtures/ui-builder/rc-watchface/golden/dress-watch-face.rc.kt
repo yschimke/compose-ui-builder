@@ -61,6 +61,7 @@ fun DressWatchFace() {
       radial = false,
       fourAsIIII = true,
       skip = setOf(6),
+      family = "",
     )
     RemoteMoonPhase(
       centerX = 225f,
