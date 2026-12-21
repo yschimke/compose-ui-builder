@@ -73,6 +73,7 @@ Auto-generated from `main`. Browse inline or compare against PR branches.
 | `CatalogTextInputPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/CatalogTextInputPreview-4d9a7b59.png" width="150" /> |
 | `UiBuilderAgentPromptPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderAgentPromptPreview-916952ea.png" width="150" /> |
 | `UiBuilderAgentPromptPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderAgentPromptPreview_Mobile-9902b914.png" width="150" /> |
+| `UiBuilderConnectAgentDetailsPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderConnectAgentDetailsPreview-3433254a.png" width="150" /> |
 | `UiBuilderConnectAgentPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderConnectAgentPreview-426ebce5.png" width="150" /> |
 | `UiBuilderConnectAgentPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderConnectAgentPreview_Mobile-87305643.png" width="150" /> |
 | `UiBuilderChromeMockPreview` | <img src="https://raw.githubusercontent.com/yschimke/compose-ui-builder/compose-preview/main/renders/ui-builder/UiBuilderChromeMockPreview-2062a8f7.png" width="150" /> |
