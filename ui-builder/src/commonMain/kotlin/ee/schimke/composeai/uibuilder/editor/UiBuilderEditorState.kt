@@ -2164,7 +2164,12 @@ class UiBuilderEditorReducer(
     assetBytes: (contentDigest: String) -> ByteArray? = { null },
   ): List<EditorProblem> {
     val export = exportOutcome(document, assetBytes)
-    return (CapabilityComposeCodeExporter.diagnose(document, catalog)
+    // A Remote catalog's design is written by the Remote export from its root (`RecordFreeExport`),
+    // which judges its nodes itself, as it does inline content's: a `remoteCall` there is a
+    // `RemoteModifier` call it writes, not a Compose modifier with no emitter.
+    val remoteRoots =
+      catalog.platform == UiBuilderCatalogPlatform.REMOTE_COMPOSE && export?.dedicated == true
+    return (CapabilityComposeCodeExporter.diagnose(document, catalog, remoteRoots = remoteRoots)
         // These codes describe `CapabilityComposeCodeExporter`, which does not write the export;
         // drop them once the generator that runs has answered.
         .filterNot { it.code in GENERATOR_OWNED_CODES && export?.answersForTheEmitter == true }

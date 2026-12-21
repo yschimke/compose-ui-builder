@@ -89,6 +89,60 @@ class RemoteCallModifierExportTest {
     assertContains(source, "import androidx.compose.remote.creation.compose.modifier.basicMarquee")
   }
 
+  /**
+   * A Remote catalog's dashboard card has no widget container: its root is the inline body
+   * `RecordFreeExport` writes, and a `graphicsLayer` call there is written as in a widget. The
+   * ha-cards garage door: `rotationX` picks open or shut from a bool state.
+   */
+  @Test
+  fun `a graphicsLayer call on a dashboard card root writes the layer bound to state`() {
+    val card =
+      Json.decodeFromJsonElement<UiBuilderDocument>(
+        Json.parseToJsonElement(
+          """
+          {"schema":"ui-builder-design-v1","id":"garage","title":"Garage","revision":1,
+           "catalogPin":{},"environment":{},
+           "stateVariables":{
+             "open":{"type":"value","valueType":"bool","initialValue":true,
+               "nullable":false,"persistence":"preview"}},
+           "roots":["card"],
+           "nodes":{
+            "card":{"id":"card","componentId":"layout/box",
+              "modifiers":[{"type":"fillMaxSize"}],"slots":{"children":["door"]}},
+            "door":{"id":"door","componentId":"layout/box","modifiers":[
+              {"type":"size","widthDp":120,"heightDp":90},
+              {"type":"remoteCall","name":"graphicsLayer","args":{
+                "rotationX":{"type":"expr","op":"select","args":[
+                  {"type":"state","variable":"open"},
+                  {"type":"float","value":86},{"type":"float","value":0}]},
+                "transformOriginY":{"type":"float","value":0},
+                "cameraDistance":{"type":"float","value":12}}}]}}}
+          """,
+        ) as JsonObject,
+      )
+    val source =
+      assertIs<RecordFreeExport.Generated.Emitted>(
+          RecordFreeExport.generate(
+            card,
+            UiBuilderCatalogPlatform.REMOTE_COMPOSE,
+            packageName = "proof.garage",
+          ),
+        )
+        .source
+    File("build/remote-call-proof")
+      .apply { mkdirs() }
+      .resolve("GarageDoorCard.kt")
+      .writeText(source)
+
+    assertContains(
+      source,
+      ".graphicsLayer(rotationX = open.select(86.rf, 0.rf), transformOriginY = 0.rf, " +
+        "cameraDistance = 12.rf)",
+    )
+    assertContains(source, "val open = remember { MutableRemoteBoolean(true) }")
+    assertContains(source, "import androidx.compose.remote.creation.compose.modifier.graphicsLayer")
+  }
+
   @Test
   fun `an unknown call, an unknown argument and a computed plain value are refused by name`() {
     val unknown = refused("""[{"type":"remoteCall","name":"blur","args":{}}]""")

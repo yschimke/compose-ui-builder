@@ -121,6 +121,25 @@ object CapabilityComposeCodeExporter {
     document: UiBuilderDocument,
     catalog: CapabilityCatalog,
     assetAdapter: ComposeAssetAdapter? = null,
+  ): List<ComposeExportDiagnostic> = diagnose(document, catalog, assetAdapter, remoteRoots = false)
+
+  /**
+   * [diagnose] for a design whose roots are already Remote Compose when [remoteRoots]: a
+   * `remote-compose` catalog's design, which `RecordFreeExport` writes as Remote Kotlin (a widget,
+   * a launcher widget or inline `RemoteContent`) whatever its root, so no host node marks the
+   * switch. Its nodes are then judged as inline content's are — by that emitter, which writes a
+   * `remoteCall` as the `RemoteModifier` call it names — and only the document-level pass is this
+   * exporter's.
+   *
+   * Only for a caller that knows the Remote export answers for the design, as the editor's Issues
+   * panel does: [export] gates this exporter's own source on the Compose reading and never passes
+   * it.
+   */
+  fun diagnose(
+    document: UiBuilderDocument,
+    catalog: CapabilityCatalog,
+    assetAdapter: ComposeAssetAdapter? = null,
+    remoteRoots: Boolean,
   ): List<ComposeExportDiagnostic> {
     val diagnostics =
       validateDocumentForExport(document, catalog).mapTo(mutableListOf()) { issue ->
@@ -178,8 +197,8 @@ object CapabilityComposeCodeExporter {
 
     // Nodes inside remote content are in the Remote Compose vocabulary (`RemoteColumn`,
     // `RemoteModifier`), so they're `RemoteContentEmitter`'s to judge; the scope host is reported
-    // once below.
-    val remoteScopes = RemoteScopes.of(document)
+    // once below. With [remoteRoots] that is every node outside a custom component's content.
+    val remoteScopes = RemoteScopes.of(document, rootsRemote = remoteRoots)
 
     document.nodes.values.sortedBy(UiBuilderNode::id).forEach { node ->
       if (remoteScopes.isRemote(node.id)) return@forEach
