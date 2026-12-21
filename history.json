@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "64476679be41f0b7ba3768c6318964627f7ca148",
+    "generatedFrom": "3d24b51e410a51ee4a550a704995b9e1b8c4251f",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2171,6 +2171,13 @@
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview-916952ea.png",
             "versions": [
                 {
+                    "blob": "c7da4f785d489c33d1be4ea81957ad6902152739",
+                    "commit": "3d24b51e410a51ee4a550a704995b9e1b8c4251f",
+                    "date": "2026-12-21T12:33:46Z",
+                    "sourceSha": "44b6c967",
+                    "commits": 1
+                },
+                {
                     "blob": "94cb1fabbd582bf347b08337e12030d9d79d889b",
                     "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
                     "date": "2026-12-21T11:26:16Z",
@@ -2220,13 +2227,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 7,
+            "observations": 8,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview_Mobile-9902b914.png",
             "versions": [
+                {
+                    "blob": "0fbcf0ebaddccf73df57aa2d7edf964a27e9dc2b",
+                    "commit": "3d24b51e410a51ee4a550a704995b9e1b8c4251f",
+                    "date": "2026-12-21T12:33:46Z",
+                    "sourceSha": "44b6c967",
+                    "commits": 1
+                },
                 {
                     "blob": "c46cceec755510e9e3d9d2c6bb016fba46347374",
                     "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
@@ -2270,7 +2284,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 6,
+            "observations": 7,
             "unstable": false,
             "flapCount": 0
         },
