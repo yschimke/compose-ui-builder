@@ -580,7 +580,7 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview-916952ea.png",
-    "sha256": "092b2fcab45ab853a267497031ebffe871115d16fabb75444c5addca3aaaa2e9",
+    "sha256": "3363987fb39939df8e9c1510afb8aa7568f69ca09805c1e95fa5cf58caa0e5a3",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
@@ -588,7 +588,7 @@
     "functionName": "UiBuilderAgentPromptPreview",
     "module": "ui-builder",
     "renderBasename": "UiBuilderAgentPromptPreview_Mobile-9902b914.png",
-    "sha256": "83268dce77b8fbc4b8cb98780783300ec78f879d33410e5e80b22e5d678bc55e",
+    "sha256": "9a36646092a8311068fc3b887bd1ded394178f7f68224dc07d12356217e2c849",
     "sourceFile": "src/jvmMain/kotlin/ee/schimke/composeai/uibuilder/preview/UiBuilderAgentPromptPreview.kt"
   },
   "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentDetailsPreview": {
