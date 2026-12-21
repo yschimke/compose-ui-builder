@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.183.0](https://github.com/yschimke/compose-ui-builder/compare/v3.182.0...v3.183.0) (2026-12-21)
+
+
+### Features
+
+* remember preferred agent and fix protocol fallback notice ([#1610](https://github.com/yschimke/compose-ui-builder/issues/1610)) ([44b6c96](https://github.com/yschimke/compose-ui-builder/commit/44b6c967c1e160f1d941a0504b0dd0b7beb793c2))
+* simplify Connect agent to one-click Claude, Codex and Antigravity launch ([#1608](https://github.com/yschimke/compose-ui-builder/issues/1608)) ([c719e68](https://github.com/yschimke/compose-ui-builder/commit/c719e6874a6cf72d23f57d7be702c8808a095cb4))
+
+
+### Bug Fixes
+
+* **deps:** update wearcmp.port to v1.7.2-cmp01 ([#1590](https://github.com/yschimke/compose-ui-builder/issues/1590)) ([25b579d](https://github.com/yschimke/compose-ui-builder/commit/25b579d65409a45dbb29dd59ae737406eb480a3e))
+* keep the zoom bar one width at every scale, so a lane cannot flip rows ([#1596](https://github.com/yschimke/compose-ui-builder/issues/1596)) ([19cbfde](https://github.com/yschimke/compose-ui-builder/commit/19cbfde0d76cb14c2b8cb6176e927c51d968d9b4))
+* stop the Issues panel refusing remoteCall in Remote catalog designs ([#1609](https://github.com/yschimke/compose-ui-builder/issues/1609)) ([153f6cd](https://github.com/yschimke/compose-ui-builder/commit/153f6cd450238b8ad7b2a99352fa236debb6f5a5))
+
 ## [3.182.0](https://github.com/yschimke/compose-ui-builder/compare/v3.181.0...v3.182.0) (2026-12-20)
 
 
