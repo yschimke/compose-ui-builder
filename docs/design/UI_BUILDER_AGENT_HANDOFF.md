@@ -20,22 +20,24 @@ agent activity and offers full setup or minimal prompts.
 
 ## Working with your agent
 
-The editor hands off to the agent you already run (Claude, ChatGPT, Codex, Cursor, and other MCP
-clients) instead of running a model of its own:
+The editor hands off to the agent you already run (Claude, Codex, Antigravity, ChatGPT, Cursor, and
+other MCP clients) instead of running a model of its own:
 
-1. Open **Connect agent** and copy the prompt into your agent. When **Include setup** is ticked,
-   the prompt carries the MCP connection details alongside **Agent setup** and **Add to VS Code**.
-2. Talk to the agent through comments on the canvas. Use **Copy monitoring prompt** to have your
-   agent watch the design with `ui_builder_await_comments`, pick up new human comments, and draft
-   replies or design proposals in its own runtime.
-3. In hosts that support MCP Apps, the editor can also render inline inside the agent's own chat
+1. Open **Connect agent** and click **Claude**, **Codex**, **Antigravity**, **ChatGPT**, or **Copy
+   prompt** to launch with the current design prefilled.
+2. When comment handoff is available, the launched or copied prompt tells your agent to check
+   canvas comments with `ui_builder_await_comments` while actively working on the task or
+   discussing the design (not indefinitely afterward), keeping its state in its own runtime.
+3. Expand **Show prompt & setup** to inspect or edit the prompt, toggle **Include setup in prompt**,
+   open **Agent setup** / **Add to VS Code** / **Add to Cursor**, or save custom instructions.
+4. In hosts that support MCP Apps, the editor can also render inline inside the agent's own chat
    surface; see [MCP App host](UI_BUILDER_MCP_APP_HOST.md).
 
 Prompt preferences are stored on this browser's origin, separate from the design document:
 `ui-builder.agent.preferences` stores the setup history, legacy invitation dismissal and general
 instructions; `ui-builder.agent.document.<designId>` stores a design override. A blank override uses
 the general instructions. Copying a prompt does not claim setup succeeded. Observed agent activity
-selects the minimal prompt; **Include setup** controls whether setup steps are copied.
+selects the minimal prompt; **Include setup in prompt** controls whether setup steps are included.
 
 The minimal handoff carries the design URL, MCP server name and endpoint, skill name and public
 setup guide. The HTML shell also exposes the endpoint and recovery instructions before Wasm loads;
@@ -60,9 +62,13 @@ Browser presence continues using the existing WebSocket protocol and its expiry 
 
 ## Browser launch
 
-- **Open in Claude** (`https://claude.ai/new?q=…`), **Open in ChatGPT** (`https://chatgpt.com/?q=…`),
-  and **Open in Codex** (`codex://new?prompt=…`) prefill the current prompt in that host's composer
-  without sending it automatically or carrying browser credentials.
+- **Claude** (`https://claude.ai/new?q=…`), **Codex** (`codex://new?prompt=…`), **Antigravity**
+  (`antigravity://open?prompt=…`), and **ChatGPT** (`https://chatgpt.com/?q=…`) prefill the current
+  prompt in that host's composer without sending it automatically or carrying browser credentials.
+  Because browsers cannot query whether a custom protocol handler is installed, **Codex** and
+  **Antigravity** fall back to the web app (`https://chatgpt.com/?q=…` and
+  `https://antigravity.google.com`, copying the prompt for Antigravity web) on mobile or if the
+  page stays focused after two seconds.
 - **Add to VS Code** (`vscode:mcp/install?…`) and **Add to Cursor**
   (`cursor://anysphere.cursor-deeplink/mcp/install?name=…&config=…`) open documented MCP install
   links with only the public HTTP MCP endpoint, so the host prompts the user to review and install

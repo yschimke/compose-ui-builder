@@ -98,9 +98,62 @@ internal suspend fun fetchAgentPresence(designId: String): List<UiBuilderCollabo
     .agents
     .map { it.collaborator() }
 
-/** A user gesture opens a documented protocol URL (vscode:, cursor://, codex://). */
+/**
+ * A user gesture opens a documented protocol URL (vscode:, cursor://, codex://, antigravity://).
+ */
 @JsFun("(url) => { globalThis.location.href = url; }")
 internal external fun openAgentProtocol(url: String)
+
+/**
+ * Tries a custom protocol URL (`antigravity://`, `codex://`). Browsers cannot query installed OS
+ * handlers, so if the page stays focused and visible after [timeoutMs], opens [fallbackUrl] in a
+ * new tab. Mobile browsers go straight to [fallbackUrl] inside the user gesture. Reports: `0` =
+ * desktop fallback tab opened, `1` = fallback popup blocked, `2` = mobile web tab opened.
+ */
+@JsFun(
+  """(protocolUrl, fallbackUrl, copyText, timeoutMs, onFallback) => {
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const tryCopy = () => {
+    if (!copyText) return;
+    try {
+      const p = navigator.clipboard && navigator.clipboard.writeText && navigator.clipboard.writeText(copyText);
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) {}
+  };
+  if (isMobile) {
+    tryCopy();
+    const w = globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    onFallback(w ? 2 : 1);
+    return;
+  }
+  let handled = false;
+  const cleanup = () => {
+    globalThis.removeEventListener('blur', onLeave);
+    globalThis.removeEventListener('pagehide', onLeave);
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+  const onLeave = () => { handled = true; cleanup(); };
+  const onVisibility = () => { if (document.hidden) onLeave(); };
+  globalThis.addEventListener('blur', onLeave);
+  globalThis.addEventListener('pagehide', onLeave);
+  document.addEventListener('visibilitychange', onVisibility);
+  globalThis.location.href = protocolUrl;
+  globalThis.setTimeout(() => {
+    cleanup();
+    if (handled || document.hidden || !document.hasFocus()) return;
+    tryCopy();
+    const w = globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    onFallback(w ? 0 : 1);
+  }, timeoutMs);
+}""",
+)
+internal external fun openAgentProtocolWithFallback(
+  protocolUrl: String,
+  fallbackUrl: String,
+  copyText: String,
+  timeoutMs: Int,
+  onFallback: (Int) -> Unit,
+)
 
 @JsFun("(url) => { globalThis.open(url, '_blank', 'noopener,noreferrer'); }")
 internal external fun openAgentSetup(url: String)

@@ -25,6 +25,7 @@ class AgentPromptContentsTest {
   private class Host(
     override val promptTargets: List<UiBuilderAgentPromptTarget> = emptyList(),
     override val cursorInstallAvailable: Boolean = false,
+    override val monitoringHandoffAvailable: Boolean = true,
   ) : UiBuilderAgentHost {
     override var preferences by
       mutableStateOf(
@@ -64,24 +65,33 @@ class AgentPromptContentsTest {
   }
 
   @Test
-  fun `background handoff asks for a personal runtime and review before shared writes`() =
+  fun `launched and copied prompts include canvas comment monitoring by default`() =
     runComposeUiTest {
-      val host = Host()
+      val host = Host(promptTargets = UiBuilderAgentPromptTarget.entries)
       setContent { MaterialTheme { AgentPromptContents(host) {} } }
-      onNodeWithText("Copy monitoring prompt").performScrollTo().performClick()
+      onNodeWithText("Watch canvas comments").assertDoesNotExist()
+      onNodeWithText("Antigravity").performScrollTo().performClick()
+      waitForIdle()
+      assertEquals(UiBuilderAgentPromptTarget.Antigravity, host.openedTarget)
+      assertTrue(host.openedPrompt.contains("ui_builder_await_comments"))
+      assertTrue(host.openedPrompt.contains("do not keep polling indefinitely"))
+      assertTrue(host.openedPrompt.contains("your own runtime"))
+      assertTrue(host.openedPrompt.contains("ask before posting replies"))
+      assertTrue(host.openedPrompt.contains("never send provider credentials"))
+      onNodeWithText("Copy prompt").performScrollTo().performClick()
       waitForIdle()
       assertTrue(host.copied.contains("ui_builder_await_comments"))
-      assertTrue(host.copied.contains("your own runtime"))
-      assertTrue(host.copied.contains("ask before posting replies"))
-      assertTrue(host.copied.contains("Do not send provider credentials"))
     }
 
   @Test
-  fun `editing and clicking copies the visible prompt`() = runComposeUiTest {
+  fun `prompt and setup stay collapsed by default and open cleanly on demand`() = runComposeUiTest {
     val host = Host()
     setContent { MaterialTheme { AgentPromptContents(host) {} } }
+    onNodeWithText("Prompt").assertDoesNotExist()
     onNodeWithText("Instructions for all designs").assertDoesNotExist()
-    onNodeWithText("My agent is already set up").assertDoesNotExist()
+    onNodeWithText("No recent activity").assertDoesNotExist()
+    onNodeWithText("You · browser").assertDoesNotExist()
+    onNodeWithText("Show prompt & setup").performClick()
     onNodeWithText("Prompt").performTextReplacement("My edited prompt")
     onNodeWithText("Prompt").performTouchInput { click() }
     waitForIdle()
@@ -94,22 +104,22 @@ class AgentPromptContentsTest {
 
   @Test
   fun `customization survives collapsing and setup has one remembered choice`() = runComposeUiTest {
-    val host = Host()
+    val host = Host(monitoringHandoffAvailable = false)
     setContent { MaterialTheme { AgentPromptContents(host) {} } }
-    onNodeWithText("Talk to it on the canvas").performScrollTo().assertExists()
-    onNodeWithText("Customize").performScrollTo().performClick()
+    onNodeWithText("Show prompt & setup").performClick()
     onNodeWithText("Instructions for this design")
       .performScrollTo()
       .performTextReplacement("Use purple")
-    onNodeWithText("Customize").performScrollTo().performClick()
+    onNodeWithText("Hide prompt & setup").performScrollTo().performClick()
     onNodeWithText("Instructions for this design").assertDoesNotExist()
-    onNodeWithText("Include setup").performScrollTo().performClick()
+    onNodeWithText("Show prompt & setup").performScrollTo().performClick()
+    onNodeWithText("Include setup in prompt").performScrollTo().performClick()
     onNodeWithText("Copy prompt").performScrollTo().performClick()
     waitForIdle()
     assertEquals("Design prompt; setup=true; Use purple", host.copied)
     assertFalse(host.preferences.connectedBefore)
     assertEquals("Use purple", host.preferences.documentInstructions)
-    onNodeWithText("Include setup").performScrollTo().performClick()
+    onNodeWithText("Include setup in prompt").performScrollTo().performClick()
     onNodeWithText("Copy prompt").performScrollTo().performClick()
     waitForIdle()
     assertTrue(host.preferences.connectedBefore)
@@ -117,20 +127,22 @@ class AgentPromptContentsTest {
   }
 
   @Test
-  fun `host deep link actions open edited prompt and connect Cursor when supported`() =
+  fun `host deep link actions launch Claude, Codex, Antigravity, ChatGPT and connect Cursor`() =
     runComposeUiTest {
       val host =
         Host(promptTargets = UiBuilderAgentPromptTarget.entries, cursorInstallAvailable = true)
       setContent { MaterialTheme { AgentPromptContents(host) {} } }
+      onNodeWithText("Show prompt & setup").performClick()
       onNodeWithText("Prompt").performTextReplacement("Review my screen")
-      onNodeWithText("Open in Claude").performScrollTo().performClick()
+      onNodeWithText("Claude").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.Claude, host.openedTarget)
       assertEquals("Review my screen", host.openedPrompt)
-      onNodeWithText("Open in ChatGPT").performScrollTo().performClick()
-      assertEquals(UiBuilderAgentPromptTarget.ChatGpt, host.openedTarget)
-      onNodeWithText("Open in Codex").performScrollTo().performClick()
+      onNodeWithText("Codex").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.Codex, host.openedTarget)
-      onNodeWithText("Include setup").performScrollTo().performClick()
+      onNodeWithText("Antigravity").performScrollTo().performClick()
+      assertEquals(UiBuilderAgentPromptTarget.Antigravity, host.openedTarget)
+      onNodeWithText("ChatGPT").performScrollTo().performClick()
+      assertEquals(UiBuilderAgentPromptTarget.ChatGpt, host.openedTarget)
       onNodeWithText("Add to Cursor").performScrollTo().performClick()
       assertEquals(1, host.cursorConnected)
     }
@@ -143,12 +155,44 @@ class AgentPromptContentsTest {
       agentPromptDeepLink(UiBuilderAgentPromptTarget.Claude, "  Hello world\nline 2 & more  "),
     )
     assertEquals(
+      "codex://new?prompt=Hello%20world",
+      agentPromptDeepLink(UiBuilderAgentPromptTarget.Codex, "Hello world"),
+    )
+    assertEquals(
+      "antigravity://open?prompt=Hello%20world",
+      agentPromptDeepLink(UiBuilderAgentPromptTarget.Antigravity, "Hello world"),
+    )
+    assertEquals(
       "https://chatgpt.com/?q=Hello%20world",
       agentPromptDeepLink(UiBuilderAgentPromptTarget.ChatGpt, "Hello world"),
     )
     assertEquals(
-      "codex://new?prompt=Hello%20world",
-      agentPromptDeepLink(UiBuilderAgentPromptTarget.Codex, "Hello world"),
+      "https://chatgpt.com/?q=Hello%20world",
+      ee.schimke.composeai.uibuilder.editor.agentPromptFallbackUrl(
+        UiBuilderAgentPromptTarget.Codex,
+        "Hello world",
+      ),
+    )
+    assertEquals(
+      "https://antigravity.google.com",
+      ee.schimke.composeai.uibuilder.editor.agentPromptFallbackUrl(
+        UiBuilderAgentPromptTarget.Antigravity,
+        "Hello world",
+      ),
+    )
+    assertEquals(
+      null,
+      ee.schimke.composeai.uibuilder.editor.agentPromptFallbackUrl(
+        UiBuilderAgentPromptTarget.Claude,
+        "Hello world",
+      ),
+    )
+    assertEquals(
+      null,
+      ee.schimke.composeai.uibuilder.editor.agentPromptFallbackUrl(
+        UiBuilderAgentPromptTarget.ChatGpt,
+        "Hello world",
+      ),
     )
     val huge = "a".repeat(20_000)
     assertEquals(
