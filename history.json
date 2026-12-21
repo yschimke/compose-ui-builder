@@ -1,6 +1,6 @@
 {
     "formatVersion": "compose-preview-history/v1",
-    "generatedFrom": "f5854bfacfa355436f69718bca07aedeb0ab61af",
+    "generatedFrom": "64476679be41f0b7ba3768c6318964627f7ca148",
     "previews": {
         "ui-builder-production-consumer/example.ConsumerKt.DurableLibraryPreview": {
             "path": "renders/ui-builder-production-consumer/DurableLibraryPreview-40a004c8.png",
@@ -2171,6 +2171,13 @@
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview-916952ea.png",
             "versions": [
                 {
+                    "blob": "94cb1fabbd582bf347b08337e12030d9d79d889b",
+                    "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
+                    "date": "2026-12-21T11:26:16Z",
+                    "sourceSha": "c719e687",
+                    "commits": 1
+                },
+                {
                     "blob": "389dc1d2cf2257744ca5965f81e3c33a40e9700f",
                     "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
                     "date": "2026-12-20T19:52:27Z",
@@ -2213,13 +2220,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 6,
+            "observations": 7,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderAgentPromptPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderAgentPromptPreview_Mobile-9902b914.png",
             "versions": [
+                {
+                    "blob": "c46cceec755510e9e3d9d2c6bb016fba46347374",
+                    "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
+                    "date": "2026-12-21T11:26:16Z",
+                    "sourceSha": "c719e687",
+                    "commits": 1
+                },
                 {
                     "blob": "77b8a59c5eb04e1e6d9448d02e4a31a4be58dbbb",
                     "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
@@ -2256,13 +2270,35 @@
                     "commits": 1
                 }
             ],
-            "observations": 5,
+            "observations": 6,
+            "unstable": false,
+            "flapCount": 0
+        },
+        "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentDetailsPreview": {
+            "path": "renders/ui-builder/UiBuilderConnectAgentDetailsPreview-3433254a.png",
+            "versions": [
+                {
+                    "blob": "808d3d1a4e04e4c75661fe97120f2894c1e713e4",
+                    "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
+                    "date": "2026-12-21T11:26:16Z",
+                    "sourceSha": "c719e687",
+                    "commits": 1
+                }
+            ],
+            "observations": 1,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview": {
             "path": "renders/ui-builder/UiBuilderConnectAgentPreview-426ebce5.png",
             "versions": [
+                {
+                    "blob": "a6c5c3e65a8db551498ac5ed279c8f29f6145846",
+                    "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
+                    "date": "2026-12-21T11:26:16Z",
+                    "sourceSha": "c719e687",
+                    "commits": 1
+                },
                 {
                     "blob": "a0ae40cbb553e315ec2b275f2a02c9455eb57e12",
                     "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
@@ -2278,13 +2314,20 @@
                     "commits": 1
                 }
             ],
-            "observations": 2,
+            "observations": 3,
             "unstable": false,
             "flapCount": 0
         },
         "ui-builder/ee.schimke.composeai.uibuilder.preview.UiBuilderAgentPromptPreviewKt.UiBuilderConnectAgentPreview_Mobile": {
             "path": "renders/ui-builder/UiBuilderConnectAgentPreview_Mobile-87305643.png",
             "versions": [
+                {
+                    "blob": "2209c874d18ae526c23ac370632d9c09ed9a0f05",
+                    "commit": "64476679be41f0b7ba3768c6318964627f7ca148",
+                    "date": "2026-12-21T11:26:16Z",
+                    "sourceSha": "c719e687",
+                    "commits": 1
+                },
                 {
                     "blob": "7865af09cb302894f46da115b9a7d91280f3a094",
                     "commit": "c7f4bf4883bcb56850376e08f7723e0278113f05",
@@ -2300,7 +2343,7 @@
                     "commits": 1
                 }
             ],
-            "observations": 2,
+            "observations": 3,
             "unstable": false,
             "flapCount": 0
         },
