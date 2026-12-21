@@ -25,7 +25,11 @@ fun UiBuilderAgentPromptPreview() {
     object : UiBuilderAgentHost {
       override val promptTargets = UiBuilderAgentPromptTarget.entries
       override val cursorInstallAvailable = true
-      override val preferences = UiBuilderAgentPreferences(connectedBefore = true)
+      override val preferences =
+        UiBuilderAgentPreferences(
+          connectedBefore = true,
+          preferredTarget = UiBuilderAgentPromptTarget.Antigravity.name,
+        )
       override val agents =
         listOf(
           UiBuilderCollaborator(

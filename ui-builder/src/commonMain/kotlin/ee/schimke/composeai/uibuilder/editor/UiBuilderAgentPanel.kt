@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -149,6 +150,9 @@ internal fun AgentPromptContents(
   var draft by remember(host.preferences) { mutableStateOf(host.preferences) }
   val includeSetup = !draft.connectedBefore
   var showDetails by remember { mutableStateOf(initialShowDetails) }
+  var switchingAgent by remember { mutableStateOf(false) }
+  val preferred = draft.preferredPromptTarget()?.takeIf { it in host.promptTargets }
+  val otherTargets = host.promptTargets.filter { it != preferred }
   val effectiveInstructions =
     if (host.monitoringHandoffAvailable) {
       listOf(draft.instructions(), COMMENT_MONITORING_INSTRUCTIONS)
@@ -167,6 +171,13 @@ internal fun AgentPromptContents(
       host.save(draft)?.let(onNotice)
       scope.launch { onNotice(host.copy(text)) }
     }
+  val launchTarget: (UiBuilderAgentPromptTarget) -> Unit = { target ->
+    val nextDraft = draft.copy(preferredTarget = target.name)
+    draft = nextDraft
+    switchingAgent = false
+    host.save(nextDraft)?.let(onNotice)
+    host.openPrompt(target, prompt, onNotice)
+  }
   LaunchedEffect(promptInteraction) {
     promptInteraction.interactions.collect { interaction ->
       if (interaction is PressInteraction.Release) copyPrompt()
@@ -177,10 +188,10 @@ internal fun AgentPromptContents(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Text(
-      if (host.promptTargets.isNotEmpty()) {
-        "Open this design in your agent, or copy the prompt."
-      } else {
-        "Copy this prompt into your agent to work on this design."
+      when {
+        preferred != null -> "Open this design in ${preferred.label}, or copy the prompt."
+        host.promptTargets.isNotEmpty() -> "Open this design in your agent, or copy the prompt."
+        else -> "Copy this prompt into your agent to work on this design."
       },
       style = MaterialTheme.typography.bodySmall,
     )
@@ -188,20 +199,34 @@ internal fun AgentPromptContents(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      host.promptTargets.forEach { target ->
-        FilledTonalButton(
-          onClick = {
-            host.save(draft)?.let(onNotice)
-            host.openPrompt(target, prompt, onNotice)
-          },
-        ) {
-          Text(target.label)
+      if (preferred != null) {
+        Button(onClick = { launchTarget(preferred) }) { Text("Open in ${preferred.label}") }
+      } else {
+        host.promptTargets.forEach { target ->
+          FilledTonalButton(onClick = { launchTarget(target) }) { Text(target.label) }
         }
       }
       OutlinedButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
     }
-    TextButton(onClick = { showDetails = !showDetails }) {
-      Text(if (showDetails) "Hide prompt & setup" else "Show prompt & setup")
+    if (preferred != null && switchingAgent && otherTargets.isNotEmpty()) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        otherTargets.forEach { target ->
+          FilledTonalButton(onClick = { launchTarget(target) }) { Text(target.label) }
+        }
+      }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (preferred != null && otherTargets.isNotEmpty()) {
+        TextButton(onClick = { switchingAgent = !switchingAgent }) {
+          Text(if (switchingAgent) "Hide agents" else "Switch agent")
+        }
+      }
+      TextButton(onClick = { showDetails = !showDetails }) {
+        Text(if (showDetails) "Hide prompt & setup" else "Show prompt & setup")
+      }
     }
     if (showDetails) {
       OutlinedTextField(

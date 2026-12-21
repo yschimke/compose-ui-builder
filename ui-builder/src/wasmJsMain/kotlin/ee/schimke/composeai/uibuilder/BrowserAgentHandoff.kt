@@ -15,6 +15,7 @@ internal data class BrowserAgentPreferences(
   val connectedBefore: Boolean = false,
   val hintDismissed: Boolean = false,
   val generalInstructions: String = "",
+  val preferredTarget: String? = null,
 )
 
 private val agentJson = Json { ignoreUnknownKeys = true }
@@ -31,6 +32,7 @@ internal fun readAgentPreferences(designId: String): UiBuilderAgentPreferences {
     general.hintDismissed,
     general.generalInstructions,
     readAgentPreference("ui-builder.agent.document.$designId"),
+    general.preferredTarget,
   )
 }
 
@@ -45,6 +47,7 @@ internal fun saveAgentPreferences(
         preferences.connectedBefore,
         preferences.hintDismissed,
         preferences.generalInstructions,
+        preferences.preferredTarget,
       ),
     )
   return writeAgentPreferences(designId, general, preferences.documentInstructions).takeIf {
@@ -107,8 +110,10 @@ internal external fun openAgentProtocol(url: String)
 /**
  * Tries a custom protocol URL (`antigravity://`, `codex://`). Browsers cannot query installed OS
  * handlers, so if the page stays focused and visible after [timeoutMs], opens [fallbackUrl] in a
- * new tab. Mobile browsers go straight to [fallbackUrl] inside the user gesture. Reports: `0` =
- * desktop fallback tab opened, `1` = fallback popup blocked, `2` = mobile web tab opened.
+ * new tab with `noopener,noreferrer`. Mobile browsers go straight to [fallbackUrl] inside the user
+ * gesture. Because `noopener` intentionally causes `window.open` to return `null` even on success,
+ * this reports only which fallback path ran: `0` = desktop fallback attempted, `1` = mobile web
+ * fallback opened.
  */
 @JsFun(
   """(protocolUrl, fallbackUrl, copyText, timeoutMs, onFallback) => {
@@ -122,8 +127,8 @@ internal external fun openAgentProtocol(url: String)
   };
   if (isMobile) {
     tryCopy();
-    const w = globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
-    onFallback(w ? 2 : 1);
+    globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    onFallback(1);
     return;
   }
   let handled = false;
@@ -142,8 +147,8 @@ internal external fun openAgentProtocol(url: String)
     cleanup();
     if (handled || document.hidden || !document.hasFocus()) return;
     tryCopy();
-    const w = globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
-    onFallback(w ? 0 : 1);
+    globalThis.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+    onFallback(0);
   }, timeoutMs);
 }""",
 )
