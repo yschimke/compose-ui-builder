@@ -24,7 +24,9 @@ The editor hands off to the agent you already run (Claude, Codex, Antigravity, C
 other MCP clients) instead of running a model of its own:
 
 1. Open **Connect agent** and click **Claude**, **Codex**, **Antigravity**, **ChatGPT**, or **Copy
-   prompt** to launch with the current design prefilled.
+   prompt** to launch with the current design prefilled. Once you choose an agent, the editor
+   remembers it in `localStorage` and shows a single primary **Open in \<Agent\>** button on future
+   opens (with a **Switch agent** toggle beside **Show prompt & setup**).
 2. When comment handoff is available, the launched or copied prompt tells your agent to check
    canvas comments with `ui_builder_await_comments` while actively working on the task or
    discussing the design (not indefinitely afterward), keeping its state in its own runtime.
@@ -34,10 +36,11 @@ other MCP clients) instead of running a model of its own:
    surface; see [MCP App host](UI_BUILDER_MCP_APP_HOST.md).
 
 Prompt preferences are stored on this browser's origin, separate from the design document:
-`ui-builder.agent.preferences` stores the setup history, legacy invitation dismissal and general
-instructions; `ui-builder.agent.document.<designId>` stores a design override. A blank override uses
-the general instructions. Copying a prompt does not claim setup succeeded. Observed agent activity
-selects the minimal prompt; **Include setup in prompt** controls whether setup steps are included.
+`ui-builder.agent.preferences` stores the preferred agent (`preferredTarget`), setup history,
+legacy invitation dismissal and general instructions; `ui-builder.agent.document.<designId>` stores
+a design override. A blank override uses the general instructions. Copying a prompt does not claim
+setup succeeded. Observed agent activity selects the minimal prompt; **Include setup in prompt**
+controls whether setup steps are included.
 
 The minimal handoff carries the design URL, MCP server name and endpoint, skill name and public
 setup guide. The HTML shell also exposes the endpoint and recovery instructions before Wasm loads;

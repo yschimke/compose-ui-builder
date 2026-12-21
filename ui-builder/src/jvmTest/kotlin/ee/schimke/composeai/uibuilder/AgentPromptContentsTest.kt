@@ -127,7 +127,7 @@ class AgentPromptContentsTest {
   }
 
   @Test
-  fun `host deep link actions launch Claude, Codex, Antigravity, ChatGPT and connect Cursor`() =
+  fun `choosing an agent remembers it as the sticky primary action and Switch agent changes it`() =
     runComposeUiTest {
       val host =
         Host(promptTargets = UiBuilderAgentPromptTarget.entries, cursorInstallAvailable = true)
@@ -137,10 +137,19 @@ class AgentPromptContentsTest {
       onNodeWithText("Claude").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.Claude, host.openedTarget)
       assertEquals("Review my screen", host.openedPrompt)
+      assertEquals(UiBuilderAgentPromptTarget.Claude.name, host.preferences.preferredTarget)
+      onNodeWithText("Open in Claude").assertExists()
+      onNodeWithText("Codex").assertDoesNotExist()
+      onNodeWithText("Switch agent").performScrollTo().performClick()
       onNodeWithText("Codex").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.Codex, host.openedTarget)
+      assertEquals(UiBuilderAgentPromptTarget.Codex.name, host.preferences.preferredTarget)
+      onNodeWithText("Open in Codex").assertExists()
+      onNodeWithText("Switch agent").performScrollTo().performClick()
       onNodeWithText("Antigravity").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.Antigravity, host.openedTarget)
+      assertEquals(UiBuilderAgentPromptTarget.Antigravity.name, host.preferences.preferredTarget)
+      onNodeWithText("Switch agent").performScrollTo().performClick()
       onNodeWithText("ChatGPT").performScrollTo().performClick()
       assertEquals(UiBuilderAgentPromptTarget.ChatGpt, host.openedTarget)
       onNodeWithText("Add to Cursor").performScrollTo().performClick()

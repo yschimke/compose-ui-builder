@@ -1654,18 +1654,20 @@ private fun LiveSessionApp(
                 }
               openAgentProtocolWithFallback(url, fallback, copyOnFallback, 2000) { outcome ->
                 when (outcome) {
-                  0 ->
-                    if (copyOnFallback.isNotEmpty()) {
-                      onNotice("Opened ${target.label} web — paste the prompt there")
-                    }
-                  2 ->
+                  1 ->
                     if (copyOnFallback.isNotEmpty()) {
                       onNotice("Prompt copied — paste it in ${target.label} web")
                     }
-                  1 ->
-                    onNotice(
-                      "Couldn't open ${target.label} app — use Copy prompt and open $fallback",
-                    )
+                  0 ->
+                    if (copyOnFallback.isNotEmpty()) {
+                      onNotice(
+                        "${target.label} app didn't open — opening ${target.label} web (paste the prompt, or use Copy prompt)",
+                      )
+                    } else {
+                      onNotice(
+                        "${target.label} app didn't open — opening web fallback (or use ChatGPT / Copy prompt)",
+                      )
+                    }
                 }
               }
             } else {

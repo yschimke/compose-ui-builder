@@ -11,8 +11,13 @@ data class UiBuilderAgentPreferences(
   val hintDismissed: Boolean = false,
   val generalInstructions: String = "",
   val documentInstructions: String = "",
+  val preferredTarget: String? = null,
 ) {
   fun instructions(): String = documentInstructions.ifBlank { generalInstructions }
+
+  fun preferredPromptTarget(): UiBuilderAgentPromptTarget? = preferredTarget?.let { name ->
+    UiBuilderAgentPromptTarget.entries.firstOrNull { it.name == name }
+  }
 }
 
 /** Agent hosts that accept a prefilled prompt via a documented URL without auto-sending it. */
