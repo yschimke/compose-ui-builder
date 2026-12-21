@@ -15,8 +15,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +39,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+
+private const val COMMENT_MONITORING_INSTRUCTIONS =
+  "Run on my machine or in my personal cloud environment, not on the shared design server. " +
+    "Monitor this design's comments using ui_builder_await_comments. Keep your conversation " +
+    "and last processed comment sequence in your own runtime. Read new human comments, " +
+    "draft replies and propose design suggestions; ask before posting replies, resolving " +
+    "threads or applying changes to the main design. Use a scoped, expiring grant for this " +
+    "design and stop when I ask or access expires. Do not send provider credentials or " +
+    "private conversation history to the design server."
 
 /** Presence names are reported by the agent. */
 internal fun agentToolbarLabel(host: UiBuilderAgentHost): String {
@@ -121,7 +132,7 @@ internal fun AgentPromptDialog(
           }
         }
         if (tab == "local" && host.local != null) LocalAgentContents(host.local!!)
-        else AgentPromptContents(host, onNotice)
+        else AgentPromptContents(host, onNotice = onNotice)
       }
     },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
@@ -131,11 +142,24 @@ internal fun AgentPromptDialog(
 /** Also rendered directly by the preview: popup content is not captured by static previews. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) -> Unit) {
+internal fun AgentPromptContents(
+  host: UiBuilderAgentHost,
+  initialShowDetails: Boolean = false,
+  onNotice: (String) -> Unit,
+) {
   var draft by remember(host.preferences) { mutableStateOf(host.preferences) }
   val includeSetup = !draft.connectedBefore
-  var customizePrompt by remember { mutableStateOf(false) }
-  val generatedPrompt = host.prompt(includeSetup, draft.instructions())
+  var watchComments by remember { mutableStateOf(false) }
+  var showDetails by remember { mutableStateOf(initialShowDetails) }
+  val effectiveInstructions =
+    if (watchComments && host.monitoringHandoffAvailable) {
+      listOf(draft.instructions(), COMMENT_MONITORING_INSTRUCTIONS)
+        .filter { it.isNotBlank() }
+        .joinToString("\n")
+    } else {
+      draft.instructions()
+    }
+  val generatedPrompt = host.prompt(includeSetup, effectiveInstructions)
   var prompt by remember(generatedPrompt) { mutableStateOf(generatedPrompt) }
   val promptInteraction = remember { MutableInteractionSource() }
   val scope = rememberCoroutineScope()
@@ -155,24 +179,19 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Text(
-      "Work on this design from your own agent (Claude, ChatGPT, Codex, Cursor…). Copy this prompt into it.",
+      if (host.promptTargets.isNotEmpty()) {
+        "Open this design in your agent, or copy the prompt."
+      } else {
+        "Copy this prompt into your agent to work on this design."
+      },
       style = MaterialTheme.typography.bodySmall,
     )
-    OutlinedTextField(
-      value = prompt,
-      onValueChange = { prompt = it },
-      label = { Text("Prompt") },
-      supportingText = { Text("Click to copy") },
-      modifier = Modifier.fillMaxWidth(),
-      minLines = 5,
-      maxLines = 6,
-      textStyle = MaterialTheme.typography.bodySmall,
-      interactionSource = promptInteraction,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      TextButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
       host.promptTargets.forEach { target ->
-        TextButton(
+        FilledTonalButton(
           onClick = {
             host.save(draft)?.let(onNotice)
             host.openPrompt(target, prompt)
@@ -181,45 +200,42 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
           Text(target.label)
         }
       }
+      OutlinedButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
     }
     if (host.monitoringHandoffAvailable) {
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Talk to it on the canvas", style = MaterialTheme.typography.labelMedium)
-        Text(
-          "Leave comments on the canvas to talk with your agent — it picks them up while it watches this design.",
-          style = MaterialTheme.typography.bodySmall,
-        )
-        TextButton(
-          onClick = {
-            host.save(draft)?.let(onNotice)
-            scope.launch {
-              onNotice(
-                host.copy(
-                  host.prompt(
-                    includeSetup,
-                    draft.instructions() +
-                      "\n" +
-                      "Run on my machine or in my personal cloud environment, not on the shared design server. " +
-                      "Monitor this design's comments using ui_builder_await_comments. Keep your conversation " +
-                      "and last processed comment sequence in your own runtime. Read new human comments, " +
-                      "draft replies and propose design suggestions; ask before posting replies, resolving " +
-                      "threads or applying changes to the main design. Use a scoped, expiring grant for this " +
-                      "design and stop when I ask or access expires. Do not send provider credentials or " +
-                      "private conversation history to the design server.",
-                  ),
-                ),
-              )
-            }
-          },
-        ) {
-          Text("Copy monitoring prompt")
-        }
+      Row(
+        Modifier.fillMaxWidth()
+          .heightIn(min = 40.dp)
+          .toggleable(
+            value = watchComments,
+            role = Role.Checkbox,
+            onValueChange = { watchComments = it },
+          ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Checkbox(checked = watchComments, onCheckedChange = null)
+        Text("Watch canvas comments", style = MaterialTheme.typography.bodySmall)
       }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    TextButton(onClick = { showDetails = !showDetails }) {
+      Text(if (showDetails) "Hide prompt & setup" else "Show prompt & setup")
+    }
+    if (showDetails) {
+      OutlinedTextField(
+        value = prompt,
+        onValueChange = { prompt = it },
+        label = { Text("Prompt") },
+        supportingText = { Text("Click to copy") },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 4,
+        maxLines = 6,
+        textStyle = MaterialTheme.typography.bodySmall,
+        interactionSource = promptInteraction,
+      )
       Row(
-        Modifier.weight(1f)
-          .heightIn(min = 48.dp)
+        Modifier.fillMaxWidth()
+          .heightIn(min = 40.dp)
           .toggleable(
             value = includeSetup,
             role = Role.Checkbox,
@@ -229,24 +245,8 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
         horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Checkbox(checked = includeSetup, onCheckedChange = null)
-        Text("Include setup", style = MaterialTheme.typography.bodySmall)
+        Text("Include setup in prompt", style = MaterialTheme.typography.bodySmall)
       }
-      Row(
-        Modifier.weight(1f)
-          .heightIn(min = 48.dp)
-          .toggleable(
-            value = customizePrompt,
-            role = Role.Checkbox,
-            onValueChange = { customizePrompt = it },
-          ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Checkbox(checked = customizePrompt, onCheckedChange = null)
-        Text("Customize", style = MaterialTheme.typography.bodySmall)
-      }
-    }
-    if (includeSetup) {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = host::openSetup) { Text("Agent setup") }
         if (host.local == null) {
@@ -256,8 +256,6 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
           }
         }
       }
-    }
-    if (customizePrompt) {
       OutlinedTextField(
         value = draft.generalInstructions,
         onValueChange = { draft = draft.copy(generalInstructions = it) },
@@ -281,30 +279,32 @@ internal fun AgentPromptContents(host: UiBuilderAgentHost, onNotice: (String) ->
         Text("Save preferences")
       }
     }
-    HorizontalDivider()
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      when (val agents = host.agents) {
-        null -> Text("Activity unavailable", style = MaterialTheme.typography.bodySmall)
-        else -> {
-          Text(
-            if (agents.isEmpty()) "No recent activity" else "Active on this design",
-            style = MaterialTheme.typography.labelMedium,
-          )
-          agents.forEach { agent ->
-            Text(
-              listOfNotNull(agent.displayName, agent.modelName?.let { "$it (reported)" })
-                .joinToString(" · "),
-              style = MaterialTheme.typography.bodySmall,
-            )
+    val showPresence =
+      host.agents == null || host.agents?.isNotEmpty() == true || host.viewers.isNotEmpty()
+    if (showPresence) {
+      HorizontalDivider()
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        when (val agents = host.agents) {
+          null -> Text("Activity unavailable", style = MaterialTheme.typography.bodySmall)
+          else -> {
+            if (agents.isNotEmpty()) {
+              Text("Active on this design", style = MaterialTheme.typography.labelMedium)
+              agents.forEach { agent ->
+                Text(
+                  listOfNotNull(agent.displayName, agent.modelName?.let { "$it (reported)" })
+                    .joinToString(" · "),
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
+            }
           }
         }
-      }
-      Text("You · browser", style = MaterialTheme.typography.labelMedium)
-      host.viewers.forEach { viewer ->
-        Text(
-          "${viewer.displayName} · ${if (viewer.kind == UiBuilderParticipantKind.Browser) "browser" else "participant"}",
-          style = MaterialTheme.typography.bodySmall,
-        )
+        host.viewers.forEach { viewer ->
+          Text(
+            "${viewer.displayName} · ${if (viewer.kind == UiBuilderParticipantKind.Browser) "browser" else "participant"}",
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
       }
     }
   }

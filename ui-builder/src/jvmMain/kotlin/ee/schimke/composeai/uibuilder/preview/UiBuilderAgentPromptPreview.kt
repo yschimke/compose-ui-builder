@@ -17,8 +17,8 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget
 import ee.schimke.composeai.uibuilder.editor.UiBuilderCollaborator
 import ee.schimke.composeai.uibuilder.editor.UiBuilderParticipantKind
 
-@Preview(widthDp = 440, heightDp = 740)
-@Preview(name = "Mobile", widthDp = 320, heightDp = 680)
+@Preview(widthDp = 440, heightDp = 440)
+@Preview(name = "Mobile", widthDp = 320, heightDp = 500)
 @Composable
 fun UiBuilderAgentPromptPreview() {
   val host =
@@ -57,8 +57,8 @@ fun UiBuilderAgentPromptPreview() {
   }
 }
 
-@Preview(widthDp = 440, heightDp = 740)
-@Preview(name = "Mobile", widthDp = 320, heightDp = 680)
+@Preview(widthDp = 440, heightDp = 350)
+@Preview(name = "Mobile", widthDp = 320, heightDp = 420)
 @Composable
 fun UiBuilderConnectAgentPreview() {
   val host =
@@ -83,6 +83,35 @@ fun UiBuilderConnectAgentPreview() {
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       AgentToolbarAction(host, onOpen = {})
       AgentPromptContents(host) {}
+    }
+  }
+}
+
+@Preview(widthDp = 440, heightDp = 760)
+@Composable
+fun UiBuilderConnectAgentDetailsPreview() {
+  val host =
+    object : UiBuilderAgentHost {
+      override val promptTargets = UiBuilderAgentPromptTarget.entries
+      override val cursorInstallAvailable = true
+      override val preferences = UiBuilderAgentPreferences(connectedBefore = false)
+      override val agents = emptyList<UiBuilderCollaborator>()
+
+      override fun prompt(includeSetup: Boolean, instructions: String) =
+        "Work with this Compose UI Builder design:\nhttps://preview.coo.ee/ui-builder/podcast-library\n\nConnect MCP server https://preview.coo.ee/mcp and follow the compose-ui-builder skill. Read the design and comments before editing, then verify the Compose export."
+
+      override fun save(preferences: UiBuilderAgentPreferences): String? = null
+
+      override suspend fun copy(text: String) = "Preview"
+
+      override fun openSetup() {}
+
+      override fun connectVsCode() {}
+    }
+  Surface(color = MaterialTheme.colorScheme.surface) {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      AgentToolbarAction(host, onOpen = {})
+      AgentPromptContents(host, initialShowDetails = true) {}
     }
   }
 }

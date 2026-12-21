@@ -17,9 +17,10 @@ data class UiBuilderAgentPreferences(
 
 /** Agent hosts that accept a prefilled prompt via a documented URL without auto-sending it. */
 enum class UiBuilderAgentPromptTarget(val label: String) {
-  Claude("Open in Claude"),
-  ChatGpt("Open in ChatGPT"),
-  Codex("Open in Codex"),
+  Claude("Claude"),
+  Codex("Codex"),
+  Antigravity("Antigravity"),
+  ChatGpt("ChatGPT"),
 }
 
 private const val MAX_DEEP_LINK_PROMPT_CHARS = 12_000
@@ -28,8 +29,9 @@ internal fun agentPromptDeepLink(target: UiBuilderAgentPromptTarget, prompt: Str
   val encoded = encodeUriQueryComponent(prompt.trim().take(MAX_DEEP_LINK_PROMPT_CHARS))
   return when (target) {
     UiBuilderAgentPromptTarget.Claude -> "https://claude.ai/new?q=$encoded"
-    UiBuilderAgentPromptTarget.ChatGpt -> "https://chatgpt.com/?q=$encoded"
     UiBuilderAgentPromptTarget.Codex -> "codex://new?prompt=$encoded"
+    UiBuilderAgentPromptTarget.Antigravity -> "antigravity://open?prompt=$encoded"
+    UiBuilderAgentPromptTarget.ChatGpt -> "https://chatgpt.com/?q=$encoded"
   }
 }
 

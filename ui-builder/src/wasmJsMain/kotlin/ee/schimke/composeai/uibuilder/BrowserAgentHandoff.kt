@@ -98,7 +98,9 @@ internal suspend fun fetchAgentPresence(designId: String): List<UiBuilderCollabo
     .agents
     .map { it.collaborator() }
 
-/** A user gesture opens a documented protocol URL (vscode:, cursor://, codex://). */
+/**
+ * A user gesture opens a documented protocol URL (vscode:, cursor://, codex://, antigravity://).
+ */
 @JsFun("(url) => { globalThis.location.href = url; }")
 internal external fun openAgentProtocol(url: String)
 
