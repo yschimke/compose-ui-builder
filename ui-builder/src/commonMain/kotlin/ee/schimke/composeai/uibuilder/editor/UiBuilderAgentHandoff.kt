@@ -35,6 +35,17 @@ internal fun agentPromptDeepLink(target: UiBuilderAgentPromptTarget, prompt: Str
   }
 }
 
+/** Web fallback when a custom protocol scheme (`codex://`, `antigravity://`) has no local app. */
+internal fun agentPromptFallbackUrl(target: UiBuilderAgentPromptTarget, prompt: String): String? {
+  val encoded = encodeUriQueryComponent(prompt.trim().take(MAX_DEEP_LINK_PROMPT_CHARS))
+  return when (target) {
+    UiBuilderAgentPromptTarget.Codex -> "https://chatgpt.com/?q=$encoded"
+    UiBuilderAgentPromptTarget.Antigravity -> "https://antigravity.google.com"
+    UiBuilderAgentPromptTarget.Claude,
+    UiBuilderAgentPromptTarget.ChatGpt -> null
+  }
+}
+
 internal fun vsCodeMcpInstallDeepLink(endpoint: String, name: String): String {
   val config = buildJsonObject {
     put("name", name)
@@ -103,6 +114,9 @@ interface UiBuilderAgentHost {
   suspend fun copy(text: String): String
 
   fun openPrompt(target: UiBuilderAgentPromptTarget, prompt: String) {}
+
+  fun openPrompt(target: UiBuilderAgentPromptTarget, prompt: String, onNotice: (String) -> Unit) =
+    openPrompt(target, prompt)
 
   fun openSetup()
 

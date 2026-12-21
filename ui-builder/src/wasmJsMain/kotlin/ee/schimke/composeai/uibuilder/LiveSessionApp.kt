@@ -1635,9 +1635,42 @@ private fun LiveSessionApp(
           override fun openPrompt(
             target: ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget,
             prompt: String,
+            onNotice: (String) -> Unit,
           ) {
             val url = ee.schimke.composeai.uibuilder.editor.agentPromptDeepLink(target, prompt)
-            if (url.startsWith("https://")) openAgentSetup(url) else openAgentProtocol(url)
+            val fallback =
+              ee.schimke.composeai.uibuilder.editor.agentPromptFallbackUrl(target, prompt)
+            if (url.startsWith("https://")) {
+              openAgentSetup(url)
+            } else if (fallback != null) {
+              val copyOnFallback =
+                if (
+                  target ==
+                    ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget.Antigravity
+                ) {
+                  prompt
+                } else {
+                  ""
+                }
+              openAgentProtocolWithFallback(url, fallback, copyOnFallback, 2000) { outcome ->
+                when (outcome) {
+                  0 ->
+                    if (copyOnFallback.isNotEmpty()) {
+                      onNotice("Opened ${target.label} web — paste the prompt there")
+                    }
+                  2 ->
+                    if (copyOnFallback.isNotEmpty()) {
+                      onNotice("Prompt copied — paste it in ${target.label} web")
+                    }
+                  1 ->
+                    onNotice(
+                      "Couldn't open ${target.label} app — use Copy prompt and open $fallback",
+                    )
+                }
+              }
+            } else {
+              openAgentProtocol(url)
+            }
           }
 
           override fun openSetup() = openAgentSetup(AGENT_SETUP_URL)

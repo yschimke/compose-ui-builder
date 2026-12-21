@@ -41,13 +41,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 private const val COMMENT_MONITORING_INSTRUCTIONS =
-  "Run on my machine or in my personal cloud environment, not on the shared design server. " +
-    "Monitor this design's comments using ui_builder_await_comments. Keep your conversation " +
-    "and last processed comment sequence in your own runtime. Read new human comments, " +
-    "draft replies and propose design suggestions; ask before posting replies, resolving " +
-    "threads or applying changes to the main design. Use a scoped, expiring grant for this " +
-    "design and stop when I ask or access expires. Do not send provider credentials or " +
-    "private conversation history to the design server."
+  "While actively working on this task or discussing the design with me, check for new canvas " +
+    "comments with ui_builder_await_comments (do not keep polling indefinitely after the task " +
+    "or discussion finishes). Keep your conversation and last processed comment sequence in your " +
+    "own runtime, ask before posting replies, resolving threads or applying changes to the main " +
+    "design, and never send provider credentials or private conversation history to the design " +
+    "server."
 
 /** Presence names are reported by the agent. */
 internal fun agentToolbarLabel(host: UiBuilderAgentHost): String {
@@ -149,10 +148,9 @@ internal fun AgentPromptContents(
 ) {
   var draft by remember(host.preferences) { mutableStateOf(host.preferences) }
   val includeSetup = !draft.connectedBefore
-  var watchComments by remember { mutableStateOf(false) }
   var showDetails by remember { mutableStateOf(initialShowDetails) }
   val effectiveInstructions =
-    if (watchComments && host.monitoringHandoffAvailable) {
+    if (host.monitoringHandoffAvailable) {
       listOf(draft.instructions(), COMMENT_MONITORING_INSTRUCTIONS)
         .filter { it.isNotBlank() }
         .joinToString("\n")
@@ -194,29 +192,13 @@ internal fun AgentPromptContents(
         FilledTonalButton(
           onClick = {
             host.save(draft)?.let(onNotice)
-            host.openPrompt(target, prompt)
+            host.openPrompt(target, prompt, onNotice)
           },
         ) {
           Text(target.label)
         }
       }
       OutlinedButton(onClick = { copyPrompt() }) { Text("Copy prompt") }
-    }
-    if (host.monitoringHandoffAvailable) {
-      Row(
-        Modifier.fillMaxWidth()
-          .heightIn(min = 40.dp)
-          .toggleable(
-            value = watchComments,
-            role = Role.Checkbox,
-            onValueChange = { watchComments = it },
-          ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Checkbox(checked = watchComments, onCheckedChange = null)
-        Text("Watch canvas comments", style = MaterialTheme.typography.bodySmall)
-      }
     }
     TextButton(onClick = { showDetails = !showDetails }) {
       Text(if (showDetails) "Hide prompt & setup" else "Show prompt & setup")

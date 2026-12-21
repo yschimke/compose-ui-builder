@@ -25,9 +25,9 @@ other MCP clients) instead of running a model of its own:
 
 1. Open **Connect agent** and click **Claude**, **Codex**, **Antigravity**, **ChatGPT**, or **Copy
    prompt** to launch with the current design prefilled.
-2. Tick **Watch canvas comments** before launching or copying to have your agent watch the design
-   with `ui_builder_await_comments`, pick up new human comments, and draft replies or design
-   proposals in its own runtime.
+2. When comment handoff is available, the launched or copied prompt tells your agent to check
+   canvas comments with `ui_builder_await_comments` while actively working on the task or
+   discussing the design (not indefinitely afterward), keeping its state in its own runtime.
 3. Expand **Show prompt & setup** to inspect or edit the prompt, toggle **Include setup in prompt**,
    open **Agent setup** / **Add to VS Code** / **Add to Cursor**, or save custom instructions.
 4. In hosts that support MCP Apps, the editor can also render inline inside the agent's own chat
@@ -65,6 +65,10 @@ Browser presence continues using the existing WebSocket protocol and its expiry 
 - **Claude** (`https://claude.ai/new?q=…`), **Codex** (`codex://new?prompt=…`), **Antigravity**
   (`antigravity://open?prompt=…`), and **ChatGPT** (`https://chatgpt.com/?q=…`) prefill the current
   prompt in that host's composer without sending it automatically or carrying browser credentials.
+  Because browsers cannot query whether a custom protocol handler is installed, **Codex** and
+  **Antigravity** fall back to the web app (`https://chatgpt.com/?q=…` and
+  `https://antigravity.google.com`, copying the prompt for Antigravity web) on mobile or if the
+  page stays focused after two seconds.
 - **Add to VS Code** (`vscode:mcp/install?…`) and **Add to Cursor**
   (`cursor://anysphere.cursor-deeplink/mcp/install?name=…&config=…`) open documented MCP install
   links with only the public HTTP MCP endpoint, so the host prompts the user to review and install

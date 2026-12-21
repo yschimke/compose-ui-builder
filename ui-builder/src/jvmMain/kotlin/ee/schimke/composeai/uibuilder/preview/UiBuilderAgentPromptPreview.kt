@@ -17,8 +17,8 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderAgentPromptTarget
 import ee.schimke.composeai.uibuilder.editor.UiBuilderCollaborator
 import ee.schimke.composeai.uibuilder.editor.UiBuilderParticipantKind
 
-@Preview(widthDp = 440, heightDp = 440)
-@Preview(name = "Mobile", widthDp = 320, heightDp = 500)
+@Preview(widthDp = 440, heightDp = 390)
+@Preview(name = "Mobile", widthDp = 320, heightDp = 450)
 @Composable
 fun UiBuilderAgentPromptPreview() {
   val host =
@@ -57,8 +57,8 @@ fun UiBuilderAgentPromptPreview() {
   }
 }
 
-@Preview(widthDp = 440, heightDp = 350)
-@Preview(name = "Mobile", widthDp = 320, heightDp = 420)
+@Preview(widthDp = 440, heightDp = 300)
+@Preview(name = "Mobile", widthDp = 320, heightDp = 370)
 @Composable
 fun UiBuilderConnectAgentPreview() {
   val host =
@@ -87,7 +87,7 @@ fun UiBuilderConnectAgentPreview() {
   }
 }
 
-@Preview(widthDp = 440, heightDp = 760)
+@Preview(widthDp = 440, heightDp = 720)
 @Composable
 fun UiBuilderConnectAgentDetailsPreview() {
   val host =
