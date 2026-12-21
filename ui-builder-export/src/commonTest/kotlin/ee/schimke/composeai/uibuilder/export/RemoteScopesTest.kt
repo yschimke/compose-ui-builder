@@ -58,6 +58,28 @@ class RemoteScopesTest {
   }
 
   @Test
+  fun `a Remote catalog's design is remote from its roots until a custom component`() {
+    val card =
+      document(
+        roots = listOf("card"),
+        nodes =
+          listOf(
+            node("card", "layout/box", "children" to listOf("door", "custom")),
+            node("door", "layout/box"),
+            node("custom", REMOTE_COMPOSE_CUSTOM_COMPONENT_ID, "content" to listOf("field")),
+            node("field", "m3/text"),
+          ),
+      )
+    val scopes = RemoteScopes.of(card, rootsRemote = true)
+
+    assertTrue(scopes.isRemote("card"), "no host marks the switch: the root is already remote")
+    assertTrue(scopes.isRemote("door"))
+    assertTrue(scopes.isRemote("custom"))
+    assertFalse(scopes.isRemote("field"), "a custom component's content is host content again")
+    assertTrue(RemoteScopes.of(card).isEmpty, "and a Compose catalog's same design has none")
+  }
+
+  @Test
   fun `a design with no remote content has no remote scope`() {
     val plain =
       document(

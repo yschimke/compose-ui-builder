@@ -51,6 +51,18 @@ public class RemoteScopes private constructor(private val remoteNodeIds: Set<Str
     public fun of(
       document: UiBuilderDocument,
       hostComponentIds: Set<String> = REMOTE_HOST_COMPONENT_IDS,
+    ): RemoteScopes = of(document, hostComponentIds, rootsRemote = false)
+
+    /**
+     * Resolve [document]'s scopes, with its roots already in Remote Compose's vocabulary when
+     * [rootsRemote]: a design of a `remote-compose` catalog, which `RecordFreeExport` writes as
+     * Remote Kotlin whatever its root (a dashboard card's `layout/box` is a `RemoteBox`), so no
+     * host node marks the switch. A custom component's `content` still switches back.
+     */
+    public fun of(
+      document: UiBuilderDocument,
+      hostComponentIds: Set<String> = REMOTE_HOST_COMPONENT_IDS,
+      rootsRemote: Boolean,
     ): RemoteScopes {
       val remote = mutableSetOf<String>()
       val seen = mutableSetOf<String>()
@@ -67,7 +79,7 @@ public class RemoteScopes private constructor(private val remoteNodeIds: Set<Str
         node.slots.values.flatten().forEach { visit(it, childScope) }
       }
 
-      document.roots.forEach { visit(it, false) }
+      document.roots.forEach { visit(it, rootsRemote) }
       return RemoteScopes(remote)
     }
   }
