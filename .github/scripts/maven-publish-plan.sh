@@ -30,6 +30,12 @@
 #     `root-tasks.gradle.kts`, outside the shared set: it decides which tasks run, not what they
 #     build.
 #
+#   - A TEST-ONLY DEPENDENCY IS NOT AN INPUT. `testImplementation(project(":…"))`, and anything in a
+#     `commonTest { }` / `jvmTest.dependencies { }` block, reaches no artifact and no POM. The export's
+#     tests use `:ui-builder-export-fonts` and the runtime's use `:ui-builder-render-bundle`, whose
+#     scripts read `rootDir`; followed as inputs, they made both modules watch the whole repository,
+#     so every release from v3.150.0 to v3.183.0 published everything.
+#
 # Dependency and watch scans read code, not comments: a `project(":…")` or `rootProject.file(…)`
 # named in prose is not an input. Tested by `test-maven-publish-plan.sh`.
 #
@@ -90,6 +96,33 @@ def code_only(text):
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"(^|\s)//[^\n]*", r"\1", text)
 
+TEST_BLOCK = re.compile(r"(?m)^[ \t]*(?:val[ \t]+)?[A-Za-z][A-Za-z0-9]*Test(?:\.dependencies|[ \t]+by[ \t]+getting)?[ \t]*\{")
+TEST_DEPENDENCY = re.compile(
+    r'(?m)^[ \t]*test(?!Fixtures)[A-Za-z0-9]*\([ \t]*project\("[^"]+"\)[ \t]*\)[ \t]*$')
+
+def main_code(text):
+    """`code_only(text)` without the parts that only configure tests: test source-set blocks and
+    single-line `testX(project(":…"))` dependencies. `testFixtures…` stays: it is published. Anything
+    not recognised stays, which only over-publishes: a block whose braces do not balance, and any
+    script with a raw string, whose braces this cannot tell from code's."""
+    text = code_only(text)
+    if '"""' in text:
+        return text
+    text = TEST_DEPENDENCY.sub("", text)
+    pos = 0
+    while m := TEST_BLOCK.search(text, pos):
+        # A brace in a string or character literal opens and closes nothing.
+        code = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'', lambda q: " " * len(q.group()), text)
+        depth, end = 1, m.end()
+        while depth and end < len(text):
+            depth += {"{": 1, "}": -1}.get(code[end], 0)
+            end += 1
+        if depth:
+            return text
+        text = text[:m.start()] + text[end:]
+        pos = m.start()
+    return text
+
 def artifact_id(path):
     """Mirrors `Project.publishedArtifactId()` in build-logic: `:ui-builder-export` becomes
     `compose-preview-ui-builder-export`."""
@@ -110,7 +143,7 @@ for p in paths:
     modules[aid] = d
     path_to_id[p] = aid
     deps[aid] = [artifact_id(m)
-                 for m in re.findall(r'project\("(:[^"]+)"\)', code_only(text))]
+                 for m in re.findall(r'project\("(:[^"]+)"\)', main_code(text))]
 deps = {a: [d for d in ds if d in modules] for a, ds in deps.items()}
 
 # A module's bytes come from more than its own directory. A module can pack an unpublished
@@ -124,7 +157,7 @@ def script_text(directory):
     texts = []
     for root, dirnames, names in os.walk(directory):
         dirnames[:] = [x for x in dirnames if x not in ("build", ".gradle", "node_modules")]
-        texts += [code_only(read(os.path.join(root, n))) for n in names if n.endswith(".gradle.kts")]
+        texts += [main_code(read(os.path.join(root, n))) for n in names if n.endswith(".gradle.kts")]
     return "\n".join(texts)
 
 def read(path):
