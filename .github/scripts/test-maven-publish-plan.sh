@@ -28,12 +28,14 @@ git init -q -b main
 git config user.email test@example.com
 git config user.name test
 
-mkdir -p alpha beta internal docs lib/gamma build-logic/src/main/kotlin build-logic/src/test/kotlin gradle
+mkdir -p alpha beta internal test-fonts docs lib/gamma build-logic/src/main/kotlin build-logic/src/test/kotlin gradle
 cat > settings.gradle.kts <<'EOF'
 include(":alpha")
 include(":beta")
 include(":gamma")
 include(":internal")
+include(":test-fonts")
+include(":packed")
 project(":gamma").projectDir = file("lib/gamma")
 
 dependencyResolutionManagement {
@@ -81,6 +83,26 @@ val fixture = rootProject.file("docs/data.json")
 EOF
 echo 'tasks.register("printPublishTasks")' > root-tasks.gradle.kts
 echo 'plugins { kotlin("jvm") }' > internal/build.gradle.kts
+# Reached only by tests, and its script reads `rootDir`, which would watch the whole repository.
+echo 'val manifest = rootDir.resolve("version.json")' > test-fonts/build.gradle.kts
+cat >> alpha/build.gradle.kts <<'EOF'
+dependencies {
+  testRuntimeOnly(project(":test-fonts"))
+}
+EOF
+cat >> lib/gamma/build.gradle.kts <<'EOF'
+kotlin {
+  sourceSets {
+    commonTest.dependencies {
+      // An unbalanced brace in a string must not swallow the main block below.
+      println("{")
+      implementation(project(":test-fonts"))
+    }
+    commonMain.dependencies { implementation(project(":packed")) }
+  }
+}
+EOF
+mkdir -p packed && echo 'plugins { kotlin("jvm") }' > packed/build.gradle.kts
 echo '{}' > docs/data.json
 cat > build-logic/src/main/kotlin/Conventions.kt <<'EOF'
 package conventions
@@ -259,6 +281,23 @@ check unpublished_dependency "compose-preview-alpha compose-preview-beta"
 # A file a script reads through rootProject.file(...) belongs to that module.
 change_root_file_input() { echo '{"a":1}' > docs/data.json; }
 check root_file_input "compose-preview-gamma"
+
+# v3.150.0 to v3.183.0: a project only the tests depend on is not an input, by a `testX(project(…))`
+# line or a `…Test.dependencies { }` block, and neither is what its script reads (`rootDir`).
+change_test_only_dependency() { echo 'class Fonts' > test-fonts/Fonts.kt; }
+check test_only_dependency ""
+
+# ...and the main block after a test block is still read.
+change_main_dependency_after_test_block() { echo 'class P' > packed/P.kt; }
+check main_dependency_after_test_block "compose-preview-gamma"
+
+# A `testFixtures` dependency is published, so it is still an input.
+change_test_fixtures_dependency() {
+  echo 'dependencies { testFixturesApi(project(":test-fonts")) }' >> beta/build.gradle.kts
+  git commit -q -am fixtures && git tag -f v1.0.1 > /dev/null
+  echo 'class Fonts' > test-fonts/Fonts.kt
+}
+check test_fixtures_dependency "compose-preview-beta"
 
 # A change nobody's artifact contains publishes nothing.
 change_unrelated_file() { echo hi > README.md; }
