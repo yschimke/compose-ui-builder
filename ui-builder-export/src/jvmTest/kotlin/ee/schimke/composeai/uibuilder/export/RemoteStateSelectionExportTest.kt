@@ -12,9 +12,9 @@ import kotlinx.serialization.json.*
 class RemoteStateSelectionExportTest {
   @kotlin.test.BeforeTest
   fun requireExperimentalBuild() {
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
   }
 

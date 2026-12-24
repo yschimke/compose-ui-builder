@@ -132,6 +132,19 @@ subprojects {
   tasks.withType<BinaryenExec>().configureEach { usesService(wasmLinkLane) }
 }
 
+// JUnit 6 for every module's JVM tests, which `kotlin.test` maps to. The BOM lifts the JUnit 5 that
+// kotlin-test asks for.
+val junitBom = libs.junit.bom
+subprojects {
+  // Not compose-preview's own render tasks (`composePreviewRender`, ...), which are JUnit 4.
+  tasks.withType<Test>().configureEach {
+    if (!name.startsWith("composePreview")) useJUnitPlatform()
+  }
+  configurations
+    .matching { it.name == "testImplementation" || it.name == "jvmTestImplementation" }
+    .configureEach { dependencies.addLater(junitBom.map { project.dependencies.platform(it) }) }
+}
+
 // Gradle 9 validates this task's non-optional input before its action can treat an absent Yarn
 // lock as "no dependencies"; skip when there is no lock (e.g. a fresh CI checkout).
 tasks.withType<YarnLockStoreTask>().configureEach {

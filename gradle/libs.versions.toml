@@ -308,7 +308,10 @@ materialkolor = "5.0.1"
 # it is generated standalone. JVM only, so nothing reaches the wasm editor.
 flexpress = "0.4.0"
 
+junit = "6.1.3"
+
 [libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 # The four upstream BOMs. THE only `ee.schimke.composeai` entries in this file that carry a
 # version: every coordinate below deliberately carries none of its own.
 #

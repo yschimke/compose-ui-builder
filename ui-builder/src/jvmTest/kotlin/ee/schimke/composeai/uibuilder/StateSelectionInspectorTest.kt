@@ -33,9 +33,9 @@ import org.jetbrains.skia.Image
 class StateSelectionInspectorTest {
   @kotlin.test.BeforeTest
   fun requireExperimentalBuild() {
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
   }
 

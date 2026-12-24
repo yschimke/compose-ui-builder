@@ -48,9 +48,9 @@ class EditorCodePaneTest {
 
   @Test
   fun `a Remote catalog shows source for a plain layout root`() {
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
     val remoteCatalog =
       catalog.copy(
@@ -79,9 +79,9 @@ class EditorCodePaneTest {
 
   @Test
   fun `the existing code pane uses production bound callback factories`() {
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
     val remoteCatalog =
       catalog.copy(
@@ -179,9 +179,9 @@ class EditorCodePaneTest {
   /** `increment` is refused by name until the shared generator can lower it. */
   @Test
   fun `a counter button names the missing increment lowering in the screen export`() {
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
     val counter =
       blankUiBuilderDocument(
