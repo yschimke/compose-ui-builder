@@ -3121,6 +3121,8 @@ object ScreenDocumentProjection {
         TargetKind.RENAME,
         TargetKind.CARD_COLORS,
         TargetKind.BUTTON_COLORS,
+        TargetKind.INT,
+        TargetKind.ASSET_PAINTER,
         TargetKind.FLOAT,
         TargetKind.FLOAT_LAMBDA,
         TargetKind.SHAPE_TOKEN -> error("handled above")
