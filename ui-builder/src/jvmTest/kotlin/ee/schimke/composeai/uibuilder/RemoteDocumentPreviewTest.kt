@@ -68,9 +68,9 @@ class RemoteDocumentPreviewTest {
   private fun assertPlayback(stem: String, saved: Boolean = true) {
     // The interactive document pane is mounted only when `UiBuilderBuildFeatures.remoteCompose` is
     // set, so skip in builds without it rather than failing on a missing node.
-    org.junit.Assume.assumeTrue(
-      "Enable with -PuiBuilderRemoteCompose=true",
+    org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
+      "Enable with -PuiBuilderRemoteCompose=true",
     )
     val report =
       decodeRemoteComposeDocument(ready(stem = stem).documentBase64)
@@ -81,9 +81,9 @@ class RemoteDocumentPreviewTest {
     if (System.getenv("VERIFY_REMOTE_DOCUMENT_PREVIEW") == "true") {
       assertTrue(report.fullyRenderable, report.issues.toString())
     }
-    org.junit.Assume.assumeFalse(
-      "Stage rc-players#92 to play the legal empty-Box fixture",
+    org.junit.jupiter.api.Assumptions.assumeFalse(
       legacyEmptyBox,
+      "Stage rc-players#92 to play the legal empty-Box fixture",
     )
     assertTrue(report.fullyRenderable, report.issues.toString())
     runDesktopComposeUiTest(width = 1200, height = 1000) {

@@ -13,7 +13,7 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.*
 import kotlinx.serialization.json.Json
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /** Cross-check the isolated export prototype against the editor's unchanged canvas. */
 @OptIn(ExperimentalComposeUiApi::class)

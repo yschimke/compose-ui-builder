@@ -22,7 +22,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.junit.Assume
+import org.junit.jupiter.api.Assumptions
 
 /**
  * How long one editor edit takes to reach the canvas: the reducer, then recomposition, layout and
@@ -41,9 +41,9 @@ import org.junit.Assume
 class CanvasFrameTimeBenchmark {
   @BeforeTest
   fun onlyWhenAsked() {
-    Assume.assumeTrue(
-      "Run with ./gradlew :ui-builder:canvasFrameBenchmark",
+    Assumptions.assumeTrue(
       System.getProperty(ENABLED_PROPERTY) == "true",
+      "Run with ./gradlew :ui-builder:canvasFrameBenchmark",
     )
   }
 

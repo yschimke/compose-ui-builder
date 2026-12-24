@@ -72,9 +72,9 @@ class AdaptiveListDetailTest {
   @Test
   fun `compact selection opens details and back returns to the list`() =
     runDesktopComposeUiTest(width = 412, height = 915) {
-      org.junit.Assume.assumeTrue(
-        "Enable with -PuiBuilderRemoteCompose=true",
+      org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
+        "Enable with -PuiBuilderRemoteCompose=true",
       )
       setContent { MaterialTheme { UiBuilderSurface(document()) } }
       onNodeWithText("List").assertIsDisplayed()

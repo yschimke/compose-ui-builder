@@ -4,7 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontFamily
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class UiBuilderTypefaceTest {
 

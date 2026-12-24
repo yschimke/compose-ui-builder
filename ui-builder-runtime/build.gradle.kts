@@ -98,7 +98,6 @@ tasks.processResources {
 }
 
 tasks.withType<Test>().configureEach {
-  useJUnitPlatform()
   providers.gradleProperty("uiBuilderCollaborationSoakMinutes").orNull?.let {
     systemProperty("uiBuilderCollaborationSoakMinutes", it)
   }

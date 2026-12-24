@@ -55,9 +55,9 @@ class CanvasFillLayoutTest {
   @Test
   fun `preview clicks unroll a long list and restore the fill branch without editing the document`() =
     runDesktopComposeUiTest(width = 1200, height = 1200) {
-      org.junit.Assume.assumeTrue(
-        "Enable with -PuiBuilderRemoteCompose=true",
+      org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
+        "Enable with -PuiBuilderRemoteCompose=true",
       )
       val saved = sample(1f)
       fun setPage(value: Int) =
@@ -116,9 +116,9 @@ class CanvasFillLayoutTest {
   @Test
   fun `selecting a shorter branch shrinks the extent back to the frame`() =
     runDesktopComposeUiTest(width = 1200, height = 1200) {
-      org.junit.Assume.assumeTrue(
-        "Enable with -PuiBuilderRemoteCompose=true",
+      org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
+        "Enable with -PuiBuilderRemoteCompose=true",
       )
       val saved = sample(1f)
       val tallBranch =
@@ -164,9 +164,9 @@ class CanvasFillLayoutTest {
   @Test
   fun `a watch face keeps its frame however far its content reaches`() =
     runDesktopComposeUiTest(width = 1200, height = 1200) {
-      org.junit.Assume.assumeTrue(
-        "Enable with -PuiBuilderRemoteCompose=true",
+      org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
+        "Enable with -PuiBuilderRemoteCompose=true",
       )
       // The same 800 dp branch that grows a screen's extent: a watch face never scrolls, so its
       // canvas stays the frame and Fit fills the workspace's width with it.
