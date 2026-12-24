@@ -1,10 +1,17 @@
 package ee.schimke.composeai.buildlogic
 
+import com.gradleup.tapmoc.TapmocExtension
+import com.gradleup.tapmoc.configureKotlinCompatibility
 import javax.inject.Inject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
+import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 abstract class ComposeAiMavenPublishingExtension @Inject constructor(objects: ObjectFactory) {
   /**
@@ -34,6 +41,7 @@ class ComposeAiMavenPublishingPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     project.pluginManager.apply("maven-publish")
     project.pluginManager.apply("com.vanniktech.maven.publish")
+    project.configureKotlinFloor()
 
     val extension =
       project.extensions.create(
@@ -56,5 +64,27 @@ class ComposeAiMavenPublishingPlugin : Plugin<Project> {
         inceptionYear = extension.inceptionYear,
       )
     }
+  }
+}
+
+/**
+ * Builds the module for the Kotlin version in the catalog's `kotlinCoreLibraries`, and fails
+ * `check` when a dependency users would see needs a newer one. Apply this convention after the
+ * module's Kotlin plugin.
+ */
+private fun Project.configureKotlinFloor() {
+  val floor =
+    extensions
+      .getByType<VersionCatalogsExtension>()
+      .named("libs")
+      .findVersion("kotlinCoreLibraries")
+      .get()
+      .requiredVersion
+  pluginManager.apply("com.gradleup.tapmoc")
+  configureKotlinCompatibility(version = floor)
+  extensions.configure<TapmocExtension> { checkDependencies() }
+  // Kotlin warns that the floor's language version is deprecated; targeting it is deliberate.
+  tasks.withType<KotlinCompilationTask<*>>().configureEach {
+    compilerOptions.freeCompilerArgs.add("-Xsuppress-version-warnings")
   }
 }

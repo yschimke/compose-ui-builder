@@ -22,6 +22,10 @@
 java-server = "17"
 java-ui-builder = "21"
 kotlin = "2.5.0"
+# The Kotlin version the published modules are built for, so users aren't made to upgrade with us.
+# It follows AndroidX (Compose 1.13 targets 2.2); Kotlin 2.5 can't target anything older.
+kotlinCoreLibraries = "2.2.21"
+tapmoc = "0.5.0"
 ktfmt = "0.29.0"
 ktfmt-cli = "0.65.1"
 # Also consumed by compose-preview-ide through its pinned source version catalog.

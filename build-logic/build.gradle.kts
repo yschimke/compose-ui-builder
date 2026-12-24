@@ -5,6 +5,9 @@ plugins { `kotlin-dsl` }
 kotlin { jvmToolchain(libs.versions.java.server.get().toInt()) }
 
 dependencies {
+  // The root build puts the Kotlin plugin on the class path these conventions run with.
+  compileOnly("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
+  implementation("com.gradleup.tapmoc:tapmoc-gradle-plugin:${libs.versions.tapmoc.get()}")
   implementation("com.vanniktech:gradle-maven-publish-plugin:${libs.versions.maven.publish.get()}")
   testImplementation(kotlin("test-junit5"))
 }
