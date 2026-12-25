@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -10,16 +10,14 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class UiBuilderComponentPacksTest {
-  @Test
-  fun `a catalog that says nothing is a mobile catalog with no packs`() {
+val UiBuilderComponentPacksTest by testSuite {
+  test("a catalog that says nothing is a mobile catalog with no packs") {
     val nothing = JsonObject(emptyMap())
     assertEquals(UiBuilderCatalogPlatform.MOBILE, UiBuilderCatalogPlatform.from(nothing))
     assertTrue(UiBuilderComponentPacks.from(nothing).isEmpty)
   }
 
-  @Test
-  fun `the platform is read by its wire word and an unknown word is the default`() {
+  test("the platform is read by its wire word and an unknown word is the default") {
     assertEquals(
       UiBuilderCatalogPlatform.WEAR,
       UiBuilderCatalogPlatform.from(buildJsonObject { put("platform", "wear") }),
@@ -35,8 +33,7 @@ class UiBuilderComponentPacksTest {
     assertNull(UiBuilderCatalogPlatform.fromWord("desktop"))
   }
 
-  @Test
-  fun `a pack round-trips through the catalog and answers which component it owns`() {
+  test("a pack round-trips through the catalog and answers which component it owns") {
     val pack =
       UiBuilderComponentPack(
         id = "confetti-mobile",
@@ -59,8 +56,7 @@ class UiBuilderComponentPacksTest {
     assertEquals(pack, packs["confetti-mobile"])
   }
 
-  @Test
-  fun `a malformed entry is dropped and the rest are kept`() {
+  test("a malformed entry is dropped and the rest are kept") {
     val statusSemantics = buildJsonObject {
       put(
         "componentPacks",
@@ -99,8 +95,7 @@ class UiBuilderComponentPacksTest {
     )
   }
 
-  @Test
-  fun `component ids are kebab-cased from the composable name under the pack id`() {
+  test("component ids are kebab-cased from the composable name under the pack id") {
     assertEquals(
       "confetti-mobile/session-card",
       UiBuilderComponentPack.componentId("confetti-mobile", "SessionCard"),

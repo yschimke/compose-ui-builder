@@ -21,7 +21,7 @@ Run the bounded gate with:
 
 ```shell
 ./gradlew :ui-builder-runtime:test \
-  --tests 'ee.schimke.composeai.uibuilder.service.PersistentUiBuilderServiceSoakTest.bounded*'
+  --tests '*PersistentUiBuilderServiceSoakTest*'
 ```
 
 The product-spec 60-minute mode uses the same scenario and fixed seed, paces writes at ten per
@@ -29,7 +29,7 @@ second, restarts every 600 accepted writes, and remains opt-in so normal `check`
 
 ```shell
 ./gradlew :ui-builder-runtime:test \
-  --tests 'ee.schimke.composeai.uibuilder.service.PersistentUiBuilderServiceSoakTest.opt in*' \
+  --tests '*PersistentUiBuilderServiceSoakTest*' \
   -PuiBuilderCollaborationSoakMinutes=60
 ```
 

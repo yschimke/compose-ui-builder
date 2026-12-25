@@ -1,17 +1,16 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.protocol.CanvasAdapterMappingV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CanvasRenderTreeTest {
-  @Test
-  fun `entry resolves bindings state mapping and adapter before dispatch`() {
+val CanvasRenderTreeTest by testSuite {
+  test("entry resolves bindings state mapping and adapter before dispatch") {
     val child =
       UiBuilderNode(
         id = "label",
@@ -72,8 +71,7 @@ class CanvasRenderTreeTest {
     assertEquals("root#2/label/leaf", resolved.slot("content").single().path.toString())
   }
 
-  @Test
-  fun `missing and cyclic references are omitted`() {
+  test("missing and cyclic references are omitted") {
     val tree =
       tree(
         nodes =
@@ -90,39 +88,39 @@ class CanvasRenderTreeTest {
     assertNull(child.child("root"))
     assertNull(tree.root("missing"))
   }
-
-  private fun tree(
-    nodes: Map<String, UiBuilderNode>,
-    state: Map<String, String?> = emptyMap(),
-    adapterIds: Map<String, String> = emptyMap(),
-    adapterMappings: Map<String, CanvasAdapterMappingV1> = emptyMap(),
-  ) =
-    CanvasRenderTree(
-      document =
-        UiBuilderDocument(
-          schema = "compose-ui-builder/v1",
-          id = "design",
-          title = "Design",
-          revision = 0,
-          catalogPin = JsonObject(emptyMap()),
-          environment = JsonObject(emptyMap()),
-          stateVariables = JsonObject(emptyMap()),
-          roots = listOf("root"),
-          nodes = nodes,
-        ),
-      state = state,
-      adapterIds = adapterIds,
-      adapterMappings = adapterMappings,
-    )
-
-  private fun node(
-    id: String,
-    slots: Map<String, List<String>> = emptyMap(),
-  ) = UiBuilderNode(id = id, componentId = "layout/$id", slots = slots)
-
-  private fun wrapper(type: String, value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  private fun UiBuilderNode.value(name: String): String =
-    ((properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive).content
 }
+
+private fun tree(
+  nodes: Map<String, UiBuilderNode>,
+  state: Map<String, String?> = emptyMap(),
+  adapterIds: Map<String, String> = emptyMap(),
+  adapterMappings: Map<String, CanvasAdapterMappingV1> = emptyMap(),
+) =
+  CanvasRenderTree(
+    document =
+      UiBuilderDocument(
+        schema = "compose-ui-builder/v1",
+        id = "design",
+        title = "Design",
+        revision = 0,
+        catalogPin = JsonObject(emptyMap()),
+        environment = JsonObject(emptyMap()),
+        stateVariables = JsonObject(emptyMap()),
+        roots = listOf("root"),
+        nodes = nodes,
+      ),
+    state = state,
+    adapterIds = adapterIds,
+    adapterMappings = adapterMappings,
+  )
+
+private fun node(
+  id: String,
+  slots: Map<String, List<String>> = emptyMap(),
+) = UiBuilderNode(id = id, componentId = "layout/$id", slots = slots)
+
+private fun wrapper(type: String, value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+private fun UiBuilderNode.value(name: String): String =
+  ((properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive).content

@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.serialization.json.JsonArray
@@ -16,9 +16,8 @@ import kotlinx.serialization.json.put
  * reducer half of `SetModifiersMutationV1` (whole-chain, node-granular, compensable on its own
  * lane).
  */
-class SetModifiersOperationTest {
-  @Test
-  fun `a chain is written whole and read back`() {
+val SetModifiersOperationTest by testSuite {
+  test("a chain is written whole and read back") {
     val application =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -30,8 +29,7 @@ class SetModifiersOperationTest {
     assertEquals(chain(padding(12)), application.state.document.nodes.getValue("a").modifiers)
   }
 
-  @Test
-  fun `an empty chain is a value rather than an absence`() {
+  test("an empty chain is a value rather than an absence") {
     val padded =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -50,8 +48,7 @@ class SetModifiersOperationTest {
     )
   }
 
-  @Test
-  fun `a modifier this renderer cannot apply is refused rather than committed`() {
+  test("a modifier this renderer cannot apply is refused rather than committed") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -70,8 +67,7 @@ class SetModifiersOperationTest {
     assertEquals(initial.document, application.state.document)
   }
 
-  @Test
-  fun `a size naming neither dimension is refused for the same reason`() {
+  test("a size naming neither dimension is refused for the same reason") {
     val application =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -88,8 +84,7 @@ class SetModifiersOperationTest {
     )
   }
 
-  @Test
-  fun `undo puts the previous chain back and redo writes it again`() {
+  test("undo puts the previous chain back and redo writes it again") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -118,8 +113,7 @@ class SetModifiersOperationTest {
     assertEquals(chain(fillMaxWidth()), redone.state.document.nodes.getValue("a").modifiers)
   }
 
-  @Test
-  fun `a chain written since the base revision is committed with a stale-write conflict`() {
+  test("a chain written since the base revision is committed with a stale-write conflict") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -137,45 +131,45 @@ class SetModifiersOperationTest {
     assertEquals("a", conflict.nodeId)
     assertEquals("modifiers", conflict.field)
   }
-
-  private fun chain(vararg modifiers: JsonObject): JsonArray = buildJsonArray {
-    modifiers.forEach { add(it) }
-  }
-
-  private fun padding(dp: Int): JsonObject = buildJsonObject {
-    put("type", "padding")
-    put("startDp", dp)
-    put("topDp", dp)
-    put("endDp", dp)
-    put("bottomDp", dp)
-  }
-
-  private fun fillMaxWidth(): JsonObject = buildJsonObject { put("type", "fillMaxWidth") }
-
-  private fun command(
-    operationId: String,
-    baseRevision: Int,
-    vararg operations: DesignOperation,
-  ): DesignCommand =
-    DesignCommand(
-      designId = "design",
-      operationId = operationId,
-      actorId = "actor-a",
-      clientId = "browser-a",
-      baseRevision = baseRevision,
-      operations = operations.toList(),
-    )
-
-  private fun document(): UiBuilderDocument =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "design",
-      title = "Modifiers",
-      revision = 4,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("a"),
-      nodes = mapOf("a" to UiBuilderNode("a", "column")),
-    )
 }
+
+private fun chain(vararg modifiers: JsonObject): JsonArray = buildJsonArray {
+  modifiers.forEach { add(it) }
+}
+
+private fun padding(dp: Int): JsonObject = buildJsonObject {
+  put("type", "padding")
+  put("startDp", dp)
+  put("topDp", dp)
+  put("endDp", dp)
+  put("bottomDp", dp)
+}
+
+private fun fillMaxWidth(): JsonObject = buildJsonObject { put("type", "fillMaxWidth") }
+
+private fun command(
+  operationId: String,
+  baseRevision: Int,
+  vararg operations: DesignOperation,
+): DesignCommand =
+  DesignCommand(
+    designId = "design",
+    operationId = operationId,
+    actorId = "actor-a",
+    clientId = "browser-a",
+    baseRevision = baseRevision,
+    operations = operations.toList(),
+  )
+
+private fun document(): UiBuilderDocument =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "design",
+    title = "Modifiers",
+    revision = 4,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("a"),
+    nodes = mapOf("a" to UiBuilderNode("a", "column")),
+  )

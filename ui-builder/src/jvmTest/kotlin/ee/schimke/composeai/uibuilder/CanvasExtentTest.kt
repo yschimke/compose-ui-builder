@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Box
@@ -19,12 +21,12 @@ import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.CanvasExtentLayout
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderUnrolled
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonArray
@@ -36,11 +38,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * measured with unbounded height, which `LazyColumn` and `Scaffold` (a `SubcomposeLayout`) refuse;
  * [LocalUiBuilderUnrolled] swaps both for wrapping layouts, and these tests measure that they wrap.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class CanvasExtentTest {
-
-  @Test
-  fun `an unrolled lazy column grows past the frame to its content height`() {
+val CanvasExtentTest by testSuite {
+  test("an unrolled lazy column grows past the frame to its content height") {
     val height = measureUnbounded {
       WearCatalogAdapters { UiBuilderSurface(listDocument(root = "list"), unrolled = true) }
     }
@@ -55,8 +54,7 @@ class CanvasExtentTest {
    * A screen is a `Scaffold`, so the unrolled path must get past the subcompose layout and the list
    * inside it.
    */
-  @Test
-  fun `an unrolled scaffold grows past the frame, top bar included`() {
+  test("an unrolled scaffold grows past the frame, top bar included") {
     val height = measureUnbounded {
       WearCatalogAdapters { UiBuilderSurface(listDocument(root = "screen"), unrolled = true) }
     }
@@ -71,8 +69,7 @@ class CanvasExtentTest {
    * The unrolled column drops the weight it hands a nested list: a weighted child measured against
    * infinity gets no space and would draw empty.
    */
-  @Test
-  fun `an unrolled column holds a list that would have been weighted`() {
+  test("an unrolled column holds a list that would have been weighted") {
     val height = measureUnbounded {
       UiBuilderSurface(listDocument(root = "column"), unrolled = true)
     }
@@ -88,8 +85,7 @@ class CanvasExtentTest {
    * 2147483647) is out of range`, a blank editor), so the extent draws it as a Column; this
    *             measures that the Column wraps.
    */
-  @Test
-  fun `an unrolled wear transforming list grows past the frame`() {
+  test("an unrolled wear transforming list grows past the frame") {
     val height = measureUnbounded {
       WearCatalogAdapters { UiBuilderSurface(wearScreenDocument(), unrolled = true) }
     }
@@ -104,8 +100,7 @@ class CanvasExtentTest {
    * The extent is the end of the scroll, so the edge button is drawn at its full `EdgeButtonSize`;
    * `EdgeButton` takes its height from constraints and would otherwise collapse to a pill.
    */
-  @Test
-  fun `an unrolled wear screen draws its edge button expanded`() {
+  test("an unrolled wear screen draws its edge button expanded") {
     val without = measureUnbounded {
       WearCatalogAdapters { UiBuilderSurface(wearScreenDocument(), unrolled = true) }
     }
@@ -125,35 +120,37 @@ class CanvasExtentTest {
    * A theme font loading after the first frame can make text taller; the extent must re-measure
    * rather than stay pinned to its first probe.
    */
-  @Test
-  fun `the extent re-probes when a font loads`() {
+  test("the extent re-probes when a font loads") {
     val fonts = mutableStateMapOf<String, FontFamily>()
     var measured = 0
-    val scene = ImageComposeScene(FRAME_DP, FRAME_DP, Density(1f))
+    val scene = ImageComposeScene(EXTENT_FRAME_DP, EXTENT_FRAME_DP, Density(1f))
     try {
       scene.setContent {
         CompositionLocalProvider(LocalUiBuilderFontFamilies provides fonts) {
           Box(
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-              .requiredWidth(FRAME_DP.dp)
-              .requiredHeightIn(min = FRAME_DP.dp),
+              .requiredWidth(EXTENT_FRAME_DP.dp)
+              .requiredHeightIn(min = EXTENT_FRAME_DP.dp),
           ) {
             CanvasExtentLayout(Modifier.fillMaxSize().onSizeChanged { measured = it.height }) {
               // Stands in for text that wraps to more lines in the loaded face.
               val tall = LocalUiBuilderFontFamilies.current.isNotEmpty()
-              Box(Modifier.fillMaxWidth().height((if (tall) 3 * FRAME_DP else FRAME_DP).dp))
+              Box(
+                Modifier.fillMaxWidth()
+                  .height((if (tall) 3 * EXTENT_FRAME_DP else EXTENT_FRAME_DP).dp),
+              )
             }
           }
         }
       }
       scene.render()
-      assertEquals(FRAME_DP, measured)
+      assertEquals(EXTENT_FRAME_DP, measured)
 
       fonts["Space Mono"] = FontFamily.Monospace
       scene.render()
       scene.render()
       assertEquals(
-        3 * FRAME_DP,
+        3 * EXTENT_FRAME_DP,
         measured,
         "expected the extent to follow the content the font grew",
       )
@@ -163,216 +160,218 @@ class CanvasExtentTest {
   }
 
   /** The frame pane is unchanged: the real composition still clips to the device it draws. */
-  @Test
-  fun `the same design at its frame stays the frame's height`() {
+  test("the same design at its frame stays the frame's height") {
     val height = measureBounded { UiBuilderSurface(listDocument(root = "screen")) }
 
-    assertTrue(height <= FRAME_DP, "expected the frame to stay $FRAME_DP dp, measured $height")
+    assertTrue(
+      height <= EXTENT_FRAME_DP,
+      "expected the frame to stay $EXTENT_FRAME_DP dp, measured $height",
+    )
   }
+}
 
-  /** Measures [content] with no height limit, the way the extent pane draws it. */
-  private fun measureUnbounded(content: @Composable () -> Unit): Int {
-    var measured = 0
-    renderComposeScene(FRAME_DP, FRAME_DP, Density(1f)) {
-      Box(
-        Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-          .requiredWidth(FRAME_DP.dp)
-          .onSizeChanged { measured = it.height },
-      ) {
-        content()
-      }
+/** Comfortably taller than the frame once stacked, so "did it grow?" has one answer. */
+private const val ITEMS = 20
+
+private const val ITEM_DP = 40
+
+private const val EXTENT_FRAME_DP = 200
+
+/** `EdgeButtonSize.Small`'s height, the default size, before its vertical padding. */
+private const val EDGE_BUTTON_SMALL_DP = 56
+
+/** Measures [content] with no height limit, the way the extent pane draws it. */
+private fun measureUnbounded(content: @Composable () -> Unit): Int {
+  var measured = 0
+  renderComposeScene(EXTENT_FRAME_DP, EXTENT_FRAME_DP, Density(1f)) {
+    Box(
+      Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+        .requiredWidth(EXTENT_FRAME_DP.dp)
+        .onSizeChanged { measured = it.height },
+    ) {
+      content()
     }
-    return measured
   }
+  return measured
+}
 
-  private fun measureBounded(content: @Composable () -> Unit): Int {
-    var measured = 0
-    renderComposeScene(FRAME_DP, FRAME_DP, Density(1f)) {
-      Box(Modifier.onSizeChanged { measured = it.height }) { content() }
-    }
-    return measured
+private fun measureBounded(content: @Composable () -> Unit): Int {
+  var measured = 0
+  renderComposeScene(EXTENT_FRAME_DP, EXTENT_FRAME_DP, Density(1f)) {
+    Box(Modifier.onSizeChanged { measured = it.height }) { content() }
   }
+  return measured
+}
 
-  /**
-   * A list of [ITEMS] dots under one of three roots (list alone, in a column, in a scaffold with a
-   * top bar): the shapes the extent must survive.
-   */
-  private fun listDocument(root: String): UiBuilderDocument {
-    val items = (0 until ITEMS).map { "item-$it" }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "extent-$root",
-      title = "Extent",
-      revision = 0,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf(root),
-      nodes =
-        buildMap {
+/**
+ * A list of [ITEMS] dots under one of three roots (list alone, in a column, in a scaffold with a
+ * top bar): the shapes the extent must survive.
+ */
+private fun listDocument(root: String): UiBuilderDocument {
+  val items = (0 until ITEMS).map { "item-$it" }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "extent-$root",
+    title = "Extent",
+    revision = 0,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf(root),
+    nodes =
+      buildMap {
+        put(
+          "list",
+          UiBuilderNode(
+            id = "list",
+            componentId = "layout/lazy-column",
+            properties = JsonObject(emptyMap()),
+            modifiers = JsonArray(emptyList()),
+            slots = mapOf("items" to items),
+          ),
+        )
+        put(
+          "column",
+          UiBuilderNode(
+            id = "column",
+            componentId = "layout/column",
+            properties = JsonObject(emptyMap()),
+            modifiers = JsonArray(emptyList()),
+            slots = mapOf("children" to listOf("list")),
+          ),
+        )
+        put(
+          "screen",
+          UiBuilderNode(
+            id = "screen",
+            componentId = "layout/scaffold",
+            properties = JsonObject(emptyMap()),
+            modifiers = JsonArray(emptyList()),
+            slots = mapOf("topBar" to listOf("bar"), "content" to listOf("list")),
+          ),
+        )
+        put(
+          "bar",
+          UiBuilderNode(
+            id = "bar",
+            componentId = "shape/colour-dot",
+            properties = dot(),
+            modifiers = JsonArray(emptyList()),
+            slots = emptyMap(),
+          ),
+        )
+        items.forEach {
           put(
-            "list",
+            it,
             UiBuilderNode(
-              id = "list",
-              componentId = "layout/lazy-column",
-              properties = JsonObject(emptyMap()),
-              modifiers = JsonArray(emptyList()),
-              slots = mapOf("items" to items),
-            ),
-          )
-          put(
-            "column",
-            UiBuilderNode(
-              id = "column",
-              componentId = "layout/column",
-              properties = JsonObject(emptyMap()),
-              modifiers = JsonArray(emptyList()),
-              slots = mapOf("children" to listOf("list")),
-            ),
-          )
-          put(
-            "screen",
-            UiBuilderNode(
-              id = "screen",
-              componentId = "layout/scaffold",
-              properties = JsonObject(emptyMap()),
-              modifiers = JsonArray(emptyList()),
-              slots = mapOf("topBar" to listOf("bar"), "content" to listOf("list")),
-            ),
-          )
-          put(
-            "bar",
-            UiBuilderNode(
-              id = "bar",
+              id = it,
               componentId = "shape/colour-dot",
               properties = dot(),
               modifiers = JsonArray(emptyList()),
               slots = emptyMap(),
             ),
           )
-          items.forEach {
-            put(
-              it,
-              UiBuilderNode(
-                id = it,
-                componentId = "shape/colour-dot",
-                properties = dot(),
-                modifiers = JsonArray(emptyList()),
-                slots = emptyMap(),
-              ),
-            )
-          }
-        },
-    )
-  }
+        }
+      },
+  )
+}
 
-  private fun dot() =
-    JsonObject(
-      mapOf(
-        "color" to
-          JsonObject(
-            mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive("#FFFFFFFF")),
-          ),
-        "diameterDp" to
-          JsonObject(mapOf("type" to JsonPrimitive("float"), "value" to JsonPrimitive(ITEM_DP))),
-      ),
-    )
-
-  /**
-   * A Wear screen over a `TransformingLazyColumn` of [ITEMS] dots: a new `wear-m3` design, reduced
-   * to what the extent question needs.
-   */
-  private fun wearScreenDocument(edgeButton: Boolean = false): UiBuilderDocument {
-    val items = (0 until ITEMS).map { "item-$it" }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "extent-wear",
-      title = "Extent wear",
-      revision = 0,
-      catalogPin = JsonObject(emptyMap()),
-      environment =
+private fun dot() =
+  JsonObject(
+    mapOf(
+      "color" to
         JsonObject(
-          mapOf(
-            "widthDp" to JsonPrimitive(FRAME_DP),
-            "heightDp" to JsonPrimitive(FRAME_DP),
-          ),
+          mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive("#FFFFFFFF")),
         ),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("wear-screen"),
-      nodes =
-        buildMap {
-          put(
-            "wear-screen",
-            UiBuilderNode(
-              id = "wear-screen",
-              componentId = "wear-m3/screen-scaffold",
-              properties =
-                JsonObject(
-                  mapOf(
-                    "timeText" to
-                      JsonObject(
-                        mapOf(
-                          "type" to JsonPrimitive("string"),
-                          "value" to JsonPrimitive("10:10"),
-                        ),
-                      ),
-                    "scrollIndicator" to
-                      JsonObject(
-                        mapOf("type" to JsonPrimitive("bool"), "value" to JsonPrimitive(true)),
-                      ),
-                  ),
-                ),
-              modifiers = JsonArray(emptyList()),
-              slots =
+      "diameterDp" to
+        JsonObject(mapOf("type" to JsonPrimitive("float"), "value" to JsonPrimitive(ITEM_DP))),
+    ),
+  )
+
+/**
+ * A Wear screen over a `TransformingLazyColumn` of [ITEMS] dots: a new `wear-m3` design, reduced to
+ * what the extent question needs.
+ */
+private fun wearScreenDocument(edgeButton: Boolean = false): UiBuilderDocument {
+  val items = (0 until ITEMS).map { "item-$it" }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "extent-wear",
+    title = "Extent wear",
+    revision = 0,
+    catalogPin = JsonObject(emptyMap()),
+    environment =
+      JsonObject(
+        mapOf(
+          "widthDp" to JsonPrimitive(EXTENT_FRAME_DP),
+          "heightDp" to JsonPrimitive(EXTENT_FRAME_DP),
+        ),
+      ),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("wear-screen"),
+    nodes =
+      buildMap {
+        put(
+          "wear-screen",
+          UiBuilderNode(
+            id = "wear-screen",
+            componentId = "wear-m3/screen-scaffold",
+            properties =
+              JsonObject(
                 mapOf(
-                  "content" to listOf("wear-list"),
-                  "edgeButton" to if (edgeButton) listOf("edge-button") else emptyList(),
+                  "timeText" to
+                    JsonObject(
+                      mapOf(
+                        "type" to JsonPrimitive("string"),
+                        "value" to JsonPrimitive("10:10"),
+                      ),
+                    ),
+                  "scrollIndicator" to
+                    JsonObject(
+                      mapOf("type" to JsonPrimitive("bool"), "value" to JsonPrimitive(true)),
+                    ),
                 ),
-            ),
-          )
-          put(
-            "edge-button",
-            UiBuilderNode(
-              id = "edge-button",
-              componentId = "wear-m3/edge-button",
-              properties = JsonObject(emptyMap()),
-              modifiers = JsonArray(emptyList()),
-              slots = mapOf("content" to emptyList()),
-            ),
-          )
-          put(
-            "wear-list",
-            UiBuilderNode(
-              id = "wear-list",
-              componentId = "wear-m3/transforming-lazy-column",
-              properties = JsonObject(emptyMap()),
-              modifiers = JsonArray(emptyList()),
-              slots = mapOf("items" to items),
-            ),
-          )
-          items.forEach {
-            put(
-              it,
-              UiBuilderNode(
-                id = it,
-                componentId = "shape/colour-dot",
-                properties = dot(),
-                modifiers = JsonArray(emptyList()),
-                slots = emptyMap(),
               ),
-            )
-          }
-        },
-    )
-  }
-
-  private companion object {
-    /** Comfortably taller than the frame once stacked, so "did it grow?" has one answer. */
-    const val ITEMS = 20
-    const val ITEM_DP = 40
-    const val FRAME_DP = 200
-
-    /** `EdgeButtonSize.Small`'s height, the default size, before its vertical padding. */
-    const val EDGE_BUTTON_SMALL_DP = 56
-  }
+            modifiers = JsonArray(emptyList()),
+            slots =
+              mapOf(
+                "content" to listOf("wear-list"),
+                "edgeButton" to if (edgeButton) listOf("edge-button") else emptyList(),
+              ),
+          ),
+        )
+        put(
+          "edge-button",
+          UiBuilderNode(
+            id = "edge-button",
+            componentId = "wear-m3/edge-button",
+            properties = JsonObject(emptyMap()),
+            modifiers = JsonArray(emptyList()),
+            slots = mapOf("content" to emptyList()),
+          ),
+        )
+        put(
+          "wear-list",
+          UiBuilderNode(
+            id = "wear-list",
+            componentId = "wear-m3/transforming-lazy-column",
+            properties = JsonObject(emptyMap()),
+            modifiers = JsonArray(emptyList()),
+            slots = mapOf("items" to items),
+          ),
+        )
+        items.forEach {
+          put(
+            it,
+            UiBuilderNode(
+              id = it,
+              componentId = "shape/colour-dot",
+              properties = dot(),
+              modifiers = JsonArray(emptyList()),
+              slots = emptyMap(),
+            ),
+          )
+        }
+      },
+  )
 }

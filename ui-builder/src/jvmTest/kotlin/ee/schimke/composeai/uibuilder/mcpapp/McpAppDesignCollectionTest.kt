@@ -1,24 +1,14 @@
 package ee.schimke.composeai.uibuilder.mcpapp
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignCollection
 import ee.schimke.composeai.uibuilder.UidDesignFiles
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A file of several designs in the MCP App: which one is open, and switching to another. */
-class McpAppDesignCollectionTest {
-  private val home =
-    UidDesignFiles.decode(
-      checkNotNull(javaClass.classLoader.getResource("state-actions.uid")).readText(),
-    )
-  private val detail = home.copy(id = "detail", title = "Detail")
-  private val text =
-    UidDesignFiles.encodeCollection(UidDesignCollection(home.id, listOf(home, detail)))
-  private val uri = "host-resource://screens"
-
-  @Test
-  fun `switching writes the file with the new design active, keeping an unsaved edit`() {
+val McpAppDesignCollectionTest by testSuite {
+  test("switching writes the file with the new design active, keeping an unsaved edit") {
     val host = FakeMcpAppHost(uri, text)
     val session = McpAppDesignSession(host, McpAppFile("screens.uid", uri))
     runImmediate { session.open() }
@@ -37,8 +27,7 @@ class McpAppDesignCollectionTest {
     assertEquals(false, session.state.dirty)
   }
 
-  @Test
-  fun `a read-only file lists its designs and does not switch`() {
+  test("a read-only file lists its designs and does not switch") {
     val host = FakeMcpAppHost(uri, text, writable = false)
     val session = McpAppDesignSession(host, McpAppFile("screens.uid", uri))
     runImmediate { session.open() }
@@ -50,8 +39,7 @@ class McpAppDesignCollectionTest {
     assertEquals(McpAppNotice.ReadOnly, session.state.notice)
   }
 
-  @Test
-  fun `an edit made while the switch is being written is kept, not thrown away`() {
+  test("an edit made while the switch is being written is kept, not thrown away") {
     lateinit var session: McpAppDesignSession
     val late = home.copy(title = "Edited during the write")
     var edits = 0
@@ -68,8 +56,7 @@ class McpAppDesignCollectionTest {
     assertEquals(2, host.writes.size, "the late edit is written into the design it was made to")
   }
 
-  @Test
-  fun `overwriting after a conflict finishes the switch that met it`() {
+  test("overwriting after a conflict finishes the switch that met it") {
     val host = FakeMcpAppHost(uri, text)
     val session = McpAppDesignSession(host, McpAppFile("screens.uid", uri))
     runImmediate { session.open() }
@@ -86,3 +73,15 @@ class McpAppDesignCollectionTest {
     assertEquals(null, session.state.notice)
   }
 }
+
+private val home =
+  UidDesignFiles.decode(
+    checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText(),
+  )
+
+private val detail = home.copy(id = "detail", title = "Detail")
+
+private val text =
+  UidDesignFiles.encodeCollection(UidDesignCollection(home.id, listOf(home, detail)))
+
+private val uri = "host-resource://screens"

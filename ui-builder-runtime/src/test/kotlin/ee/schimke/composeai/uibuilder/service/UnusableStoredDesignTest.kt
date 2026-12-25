@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.time.Clock
 import java.time.Instant
@@ -7,7 +8,6 @@ import java.time.ZoneOffset
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -23,10 +23,11 @@ import kotlinx.serialization.json.Json
  * Integrity failures (checksum, truncation, unknown format) are still refused by the storage layer,
  * with `restoreBackup` as recovery; `PersistentUiBuilderServiceTest` covers those.
  */
-class UnusableStoredDesignTest {
-  @Test
-  fun `a design whose catalog is gone loads, reports why, and leaves the rest of the store working`() {
-    val storage = MemoryStorage()
+val UnusableStoredDesignTest by testSuite {
+  test(
+    "a design whose catalog is gone loads, reports why, and leaves the rest of the store working",
+  ) {
+    val storage = UnusableStoredDesignMemoryStorage()
     val stocked = service(storage, PinnedCatalogs(resolves = true))
     create(stocked, "kept")
     create(stocked, "orphaned")
@@ -53,9 +54,8 @@ class UnusableStoredDesignTest {
     assertEquals(listOf("kept", "orphaned"), listed.designs.map { it.designId }.sorted())
   }
 
-  @Test
-  fun `the operator can see which designs are unusable and why, not merely how many`() {
-    val storage = MemoryStorage()
+  test("the operator can see which designs are unusable and why, not merely how many") {
+    val storage = UnusableStoredDesignMemoryStorage()
     val stocked = service(storage, PinnedCatalogs(resolves = true))
     create(stocked, "kept")
     val reopened = service(storage, PinnedCatalogs(resolves = false))
@@ -72,9 +72,8 @@ class UnusableStoredDesignTest {
     assertEquals(listOf("kept"), reopened.adminListDesigns().map { it.designId })
   }
 
-  @Test
-  fun `one unusable design does not take the others with it`() {
-    val storage = MemoryStorage()
+  test("one unusable design does not take the others with it") {
+    val storage = UnusableStoredDesignMemoryStorage()
     val stocked = service(storage, PinnedCatalogs(resolves = true))
     create(stocked, "small")
     create(stocked, "large", nodes = 3)
@@ -96,9 +95,8 @@ class UnusableStoredDesignTest {
     assertEquals("small", snapshot.snapshot.designId)
   }
 
-  @Test
-  fun `an unusable design refuses every request that names it, not only opening`() {
-    val storage = MemoryStorage()
+  test("an unusable design refuses every request that names it, not only opening") {
+    val storage = UnusableStoredDesignMemoryStorage()
     create(service(storage, PinnedCatalogs(resolves = true)), "orphaned")
     val reopened = service(storage, PinnedCatalogs(resolves = false))
 
@@ -144,9 +142,8 @@ class UnusableStoredDesignTest {
     // neither must join these requests.
   }
 
-  @Test
-  fun `an unusable design can still be renamed by an actor with write`() {
-    val storage = MemoryStorage()
+  test("an unusable design can still be renamed by an actor with write") {
+    val storage = UnusableStoredDesignMemoryStorage()
     create(service(storage, PinnedCatalogs(resolves = true)), "orphaned")
     val reopened = service(storage, PinnedCatalogs(resolves = false))
 
@@ -169,9 +166,8 @@ class UnusableStoredDesignTest {
     assertEquals(1, reopened.diagnostics().unusableDesigns)
   }
 
-  @Test
-  fun `an unusable design can still be copied out, so retiring it is not the only move`() {
-    val storage = MemoryStorage()
+  test("an unusable design can still be copied out, so retiring it is not the only move") {
+    val storage = UnusableStoredDesignMemoryStorage()
     create(service(storage, PinnedCatalogs(resolves = true)), "orphaned")
     val reopened = service(storage, PinnedCatalogs(resolves = false))
 
@@ -188,9 +184,8 @@ class UnusableStoredDesignTest {
     assertNull(reopened.adminDesignDocument("orphaned"))
   }
 
-  @Test
-  fun `an unusable design can still be deleted by its owner, through the ordinary delete`() {
-    val storage = MemoryStorage()
+  test("an unusable design can still be deleted by its owner, through the ordinary delete") {
+    val storage = UnusableStoredDesignMemoryStorage()
     val stocked = service(storage, PinnedCatalogs(resolves = true))
     create(stocked, "orphaned")
     create(stocked, "overgrown", nodes = 3)
@@ -234,9 +229,8 @@ class UnusableStoredDesignTest {
     }
   }
 
-  @Test
-  fun `a repaired document puts the design back in service, without a restart`() {
-    val storage = MemoryStorage()
+  test("a repaired document puts the design back in service, without a restart") {
+    val storage = UnusableStoredDesignMemoryStorage()
     create(service(storage, PinnedCatalogs(resolves = true)), "outgrown", nodes = 3)
 
     // A tightened per-design node limit. The design is held back; nothing else about it changed.
@@ -300,9 +294,8 @@ class UnusableStoredDesignTest {
     assertEquals(emptyMap(), restarted.adminUnusableDesigns())
   }
 
-  @Test
-  fun `repair refuses what is not a repair, and does not touch a design the host serves`() {
-    val storage = MemoryStorage()
+  test("repair refuses what is not a repair, and does not touch a design the host serves") {
+    val storage = UnusableStoredDesignMemoryStorage()
     val stocked = service(storage, PinnedCatalogs(resolves = true))
     create(stocked, "served")
 
@@ -334,9 +327,8 @@ class UnusableStoredDesignTest {
     assertEquals(setOf("served"), reopened.adminUnusableDesigns().keys, "still held back")
   }
 
-  @Test
-  fun `deleting an unusable design does not leave its quarantine behind`() {
-    val storage = MemoryStorage()
+  test("deleting an unusable design does not leave its quarantine behind") {
+    val storage = UnusableStoredDesignMemoryStorage()
     create(service(storage, PinnedCatalogs(resolves = true)), "orphaned")
     val reopened = service(storage, PinnedCatalogs(resolves = false))
     assertTrue(reopened.adminDeleteDesign("orphaned"))
@@ -348,133 +340,131 @@ class UnusableStoredDesignTest {
     val error = assertIs<UiBuilderServiceResponse.Error>(open(reopened, "orphaned"))
     assertEquals(ServiceErrorCodeV1.NOT_FOUND, error.error.code)
   }
+}
 
-  private fun encode(document: DesignDocumentV1) =
-    Json.encodeToString(DesignDocumentV1.serializer(), document)
+/** Resolves the one pin, or nothing at all — which is a catalog revision moving under a store. */
+private class PinnedCatalogs(private val resolves: Boolean) : UiBuilderCatalogExecutor {
+  override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
 
-  private fun open(service: PersistentUiBuilderService, designId: String) =
-    execute(service, OWNER, UiBuilderServiceRequest.OpenDesign(designId))
-
-  private fun create(service: PersistentUiBuilderService, designId: String, nodes: Int = 1) {
-    // One root with the rest beneath it: a design has at most one root
-    // (yschimke/compose-preview-server#429), and what this helper is for is the node *count*.
-    val ids = (1..nodes).map { "$designId-node-$it" }
-    val response =
-      execute(
-        service,
-        OWNER,
-        UiBuilderServiceRequest.CreateDesign(
-          document(designId)
-            .copy(
-              roots = ids.take(1),
-              nodes =
-                ids.associateWith { DesignNodeV1(id = it, componentId = "m3.Text") } +
-                  (ids.first() to
-                    DesignNodeV1(
-                      id = ids.first(),
-                      componentId = "m3.Text",
-                      slots = mapOf("content" to ids.drop(1)),
-                    )),
-            ),
-        ),
-      )
-    assertIs<UiBuilderServiceResponse.Snapshot>(response, "creating $designId")
+  override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
+    resolves && reference == REFERENCE
   }
 
-  private fun service(
-    storage: UiBuilderStateStorage,
-    catalogs: UiBuilderCatalogExecutor,
-    limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
-  ) =
-    PersistentUiBuilderService(
-      storage = storage,
-      catalogs = catalogs,
-      exporter = { _ -> error("no export in this test") },
-      clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-      limits = limits,
-    )
+  override fun validate(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+  ): UiBuilderCatalogIssue? = null
+}
 
-  private fun document(designId: String) =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = designId,
-      title = designId,
-      revision = 0,
-      catalogPin = REFERENCE,
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = emptyList(),
-      nodes = emptyMap(),
-    )
+private class UnusableStoredDesignMemoryStorage : UiBuilderStateStorage {
+  private var bytes: ByteArray? = null
 
-  /** Resolves the one pin, or nothing at all — which is a catalog revision moving under a store. */
-  private class PinnedCatalogs(private val resolves: Boolean) : UiBuilderCatalogExecutor {
-    override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
+  override fun load(): ByteArray? = bytes?.copyOf()
 
-    override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
-      resolves && reference == REFERENCE
-    }
-
-    override fun validate(
-      document: DesignDocumentV1,
-      catalog: CatalogCapabilityV1,
-    ): UiBuilderCatalogIssue? = null
-  }
-
-  private class MemoryStorage : UiBuilderStateStorage {
-    private var bytes: ByteArray? = null
-
-    override fun load(): ByteArray? = bytes?.copyOf()
-
-    override fun replace(value: ByteArray) {
-      bytes = value.copyOf()
-    }
-  }
-
-  private companion object {
-    val OWNER = AuthenticatedUiBuilderActor("owner")
-
-    val REFERENCE =
-      CatalogReferenceV1(
-        systemId = "test-catalog",
-        catalogRevision = "v1",
-        capabilityDigest = "digest",
-        nativeRuntimeId = "runtime",
-      )
-
-    val CATALOG =
-      CatalogCapabilityV1.Builder(
-          "compose-ui-builder-capabilities/v1",
-          CatalogBenchmarkV1.Builder("test", "test", "test-catalog", "v1", "runtime").build(),
-          emptyList(),
-        )
-        .build()
-
-    fun execute(
-      service: PersistentUiBuilderService,
-      actor: AuthenticatedUiBuilderActor,
-      request: UiBuilderServiceRequest,
-    ): UiBuilderServiceResponse {
-      var completion: Result<UiBuilderServiceResponse>? = null
-      suspend { service.execute(UiBuilderServiceCall(actor, request)) }
-        .startCoroutine(
-          object : Continuation<UiBuilderServiceResponse> {
-            override val context = EmptyCoroutineContext
-
-            override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
-              completion = result
-            }
-          },
-        )
-      return checkNotNull(completion) { "service did not complete synchronously" }.getOrThrow()
-    }
+  override fun replace(value: ByteArray) {
+    bytes = value.copyOf()
   }
 }
+
+private val OWNER = AuthenticatedUiBuilderActor("owner")
+
+private val REFERENCE =
+  CatalogReferenceV1(
+    systemId = "test-catalog",
+    catalogRevision = "v1",
+    capabilityDigest = "digest",
+    nativeRuntimeId = "runtime",
+  )
+
+private val CATALOG =
+  CatalogCapabilityV1.Builder(
+      "compose-ui-builder-capabilities/v1",
+      CatalogBenchmarkV1.Builder("test", "test", "test-catalog", "v1", "runtime").build(),
+      emptyList(),
+    )
+    .build()
+
+private fun execute(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse {
+  var completion: Result<UiBuilderServiceResponse>? = null
+  suspend { service.execute(UiBuilderServiceCall(actor, request)) }
+    .startCoroutine(
+      object : Continuation<UiBuilderServiceResponse> {
+        override val context = EmptyCoroutineContext
+
+        override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
+          completion = result
+        }
+      },
+    )
+  return checkNotNull(completion) { "service did not complete synchronously" }.getOrThrow()
+}
+
+private fun encode(document: DesignDocumentV1) =
+  Json.encodeToString(DesignDocumentV1.serializer(), document)
+
+private fun open(service: PersistentUiBuilderService, designId: String) =
+  execute(service, OWNER, UiBuilderServiceRequest.OpenDesign(designId))
+
+private fun create(service: PersistentUiBuilderService, designId: String, nodes: Int = 1) {
+  // One root with the rest beneath it: a design has at most one root
+  // (yschimke/compose-preview-server#429), and what this helper is for is the node *count*.
+  val ids = (1..nodes).map { "$designId-node-$it" }
+  val response =
+    execute(
+      service,
+      OWNER,
+      UiBuilderServiceRequest.CreateDesign(
+        document(designId)
+          .copy(
+            roots = ids.take(1),
+            nodes =
+              ids.associateWith { DesignNodeV1(id = it, componentId = "m3.Text") } +
+                (ids.first() to
+                  DesignNodeV1(
+                    id = ids.first(),
+                    componentId = "m3.Text",
+                    slots = mapOf("content" to ids.drop(1)),
+                  )),
+          ),
+      ),
+    )
+  assertIs<UiBuilderServiceResponse.Snapshot>(response, "creating $designId")
+}
+
+private fun service(
+  storage: UiBuilderStateStorage,
+  catalogs: UiBuilderCatalogExecutor,
+  limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
+) =
+  PersistentUiBuilderService(
+    storage = storage,
+    catalogs = catalogs,
+    exporter = { _ -> error("no export in this test") },
+    clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+    limits = limits,
+  )
+
+private fun document(designId: String) =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = designId,
+    title = designId,
+    revision = 0,
+    catalogPin = REFERENCE,
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = emptyList(),
+    nodes = emptyMap(),
+  )

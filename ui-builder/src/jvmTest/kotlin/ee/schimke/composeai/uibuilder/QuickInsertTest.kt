@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorChord
 import ee.schimke.composeai.uibuilder.editor.EditorViewCommand
@@ -26,7 +29,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.editorShortcutFor
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -39,41 +41,15 @@ import kotlinx.serialization.json.jsonPrimitive
  * the insert panel's search does, Up and Down move, Enter inserts through the palette's own Add,
  * and Esc closes.
  */
-@OptIn(ExperimentalTestApi::class)
-class QuickInsertTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  /** A grid that takes any composable, so every component has somewhere to land. */
-  private val grid = reducer.initial(document, selectedNodeId = "discover-grid")
-
-  private fun ids(state: UiBuilderEditorState, query: String) =
-    reducer.quickInsertItems(state, query).map { it.componentId }
-
-  private fun inserted(state: UiBuilderEditorState, componentId: String): UiBuilderEditorState =
-    reducer.reduce(
-      state,
-      UiBuilderEditorEvent.InsertComponent(
-        componentId,
-        checkNotNull(reducer.dropTarget(grid, componentId)),
-      ),
-    )
-
-  @Test
-  fun `slash opens it, but not with the canvas closed or off screen`() {
+val QuickInsertTest by testSuite {
+  test("slash opens it, but not with the canvas closed or off screen") {
     val slash = EditorChord(Key.Slash, command = false, shift = false)
     assertEquals(EditorViewCommand.QuickInsert, editorShortcutFor(slash)?.view)
     assertNull(editorShortcutFor(slash, editing = false))
     assertNull(editorShortcutFor(slash, editing = true, canvasShown = false))
   }
 
-  @Test
-  fun `a search ranks exactly as the insert panel's does`() {
+  test("a search ranks exactly as the insert panel's does") {
     // The panel's component rows for the same query, in the panel's order: one ranking, two views.
     val panel =
       reducer
@@ -88,8 +64,7 @@ class QuickInsertTest {
     assertEquals(panel.toSet(), quick.toSet())
   }
 
-  @Test
-  fun `with no query the recently used components lead, most recent first`() {
+  test("with no query the recently used components lead, most recent first") {
     val used = inserted(inserted(grid, "m3/text"), "m3/button")
     // Back on the grid: an insert selects what it placed.
     val state = used.copy(selection = grid.selection)
@@ -101,8 +76,7 @@ class QuickInsertTest {
     assertEquals(ids(grid, "text"), ids(state, "text"))
   }
 
-  @Test
-  fun `a query naming a variant offers that variant, not the component's default`() {
+  test("a query naming a variant offers that variant, not the component's default") {
     // "outlined" is no component's name; it is a value of the Card's variant property. The row
     // must carry the variant, or Enter would insert a filled card for a search for an outlined one.
     val entries = reducer.quickInsertItems(grid, "outlined")
@@ -127,8 +101,7 @@ class QuickInsertTest {
     assertEquals("outlined", variantOf(inserted))
   }
 
-  @Test
-  fun `only components the selection can take are offered`() {
+  test("only components the selection can take are offered") {
     // A Text holds nothing, so nothing inserts into it; every row Enter could pick must land.
     val label = reducer.initial(document, selectedNodeId = "main-episode-title")
     ids(label, "").forEach { id ->
@@ -139,8 +112,7 @@ class QuickInsertTest {
     }
   }
 
-  @Test
-  fun `the real editor inserts the highlighted match on Enter and records it as recent`() =
+  test("the real editor inserts the highlighted match on Enter and records it as recent") {
     runDesktopComposeUiTest(width = 1600, height = 1050) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -189,9 +161,9 @@ class QuickInsertTest {
       assertEquals(expected, after.document.nodes.getValue(placed.single()).componentId)
       assertTrue(selected in after.document.nodes)
     }
+  }
 
-  @Test
-  fun `Enter on a variant row in the real editor inserts that variant`() =
+  test("Enter on a variant row in the real editor inserts that variant") {
     runDesktopComposeUiTest(width = 1600, height = 1050) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -230,9 +202,9 @@ class QuickInsertTest {
       assertEquals("m3/card", after.recentComponents.first())
       assertEquals("outlined", variantOf(after))
     }
+  }
 
-  @Test
-  fun `Esc closes it without inserting, and slash opens it again`() =
+  test("Esc closes it without inserting, and slash opens it again") {
     runDesktopComposeUiTest(width = 1600, height = 1050) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -265,21 +237,46 @@ class QuickInsertTest {
       waitForIdle()
       onNodeWithContentDescription("Quick insert").assertExists()
     }
-
-  /** The `variant` property written on the node the last insert selected. */
-  private fun variantOf(state: UiBuilderEditorState): String? {
-    val node = state.document.nodes.getValue(checkNotNull(state.selectedNodeId))
-    assertEquals("m3/card", node.componentId)
-    return node.properties["variant"]?.jsonObject?.get("value")?.jsonPrimitive?.content
   }
-
-  private companion object {
-    /** A point on the Jetcaster design as a 1600 × 1050 window draws it. */
-    val DESIGN = Offset(420f, 600f)
-  }
-
-  /** The editor's own root: the card is a popup, which is a second one. */
-  private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+/** A point on the Jetcaster design as a 1600 × 1050 window draws it. */
+private val DESIGN = Offset(420f, 600f)
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+/** A grid that takes any composable, so every component has somewhere to land. */
+private val grid = reducer.initial(document, selectedNodeId = "discover-grid")
+
+private fun ids(state: UiBuilderEditorState, query: String) =
+  reducer.quickInsertItems(state, query).map { it.componentId }
+
+private fun inserted(state: UiBuilderEditorState, componentId: String): UiBuilderEditorState =
+  reducer.reduce(
+    state,
+    UiBuilderEditorEvent.InsertComponent(
+      componentId,
+      checkNotNull(reducer.dropTarget(grid, componentId)),
+    ),
+  )
+
+/** The `variant` property written on the node the last insert selected. */
+private fun variantOf(state: UiBuilderEditorState): String? {
+  val node = state.document.nodes.getValue(checkNotNull(state.selectedNodeId))
+  assertEquals("m3/card", node.componentId)
+  return node.properties["variant"]?.jsonObject?.get("value")?.jsonPrimitive?.content
+}
+
+/** The editor's own root: the card is a popup, which is a second one. */
+private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

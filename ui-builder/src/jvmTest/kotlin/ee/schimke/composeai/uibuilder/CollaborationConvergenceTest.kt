@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityBenchmark
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.capability.WasmAdapterStatus
 import ee.schimke.composeai.uibuilder.capability.WasmCapability
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -21,13 +21,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class CollaborationConvergenceTest {
-  private val capabilityValidator = capabilityValidator()
-  private val propertyValidator = CapabilityPropertyWriteValidator(capabilityValidator)
-  private val documentValidator = CapabilityDocumentWriteValidator(capabilityValidator)
-
-  @Test
-  fun `two browsers and MCP converge across insert permutations retries and full replay`() {
+val CollaborationConvergenceTest by testSuite {
+  test("two browsers and MCP converge across insert permutations retries and full replay") {
     val browserA =
       command(
         operationId = "a-browser-a-insert",
@@ -109,8 +104,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `position identities remain distinct when operation and node ids contain separators`() {
+  test("position identities remain distinct when operation and node ids contain separators") {
     val first =
       command(
         "x:0",
@@ -160,8 +154,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `arbitrary anchor inserts and independent moves converge across permutations`() {
+  test("arbitrary anchor inserts and independent moves converge across permutations") {
     val initial = documentWithSiblings()
     val inserts =
       listOf(
@@ -226,8 +219,7 @@ class CollaborationConvergenceTest {
     assertEquals(moveStates.first().positions, moveStates.last().positions)
   }
 
-  @Test
-  fun `stale moves resolve in server order and report displacement`() {
+  test("stale moves resolve in server order and report displacement") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(documentWithSiblings()),
@@ -259,8 +251,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `move delete races never resurrect and stale delete remains strict`() {
+  test("move delete races never resurrect and stale delete remains strict") {
     val deleted =
       CollaborationReducer.apply(
         CollaborationState(documentWithSiblings()),
@@ -306,8 +297,7 @@ class CollaborationConvergenceTest {
     assertTrue("a" in deleteAfterMove.state.document.nodes)
   }
 
-  @Test
-  fun `later operation in an atomic batch may anchor to an earlier insert`() {
+  test("later operation in an atomic batch may anchor to an earlier insert") {
     val application =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -336,8 +326,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `insert rejects existing child references instead of creating a second parent`() {
+  test("insert rejects existing child references instead of creating a second parent") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -360,8 +349,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `commands reject a loaded document with duplicate parent topology`() {
+  test("commands reject a loaded document with duplicate parent topology") {
     val container = document().nodes.getValue("container")
     val malformedDocument =
       document()
@@ -395,8 +383,7 @@ class CollaborationConvergenceTest {
    * loaded document with two roots (which passes every placement rule). A second root can't be
    * exported or removed without its subtree (see yschimke/compose-preview-server#429).
    */
-  @Test
-  fun `a second root is refused, by an insert and in a loaded document`() {
+  test("a second root is refused, by an insert and in a loaded document") {
     val initial = CollaborationState(document())
     val inserted =
       CollaborationReducer.apply(
@@ -450,8 +437,7 @@ class CollaborationConvergenceTest {
    * Checked once per command, not per operation: wrapping a root inserts beside it then moves it
    * inside, passing through two roots. `PersistentUiBuilderService` checks at the same point.
    */
-  @Test
-  fun `a command may pass through two roots on its way to one`() {
+  test("a command may pass through two roots on its way to one") {
     val initial = CollaborationState(document())
 
     val wrapped =
@@ -475,8 +461,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `a rejected operation id replays its rejection after the target becomes valid`() {
+  test("a rejected operation id replays its rejection after the target becomes valid") {
     val initiallyRejected =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -533,8 +518,7 @@ class CollaborationConvergenceTest {
     assertEquals(null, retry.state.document.nodes["delayed"])
   }
 
-  @Test
-  fun `stale delete preserves Wave 1 strict revision behavior`() {
+  test("stale delete preserves Wave 1 strict revision behavior") {
     val inserted =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -563,8 +547,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(inserted.state, staleDelete.state)
   }
 
-  @Test
-  fun `actor scoped scalar undo and redo append revisions and are idempotent`() {
+  test("actor scoped scalar undo and redo append revisions and are idempotent") {
     val write =
       command(
         "write",
@@ -603,8 +586,7 @@ class CollaborationConvergenceTest {
     assertSame(redone.state, redoRetry.state)
   }
 
-  @Test
-  fun `insert compensation supports redo and a repeated undo redo cycle`() {
+  test("insert compensation supports redo and a repeated undo redo cycle") {
     val inserted =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -654,8 +636,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `move delete and restore each compensate with retained stable positions`() {
+  test("move delete and restore each compensate with retained stable positions") {
     val moved =
       CollaborationReducer.apply(
         CollaborationState(documentWithSiblings()),
@@ -724,8 +705,7 @@ class CollaborationConvergenceTest {
     assertTrue("a" in restoreRedone.state.document.nodes)
   }
 
-  @Test
-  fun `undo insert rejects deleting another actors later property edit`() {
+  test("undo insert rejects deleting another actors later property edit") {
     val inserted =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -773,8 +753,7 @@ class CollaborationConvergenceTest {
     assertTrue("owned" in undo.state.document.nodes)
   }
 
-  @Test
-  fun `canonical events replay accepted compensation and rejected outcomes from retained state`() {
+  test("canonical events replay accepted compensation and rejected outcomes from retained state") {
     val initial = CollaborationState(document())
     val insertCommand =
       command(
@@ -822,8 +801,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `mixed structural and scalar batches undo and redo in exact operation order`() {
+  test("mixed structural and scalar batches undo and redo in exact operation order") {
     val batch =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -878,8 +856,7 @@ class CollaborationConvergenceTest {
     )
   }
 
-  @Test
-  fun `catalog validation rejects unknown components and slot overflow atomically`() {
+  test("catalog validation rejects unknown components and slot overflow atomically") {
     val initial = CollaborationState(document())
     val unknown =
       CollaborationReducer.apply(
@@ -922,8 +899,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(initial, overflow.state)
   }
 
-  @Test
-  fun `catalog validation rejects undo that would overflow a slot`() {
+  test("catalog validation rejects undo that would overflow a slot") {
     val deleted =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -962,8 +938,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(replacement.state, undo.state)
   }
 
-  @Test
-  fun `event replay divergence preserves the last verified state`() {
+  test("event replay divergence preserves the last verified state") {
     val initial = CollaborationState(document())
     val command =
       command(
@@ -994,8 +969,7 @@ class CollaborationConvergenceTest {
     assertTrue("replay-node" in accepted.state.document.nodes)
   }
 
-  @Test
-  fun `undo rejects when another client changed the same scalar`() {
+  test("undo rejects when another client changed the same scalar") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -1033,8 +1007,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(later.state, unsafe.state)
   }
 
-  @Test
-  fun `undo rejects intervening writes even when the scalar returned to the target value`() {
+  test("undo rejects intervening writes even when the scalar returned to the target value") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -1085,8 +1058,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(restoredValue.state, unsafe.state)
   }
 
-  @Test
-  fun `redo rejects intervening writes even when the scalar returned to the undone value`() {
+  test("redo rejects intervening writes even when the scalar returned to the undone value") {
     val written =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -1142,8 +1114,7 @@ class CollaborationConvergenceTest {
     assertNoDesignMutation(restoredValue.state, unsafe.state)
   }
 
-  @Test
-  fun `scalar batch compensation restores the value before its first write`() {
+  test("scalar batch compensation restores the value before its first write") {
     val batch =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -1166,145 +1137,151 @@ class CollaborationConvergenceTest {
     assertIs<CommandOutcome.Accepted>(undone.outcome)
     assertEquals(typed("string", "original"), undone.state.nodeProperty("a", "text"))
   }
+}
 
-  private fun applyAll(
-    initial: UiBuilderDocument,
-    commands: List<DesignCommand>,
-  ): CollaborationState {
-    var state = CollaborationState(initial)
-    commands.forEach { command ->
-      val applied = CollaborationReducer.apply(state, command, propertyValidator)
-      assertIs<CommandOutcome.Accepted>(applied.outcome, applied.outcome.toString())
-      state = applied.state
+private val capabilityValidator = capabilityValidatorCollaborationConvergence()
+
+private val propertyValidator = CapabilityPropertyWriteValidator(capabilityValidator)
+
+private val documentValidator = CapabilityDocumentWriteValidator(capabilityValidator)
+
+private fun applyAll(
+  initial: UiBuilderDocument,
+  commands: List<DesignCommand>,
+): CollaborationState {
+  var state = CollaborationState(initial)
+  commands.forEach { command ->
+    val applied = CollaborationReducer.apply(state, command, propertyValidator)
+    assertIs<CommandOutcome.Accepted>(applied.outcome, applied.outcome.toString())
+    state = applied.state
+  }
+  return state
+}
+
+private fun <T> List<T>.permutations(): List<List<T>> =
+  if (size <= 1) listOf(this)
+  else
+    indices.flatMap { index ->
+      val head = this[index]
+      (take(index) + drop(index + 1)).permutations().map { tail -> listOf(head) + tail }
     }
-    return state
-  }
 
-  private fun <T> List<T>.permutations(): List<List<T>> =
-    if (size <= 1) listOf(this)
-    else
-      indices.flatMap { index ->
-        val head = this[index]
-        (take(index) + drop(index + 1)).permutations().map { tail -> listOf(head) + tail }
-      }
+private fun command(
+  operationId: String,
+  actorId: String,
+  clientId: String,
+  baseRevision: Int,
+  vararg operations: DesignOperation,
+) = DesignCommand("design", operationId, actorId, clientId, baseRevision, operations.toList())
 
-  private fun command(
-    operationId: String,
-    actorId: String,
-    clientId: String,
-    baseRevision: Int,
-    vararg operations: DesignOperation,
-  ) = DesignCommand("design", operationId, actorId, clientId, baseRevision, operations.toList())
+private fun undo(
+  operationId: String,
+  actorId: String,
+  clientId: String,
+  baseRevision: Int,
+  targetOperationId: String,
+) = UndoCommand("design", operationId, actorId, clientId, baseRevision, targetOperationId)
 
-  private fun undo(
-    operationId: String,
-    actorId: String,
-    clientId: String,
-    baseRevision: Int,
-    targetOperationId: String,
-  ) = UndoCommand("design", operationId, actorId, clientId, baseRevision, targetOperationId)
+private fun redo(
+  operationId: String,
+  actorId: String,
+  clientId: String,
+  baseRevision: Int,
+  targetUndoOperationId: String,
+) = RedoCommand("design", operationId, actorId, clientId, baseRevision, targetUndoOperationId)
 
-  private fun redo(
-    operationId: String,
-    actorId: String,
-    clientId: String,
-    baseRevision: Int,
-    targetUndoOperationId: String,
-  ) = RedoCommand("design", operationId, actorId, clientId, baseRevision, targetUndoOperationId)
+private fun typed(type: String, value: String): JsonObject = buildJsonObject {
+  put("type", type)
+  put("value", value)
+}
 
-  private fun typed(type: String, value: String): JsonObject = buildJsonObject {
-    put("type", type)
-    put("value", value)
-  }
+private fun CollaborationState.nodeProperty(nodeId: String, property: String) =
+  document.nodes.getValue(nodeId).properties[property]
 
-  private fun CollaborationState.nodeProperty(nodeId: String, property: String) =
-    document.nodes.getValue(nodeId).properties[property]
+private fun assertNoDesignMutation(before: CollaborationState, after: CollaborationState) {
+  assertEquals(before, after.copy(rejectedOperations = before.rejectedOperations))
+}
 
-  private fun assertNoDesignMutation(before: CollaborationState, after: CollaborationState) {
-    assertEquals(before, after.copy(rejectedOperations = before.rejectedOperations))
-  }
-
-  private fun document(): UiBuilderDocument {
-    val child = UiBuilderNode("child", "text")
-    val a =
-      UiBuilderNode(
-        "a",
-        "column",
-        properties = JsonObject(mapOf("text" to typed("string", "original"))),
-        slots = mapOf("content" to listOf("child")),
-      )
-    val b = UiBuilderNode("b", "button")
-    // One root (a second is refused), so `b` lives in a second slot of the container, giving the
-    // moves below somewhere to go.
-    val container =
-      UiBuilderNode(
-        "container",
-        "column",
-        slots = mapOf("items" to listOf("a"), "extras" to listOf("b")),
-      )
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "design",
-      title = "Convergence",
-      revision = 4,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("container"),
-      nodes = mapOf("container" to container, "a" to a, "child" to child, "b" to b),
+private fun document(): UiBuilderDocument {
+  val child = UiBuilderNode("child", "text")
+  val a =
+    UiBuilderNode(
+      "a",
+      "column",
+      properties = JsonObject(mapOf("text" to typed("string", "original"))),
+      slots = mapOf("content" to listOf("child")),
     )
-  }
-
-  private fun documentWithSiblings(): UiBuilderDocument {
-    val base = document()
-    val container = base.nodes.getValue("container")
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            "anchor" to UiBuilderNode("anchor", "button"),
-            "tail" to UiBuilderNode("tail", "button"),
-            "container" to
-              container.copy(
-                slots = mapOf("items" to listOf("anchor", "a", "tail"), "extras" to listOf("b")),
-              ),
-          ),
+  val b = UiBuilderNode("b", "button")
+  // One root (a second is refused), so `b` lives in a second slot of the container, giving the
+  // moves below somewhere to go.
+  val container =
+    UiBuilderNode(
+      "container",
+      "column",
+      slots = mapOf("items" to listOf("a"), "extras" to listOf("b")),
     )
-  }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "design",
+    title = "Convergence",
+    revision = 4,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("container"),
+    nodes = mapOf("container" to container, "a" to a, "child" to child, "b" to b),
+  )
+}
 
-  private fun capabilityValidator(): CapabilityValidator {
-    fun component(id: String, vararg properties: Pair<String, String>) =
-      ComponentCapability(
-        componentId = id,
-        displayName = id,
-        role = "Container",
-        slots =
-          if (id == "column")
-            listOf(
-              SlotCapability("content", SlotCardinality(0, 1), ordered = true),
-              SlotCapability("items", SlotCardinality(0, 1), ordered = true),
-              // Where the fixture's `b` lives now that a document may not have a second root. Left
-              // unbounded so that the overflow this catalog is here to test stays `items`'s.
-              SlotCapability("extras", SlotCardinality(0, null), ordered = true),
-            )
-          else emptyList(),
-        properties =
-          properties.map { (name, type) ->
-            PropertyCapability(name = name, jsonType = JsonPrimitive(type))
-          },
-        wasm = WasmCapability(JsonPrimitive(true), WasmAdapterStatus.SUPPORTED),
-      )
-    return CapabilityValidator(
-      CapabilityCatalog(
-        schema = "compose-ui-builder-capabilities/v1",
-        benchmark = CapabilityBenchmark("test", "test", "test", "1", "runtime"),
-        components =
+private fun documentWithSiblings(): UiBuilderDocument {
+  val base = document()
+  val container = base.nodes.getValue("container")
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          "anchor" to UiBuilderNode("anchor", "button"),
+          "tail" to UiBuilderNode("tail", "button"),
+          "container" to
+            container.copy(
+              slots = mapOf("items" to listOf("anchor", "a", "tail"), "extras" to listOf("b")),
+            ),
+        ),
+  )
+}
+
+private fun capabilityValidatorCollaborationConvergence(): CapabilityValidator {
+  fun component(id: String, vararg properties: Pair<String, String>) =
+    ComponentCapability(
+      componentId = id,
+      displayName = id,
+      role = "Container",
+      slots =
+        if (id == "column")
           listOf(
-            component("column", "text" to "string"),
-            component("button", "enabled" to "boolean"),
-            component("text"),
-          ),
-      ),
+            SlotCapability("content", SlotCardinality(0, 1), ordered = true),
+            SlotCapability("items", SlotCardinality(0, 1), ordered = true),
+            // Where the fixture's `b` lives now that a document may not have a second root. Left
+            // unbounded so that the overflow this catalog is here to test stays `items`'s.
+            SlotCapability("extras", SlotCardinality(0, null), ordered = true),
+          )
+        else emptyList(),
+      properties =
+        properties.map { (name, type) ->
+          PropertyCapability(name = name, jsonType = JsonPrimitive(type))
+        },
+      wasm = WasmCapability(JsonPrimitive(true), WasmAdapterStatus.SUPPORTED),
     )
-  }
+  return CapabilityValidator(
+    CapabilityCatalog(
+      schema = "compose-ui-builder-capabilities/v1",
+      benchmark = CapabilityBenchmark("test", "test", "test", "1", "runtime"),
+      components =
+        listOf(
+          component("column", "text" to "string"),
+          component("button", "enabled" to "boolean"),
+          component("text"),
+        ),
+    ),
+  )
 }

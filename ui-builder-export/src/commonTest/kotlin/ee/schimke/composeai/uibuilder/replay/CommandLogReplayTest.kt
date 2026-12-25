@@ -1,13 +1,12 @@
 package ee.schimke.composeai.uibuilder.replay
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class CommandLogReplayTest {
-  @Test
-  fun `bases chain from the fork point through each landing revision`() {
+val CommandLogReplayTest by testSuite {
+  test("bases chain from the fork point through each landing revision") {
     val bases = mutableListOf<Long>()
     val replay =
       replayCommandLog(forkRevision = 5, log = listOf("a", "b", "c")) { command, base ->
@@ -20,8 +19,7 @@ class CommandLogReplayTest {
     assertEquals(listOf(15L, 25L, 35L), replay.landed.map { it.committedRevision })
   }
 
-  @Test
-  fun `the first refusal stops the run and counts what is left`() {
+  test("the first refusal stops the run and counts what is left") {
     var attempted = 0
     val replay =
       replayCommandLog(forkRevision = 1, log = listOf("a", "b", "c", "d")) { command, base ->
@@ -38,8 +36,7 @@ class CommandLogReplayTest {
     assertEquals(2, stop.remaining)
   }
 
-  @Test
-  fun `a command landing past the caller's highest revision is kept and stops the run`() {
+  test("a command landing past the caller's highest revision is kept and stops the run") {
     val replay =
       replayCommandLog(forkRevision = 1, log = listOf("a", "b"), maximumRevision = 9) { command, _
         ->

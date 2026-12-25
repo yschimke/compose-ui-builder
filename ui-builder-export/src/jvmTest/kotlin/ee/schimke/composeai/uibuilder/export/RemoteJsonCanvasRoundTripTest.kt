@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.remotecompose.json.RemoteComposeJson
 import java.io.File
 import kotlin.test.*
@@ -10,83 +11,8 @@ import kotlinx.serialization.json.*
  * same operations with the same properties, and what it writes compiles with the released
  * authoring-JSON compiler, arranged rows and columns included.
  */
-class RemoteJsonCanvasRoundTripTest {
-  private fun source(document: UiBuilderDocument): String {
-    val result = RemoteDocumentJsonExporter.export(document)
-    assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
-    return result.source
-  }
-
-  /**
-   * A container's operations as the design reads them: a group with no transform is a `save` the
-   * importer keeps as a node of its own, and says nothing, so its operations stand in its place.
-   */
-  private fun operations(
-    document: UiBuilderDocument,
-    container: UiBuilderNode,
-  ): List<UiBuilderNode> =
-    container.slots[UiDrawing.OPS_SLOT].orEmpty().map(document.nodes::getValue).flatMap {
-      if (it.componentId == UiDrawing.GROUP && it.properties.isEmpty()) operations(document, it)
-      else listOf(it)
-    }
-
-  /** What a property's value says, whatever wrapper it is written in. */
-  private fun said(value: JsonElement): String {
-    val literal = ((value as? JsonObject)?.get("value") ?: value).jsonPrimitive
-    return literal.doubleOrNull?.toString() ?: literal.content
-  }
-
-  /** What the importer writes out that the design left to its default. */
-  private val defaults =
-    mapOf(
-      "alpha" to "1.0",
-      "style" to "fill",
-      "strokeCap" to "butt",
-      "strokeJoin" to "miter",
-      "gradientStartDp" to "0.0",
-    )
-
-  private fun assertSameOperations(
-    original: UiBuilderDocument,
-    originalOps: List<UiBuilderNode>,
-    imported: UiBuilderDocument,
-    importedOps: List<UiBuilderNode>,
-  ) {
-    assertEquals(
-      originalOps.map { it.componentId },
-      importedOps.map { it.componentId },
-      "operations of ${originalOps.map { it.id }}",
-    )
-    originalOps.zip(importedOps).forEach { (before, after) ->
-      before.properties.forEach { (name, value) ->
-        val read = after.properties[name]
-        if (read == null)
-          assertEquals(
-            defaults[name],
-            said(value),
-            "${before.id}.$name, not read back, is a default",
-          )
-        else assertEquals(said(value), said(read), "${before.id}.$name")
-      }
-      (after.properties.keys - before.properties.keys).forEach { name ->
-        assertEquals(
-          defaults[name],
-          said(after.properties.getValue(name)),
-          "${before.id}.$name is only the default",
-        )
-      }
-      if (UiDrawing.OPS_SLOT in before.slots)
-        assertSameOperations(
-          original,
-          operations(original, before),
-          imported,
-          operations(imported, after),
-        )
-    }
-  }
-
-  @Test
-  fun `a canvas exported and imported again has the same operations`() {
+val RemoteJsonCanvasRoundTripTest by testSuite {
+  test("a canvas exported and imported again has the same operations") {
     val document = remoteJsonCanvasFixture()
     val result =
       RemoteJsonImporter.import(Json.parseToJsonElement(source(document)).jsonObject, "remote-m3")
@@ -105,8 +31,7 @@ class RemoteJsonCanvasRoundTripTest {
     )
   }
 
-  @Test
-  fun `a scaled viewport reads back as the same operations under its transform`() {
+  test("a scaled viewport reads back as the same operations under its transform") {
     val document = remoteJsonCanvasFixture(density = 2)
     val result =
       RemoteJsonImporter.import(Json.parseToJsonElement(source(document)).jsonObject, "remote-m3")
@@ -124,8 +49,7 @@ class RemoteJsonCanvasRoundTripTest {
     )
   }
 
-  @Test
-  fun `a translucent colour under an alpha reads back as the same colour and alpha`() {
+  test("a translucent colour under an alpha reads back as the same colour and alpha") {
     val document = remoteJsonCanvasFixture(extraOps = translucentOps())
     val result =
       RemoteJsonImporter.import(Json.parseToJsonElement(source(document)).jsonObject, "remote-m3")
@@ -140,8 +64,7 @@ class RemoteJsonCanvasRoundTripTest {
     )
   }
 
-  @Test
-  fun `a gradient under a translucent colour keeps the colour's alpha`() {
+  test("a gradient under a translucent colour keeps the colour's alpha") {
     val document =
       remoteJsonCanvasFixture(
         extraOps =
@@ -193,40 +116,7 @@ class RemoteJsonCanvasRoundTripTest {
     assertFalse("alpha" in paint(again), paint(again))
   }
 
-  private fun translucentOps() =
-    listOf(
-      drawNode(
-        "veil",
-        "draw/rect",
-        "xDp" to 1,
-        "yDp" to 1,
-        "widthDp" to 10,
-        "heightDp" to 10,
-        "color" to "#80FF0000",
-      ),
-      drawNode(
-        "fainter",
-        "draw/rect",
-        "xDp" to 1,
-        "yDp" to 1,
-        "widthDp" to 10,
-        "heightDp" to 10,
-        "color" to "#80FF0000",
-        "alpha" to 0.5,
-      ),
-      drawNode(
-        "solid",
-        "draw/rect",
-        "xDp" to 1,
-        "yDp" to 1,
-        "widthDp" to 10,
-        "heightDp" to 10,
-        "color" to "#FF00FF00",
-      ),
-    )
-
-  @Test
-  fun `canvas and arranged layouts compile with the released compiler`() {
+  test("canvas and arranged layouts compile with the released compiler") {
     val output = File("build/remote-json-canvas").apply { mkdirs() }
     val documents =
       mapOf(
@@ -296,3 +186,109 @@ class RemoteJsonCanvasRoundTripTest {
     }
   }
 }
+
+private fun source(document: UiBuilderDocument): String {
+  val result = RemoteDocumentJsonExporter.export(document)
+  assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
+  return result.source
+}
+
+/**
+ * A container's operations as the design reads them: a group with no transform is a `save` the
+ * importer keeps as a node of its own, and says nothing, so its operations stand in its place.
+ */
+private fun operations(
+  document: UiBuilderDocument,
+  container: UiBuilderNode,
+): List<UiBuilderNode> =
+  container.slots[UiDrawing.OPS_SLOT].orEmpty().map(document.nodes::getValue).flatMap {
+    if (it.componentId == UiDrawing.GROUP && it.properties.isEmpty()) operations(document, it)
+    else listOf(it)
+  }
+
+/** What a property's value says, whatever wrapper it is written in. */
+private fun said(value: JsonElement): String {
+  val literal = ((value as? JsonObject)?.get("value") ?: value).jsonPrimitive
+  return literal.doubleOrNull?.toString() ?: literal.content
+}
+
+/** What the importer writes out that the design left to its default. */
+private val defaults =
+  mapOf(
+    "alpha" to "1.0",
+    "style" to "fill",
+    "strokeCap" to "butt",
+    "strokeJoin" to "miter",
+    "gradientStartDp" to "0.0",
+  )
+
+private fun assertSameOperations(
+  original: UiBuilderDocument,
+  originalOps: List<UiBuilderNode>,
+  imported: UiBuilderDocument,
+  importedOps: List<UiBuilderNode>,
+) {
+  assertEquals(
+    originalOps.map { it.componentId },
+    importedOps.map { it.componentId },
+    "operations of ${originalOps.map { it.id }}",
+  )
+  originalOps.zip(importedOps).forEach { (before, after) ->
+    before.properties.forEach { (name, value) ->
+      val read = after.properties[name]
+      if (read == null)
+        assertEquals(
+          defaults[name],
+          said(value),
+          "${before.id}.$name, not read back, is a default",
+        )
+      else assertEquals(said(value), said(read), "${before.id}.$name")
+    }
+    (after.properties.keys - before.properties.keys).forEach { name ->
+      assertEquals(
+        defaults[name],
+        said(after.properties.getValue(name)),
+        "${before.id}.$name is only the default",
+      )
+    }
+    if (UiDrawing.OPS_SLOT in before.slots)
+      assertSameOperations(
+        original,
+        operations(original, before),
+        imported,
+        operations(imported, after),
+      )
+  }
+}
+
+private fun translucentOps() =
+  listOf(
+    drawNode(
+      "veil",
+      "draw/rect",
+      "xDp" to 1,
+      "yDp" to 1,
+      "widthDp" to 10,
+      "heightDp" to 10,
+      "color" to "#80FF0000",
+    ),
+    drawNode(
+      "fainter",
+      "draw/rect",
+      "xDp" to 1,
+      "yDp" to 1,
+      "widthDp" to 10,
+      "heightDp" to 10,
+      "color" to "#80FF0000",
+      "alpha" to 0.5,
+    ),
+    drawNode(
+      "solid",
+      "draw/rect",
+      "xDp" to 1,
+      "yDp" to 1,
+      "widthDp" to 10,
+      "heightDp" to 10,
+      "color" to "#FF00FF00",
+    ),
+  )

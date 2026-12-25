@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.PropertyCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -27,53 +27,8 @@ import kotlinx.serialization.json.contentOrNull
  * deliberately (`UI_BUILDER_CATALOG_CONTRACT.md`). Composer refusal tests live in
  * `PublishedUiBuilderCatalogHostileInputTest`.
  */
-class PublishedM3CatalogEquivalenceTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
-  private val exports =
-    ExportCapabilitiesV1.Builder()
-      .also {
-        it.composeCode = true
-        it.svg = false
-        it.png = false
-      }
-      .build()
-
-  /** See [PUBLISHED_CATALOG_FIXTURES]. */
-  private fun fixture(name: String) = publishedCatalogFixture(name)
-
-  private val frozen: CatalogCapabilityV1 =
-    json.decodeFromString(fixture("m3-catalog-capabilities-v1.json"))
-
-  private val composed: CatalogCapabilityV1 by lazy {
-    val record = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
-    val result =
-      PublishedUiBuilderCatalog.compose(fixture("m3-catalog-published-v1.json"), record, exports)
-    assertTrue(
-      result is PublishedUiBuilderCatalog.Result.Composed,
-      "the published pair must compose: ${(result as? PublishedUiBuilderCatalog.Result.Unusable)?.reason}",
-    )
-    (result as PublishedUiBuilderCatalog.Result.Composed).catalog
-  }
-
-  /**
-   * The three the published catalog cannot offer, and why (yschimke/m3-catalog#317). Asserted
-   * absent so one that starts composing fails this test.
-   */
-  private val knownAbsent =
-    mapOf(
-      "m3/date-picker" to "the record carries DateRangePicker but not DatePicker",
-      "m3/navigation-suite-item" to "added by compose-ui-builder#241; not in this hand-built file",
-      "m3/navigation-suite-scaffold" to "the same",
-      "m3/primary-scrollable-tab-row" to "the same",
-      "m3/snackbar-host" to "the record carries Snackbar but not SnackbarHost",
-      "m3/time-picker" to "the record carries neither TimePicker nor TimeInput",
-    )
-
-  private fun frozenOwned() = frozen.components.filter { it.componentId.startsWith("m3/") }
-
-  @Test
-  fun `every component the frozen catalog owns is offered, or known absent for a stated reason`() {
+val PublishedM3CatalogEquivalenceTest by testSuite {
+  test("every component the frozen catalog owns is offered, or known absent for a stated reason") {
     val composedIds = composed.components.map { it.componentId }.toSet()
     val missing = frozenOwned().map { it.componentId }.filterNot { it in composedIds }
     assertEquals(
@@ -83,8 +38,7 @@ class PublishedM3CatalogEquivalenceTest {
     )
   }
 
-  @Test
-  fun `an offered component matches the frozen one field by field`() {
+  test("an offered component matches the frozen one field by field") {
     val byId = composed.components.associateBy { it.componentId }
     val differences = mutableListOf<String>()
     for (expected in frozenOwned()) {
@@ -106,105 +60,11 @@ class PublishedM3CatalogEquivalenceTest {
     )
   }
 
-  /** Everything a design depends on, and nothing a rendering detail would churn. */
-  private fun compare(
-    expected: ComponentCapabilityV1,
-    actual: ComponentCapabilityV1,
-  ): List<String> {
-    val id = expected.componentId
-    val out = mutableListOf<String>()
-    fun check(field: String, want: Any?, got: Any?) {
-      if (want != got) out += "  $id.$field: frozen=$want composed=$got"
-    }
-    check("displayName", expected.displayName, actual.displayName)
-    check("role", expected.role, actual.role)
-    check("traits", expected.traits.sorted(), actual.traits.sorted())
-    // Slots by name, then field by field: cardinality and accepted roles/traits break designs as
-    // surely as a changed property.
-    check("slots", expected.slots.map { it.name }.sorted(), actual.slots.map { it.name }.sorted())
-    val wantSlots = expected.slots.associateBy { it.name }
-    val gotSlots = actual.slots.associateBy { it.name }
-    for ((name, w) in wantSlots) {
-      val g = gotSlots[name] ?: continue
-      check("slots[$name].cardinality.min", w.cardinality.min, g.cardinality.min)
-      check("slots[$name].cardinality.max", w.cardinality.max, g.cardinality.max)
-      check("slots[$name].ordered", w.ordered, g.ordered)
-      check("slots[$name].acceptedRoles", w.acceptedRoles.sorted(), g.acceptedRoles.sorted())
-      check("slots[$name].acceptedTraits", w.acceptedTraits.sorted(), g.acceptedTraits.sorted())
-    }
-    check(
-      "modifierCapabilities",
-      expected.modifierCapabilities.sorted(),
-      actual.modifierCapabilities.sorted(),
-    )
-    // Properties by name, then field by field: "the same 5 properties" is the count mistake again,
-    // and a property that changed from optional to required breaks every design that omitted it.
-    val builderOwned = builderOwnedProperties[id].orEmpty()
-    val want = expected.properties.filterNot { it.name in builderOwned }.associateBy { it.name }
-    val got = actual.properties.associateBy { it.name }
-    check("missingProperties", emptyList<String>(), (want.keys - got.keys).sorted())
-    for ((name, w) in want) {
-      val g = got[name] ?: continue
-      check("properties[$name].jsonType", w.jsonType, g.jsonType)
-      check("properties[$name].required", w.required, g.required)
-      allowed(name, w, g)?.let { out += it }
-    }
-    return out
-  }
-
-  /**
-   * Properties the builder owns on `m3/icon` that m3-catalog does not publish (Material Symbols
-   * naming and axes). Safe to exempt because only the frozen side is filtered: the composed catalog
-   * offering something the builder cannot handle is still compared strictly. Cost: serving
-   * m3-catalog's published shelf would not offer these.
-   */
-  private val builderOwnedProperties =
-    mapOf(
-      "m3/icon" to
-        setOf(
-          "iconName",
-          "iconStyle",
-          "iconFill",
-          "iconWeight",
-          "iconGrade",
-          "iconOpticalSize",
-          "iconAutoMirror",
-        ),
-    )
-
-  /**
-   * Properties whose allowed values are a GENERATED inventory rather than an authored enumeration.
-   * See [allowed].
-   */
-  private val generatedInventory = setOf("iconKey")
-
-  /**
-   * Allowed values compared by containment, not equality, for a generated inventory such as
-   * `m3/icon`.`iconKey`: the two sides are pinned independently. The question is whether the
-   * published catalog offers an icon the builder cannot draw.
-   */
-  private fun allowed(
-    name: String,
-    want: PropertyCapabilityV1,
-    got: PropertyCapabilityV1,
-  ): String? {
-    val field = "properties[$name].allowedValues"
-    if (name !in generatedInventory) {
-      return if (want.allowedValues == got.allowedValues) null
-      else "$field: frozen=${want.allowedValues} composed=${got.allowedValues}"
-    }
-    val undrawable = got.allowedValues.filterNot { it in want.allowedValues }
-    return if (undrawable.isEmpty()) null
-    else
-      "$field: composed offers ${undrawable.size} value(s) the frozen shelf does not: $undrawable"
-  }
-
   /**
    * The builder's own components, which m3-catalog deliberately does not publish, are supplied by
    * the server so the shelf keeps its box, image and gradients.
    */
-  @Test
-  fun `a published catalog is still served the builder's own vocabulary`() {
+  test("a published catalog is still served the builder's own vocabulary") {
     val served =
       fixtureCatalogExecutor(
           catalogSystemIds = linkedSetOf("m3-catalog"),
@@ -235,8 +95,7 @@ class PublishedM3CatalogEquivalenceTest {
    * The Wear palette does not get the mobile vocabulary: `WearScreenCodeExporter` refuses
    * everything outside `layout/box`, `layout/column`, `layout/row` and `asset/image`.
    */
-  @Test
-  fun `a published catalog is handed its own platform's builder vocabulary, not every catalog's`() {
+  test("a published catalog is handed its own platform's builder vocabulary, not every catalog's") {
     val wearShaped =
       composed
         .newBuilder()
@@ -273,8 +132,7 @@ class PublishedM3CatalogEquivalenceTest {
    * `asset/image` needs a registry: with none, `declaredAssetKeys` is null and the check returns
    * early, accepting invented keys.
    */
-  @Test
-  fun `the donor's asset registry travels with the image component`() {
+  test("the donor's asset registry travels with the image component") {
     val served =
       fixtureCatalogExecutor(
           catalogSystemIds = linkedSetOf("m3-catalog"),
@@ -293,8 +151,7 @@ class PublishedM3CatalogEquivalenceTest {
     )
   }
 
-  @Test
-  fun `a jsonType the design validator cannot read is refused, not composed`() {
+  test("a jsonType the design validator cannot read is refused, not composed") {
     val record = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
     val published = fixture("m3-catalog-published-v1.json")
     // `accepts` reads a jsonType with `jsonPrimitive`, so an object throws while a design is being
@@ -313,8 +170,7 @@ class PublishedM3CatalogEquivalenceTest {
   }
 
   /** An injected component arrives on the shelf it was written for, not a generic role heading. */
-  @Test
-  fun `the donor's menu entries travel with the injected components`() {
+  test("the donor's menu entries travel with the injected components") {
     val served =
       fixtureCatalogExecutor(
           catalogSystemIds = linkedSetOf("m3-catalog"),
@@ -342,8 +198,7 @@ class PublishedM3CatalogEquivalenceTest {
   }
 
   /** Every refusal this round added, each as the smallest document that triggers it. */
-  @Test
-  fun `declarations the builder cannot serve are refused`() {
+  test("declarations the builder cannot serve are refused") {
     val record = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
     val published = fixture("m3-catalog-published-v1.json")
     fun refusalFor(edit: (String) -> String, what: String): String {
@@ -391,8 +246,7 @@ class PublishedM3CatalogEquivalenceTest {
    * The type-name set mirrored from the runtime's private `accepts`, checked against existing
    * catalogs so a new type name fails here rather than in the field.
    */
-  @Test
-  fun `every type name the frozen catalogs declare is one the server accepts`() {
+  test("every type name the frozen catalogs declare is one the server accepts") {
     val known = setOf("null", "string", "boolean", "number", "integer", "array", "object")
     val declared =
       frozen.components
@@ -413,8 +267,7 @@ class PublishedM3CatalogEquivalenceTest {
   }
 
   /** The builder's shelves land where the donor puts them. */
-  @Test
-  fun `injected groups follow the donor's order, not the injection order`() {
+  test("injected groups follow the donor's order, not the injection order") {
     val served =
       fixtureCatalogExecutor(
           catalogSystemIds = linkedSetOf("m3-catalog"),
@@ -445,8 +298,7 @@ class PublishedM3CatalogEquivalenceTest {
   }
 
   /** The donor's asset keys are unioned in, not only used to fill an absent registry. */
-  @Test
-  fun `the donor's asset keys are merged into a catalog's own registry`() {
+  test("the donor's asset keys are merged into a catalog's own registry") {
     val ownRegistry =
       JsonObject(
         composed.statusSemantics +
@@ -471,8 +323,7 @@ class PublishedM3CatalogEquivalenceTest {
     assertTrue("editor.placeholder" in keys, "the donor's placeholder key was not merged: $keys")
   }
 
-  @Test
-  fun `the composed catalog offers no component the frozen one does not`() {
+  test("the composed catalog offers no component the frozen one does not") {
     val frozenIds = frozen.components.map { it.componentId }.toSet()
     val surplus = composed.components.map { it.componentId }.filterNot { it in frozenIds }
     assertEquals(
@@ -482,4 +333,140 @@ class PublishedM3CatalogEquivalenceTest {
         "a design could be built on and then lose",
     )
   }
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private val exports =
+  ExportCapabilitiesV1.Builder()
+    .also {
+      it.composeCode = true
+      it.svg = false
+      it.png = false
+    }
+    .build()
+
+/** See [PUBLISHED_CATALOG_FIXTURES]. */
+private fun fixture(name: String) = publishedCatalogFixture(name)
+
+private val frozen: CatalogCapabilityV1 =
+  json.decodeFromString(fixture("m3-catalog-capabilities-v1.json"))
+
+private val composed: CatalogCapabilityV1 by lazy {
+  val record = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
+  val result =
+    PublishedUiBuilderCatalog.compose(fixture("m3-catalog-published-v1.json"), record, exports)
+  assertTrue(
+    result is PublishedUiBuilderCatalog.Result.Composed,
+    "the published pair must compose: ${(result as? PublishedUiBuilderCatalog.Result.Unusable)?.reason}",
+  )
+  (result as PublishedUiBuilderCatalog.Result.Composed).catalog
+}
+
+/**
+ * The three the published catalog cannot offer, and why (yschimke/m3-catalog#317). Asserted absent
+ * so one that starts composing fails this test.
+ */
+private val knownAbsent =
+  mapOf(
+    "m3/date-picker" to "the record carries DateRangePicker but not DatePicker",
+    "m3/navigation-suite-item" to "added by compose-ui-builder#241; not in this hand-built file",
+    "m3/navigation-suite-scaffold" to "the same",
+    "m3/primary-scrollable-tab-row" to "the same",
+    "m3/snackbar-host" to "the record carries Snackbar but not SnackbarHost",
+    "m3/time-picker" to "the record carries neither TimePicker nor TimeInput",
+  )
+
+private fun frozenOwned() = frozen.components.filter { it.componentId.startsWith("m3/") }
+
+/** Everything a design depends on, and nothing a rendering detail would churn. */
+private fun compare(
+  expected: ComponentCapabilityV1,
+  actual: ComponentCapabilityV1,
+): List<String> {
+  val id = expected.componentId
+  val out = mutableListOf<String>()
+  fun check(field: String, want: Any?, got: Any?) {
+    if (want != got) out += "  $id.$field: frozen=$want composed=$got"
+  }
+  check("displayName", expected.displayName, actual.displayName)
+  check("role", expected.role, actual.role)
+  check("traits", expected.traits.sorted(), actual.traits.sorted())
+  // Slots by name, then field by field: cardinality and accepted roles/traits break designs as
+  // surely as a changed property.
+  check("slots", expected.slots.map { it.name }.sorted(), actual.slots.map { it.name }.sorted())
+  val wantSlots = expected.slots.associateBy { it.name }
+  val gotSlots = actual.slots.associateBy { it.name }
+  for ((name, w) in wantSlots) {
+    val g = gotSlots[name] ?: continue
+    check("slots[$name].cardinality.min", w.cardinality.min, g.cardinality.min)
+    check("slots[$name].cardinality.max", w.cardinality.max, g.cardinality.max)
+    check("slots[$name].ordered", w.ordered, g.ordered)
+    check("slots[$name].acceptedRoles", w.acceptedRoles.sorted(), g.acceptedRoles.sorted())
+    check("slots[$name].acceptedTraits", w.acceptedTraits.sorted(), g.acceptedTraits.sorted())
+  }
+  check(
+    "modifierCapabilities",
+    expected.modifierCapabilities.sorted(),
+    actual.modifierCapabilities.sorted(),
+  )
+  // Properties by name, then field by field: "the same 5 properties" is the count mistake again,
+  // and a property that changed from optional to required breaks every design that omitted it.
+  val builderOwned = builderOwnedProperties[id].orEmpty()
+  val want = expected.properties.filterNot { it.name in builderOwned }.associateBy { it.name }
+  val got = actual.properties.associateBy { it.name }
+  check("missingProperties", emptyList<String>(), (want.keys - got.keys).sorted())
+  for ((name, w) in want) {
+    val g = got[name] ?: continue
+    check("properties[$name].jsonType", w.jsonType, g.jsonType)
+    check("properties[$name].required", w.required, g.required)
+    allowed(name, w, g)?.let { out += it }
+  }
+  return out
+}
+
+/**
+ * Properties the builder owns on `m3/icon` that m3-catalog does not publish (Material Symbols
+ * naming and axes). Safe to exempt because only the frozen side is filtered: the composed catalog
+ * offering something the builder cannot handle is still compared strictly. Cost: serving
+ * m3-catalog's published shelf would not offer these.
+ */
+private val builderOwnedProperties =
+  mapOf(
+    "m3/icon" to
+      setOf(
+        "iconName",
+        "iconStyle",
+        "iconFill",
+        "iconWeight",
+        "iconGrade",
+        "iconOpticalSize",
+        "iconAutoMirror",
+      ),
+  )
+
+/**
+ * Properties whose allowed values are a GENERATED inventory rather than an authored enumeration.
+ * See [allowed].
+ */
+private val generatedInventory = setOf("iconKey")
+
+/**
+ * Allowed values compared by containment, not equality, for a generated inventory such as
+ * `m3/icon`.`iconKey`: the two sides are pinned independently. The question is whether the
+ * published catalog offers an icon the builder cannot draw.
+ */
+private fun allowed(
+  name: String,
+  want: PropertyCapabilityV1,
+  got: PropertyCapabilityV1,
+): String? {
+  val field = "properties[$name].allowedValues"
+  if (name !in generatedInventory) {
+    return if (want.allowedValues == got.allowedValues) null
+    else "$field: frozen=${want.allowedValues} composed=${got.allowedValues}"
+  }
+  val undrawable = got.allowedValues.filterNot { it in want.allowedValues }
+  return if (undrawable.isEmpty()) null
+  else "$field: composed offers ${undrawable.size} value(s) the frozen shelf does not: $undrawable"
 }

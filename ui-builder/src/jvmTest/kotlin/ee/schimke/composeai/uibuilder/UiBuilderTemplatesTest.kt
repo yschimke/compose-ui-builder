@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.export.NewDesignState
@@ -8,7 +9,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -17,9 +17,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class UiBuilderTemplatesTest {
-  @Test
-  fun `blank template is a valid minimal scaffold with an empty content container`() {
+val UiBuilderTemplatesTest by testSuite {
+  test("blank template is a valid minimal scaffold with an empty content container") {
     val fixture =
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
     val reference = UiBuilderReducer.replay(fixture).document
@@ -40,8 +39,7 @@ class UiBuilderTemplatesTest {
     assertTrue(validation.structurallyValid, validation.issues.joinToString { it.message })
   }
 
-  @Test
-  fun `wear widget templates copy the two stable host preview canvases as slot ready scaffolds`() {
+  test("wear widget templates copy the two stable host preview canvases as slot ready scaffolds") {
     val fixture =
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
     val reference = UiBuilderReducer.replay(fixture).document
@@ -75,10 +73,7 @@ class UiBuilderTemplatesTest {
     assertTrue(large.nodes.getValue(large.roots.single()).slots.getValue("content").isEmpty())
   }
 
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `a new design can declare the state its screen will react to`() {
+  test("a new design can declare the state its screen will react to") {
     val reference =
       UiBuilderReducer.replay(
           Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
@@ -104,8 +99,7 @@ class UiBuilderTemplatesTest {
     assertEquals("preview", expanded.getValue("persistence").jsonPrimitive.content)
   }
 
-  @Test
-  fun `a blank design still declares no state when none is asked for`() {
+  test("a blank design still declares no state when none is asked for") {
     val reference =
       UiBuilderReducer.replay(
           Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
@@ -116,8 +110,7 @@ class UiBuilderTemplatesTest {
     assertEquals(emptyMap(), blank.stateVariables)
   }
 
-  @Test
-  fun `two state variables cannot share a name`() {
+  test("two state variables cannot share a name") {
     val reference =
       UiBuilderReducer.replay(
           Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
@@ -136,3 +129,6 @@ class UiBuilderTemplatesTest {
     }
   }
 }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

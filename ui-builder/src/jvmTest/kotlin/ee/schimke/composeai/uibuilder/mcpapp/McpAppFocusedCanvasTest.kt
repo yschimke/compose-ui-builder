@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder.mcpapp
 
 import androidx.compose.material3.MaterialTheme
@@ -26,12 +28,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignFiles
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -46,83 +48,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * against a fake host. The design is `state-actions.uid` with the button label made a literal
  * "Ready", so the quick editor shows a text field.
  */
-@OptIn(ExperimentalTestApi::class)
-class McpAppFocusedCanvasTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val file = McpAppFile("state-actions.uid", "host-resource://design")
-  private val designText: String = run {
-    val design = UidDesignFiles.decode(resource("/state-actions.uid"))
-    val label = design.nodes.getValue("label")
-    UidDesignFiles.encode(
-      design.copy(
-        nodes =
-          design.nodes +
-            ("label" to
-              label.copy(
-                properties =
-                  JsonObject(
-                    mapOf(
-                      "text" to
-                        JsonObject(
-                          mapOf(
-                            "type" to JsonPrimitive("string"),
-                            "value" to JsonPrimitive("Ready"),
-                          ),
-                        ),
-                    ),
-                  ),
-              )),
-      ),
-    )
-  }
-
-  private class Harness(val host: FakeMcpAppHost) {
-    var state by mutableStateOf<McpAppDesignState?>(null)
-    val session =
-      McpAppDesignSession(host, McpAppFile("state-actions.uid", "host-resource://design")) {
-        state = it
-      }
-    var layout by mutableStateOf(McpAppLayout.Focused)
-    var editor: UiBuilderEditorState? = null
-  }
-
-  private fun ComposeUiTest.open(
-    layout: McpAppLayout = McpAppLayout.Focused,
-    comments: Boolean = true,
-  ): Harness {
-    val harness = Harness(FakeMcpAppHost(file.resourceUri, designText))
-    harness.layout = layout
-    val session = harness.session
-    runImmediate { session.open() }
-    setContent {
-      MaterialTheme {
-        McpAppEditorScreen(
-          state = checkNotNull(harness.state),
-          session = session,
-          catalog = catalog,
-          layout = harness.layout,
-          onLayoutChange = { harness.layout = it },
-          commentsEnabled = comments,
-          onEditorState = { editor ->
-            harness.editor = editor
-            session.edited(editor.document)
-          },
-        )
-      }
-    }
-    waitForIdle()
-    return harness
-  }
-
-  /** Right-clicks the canvas's "Ready" label, which selects it and opens its menu. */
-  private fun ComposeUiTest.openLabelMenu() {
-    val label = onAllNodesWithText("Ready").onFirst().fetchSemanticsNode().boundsInRoot
-    window().performMouseInput { rightClick(label.center) }
-    waitForIdle()
-  }
-
-  @Test
-  fun `the focused layout has no docks, toolbar or status bar, and the canvas fills the panel`() =
+val McpAppFocusedCanvasTest by testSuite {
+  test("the focused layout has no docks, toolbar or status bar, and the canvas fills the panel") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       open()
 
@@ -142,9 +69,9 @@ class McpAppFocusedCanvasTest {
           "(${panel.center.x}) puts it",
       )
     }
+  }
 
-  @Test
-  fun `the full layout still has its docks`() =
+  test("the full layout still has its docks") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       open(McpAppLayout.Full)
 
@@ -152,9 +79,9 @@ class McpAppFocusedCanvasTest {
       onNodeWithContentDescription("Open layers panel").assertExists()
       onNodeWithContentDescription("Open components panel").assertExists()
     }
+  }
 
-  @Test
-  fun `the node menu offers Quick edit and Comment, and no Properties panel to open`() =
+  test("the node menu offers Quick edit and Comment, and no Properties panel to open") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       open()
       openLabelMenu()
@@ -163,9 +90,9 @@ class McpAppFocusedCanvasTest {
       onNodeWithText("Comment").assertExists()
       onNodeWithText("Properties").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a host that takes no messages gets no Comment row`() =
+  test("a host that takes no messages gets no Comment row") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       open(comments = false)
       openLabelMenu()
@@ -173,9 +100,9 @@ class McpAppFocusedCanvasTest {
       onNodeWithText("Quick edit").assertExists()
       onNodeWithText("Comment").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `quick edit in the focused layout saves through the bridge`() =
+  test("quick edit in the focused layout saves through the bridge") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       val harness = open()
       openLabelMenu()
@@ -191,9 +118,9 @@ class McpAppFocusedCanvasTest {
       assertEquals("Go", written.labelText())
       assertEquals("Saved", savedStatus(harness))
     }
+  }
 
-  @Test
-  fun `a comment sends one model context and one message about the node`() =
+  test("a comment sends one model context and one message about the node") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       val harness = open()
       openLabelMenu()
@@ -227,9 +154,9 @@ class McpAppFocusedCanvasTest {
       onNodeWithContentDescription("Comment on node").assertDoesNotExist()
       assertTrue(harness.host.writes.isEmpty(), "a comment wrote the file")
     }
+  }
 
-  @Test
-  fun `an empty comment sends nothing`() =
+  test("an empty comment sends nothing") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       val harness = open()
       openLabelMenu()
@@ -247,9 +174,9 @@ class McpAppFocusedCanvasTest {
       onNodeWithContentDescription("Comment on node").assertDoesNotExist()
       assertTrue(harness.host.conversation.isEmpty(), harness.host.conversation.toString())
     }
+  }
 
-  @Test
-  fun `the layout toggle round-trips and keeps the selection and the edit`() =
+  test("the layout toggle round-trips and keeps the selection and the edit") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       val harness = open()
       openLabelMenu()
@@ -277,30 +204,107 @@ class McpAppFocusedCanvasTest {
       assertTrue(UiBuilderEditorReducer(catalog).canUndo(after), "the switch lost the undo history")
       assertTrue(harness.session.state.dirty)
     }
-
-  /**
-   * Types over the label's Text in the open quick editor, then presses the empty canvas beside the
-   * design: the card closes, and leaving the field is its commit.
-   */
-  private fun ComposeUiTest.editLabel(text: String) {
-    val field = onNodeWithContentDescription("Text value")
-    field.performMouseInput { click() }
-    waitForIdle()
-    field.assertIsFocused()
-    field.performTextReplacement(text)
-    val panel = window().fetchSemanticsNode().boundsInRoot
-    window().performMouseInput { click(Offset(24f, panel.bottom - 24f)) }
-    waitForIdle()
-    onNodeWithContentDescription("Selection editor").assertDoesNotExist()
   }
-
-  private fun savedStatus(harness: Harness): String =
-    with(harness.session.state) { if (dirty) "Unsaved changes" else "Saved" }
-
-  private fun UiBuilderDocument.labelText(): String? =
-    (nodes["label"]?.properties?.get("text") as? JsonObject)?.get("value")?.jsonPrimitive?.content
-
-  private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private class Harness(val host: FakeMcpAppHost) {
+  var state by mutableStateOf<McpAppDesignState?>(null)
+  val session =
+    McpAppDesignSession(host, McpAppFile("state-actions.uid", "host-resource://design")) {
+      state = it
+    }
+  var layout by mutableStateOf(McpAppLayout.Focused)
+  var editor: UiBuilderEditorState? = null
+}
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val file = McpAppFile("state-actions.uid", "host-resource://design")
+
+private val designText: String = run {
+  val design = UidDesignFiles.decode(resource("/state-actions.uid"))
+  val label = design.nodes.getValue("label")
+  UidDesignFiles.encode(
+    design.copy(
+      nodes =
+        design.nodes +
+          ("label" to
+            label.copy(
+              properties =
+                JsonObject(
+                  mapOf(
+                    "text" to
+                      JsonObject(
+                        mapOf(
+                          "type" to JsonPrimitive("string"),
+                          "value" to JsonPrimitive("Ready"),
+                        ),
+                      ),
+                  ),
+                ),
+            )),
+    ),
+  )
+}
+
+private fun ComposeUiTest.open(
+  layout: McpAppLayout = McpAppLayout.Focused,
+  comments: Boolean = true,
+): Harness {
+  val harness = Harness(FakeMcpAppHost(file.resourceUri, designText))
+  harness.layout = layout
+  val session = harness.session
+  runImmediate { session.open() }
+  setContent {
+    MaterialTheme {
+      McpAppEditorScreen(
+        state = checkNotNull(harness.state),
+        session = session,
+        catalog = catalog,
+        layout = harness.layout,
+        onLayoutChange = { harness.layout = it },
+        commentsEnabled = comments,
+        onEditorState = { editor ->
+          harness.editor = editor
+          session.edited(editor.document)
+        },
+      )
+    }
+  }
+  waitForIdle()
+  return harness
+}
+
+/** Right-clicks the canvas's "Ready" label, which selects it and opens its menu. */
+private fun ComposeUiTest.openLabelMenu() {
+  val label = onAllNodesWithText("Ready").onFirst().fetchSemanticsNode().boundsInRoot
+  window().performMouseInput { rightClick(label.center) }
+  waitForIdle()
+}
+
+/**
+ * Types over the label's Text in the open quick editor, then presses the empty canvas beside the
+ * design: the card closes, and leaving the field is its commit.
+ */
+private fun ComposeUiTest.editLabel(text: String) {
+  val field = onNodeWithContentDescription("Text value")
+  field.performMouseInput { click() }
+  waitForIdle()
+  field.assertIsFocused()
+  field.performTextReplacement(text)
+  val panel = window().fetchSemanticsNode().boundsInRoot
+  window().performMouseInput { click(Offset(24f, panel.bottom - 24f)) }
+  waitForIdle()
+  onNodeWithContentDescription("Selection editor").assertDoesNotExist()
+}
+
+private fun savedStatus(harness: Harness): String =
+  with(harness.session.state) { if (dirty) "Unsaved changes" else "Saved" }
+
+private fun UiBuilderDocument.labelText(): String? =
+  (nodes["label"]?.properties?.get("text") as? JsonObject)?.get("value")?.jsonPrimitive?.content
+
+private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

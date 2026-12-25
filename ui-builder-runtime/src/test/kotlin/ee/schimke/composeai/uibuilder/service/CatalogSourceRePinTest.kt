@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.io.IOException
 import java.nio.file.Path
@@ -10,7 +11,6 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -22,12 +22,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * `CatalogSourceFlipTest` in `:server`. The stub holds two accepted references with one served, as
  * the production runtime does after a flip.
  */
-class CatalogSourceRePinTest {
-
-  private val owner = AuthenticatedUiBuilderActor("owner")
-
-  @Test
-  fun `a design stored against the other source opens pinned to the served catalog`() {
+val CatalogSourceRePinTest by testSuite {
+  test("a design stored against the other source opens pinned to the served catalog") {
     val root = createTempDirectory("ui-builder-repin")
     create(service(root, served = BEFORE_FLIP), "checkout")
 
@@ -45,8 +41,7 @@ class CatalogSourceRePinTest {
    * converge before a synthesised catalog (and its reference) is retired. Reads the file directly:
    * any service re-pins what it hands out.
    */
-  @Test
-  fun `re-pinning writes through at startup`() {
+  test("re-pinning writes through at startup") {
     val root = createTempDirectory("ui-builder-repin")
     create(service(root, served = BEFORE_FLIP), "checkout")
 
@@ -59,8 +54,7 @@ class CatalogSourceRePinTest {
   }
 
   /** And having converged, it stays converged: the next boot has nothing to write. */
-  @Test
-  fun `a converged store is re-pinned no further`() {
+  test("a converged store is re-pinned no further") {
     val root = createTempDirectory("ui-builder-repin")
     create(service(root, served = BEFORE_FLIP), "checkout")
     service(root, served = AFTER_FLIP)
@@ -76,13 +70,18 @@ class CatalogSourceRePinTest {
   }
 
   /** And the stored file converges on its own, because a write carries the pin it was handed. */
-  @Test
-  fun `the next save carries the served pin forward`() {
+  test("the next save carries the served pin forward") {
     val root = createTempDirectory("ui-builder-repin")
     create(service(root, served = BEFORE_FLIP), "checkout")
 
     val afterFlip = service(root, served = AFTER_FLIP)
-    apply(afterFlip, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyCatalogSourceRePin(
+      afterFlip,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
 
     assertEquals(
       AFTER_FLIP,
@@ -95,8 +94,7 @@ class CatalogSourceRePinTest {
    * A store that cannot be written to reports and serves rather than refusing to start: the
    * in-memory re-pin is already correct, and the next boot retries the convergence.
    */
-  @Test
-  fun `a store that refuses the write is reported, not fatal`() {
+  test("a store that refuses the write is reported, not fatal") {
     val root = createTempDirectory("ui-builder-repin")
     create(service(root, served = BEFORE_FLIP), "checkout")
 
@@ -129,34 +127,21 @@ class CatalogSourceRePinTest {
     )
   }
 
-  /** Reads like the real store and refuses every batched write. */
-  private class UnwritableStore(
-    private val delegate: UiBuilderDesignStore,
-    private val reason: String,
-  ) : UiBuilderDesignStore by delegate {
-    override fun commitAll(
-      changed: Map<String, Pair<PersistedDesignV1?, PersistedDesignV1>>,
-    ): Unit = throw IOException(reason)
-  }
-
-  /** The pin as the file holds it, read past every service that would re-pin what it hands out. */
-  private fun storedPin(root: Path, designId: String): CatalogReferenceV1 =
-    checkNotNull(UiBuilderDesignStateStore.open(root).store.load().designs[designId]) {
-        "no stored design $designId"
-      }
-      .document
-      .catalogPin
-
   /**
    * A document the catalog refuses keeps its own pin: re-pinning only applies when the document
    * demonstrably fits.
    */
-  @Test
-  fun `a document the served catalog refuses is not re-pinned`() {
+  test("a document the served catalog refuses is not re-pinned") {
     val root = createTempDirectory("ui-builder-repin")
     val first = service(root, served = BEFORE_FLIP)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyCatalogSourceRePin(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
 
     // The same design against a catalog that no longer draws `m3.Text`: the document is unchanged
     // and now invalid, which is the shape of a real drift.
@@ -172,172 +157,189 @@ class CatalogSourceRePinTest {
     )
     assertEquals(0, afterFlip.diagnostics().rePinnedDesigns)
   }
+}
 
-  private fun openedDocument(
-    service: PersistentUiBuilderService,
-    designId: String,
-  ): DesignDocumentV1 =
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-        execute(service, owner, UiBuilderServiceRequest.OpenDesign(designId)),
-      )
-      .snapshot
-      .state
-      .document
+/** Reads like the real store and refuses every batched write. */
+private class UnwritableStore(
+  private val delegate: UiBuilderDesignStore,
+  private val reason: String,
+) : UiBuilderDesignStore by delegate {
+  override fun commitAll(
+    changed: Map<String, Pair<PersistedDesignV1?, PersistedDesignV1>>,
+  ): Unit = throw IOException(reason)
+}
 
-  private fun service(
-    root: Path,
-    served: CatalogReferenceV1,
-    draws: String = "m3.Text",
-    store: (UiBuilderDesignStore) -> UiBuilderDesignStore = { it },
-  ): PersistentUiBuilderService =
-    PersistentUiBuilderService(
-      designStore = UiBuilderDesignStateStore(store(UiBuilderDesignStateStore.open(root).store)),
-      catalogs = TwoSourceCatalogs(served, draws),
-      exporter = UiBuilderExportExecutor { error("no export in this test") },
-      clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-    )
+/**
+ * One catalog, two accepted references, one of them served — the runtime's shape after a flip.
+ *
+ * @param draws the single component this catalog can draw, so a test can make a stored document
+ *   drift from the catalog without touching the document.
+ */
+private class TwoSourceCatalogs(
+  private val served: CatalogReferenceV1,
+  private val draws: String,
+) : UiBuilderCatalogExecutor {
 
-  private fun create(service: PersistentUiBuilderService, designId: String) {
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-      execute(service, owner, UiBuilderServiceRequest.CreateDesign(document(designId))),
-    )
-  }
-
-  private fun apply(
-    service: PersistentUiBuilderService,
-    designId: String,
-    operationId: String,
-    baseRevision: Long,
-    vararg mutations: DesignMutationV1,
-  ) {
-    val outcome =
-      assertIs<UiBuilderServiceResponse.OperationOutcome>(
-        execute(
-          service,
-          owner,
-          UiBuilderServiceRequest.ApplyOperation(
-            UiBuilderSubmission.Batch(
-              designId,
-              operationId,
-              "browser",
-              baseRevision,
-              mutations.toList(),
-            ),
-          ),
-        ),
-      )
-    assertIs<AcceptedOutcomeV1>(outcome.outcome)
-  }
-
-  private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
-
-  private fun document(designId: String): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = designId,
-      title = designId,
-      revision = 0,
-      // Whatever the service is serving when the design is created — which is the point: the
-      // stored file is written against the source that was running then.
-      catalogPin = BEFORE_FLIP,
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = emptyList(),
-      nodes = emptyMap(),
-    )
-
-  private fun execute(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    request: UiBuilderServiceRequest,
-  ): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
-
-  private fun <T> runSuspend(block: suspend () -> T): T {
-    var completion: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<T>) {
-          completion = result
-        }
-      },
-    )
-    return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
-  }
-
-  /**
-   * One catalog, two accepted references, one of them served — the runtime's shape after a flip.
-   *
-   * @param draws the single component this catalog can draw, so a test can make a stored document
-   *   drift from the catalog without touching the document.
-   */
-  private class TwoSourceCatalogs(
-    private val served: CatalogReferenceV1,
-    private val draws: String,
-  ) : UiBuilderCatalogExecutor {
-
-    private val catalog =
-      CatalogCapabilityV1.Builder(
-          "compose-catalog-capabilities/v1",
-          CatalogBenchmarkV1.Builder("m3", "source", "m3", served.catalogRevision, "m3-runtime")
+  private val catalog =
+    CatalogCapabilityV1.Builder(
+        "compose-catalog-capabilities/v1",
+        CatalogBenchmarkV1.Builder("m3", "source", "m3", served.catalogRevision, "m3-runtime")
+          .build(),
+        listOf(
+          ComponentCapabilityV1.Builder(
+              draws,
+              draws,
+              "text",
+              WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED).build(),
+            )
+            .also { it.properties = emptyList() }
             .build(),
-          listOf(
-            ComponentCapabilityV1.Builder(
-                draws,
-                draws,
-                "text",
-                WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED)
-                  .build(),
-              )
-              .also { it.properties = emptyList() }
-              .build(),
+        ),
+      )
+      .also {
+        it.exportCapabilities =
+          ExportCapabilitiesV1.Builder()
+            .also {
+              it.composeCode = true
+              it.svg = true
+              it.png = true
+            }
+            .build()
+      }
+      .build()
+
+  override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(catalog)
+
+  override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = catalog.takeIf {
+    reference in setOf(BEFORE_FLIP, AFTER_FLIP)
+  }
+
+  override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? = served.takeIf {
+    catalog == this.catalog
+  }
+
+  override fun validate(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+  ): UiBuilderCatalogIssue? =
+    document.nodes.values
+      .firstOrNull { it.componentId != draws }
+      ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
+}
+
+/** The synthesised source: its revision is the `candidate` convention. */
+private val BEFORE_FLIP = CatalogReferenceV1("m3", "candidate", "candidate", "m3-runtime")
+
+/** The published source: a content-hash revision, which is what makes the references differ. */
+private val AFTER_FLIP = CatalogReferenceV1("m3", "sha256:0f0f", "candidate", "m3-runtime")
+
+private val owner = AuthenticatedUiBuilderActor("owner")
+
+/** The pin as the file holds it, read past every service that would re-pin what it hands out. */
+private fun storedPin(root: Path, designId: String): CatalogReferenceV1 =
+  checkNotNull(UiBuilderDesignStateStore.open(root).store.load().designs[designId]) {
+      "no stored design $designId"
+    }
+    .document
+    .catalogPin
+
+private fun openedDocument(
+  service: PersistentUiBuilderService,
+  designId: String,
+): DesignDocumentV1 =
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+      execute(service, owner, UiBuilderServiceRequest.OpenDesign(designId)),
+    )
+    .snapshot
+    .state
+    .document
+
+private fun service(
+  root: Path,
+  served: CatalogReferenceV1,
+  draws: String = "m3.Text",
+  store: (UiBuilderDesignStore) -> UiBuilderDesignStore = { it },
+): PersistentUiBuilderService =
+  PersistentUiBuilderService(
+    designStore = UiBuilderDesignStateStore(store(UiBuilderDesignStateStore.open(root).store)),
+    catalogs = TwoSourceCatalogs(served, draws),
+    exporter = UiBuilderExportExecutor { error("no export in this test") },
+    clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+  )
+
+private fun create(service: PersistentUiBuilderService, designId: String) {
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+    execute(service, owner, UiBuilderServiceRequest.CreateDesign(document(designId))),
+  )
+}
+
+private fun applyCatalogSourceRePin(
+  service: PersistentUiBuilderService,
+  designId: String,
+  operationId: String,
+  baseRevision: Long,
+  vararg mutations: DesignMutationV1,
+) {
+  val outcome =
+    assertIs<UiBuilderServiceResponse.OperationOutcome>(
+      execute(
+        service,
+        owner,
+        UiBuilderServiceRequest.ApplyOperation(
+          UiBuilderSubmission.Batch(
+            designId,
+            operationId,
+            "browser",
+            baseRevision,
+            mutations.toList(),
           ),
-        )
-        .also {
-          it.exportCapabilities =
-            ExportCapabilitiesV1.Builder()
-              .also {
-                it.composeCode = true
-                it.svg = true
-                it.png = true
-              }
-              .build()
-        }
-        .build()
+        ),
+      ),
+    )
+  assertIs<AcceptedOutcomeV1>(outcome.outcome)
+}
 
-    override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(catalog)
+private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
 
-    override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = catalog.takeIf {
-      reference in setOf(BEFORE_FLIP, AFTER_FLIP)
-    }
+private fun document(designId: String): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = designId,
+    title = designId,
+    revision = 0,
+    // Whatever the service is serving when the design is created — which is the point: the
+    // stored file is written against the source that was running then.
+    catalogPin = BEFORE_FLIP,
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = emptyList(),
+    nodes = emptyMap(),
+  )
 
-    override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? = served.takeIf {
-      catalog == this.catalog
-    }
+private fun execute(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
 
-    override fun validate(
-      document: DesignDocumentV1,
-      catalog: CatalogCapabilityV1,
-    ): UiBuilderCatalogIssue? =
-      document.nodes.values
-        .firstOrNull { it.componentId != draws }
-        ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
-  }
+private fun <T> runSuspend(block: suspend () -> T): T {
+  var completion: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
 
-  private companion object {
-    /** The synthesised source: its revision is the `candidate` convention. */
-    private val BEFORE_FLIP = CatalogReferenceV1("m3", "candidate", "candidate", "m3-runtime")
-
-    /** The published source: a content-hash revision, which is what makes the references differ. */
-    private val AFTER_FLIP = CatalogReferenceV1("m3", "sha256:0f0f", "candidate", "m3-runtime")
-  }
+      override fun resumeWith(result: Result<T>) {
+        completion = result
+      }
+    },
+  )
+  return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
 }

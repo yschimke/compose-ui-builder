@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentValidationError
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.hostSpec
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -19,10 +19,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * A transcription of `WearWidgetParams`, not policy: the editor canvas and the native lane both
  * read it, so they can't drift. Changes should follow upstream's spec, re-read from the provider.
  */
-class WearWidgetHostShapeTest {
-
-  @Test
-  fun `widget host dimensions remain valid when selecting export devices`() {
+val WearWidgetHostShapeTest by testSuite {
+  test("widget host dimensions remain valid when selecting export devices") {
     val environment =
       JsonObject(
         mapOf(
@@ -55,8 +53,7 @@ class WearWidgetHostShapeTest {
     )
   }
 
-  @Test
-  fun `the squircle spec is the published 240dp-screen footprint`() {
+  test("the squircle spec is the published 240dp-screen footprint") {
     val small = WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Squircle)
     assertEquals(200, small.contentWidthDp)
     assertEquals(60, small.contentHeightDp)
@@ -76,8 +73,7 @@ class WearWidgetHostShapeTest {
    * The rectangular container is a different frame, not the squircle with square corners: content
    * box and padding both move, per axis and size.
    */
-  @Test
-  fun `the rectangular spec moves the content box and the padding, not only the radius`() {
+  test("the rectangular spec moves the content box and the padding, not only the radius") {
     val small = WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Rectangular)
     assertEquals(192, small.contentWidthDp)
     assertEquals(60, small.contentHeightDp)
@@ -105,8 +101,7 @@ class WearWidgetHostShapeTest {
    * The round container, at the widest footprint its providers ship, as the squircle (and the
    * generated `@Preview`'s `.maxBy { it.widthDp }`) does.
    */
-  @Test
-  fun `the round spec is the widest footprint its providers ship`() {
+  test("the round spec is the widest footprint its providers ship") {
     val small = WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Round)
     assertEquals(200, small.contentWidthDp)
     assertEquals(60, small.contentHeightDp)
@@ -126,8 +121,7 @@ class WearWidgetHostShapeTest {
    * Round Small shares the squircle's 200×60dp content box and differs only by padding and radius
    * (216×76 vs 230×76).
    */
-  @Test
-  fun `round small shares the squircle content box but not its frame`() {
+  test("round small shares the squircle content box but not its frame") {
     val squircle = WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Squircle)
     val round = WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Round)
 
@@ -140,8 +134,7 @@ class WearWidgetHostShapeTest {
   }
 
   /** Round Large is the tightest container of the six, fitting inside a circle. */
-  @Test
-  fun `round large reserves the least content width of any container`() {
+  test("round large reserves the least content width of any container") {
     val widths =
       WearWidgetHostShape.entries.associateWith {
         WearWidgetScaffoldSize.Large.hostSpec(it).contentWidthDp
@@ -154,8 +147,7 @@ class WearWidgetHostShapeTest {
   /**
    * The frame is the content box plus padding on both edges — what a `@Preview` canvas measures.
    */
-  @Test
-  fun `the frame is the content box plus twice the padding`() {
+  test("the frame is the content box plus twice the padding") {
     assertEquals(
       216,
       WearWidgetScaffoldSize.Small.hostSpec(WearWidgetHostShape.Squircle).frameWidthDp,
@@ -178,8 +170,7 @@ class WearWidgetHostShapeTest {
   }
 
   /** Every shape names a real provider per size, so the generated `@Preview` compiles. */
-  @Test
-  fun `every shape and size names a shipped provider`() {
+  test("every shape and size names a shipped provider") {
     val expected =
       mapOf(
         (WearWidgetHostShape.Squircle to WearWidgetScaffoldSize.Small) to
@@ -208,8 +199,7 @@ class WearWidgetHostShapeTest {
    * An unknown or absent wire spelling is the default rather than a failure, so the pane still
    * draws.
    */
-  @Test
-  fun `an unknown shape id falls back to the rectangular editing host`() {
+  test("an unknown shape id falls back to the rectangular editing host") {
     assertEquals(WearWidgetHostShape.Squircle, WearWidgetHostShape.fromId("squircle"))
     assertEquals(WearWidgetHostShape.Rectangular, WearWidgetHostShape.fromId("rectangular"))
     assertEquals(WearWidgetHostShape.Rectangular, WearWidgetHostShape.fromId(" Rectangular "))
@@ -223,8 +213,7 @@ class WearWidgetHostShapeTest {
   /**
    * The label is what a designer reads twice: on the editor's control and in the `@Preview` name.
    */
-  @Test
-  fun `the labels match the names the generated previews carry`() {
+  test("the labels match the names the generated previews carry") {
     assertEquals("Squircle", WearWidgetHostShape.Squircle.label)
     assertEquals("Rectangular", WearWidgetHostShape.Rectangular.label)
     assertEquals("Round", WearWidgetHostShape.Round.label)

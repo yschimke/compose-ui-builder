@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -13,52 +13,26 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * A draw operation's paint may be a gradient: a `RemoteBrush` from its `color` to its
  * `gradientColor`, applied to the `RemotePaint` over the whole canvas.
  */
-class RemoteDrawingGradientExportTest {
-  private fun exported(gradient: String, extra: String = ""): String {
-    val gauge =
-      RemoteDrawingExportTest.GAUGE.replace(
-        """"color":{"type":"colorToken","value":"outlineVariant"}}}""",
-        """"color":{"type":"colorToken","value":"outlineVariant"},
-          "gradient":{"type":"enum","value":"$gradient"},
-          "gradientColor":{"type":"color","value":"#FF00FF00"}$extra}}""",
-      )
-    check(gauge != RemoteDrawingExportTest.GAUGE)
-    val document: UiBuilderDocument =
-      Json.decodeFromJsonElement(Json.parseToJsonElement(gauge) as JsonObject)
-    return assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-        (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
-          ?.reasons
-          ?.toString(),
-      )
-      .source
-      .also { source ->
-        File("build/draw-proof")
-          .apply { mkdirs() }
-          .resolve("Gradient${gradient.replaceFirstChar(Char::uppercaseChar)}Widget.kt")
-          .writeText(source.replace("GaugeWidget", "Gradient${gradient}Widget"))
+val RemoteDrawingGradientExportTest by testSuite {
+  testSuite("each gradient is the RemoteBrush of that name, over the canvas") {
+    for (gradient in UiDrawing.GRADIENTS) {
+      test("$gradient") {
+        val source = exported(gradient)
+
+        assertContains(
+          source,
+          "import androidx.compose.remote.creation.compose.shaders.${gradient}Gradient",
+        )
+        assertContains(
+          source,
+          "with(RemoteBrush.${gradient}Gradient(listOf(drawColor, Color(0xFF00FF00).rc))) { " +
+            "applyTo(this@RemotePaint, RemoteSize(96.rdp.toPx(), 96.rdp.toPx())) }",
+        )
       }
-  }
-
-  @Test
-  fun `each gradient is the RemoteBrush of that name, over the canvas`() {
-    UiDrawing.GRADIENTS.forEach { gradient ->
-      val source = exported(gradient)
-
-      assertContains(
-        source,
-        "import androidx.compose.remote.creation.compose.shaders.${gradient}Gradient",
-      )
-      assertContains(
-        source,
-        "with(RemoteBrush.${gradient}Gradient(listOf(drawColor, Color(0xFF00FF00).rc))) { " +
-          "applyTo(this@RemotePaint, RemoteSize(96.rdp.toPx(), 96.rdp.toPx())) }",
-      )
     }
   }
 
-  @Test
-  fun `alpha fades both ends, and an absent end colour is transparent`() {
+  test("alpha fades both ends, and an absent end colour is transparent") {
     val faded = exported("sweep", extra = ""","alpha":{"type":"float","value":0.5}""")
     assertContains(
       faded,
@@ -69,7 +43,7 @@ class RemoteDrawingGradientExportTest {
     val document: UiBuilderDocument =
       Json.decodeFromJsonElement(
         Json.parseToJsonElement(
-          RemoteDrawingExportTest.GAUGE.replace(
+          GAUGE.replace(
             """"color":{"type":"colorToken","value":"outlineVariant"}}}""",
             """"color":{"type":"colorToken","value":"outlineVariant"},
               "gradient":{"type":"enum","value":"radial"}}}""",
@@ -82,8 +56,7 @@ class RemoteDrawingGradientExportTest {
     assertContains(source, "listOf(drawColor, Color(0x00000000).rc)")
   }
 
-  @Test
-  fun `a gradient's ends, centre, radius and tile mode are its brush's arguments`() {
+  test("a gradient's ends, centre, radius and tile mode are its brush's arguments") {
     val horizontal =
       exported(
         "horizontal",
@@ -113,8 +86,7 @@ class RemoteDrawingGradientExportTest {
     )
   }
 
-  @Test
-  fun `listed stops pair each colour with its place, and the ends default to the edges`() {
+  test("listed stops pair each colour with its place, and the ends default to the edges") {
     val source =
       exported(
         "vertical",
@@ -129,11 +101,10 @@ class RemoteDrawingGradientExportTest {
     )
   }
 
-  @Test
-  fun `a sweep's tile mode, or stops that do not match the colours, are refused by name`() {
+  test("a sweep's tile mode, or stops that do not match the colours, are refused by name") {
     fun refused(gradient: String, extra: String): List<String> {
       val gauge =
-        RemoteDrawingExportTest.GAUGE.replace(
+        GAUGE.replace(
           """"color":{"type":"colorToken","value":"outlineVariant"}}}""",
           """"color":{"type":"colorToken","value":"outlineVariant"},
             "gradient":{"type":"enum","value":"$gradient"}$extra}}""",
@@ -165,11 +136,10 @@ class RemoteDrawingGradientExportTest {
     assertTrue(flat.any { "nodes.track.gradientRadiusDp" in it }, flat.toString())
   }
 
-  @Test
-  fun `a shape without a gradient keeps its plain colour`() {
+  test("a shape without a gradient keeps its plain colour") {
     val document: UiBuilderDocument =
       Json.decodeFromJsonElement(
-        Json.parseToJsonElement(RemoteDrawingExportTest.GAUGE) as JsonObject,
+        Json.parseToJsonElement(GAUGE) as JsonObject,
       )
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(WearWidgetCodeExporter.export(document))
@@ -177,4 +147,30 @@ class RemoteDrawingGradientExportTest {
 
     assertTrue("RemoteBrush" !in source, source)
   }
+}
+
+private fun exported(gradient: String, extra: String = ""): String {
+  val gauge =
+    GAUGE.replace(
+      """"color":{"type":"colorToken","value":"outlineVariant"}}}""",
+      """"color":{"type":"colorToken","value":"outlineVariant"},
+          "gradient":{"type":"enum","value":"$gradient"},
+          "gradientColor":{"type":"color","value":"#FF00FF00"}$extra}}""",
+    )
+  check(gauge != GAUGE)
+  val document: UiBuilderDocument =
+    Json.decodeFromJsonElement(Json.parseToJsonElement(gauge) as JsonObject)
+  return assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
+      (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
+        ?.reasons
+        ?.toString(),
+    )
+    .source
+    .also { source ->
+      File("build/draw-proof")
+        .apply { mkdirs() }
+        .resolve("Gradient${gradient.replaceFirstChar(Char::uppercaseChar)}Widget.kt")
+        .writeText(source.replace("GaugeWidget", "Gradient${gradient}Widget"))
+    }
 }

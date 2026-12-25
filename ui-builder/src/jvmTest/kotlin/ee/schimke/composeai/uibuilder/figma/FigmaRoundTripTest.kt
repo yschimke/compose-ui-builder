@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.figma
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.CapabilityDocumentWriteValidator
 import ee.schimke.composeai.uibuilder.CapabilityPropertyWriteValidator
 import ee.schimke.composeai.uibuilder.CollaborationReducer
@@ -12,7 +13,6 @@ import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.optionalString
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -29,30 +29,13 @@ import kotlinx.serialization.json.put
  * A designer's edits to an exported frame come back as one command at the exported revision, and
  * the reducer applies it like any other collaborator's.
  */
-class FigmaRoundTripTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
-  private val roundTrip = FigmaRoundTrip(catalog, map)
-  private val properties = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
-  private val documents = CapabilityDocumentWriteValidator(CapabilityValidator(catalog))
-
-  private val base: UiBuilderDocument =
-    UiBuilderReducer.replay(
-        FigmaSnapshotImporter(catalog, map)
-          .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
-          .operations,
-      )
-      .document
-  private val scene = FigmaSceneExporter(map).export(base)
-
-  @Test
-  fun `an untouched frame changes nothing`() {
+val FigmaRoundTripTest by testSuite {
+  test("an untouched frame changes nothing") {
     val result = reconcile(scene.asSnapshot())
     assertNull(result.command)
   }
 
-  @Test
-  fun `a designer's edits land on the same nodes`() {
+  test("a designer's edits land on the same nodes") {
     val edited =
       scene.root
         .edit("figma-10-13") { pay ->
@@ -96,7 +79,7 @@ class FigmaRoundTripTest {
     val command = checkNotNull(reconcile(FigmaSnapshot(root = edited)).command)
     assertEquals(base.revision, command.baseRevision)
 
-    val applied = apply(base, command)
+    val applied = applyFigmaRoundTrip(base, command)
     val document = applied.document
     assertEquals("Pay now", document.text("figma-10-13-label"))
     assertEquals("Your order", document.text("figma-10-2"))
@@ -115,8 +98,7 @@ class FigmaRoundTripTest {
    * after edits. Figma's own additions (a size for every styled text, black for unfilled text,
    * fixed sizes for frames without auto layout) must not read as edits.
    */
-  @Test
-  fun `a frame read back from real Figma changes nothing until a designer edits it`() {
+  test("a frame read back from real Figma changes nothing until a designer edits it") {
     val built = FigmaScene.parse(resource("/figma/checkout-scene-v1.json"))
     assertEquals(base.id to base.revision, built.designId to built.revision)
     fun fromFigma(name: String) =
@@ -143,7 +125,7 @@ class FigmaRoundTripTest {
       ),
       command.operations.map { it.describe() },
     )
-    val document = apply(base, command).document
+    val document = applyFigmaRoundTrip(base, command).document
     assertEquals("Your order", document.text("figma-10-2"))
     assertEquals("Pay now", document.text("figma-10-13-label"))
     assertEquals("Prices include tax", document.text("figma-4-16"))
@@ -163,19 +145,7 @@ class FigmaRoundTripTest {
     assertEquals(emptyList(), CapabilityValidator(catalog).validate(document).issues)
   }
 
-  private fun DesignOperation.describe(): String =
-    when (this) {
-      is DesignOperation.DeleteNode -> "deleteNode $nodeId"
-      is DesignOperation.InsertNode -> "insertNode ${node.id}"
-      is DesignOperation.MoveNode -> "moveNode $nodeId"
-      is DesignOperation.SetProperty -> "setProperty $nodeId $property"
-      is DesignOperation.RemoveNodeProperty -> "removeNodeProperty $nodeId $property"
-      is DesignOperation.SetModifiers -> "setModifiers $nodeId"
-      else -> toString()
-    }
-
-  @Test
-  fun `a modifier Figma cannot express keeps its place in the chain`() {
+  test("a modifier Figma cannot express keeps its place in the chain") {
     val root = base.nodes.getValue("figma-10-1")
     val faded =
       base.copy(
@@ -213,8 +183,7 @@ class FigmaRoundTripTest {
     assertEquals("8", modifiers[2].jsonObject["startDp"]?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `an edit the design has overtaken is applied with a conflict notice`() {
+  test("an edit the design has overtaken is applied with a conflict notice") {
     val concurrent =
       DesignCommand(
         designId = base.id,
@@ -247,8 +216,7 @@ class FigmaRoundTripTest {
     assertEquals("Your order", second.state.document.text("figma-10-2"))
   }
 
-  @Test
-  fun `a child moved out of a container a designer then deleted survives`() {
+  test("a child moved out of a container a designer then deleted survives") {
     val gift = scene.root.children.single { it.id == "figma-10-7" }.children.last()
     val edited =
       scene.root.copy(children = scene.root.children.filterNot { it.id == "figma-10-7" } + gift)
@@ -258,7 +226,7 @@ class FigmaRoundTripTest {
       listOf("moveNode figma-10-9", "setModifiers figma-10-9", "deleteNode figma-10-7"),
       command.operations.map { it.describe() },
     )
-    val document = apply(base, command).document
+    val document = applyFigmaRoundTrip(base, command).document
     assertTrue("figma-10-7" !in document.nodes)
     assertEquals(
       "figma-10-9",
@@ -266,8 +234,7 @@ class FigmaRoundTripTest {
     )
   }
 
-  @Test
-  fun `deletions against a design that has moved on are held back for the current revision`() {
+  test("deletions against a design that has moved on are held back for the current revision") {
     val concurrent =
       DesignCommand(
         designId = base.id,
@@ -319,34 +286,67 @@ class FigmaRoundTripTest {
     assertEquals("$40.00", done.state.document.text("figma-10-5"))
   }
 
-  @Test
-  fun `a frame from another design is refused`() {
+  test("a frame from another design is refused") {
     val foreign = scene.root.copy(stamp = scene.root.stamp!!.copy(designId = "someone-else"))
     val refused = runCatching { reconcile(FigmaSnapshot(root = foreign)) }
     assertTrue(refused.isFailure)
   }
+}
 
-  private fun reconcile(snapshot: FigmaSnapshot) =
-    roundTrip.reconcile(base, scene, snapshot, "figma", "plugin", "round-trip-1")
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
 
-  private fun apply(document: UiBuilderDocument, command: DesignCommand): CollaborationState {
-    val application =
-      CollaborationReducer.apply(CollaborationState(document), command, properties, documents)
-    assertIs<CommandOutcome.Accepted>(application.outcome, application.outcome.toString())
-    return application.state
+private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+
+private val roundTrip = FigmaRoundTrip(catalog, map)
+
+private val properties = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+
+private val documents = CapabilityDocumentWriteValidator(CapabilityValidator(catalog))
+
+private val base: UiBuilderDocument =
+  UiBuilderReducer.replay(
+      FigmaSnapshotImporter(catalog, map)
+        .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
+        .operations,
+    )
+    .document
+
+private val scene = FigmaSceneExporter(map).export(base)
+
+private fun DesignOperation.describe(): String =
+  when (this) {
+    is DesignOperation.DeleteNode -> "deleteNode $nodeId"
+    is DesignOperation.InsertNode -> "insertNode ${node.id}"
+    is DesignOperation.MoveNode -> "moveNode $nodeId"
+    is DesignOperation.SetProperty -> "setProperty $nodeId $property"
+    is DesignOperation.RemoveNodeProperty -> "removeNodeProperty $nodeId $property"
+    is DesignOperation.SetModifiers -> "setModifiers $nodeId"
+    else -> toString()
   }
 
-  private fun FigmaSnapshotNode.edit(
-    id: String,
-    change: (FigmaSnapshotNode) -> FigmaSnapshotNode,
-  ): FigmaSnapshotNode =
-    if (this.id == id) change(this) else copy(children = children.map { it.edit(id, change) })
+private fun reconcile(snapshot: FigmaSnapshot) =
+  roundTrip.reconcile(base, scene, snapshot, "figma", "plugin", "round-trip-1")
 
-  private fun UiBuilderDocument.value(id: String, property: String): String? =
-    (nodes.getValue(id).properties[property] as? JsonObject)?.get("value")?.jsonPrimitive?.content
-
-  private fun UiBuilderDocument.text(id: String): String? = value(id, "text")
-
-  private fun resource(path: String): String =
-    checkNotNull(javaClass.getResource(path)) { "missing resource $path" }.readText()
+private fun applyFigmaRoundTrip(
+  document: UiBuilderDocument,
+  command: DesignCommand,
+): CollaborationState {
+  val application =
+    CollaborationReducer.apply(CollaborationState(document), command, properties, documents)
+  assertIs<CommandOutcome.Accepted>(application.outcome, application.outcome.toString())
+  return application.state
 }
+
+private fun FigmaSnapshotNode.edit(
+  id: String,
+  change: (FigmaSnapshotNode) -> FigmaSnapshotNode,
+): FigmaSnapshotNode =
+  if (this.id == id) change(this) else copy(children = children.map { it.edit(id, change) })
+
+private fun UiBuilderDocument.value(id: String, property: String): String? =
+  (nodes.getValue(id).properties[property] as? JsonObject)?.get("value")?.jsonPrimitive?.content
+
+private fun UiBuilderDocument.text(id: String): String? = value(id, "text")
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()

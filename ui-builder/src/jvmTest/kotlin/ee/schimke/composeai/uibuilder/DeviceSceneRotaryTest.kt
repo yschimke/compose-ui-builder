@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.focusable
@@ -22,7 +24,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Text
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -44,52 +46,8 @@ import kotlinx.coroutines.Dispatchers
  * **The scene factory is `@InternalComposeUiApi`** (version-locked to compose-ui);
  * `JvmSkiaStructuredSvgRecorder` already depends on it.
  */
-@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
-class DeviceSceneRotaryTest {
-
-  /** 60fps in nanoseconds: the clock a hand-driven scene needs for anything animated. */
-  private val frameNanos = 16_666_667L
-
-  /** A Wear list of six 64dp rows in a 384px square, at the 2× density a watch document states. */
-  private class WearListScene {
-    val recomposer = FrameRecomposer(Dispatchers.Unconfined)
-    val scene =
-      CanvasLayersComposeScene(
-        recomposer,
-        density = Density(2f),
-        layoutDirection = LayoutDirection.Ltr,
-        size = IntSize(384, 384),
-      )
-    lateinit var state: TransformingLazyColumnState
-    private var frame = 0L
-
-    init {
-      scene.setContent {
-        state = rememberTransformingLazyColumnState()
-        TransformingLazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-          items(6) { index -> Text("Row $index", Modifier.fillMaxWidth().height(64.dp)) }
-        }
-      }
-      settle()
-    }
-
-    /** One frame of the three steps Compose 1.12 split `scene.render` into. */
-    fun settle(frames: Int = 2) {
-      repeat(frames) {
-        frame += 16_666_667L
-        recomposer.performFrame(frame)
-        scene.measureAndLayout()
-      }
-    }
-
-    fun close() {
-      scene.close()
-      recomposer.close()
-    }
-  }
-
-  @Test
-  fun `a rotary event turns a wear list composed in its own scene`() {
+val DeviceSceneRotaryTest by testSuite {
+  test("a rotary event turns a wear list composed in its own scene") {
     val list = WearListScene()
     try {
       val before = list.state.anchorItemIndex
@@ -113,8 +71,7 @@ class DeviceSceneRotaryTest {
    * The direction of the walk, since getting it backwards fails silently: a rotary modifier above
    * the focus target is reached; below it, the scene answers `false`.
    */
-  @Test
-  fun `the dispatch reaches a rotary modifier that is an ancestor of the focused node`() {
+  test("the dispatch reaches a rotary modifier that is an ancestor of the focused node") {
     var received = 0f
     var focused = false
     val requester = FocusRequester()
@@ -164,3 +121,44 @@ class DeviceSceneRotaryTest {
     }
   }
 }
+
+/** A Wear list of six 64dp rows in a 384px square, at the 2× density a watch document states. */
+private class WearListScene {
+  val recomposer = FrameRecomposer(Dispatchers.Unconfined)
+  val scene =
+    CanvasLayersComposeScene(
+      recomposer,
+      density = Density(2f),
+      layoutDirection = LayoutDirection.Ltr,
+      size = IntSize(384, 384),
+    )
+  lateinit var state: TransformingLazyColumnState
+  private var frame = 0L
+
+  init {
+    scene.setContent {
+      state = rememberTransformingLazyColumnState()
+      TransformingLazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
+        items(6) { index -> Text("Row $index", Modifier.fillMaxWidth().height(64.dp)) }
+      }
+    }
+    settle()
+  }
+
+  /** One frame of the three steps Compose 1.12 split `scene.render` into. */
+  fun settle(frames: Int = 2) {
+    repeat(frames) {
+      frame += 16_666_667L
+      recomposer.performFrame(frame)
+      scene.measureAndLayout()
+    }
+  }
+
+  fun close() {
+    scene.close()
+    recomposer.close()
+  }
+}
+
+/** 60fps in nanoseconds: the clock a hand-driven scene needs for anything animated. */
+private val frameNanos = 16_666_667L

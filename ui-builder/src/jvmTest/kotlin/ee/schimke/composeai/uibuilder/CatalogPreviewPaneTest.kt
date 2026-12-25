@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CatalogPreview
 import ee.schimke.composeai.uibuilder.editor.LAUNCHER_RESIZABLE_PANE_ID
 import ee.schimke.composeai.uibuilder.editor.catalogPreviewPanes
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.hostSpec
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -22,37 +22,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /** A catalog's `frame.previews`: every design shown in each host its catalog renders it in. */
-class CatalogPreviewPaneTest {
-
-  private val semantics =
-    Json.parseToJsonElement(
-        """
-        {"frame": {"adapter": "frame/widget-host", "previews": [
-          {"kind": "wear-widget", "size": "small", "shape": "round"},
-          {"kind": "wear-widget", "size": "large", "shape": "round"},
-          {"kind": "wear-widget", "size": "large", "shape": "squircle", "label": "Squircle · Large"},
-          {"kind": "launcher-resizable"},
-          {"kind": "frame", "widthDp": 360, "label": "Phone"},
-          {"kind": "frame", "widthDp": 480, "heightDp": 240, "label": "Tablet"},
-          {"kind": "wear-widget", "size": "huge", "shape": "round"},
-          {"kind": "hologram"},
-          {"kind": "frame"}
-        ]}}
-        """,
-      )
-      .jsonObject
-
-  private val previews = CatalogPreview.from(semantics)
-
-  private fun card(): UiBuilderDocument =
-    blankUiBuilderDocument(
-      "card",
-      JsonObject(emptyMap()),
-      JsonObject(mapOf("widthDp" to JsonPrimitive(360), "heightDp" to JsonPrimitive(120))),
-    )
-
-  @Test
-  fun `previews are read in order and entries this build cannot read are skipped`() {
+val CatalogPreviewPaneTest by testSuite {
+  test("previews are read in order and entries this build cannot read are skipped") {
     assertEquals(
       listOf(
         CatalogPreview.WearWidget(WearWidgetScaffoldSize.Small, WearWidgetHostShape.Round),
@@ -71,8 +42,7 @@ class CatalogPreviewPaneTest {
     assertEquals(emptyList(), CatalogPreview.from(JsonObject(emptyMap())))
   }
 
-  @Test
-  fun `a card is drawn in each Wear host, the resizable launcher and each app frame`() {
+  test("a card is drawn in each Wear host, the resizable launcher and each app frame") {
     val panes = assertNotNull(card().catalogPreviewPanes(previews))
     assertEquals(
       listOf(
@@ -102,15 +72,13 @@ class CatalogPreviewPaneTest {
     assertEquals(480, panes[5].document.screenEnvironmentSettings().widthDp)
   }
 
-  @Test
-  fun `fixed stills leave the resizable pane out`() {
+  test("fixed stills leave the resizable pane out") {
     val panes = assertNotNull(card().catalogPreviewPanes(previews, resizable = false))
     assertTrue(panes.none { it.launcherGridResizable })
     assertEquals(5, panes.size)
   }
 
-  @Test
-  fun `widgets keep their own host panes, and no previews leaves the strip alone`() {
+  test("widgets keep their own host panes, and no previews leaves the strip alone") {
     val wear =
       wearWidgetUiBuilderDocument(
         "wear",
@@ -130,3 +98,30 @@ class CatalogPreviewPaneTest {
     assertNull(card().catalogPreviewPanes(emptyList()))
   }
 }
+
+private val semantics =
+  Json.parseToJsonElement(
+      """
+        {"frame": {"adapter": "frame/widget-host", "previews": [
+          {"kind": "wear-widget", "size": "small", "shape": "round"},
+          {"kind": "wear-widget", "size": "large", "shape": "round"},
+          {"kind": "wear-widget", "size": "large", "shape": "squircle", "label": "Squircle · Large"},
+          {"kind": "launcher-resizable"},
+          {"kind": "frame", "widthDp": 360, "label": "Phone"},
+          {"kind": "frame", "widthDp": 480, "heightDp": 240, "label": "Tablet"},
+          {"kind": "wear-widget", "size": "huge", "shape": "round"},
+          {"kind": "hologram"},
+          {"kind": "frame"}
+        ]}}
+        """,
+    )
+    .jsonObject
+
+private val previews = CatalogPreview.from(semantics)
+
+private fun card(): UiBuilderDocument =
+  blankUiBuilderDocument(
+    "card",
+    JsonObject(emptyMap()),
+    JsonObject(mapOf("widthDp" to JsonPrimitive(360), "heightDp" to JsonPrimitive(120))),
+  )

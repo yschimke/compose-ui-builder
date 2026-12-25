@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder
 
 import com.materialkolor.Contrast
 import com.materialkolor.PaletteStyle
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPropertyControl
 import ee.schimke.composeai.uibuilder.editor.EditorPropertyField
@@ -22,7 +23,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -39,55 +39,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * The Theme panel's colour schemes: generated from a seed with materialkolor, read from a Material
  * Theme Builder export, and mapped onto what a design's theme host and tokens can hold.
  */
-class ThemeSchemesTest {
-  private val m3Catalog =
-    CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val m3 = UiBuilderEditorReducer(m3Catalog)
-  private val m3Document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val wearCatalog = SyntheticCatalogs.wear
-  private val wear = UiBuilderEditorReducer(wearCatalog)
-  private val wearScreen =
-    publishedTestSeed(
-        systemId = "wear-m3",
-        templateId = "wear-screen",
-        designId = "wear-scheme",
-        catalogRevision = "wear-screen-scaffold-v1",
-        nativeRuntimeId = "candidate",
-      )
-      .copy(
-        roots = listOf("screen"),
-        nodes =
-          mapOf(
-            "screen" to
-              UiBuilderNode(
-                id = "screen",
-                componentId = WearScreenCodeExporter.SCAFFOLD,
-                slots = mapOf("content" to listOf("list")),
-              ),
-            "list" to UiBuilderNode(id = "list", componentId = "wear-m3/transforming-lazy-column"),
-          ),
-      )
-
-  private val export =
-    """
-    {
-      "seed": "#6750A4",
-      "schemes": {
-        "light": { "primary": "#65558F", "background": "#FEF7FF", "surface": "#FEF7FF",
-                   "onSurface": "#1D1B20", "secondary": "#625B71" },
-        "dark": { "primary": "#CFBDFE", "background": "#141218", "surface": "#141218",
-                  "onSurface": "#E6E0E9", "secondary": "#CBC2DB", "shadow": 12 }
-      }
-    }
-    """
-
-  @Test
-  fun `a seed generates every Material role, and light and dark differ`() {
+val ThemeSchemesTest by testSuite {
+  test("a seed generates every Material role, and light and dark differ") {
     val light = assertNotNull(ThemeSchemes.generate("#6750A4", dark = false))
     val dark = assertNotNull(ThemeSchemes.generate("#6750A4", dark = true))
     assertEquals(36, light.size)
@@ -100,8 +53,7 @@ class ThemeSchemesTest {
     assertEquals(light, ThemeSchemes.generate("#FF6750A4", dark = false))
   }
 
-  @Test
-  fun `each style and contrast is its own scheme, and not a colour is no scheme`() {
+  test("each style and contrast is its own scheme, and not a colour is no scheme") {
     val tonal = ThemeSchemes.generate("#00897B", dark = false)
     assertEquals(PaletteStyle.TonalSpot, ThemeSchemes.STYLES.first())
     ThemeSchemes.STYLES.forEach { style ->
@@ -119,14 +71,12 @@ class ThemeSchemesTest {
     assertNull(ThemeSchemes.generate("#12345", dark = false))
   }
 
-  @Test
-  fun `a watch starts dark and a phone light`() {
+  test("a watch starts dark and a phone light") {
     assertEquals("dark", ThemeSchemes.preferredScheme(UiBuilderCatalogPlatform.WEAR))
     assertEquals("light", ThemeSchemes.preferredScheme(UiBuilderCatalogPlatform.MOBILE))
   }
 
-  @Test
-  fun `the Material surface holds four roles, content being onSurface`() {
+  test("the Material surface holds four roles, content being onSurface") {
     val host = assertNotNull(m3.themePanelHost(m3.initial(m3Document)))
     assertEquals("root-surface", host.nodeId)
     assertFalse(host.wearScale)
@@ -142,8 +92,7 @@ class ThemeSchemesTest {
     )
   }
 
-  @Test
-  fun `a Wear screen holds a property per role`() {
+  test("a Wear screen holds a property per role") {
     val host = assertNotNull(wear.themePanelHost(wear.initial(wearScreen, "list")))
     assertEquals("screen", host.nodeId, "the screen holding the selection")
     assertTrue(host.wearScale)
@@ -153,8 +102,7 @@ class ThemeSchemesTest {
     assertEquals(23, host.colorProperties.size)
   }
 
-  @Test
-  fun `typography pickers follow what the theme host declares`() {
+  test("typography pickers follow what the theme host declares") {
     val remote = UiBuilderEditorReducer(SyntheticCatalogs.remote)
     val widget =
       wearScreen.copy(
@@ -195,8 +143,7 @@ class ThemeSchemesTest {
     )
   }
 
-  @Test
-  fun `a Theme Builder scheme lands on the Material surface as one undoable edit`() {
+  test("a Theme Builder scheme lands on the Material surface as one undoable edit") {
     val dark = readThemeBuilderScheme(export, "dark").getOrThrow()
     assertEquals("dark", dark.name)
     assertEquals(listOf("light", "dark"), dark.available)
@@ -224,8 +171,7 @@ class ThemeSchemesTest {
     assertTrue(readThemeBuilderScheme("""{"primary":"#000000"}""").isFailure)
   }
 
-  @Test
-  fun `a generated scheme lands on the Wear screen and its tokens as one edit`() {
+  test("a generated scheme lands on the Wear screen and its tokens as one edit") {
     val scheme = assertNotNull(ThemeSchemes.generate("#00897B", dark = true))
     val initial = wear.initial(wearScreen)
     val applied = initial.on(wear, UiBuilderEditorEvent.ApplyColorScheme(scheme))
@@ -250,8 +196,7 @@ class ThemeSchemesTest {
     )
   }
 
-  @Test
-  fun `a scheme that is not colours is refused whole`() {
+  test("a scheme that is not colours is refused whole") {
     val initial = m3.initial(m3Document)
     val refused =
       initial.on(m3, UiBuilderEditorEvent.ApplyColorScheme(mapOf("primary" to "purple")))
@@ -259,8 +204,7 @@ class ThemeSchemesTest {
     assertEquals(initial.document, refused.document)
   }
 
-  @Test
-  fun `the typefaces and text style leave the property list, and an agent can still set them`() {
+  test("the typefaces and text style leave the property list, and an agent can still set them") {
     val state = m3.initial(m3Document, "root-surface")
     val fields = m3.propertyFields(state)
     assertTrue(ownsThemePanelProperties(fields))
@@ -301,19 +245,69 @@ class ThemeSchemesTest {
     assertEquals(listOf("text"), inspectorPropertyFields(plain).map { it.name })
     assertEquals(EditorPropertyControl.Text, plain.first().control)
   }
-
-  private fun UiBuilderEditorState.on(
-    reducer: UiBuilderEditorReducer,
-    vararg events: UiBuilderEditorEvent,
-  ): UiBuilderEditorState = events.fold(this, reducer::reduce)
-
-  private fun UiBuilderNode.colour(property: String): String? =
-    (properties[property] as? JsonObject)?.get("value")?.jsonPrimitive?.content
-
-  private fun luminance(hex: String): Double {
-    val rgb = hex.removePrefix("#").chunked(2).map { it.toInt(16) / 255.0 }
-    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val m3Catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val m3 = UiBuilderEditorReducer(m3Catalog)
+
+private val m3Document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val wearCatalog = SyntheticCatalogs.wear
+
+private val wear = UiBuilderEditorReducer(wearCatalog)
+
+private val wearScreen =
+  publishedTestSeed(
+      systemId = "wear-m3",
+      templateId = "wear-screen",
+      designId = "wear-scheme",
+      catalogRevision = "wear-screen-scaffold-v1",
+      nativeRuntimeId = "candidate",
+    )
+    .copy(
+      roots = listOf("screen"),
+      nodes =
+        mapOf(
+          "screen" to
+            UiBuilderNode(
+              id = "screen",
+              componentId = WearScreenCodeExporter.SCAFFOLD,
+              slots = mapOf("content" to listOf("list")),
+            ),
+          "list" to UiBuilderNode(id = "list", componentId = "wear-m3/transforming-lazy-column"),
+        ),
+    )
+
+private val export =
+  """
+    {
+      "seed": "#6750A4",
+      "schemes": {
+        "light": { "primary": "#65558F", "background": "#FEF7FF", "surface": "#FEF7FF",
+                   "onSurface": "#1D1B20", "secondary": "#625B71" },
+        "dark": { "primary": "#CFBDFE", "background": "#141218", "surface": "#141218",
+                  "onSurface": "#E6E0E9", "secondary": "#CBC2DB", "shadow": 12 }
+      }
+    }
+    """
+
+private fun UiBuilderEditorState.on(
+  reducer: UiBuilderEditorReducer,
+  vararg events: UiBuilderEditorEvent,
+): UiBuilderEditorState = events.fold(this, reducer::reduce)
+
+private fun UiBuilderNode.colour(property: String): String? =
+  (properties[property] as? JsonObject)?.get("value")?.jsonPrimitive?.content
+
+private fun luminance(hex: String): Double {
+  val rgb = hex.removePrefix("#").chunked(2).map { it.toInt(16) / 255.0 }
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

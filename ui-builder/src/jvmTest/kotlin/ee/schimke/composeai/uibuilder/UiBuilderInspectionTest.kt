@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderLayer
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderLayers
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionCollector
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderPixelBounds
 import ee.schimke.composeai.uibuilder.renderer.sdk.bottom
 import ee.schimke.composeai.uibuilder.renderer.sdk.right
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -16,11 +16,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
-class UiBuilderInspectionTest {
-  private val json = Json { encodeDefaults = true }
-
-  @Test
-  fun `capture is ordered quantized and includes slot unions text baselines and semantics`() {
+val UiBuilderInspectionTest by testSuite {
+  test("capture is ordered quantized and includes slot unions text baselines and semantics") {
     val document = UiBuilderReducer.replay(jetcasterFixture()).document
     val collector = UiBuilderInspectionCollector(document)
 
@@ -65,8 +62,7 @@ class UiBuilderInspectionTest {
     assertNull(snapshot.nodes.single { it.nodeId == "chip-comedy" }.bounds)
   }
 
-  @Test
-  fun `measurement callback order and editor layer do not alter clean geometry contract`() {
+  test("measurement callback order and editor layer do not alter clean geometry contract") {
     val document = UiBuilderReducer.replay(jetcasterFixture()).document
     val forward = UiBuilderInspectionCollector(document)
     val reverse = UiBuilderInspectionCollector(document)
@@ -95,8 +91,7 @@ class UiBuilderInspectionTest {
     )
   }
 
-  @Test
-  fun `state backed selection and authored actions remain inspectable`() {
+  test("state backed selection and authored actions remain inspectable") {
     val document = UiBuilderReducer.replay(jetcasterFixture()).document
     val collector = UiBuilderInspectionCollector(document)
     val selected = collector.snapshot().nodes.single { it.nodeId == "chip-crime" }.semantics
@@ -107,23 +102,26 @@ class UiBuilderInspectionTest {
     assertEquals(true, selected.enabled)
     assertEquals(listOf("click"), selected.actions)
   }
+}
 
-  private fun jetcasterFixture() =
-    json
-      .parseToJsonElement(
-        checkNotNull(javaClass.getResource("/jetcaster-discover-operations-v1.json")).readText(),
-      )
-      .jsonObject
+private data class Measurement(
+  val nodeId: String,
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float,
+)
 
-  private data class Measurement(
-    val nodeId: String,
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float,
-  )
+private val json = Json { encodeDefaults = true }
 
-  private fun UiBuilderInspectionCollector.record(value: Measurement) {
-    recordNodeBounds(value.nodeId, value.left, value.top, value.right, value.bottom)
-  }
+private fun jetcasterFixture() =
+  json
+    .parseToJsonElement(
+      checkNotNull(object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"))
+        .readText(),
+    )
+    .jsonObject
+
+private fun UiBuilderInspectionCollector.record(value: Measurement) {
+  recordNodeBounds(value.nodeId, value.left, value.top, value.right, value.bottom)
 }

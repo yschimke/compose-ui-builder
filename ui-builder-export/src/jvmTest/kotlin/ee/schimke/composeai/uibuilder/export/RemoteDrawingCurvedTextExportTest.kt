@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -13,44 +13,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * Text may curve round a circle (`drawTextOnCircle`, as `RemoteTimeText` draws the time) or run
  * along a path in dp (`drawTextOnPath`, inside a density scale so the glyphs keep their size).
  */
-class RemoteDrawingCurvedTextExportTest {
-  private fun document(op: String): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"curves","title":"Curves","revision":1,
-         "catalogPin":{},"environment":{},
-         "stateVariables":{"steps":{"type":"value","valueType":"int","initialValue":4200,
-           "nullable":false,"persistence":"session"}},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-            "slots":{"content":["canvas"]}},
-          "canvas":{"id":"canvas","componentId":"draw/canvas",
-            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
-            "slots":{"ops":["label"]}},
-          "label":$op}}
-        """,
-      ) as JsonObject,
-    )
-
-  private fun exported(document: UiBuilderDocument, name: String): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-        (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
-          ?.reasons
-          ?.toString(),
-      )
-      .source
-      .also { source ->
-        File("build/draw-proof")
-          .apply { mkdirs() }
-          .resolve("${name}Widget.kt")
-          .writeText(source.replace("CurvesWidget", "${name}Widget"))
-      }
-
-  @Test
-  fun `text on a circle is drawTextOnCircle, centred at the top by default`() {
+val RemoteDrawingCurvedTextExportTest by testSuite {
+  test("text on a circle is drawTextOnCircle, centred at the top by default") {
     val source =
       exported(
         document(
@@ -68,8 +32,7 @@ class RemoteDrawingCurvedTextExportTest {
     assertContains(source, "textSize = 14.rsp.toPx()")
   }
 
-  @Test
-  fun `text on a path is drawn in dp, with its text size divided back out`() {
+  test("text on a path is drawn in dp, with its text size divided back out") {
     val source =
       exported(
         document(
@@ -94,8 +57,7 @@ class RemoteDrawingCurvedTextExportTest {
     assertContains(source, "textSize = 14.rsp.toPx() / 1.rdp.toPx()")
   }
 
-  @Test
-  fun `text on a path needs a path`() {
+  test("text on a path needs a path") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(
@@ -109,3 +71,38 @@ class RemoteDrawingCurvedTextExportTest {
     assertTrue(refused.reasons.any { "label.pathData" in it }, refused.reasons.toString())
   }
 }
+
+private fun document(op: String): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"curves","title":"Curves","revision":1,
+         "catalogPin":{},"environment":{},
+         "stateVariables":{"steps":{"type":"value","valueType":"int","initialValue":4200,
+           "nullable":false,"persistence":"session"}},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+            "slots":{"content":["canvas"]}},
+          "canvas":{"id":"canvas","componentId":"draw/canvas",
+            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
+            "slots":{"ops":["label"]}},
+          "label":$op}}
+        """,
+    ) as JsonObject,
+  )
+
+private fun exported(document: UiBuilderDocument, name: String): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
+      (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
+        ?.reasons
+        ?.toString(),
+    )
+    .source
+    .also { source ->
+      File("build/draw-proof")
+        .apply { mkdirs() }
+        .resolve("${name}Widget.kt")
+        .writeText(source.replace("CurvesWidget", "${name}Widget"))
+    }

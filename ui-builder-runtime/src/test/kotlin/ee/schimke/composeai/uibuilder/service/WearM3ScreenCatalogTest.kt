@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.ThemeTextStyle
 import ee.schimke.composeai.uibuilder.export.ThemeTypefaces
 import ee.schimke.composeai.uibuilder.export.WearScreenTheme
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.WasmAdapterStatusV1
 import ee.schimke.composeai.uibuilder.protocol.WasmCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -23,23 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * The `wear-m3` authoring surface: what it admits, and what it says when asked for something else.
  */
-class WearM3ScreenCatalogTest {
-  private val executor =
-    PublishedCatalogFixtures.executor(
-      catalogSystemIds =
-        setOf(
-          CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
-          CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-        ),
-    )
-
-  private val wear =
-    executor.listCatalogs().single {
-      it.benchmark.catalogSystemId == CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID
-    }
-
-  @Test
-  fun `the wear catalog shelves its own components for the builder's menu`() {
+val WearM3ScreenCatalogTest by testSuite {
+  test("the wear catalog shelves its own components for the builder's menu") {
     // The declaration replaces the base catalog's rather than merging (the m3 entries are keyed by
     // ids this catalog does not have).
     val menu = wear.statusSemantics["componentMenu"]?.jsonObject
@@ -68,8 +53,7 @@ class WearM3ScreenCatalogTest {
     assertTrue("previewSurfaces" in wear.statusSemantics)
   }
 
-  @Test
-  fun `the wear catalog publishes the screen scaffold and the transforming lazy column`() {
+  test("the wear catalog publishes the screen scaffold and the transforming lazy column") {
     val ids = wear.components.map { it.componentId }
 
     assertTrue("wear-m3/screen-scaffold" in ids, ids.toString())
@@ -81,8 +65,7 @@ class WearM3ScreenCatalogTest {
    * The scaffold carries the screen's furniture, not its size: the diameter is the document's
    * frame.
    */
-  @Test
-  fun `the screen scaffold takes no size property`() {
+  test("the screen scaffold takes no size property") {
     val scaffold = wear.components.single { it.componentId == "wear-m3/screen-scaffold" }
 
     // Then its theme, one colour role per property and one typeface per group of type-scale roles
@@ -103,8 +86,7 @@ class WearM3ScreenCatalogTest {
    * Every component's capability note states how the canvas draws it, rather than implying parity
    * with the real AAR.
    */
-  @Test
-  fun `no component claims to draw the real Wear component`() {
+  test("no component claims to draw the real Wear component") {
     wear.components.forEach { component ->
       assertNotNull(component.wasm.notes, component.componentId)
       assertTrue(component.wasm.notes!!.isNotBlank(), component.componentId)
@@ -116,8 +98,7 @@ class WearM3ScreenCatalogTest {
    * `Image`) is borrowed from `m3-catalog`. Asserted as a set so a new borrow is a written-down
    * decision.
    */
-  @Test
-  fun `the wear catalog borrows foundation and no Material component`() {
+  test("the wear catalog borrows foundation and no Material component") {
     val borrowed = wear.components.map { it.componentId }.filterNot { it.startsWith("wear-m3/") }
 
     assertEquals(
@@ -130,8 +111,7 @@ class WearM3ScreenCatalogTest {
   }
 
   /** The content components a Wear screen is built from are Wear's own, named as Wear's. */
-  @Test
-  fun `the wear content ids are wear ids`() {
+  test("the wear content ids are wear ids") {
     val wearOwn = wear.components.map { it.componentId }.filter { it.startsWith("wear-m3/") }
 
     assertTrue("wear-m3/text" in wearOwn, wearOwn.toString())
@@ -146,8 +126,7 @@ class WearM3ScreenCatalogTest {
   }
 
   /** An id with no packaged adapter is refused by name rather than served as something else. */
-  @Test
-  fun `a catalog with no adapter is refused`() {
+  test("a catalog with no adapter is refused") {
     val failure =
       assertFailsWith<IllegalArgumentException> {
         fixtureCatalogExecutor(catalogSystemIds = setOf("wear-m3-catalog"))
@@ -161,8 +140,7 @@ class WearM3ScreenCatalogTest {
     )
   }
 
-  @Test
-  fun `a published catalog is served under an id nothing here synthesises`() {
+  test("a published catalog is served under an id nothing here synthesises") {
     // `test-catalog` has no synthesiser and is servable only because it was handed in: the set of
     // possible catalogs is open. Composing the published file is `:server`'s job.
     val published =
@@ -175,8 +153,7 @@ class WearM3ScreenCatalogTest {
     assertEquals(listOf("test-catalog"), published.map { it.benchmark.catalogSystemId })
   }
 
-  @Test
-  fun `a published catalog is served with the Wear foundation, and says so`() {
+  test("a published catalog is served with the Wear foundation, and says so") {
     val executor =
       fixtureCatalogExecutor(
         catalogSystemIds = setOf("wear-m3", "m3-catalog"),
@@ -201,56 +178,13 @@ class WearM3ScreenCatalogTest {
     )
   }
 
-  /** The Wear foundation's own exported vocabulary, also pinned by the borrow test above. */
-  private val builderVocabulary =
-    sortedSetOf("asset/image", "layout/box", "layout/column", "layout/row")
-
-  /** The smallest thing that is a catalog: one component and an id. */
-  private fun testCatalog(id: String = "test-catalog") =
-    CatalogCapabilityV1.Builder(
-        "compose-catalog-capabilities/v1",
-        CatalogBenchmarkV1.Builder(id, "ui-builder.json", id, "sha256:test", "candidate").build(),
-        listOf(
-          ComponentCapabilityV1.Builder(
-              "test-catalog/only",
-              "Only",
-              "Leaf",
-              WasmCapabilityV1.Builder(
-                  platformSupported = JsonPrimitive(false),
-                  adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
-                )
-                .build(),
-            )
-            .build(),
-        ),
-      )
-      .also {
-        it.statusSemantics =
-          JsonObject(
-            mapOf(
-              CurrentM3UiBuilderCatalogExecutor.PLATFORM_KEY to
-                JsonPrimitive(if (id == "wear-m3") "wear" else "mobile"),
-            ),
-          )
-        it.exportCapabilities =
-          ExportCapabilitiesV1.Builder()
-            .also {
-              it.composeCode = false
-              it.svg = false
-              it.png = false
-            }
-            .build()
-      }
-      .build()
-
   /**
    * Every Wear component the exporter writes is a component the palette offers. Literal because
    * `:ui-builder-runtime` cannot see `:ui-builder-export`; edited together with
    * `WearScreenCodeExporter.NATIVE_ONLY_COMPONENT_IDS`, and `WearComponentExportTest` checks the
    * other direction.
    */
-  @Test
-  fun `the palette offers every Wear component the exporter can write`() {
+  test("the palette offers every Wear component the exporter can write") {
     val exported =
       listOf(
         "wear-m3/alert-dialog",
@@ -278,8 +212,7 @@ class WearM3ScreenCatalogTest {
    * The catalog says which renderer may claim to show a Wear design (not this browser). Read by
    * `UiBuilderPreviewSurfaces` in the editor and by `:server` to route the compile to Robolectric.
    */
-  @Test
-  fun `the catalog declares its canvas approximate and its native render authoritative`() {
+  test("the catalog declares its canvas approximate and its native render authoritative") {
     val surfaces = wear.statusSemantics.getValue("previewSurfaces").jsonObject
 
     assertEquals(
@@ -301,3 +234,59 @@ class WearM3ScreenCatalogTest {
     )
   }
 }
+
+private val executor =
+  PublishedCatalogFixtures.executor(
+    catalogSystemIds =
+      setOf(
+        CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
+        CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+      ),
+  )
+
+private val wear =
+  executor.listCatalogs().single {
+    it.benchmark.catalogSystemId == CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID
+  }
+
+/** The Wear foundation's own exported vocabulary, also pinned by the borrow test above. */
+private val builderVocabulary =
+  sortedSetOf("asset/image", "layout/box", "layout/column", "layout/row")
+
+/** The smallest thing that is a catalog: one component and an id. */
+private fun testCatalog(id: String = "test-catalog") =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder(id, "ui-builder.json", id, "sha256:test", "candidate").build(),
+      listOf(
+        ComponentCapabilityV1.Builder(
+            "test-catalog/only",
+            "Only",
+            "Leaf",
+            WasmCapabilityV1.Builder(
+                platformSupported = JsonPrimitive(false),
+                adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
+              )
+              .build(),
+          )
+          .build(),
+      ),
+    )
+    .also {
+      it.statusSemantics =
+        JsonObject(
+          mapOf(
+            CurrentM3UiBuilderCatalogExecutor.PLATFORM_KEY to
+              JsonPrimitive(if (id == "wear-m3") "wear" else "mobile"),
+          ),
+        )
+      it.exportCapabilities =
+        ExportCapabilitiesV1.Builder()
+          .also {
+            it.composeCode = false
+            it.svg = false
+            it.png = false
+          }
+          .build()
+    }
+    .build()

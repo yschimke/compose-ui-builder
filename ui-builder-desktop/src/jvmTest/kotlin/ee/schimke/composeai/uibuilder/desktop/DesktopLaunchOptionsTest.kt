@@ -1,30 +1,27 @@
 package ee.schimke.composeai.uibuilder.desktop
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.host.OfflineCatalog
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
-class DesktopLaunchOptionsTest {
-  @Test
-  fun `no arguments opens the Material 3 workspace offline`() {
+val DesktopLaunchOptionsTest by testSuite {
+  test("no arguments opens the Material 3 workspace offline") {
     val options = DesktopLaunchOptions.parse(emptyArray())
 
     assertEquals(OfflineCatalog.M3, options.catalog)
     assertNull(options.remoteServer)
   }
 
-  @Test
-  fun `the widget catalog is reachable from the command line`() {
+  test("the widget catalog is reachable from the command line") {
     val options = DesktopLaunchOptions.parse(arrayOf("--catalog", "remote-m3"))
 
     assertEquals(OfflineCatalog.REMOTE_M3, options.catalog)
   }
 
-  @Test
-  fun `catalog and server combine in either order`() {
+  test("catalog and server combine in either order") {
     val expected = DesktopLaunchOptions("https://preview.coo.ee", OfflineCatalog.WEAR_M3)
 
     assertEquals(
@@ -41,8 +38,7 @@ class DesktopLaunchOptionsTest {
     )
   }
 
-  @Test
-  fun `an unknown catalog or flag is refused with the usage`() {
+  test("an unknown catalog or flag is refused with the usage") {
     val unknown =
       assertFailsWith<IllegalArgumentException> {
         DesktopLaunchOptions.parse(arrayOf("--catalog", "remote/m3"))
@@ -57,8 +53,7 @@ class DesktopLaunchOptionsTest {
     }
   }
 
-  @Test
-  fun `each catalog keeps its own workspace and Material 3 keeps the original one`() {
+  test("each catalog keeps its own workspace and Material 3 keeps the original one") {
     val m3 = designStorePath(OfflineCatalog.M3)
 
     assertEquals("ui-builder-desktop", m3.fileName.toString())
@@ -69,8 +64,7 @@ class DesktopLaunchOptionsTest {
     )
   }
 
-  @Test
-  fun `a widget sample opens by its template id`() {
+  test("a widget sample opens by its template id") {
     val options =
       DesktopLaunchOptions.parse(arrayOf("--catalog", "remote-m3", "--template", "weather-widget"))
 
@@ -78,8 +72,7 @@ class DesktopLaunchOptionsTest {
     assertEquals("weather-widget", options.template)
   }
 
-  @Test
-  fun `a template the catalog does not have is refused with the ones it does`() {
+  test("a template the catalog does not have is refused with the ones it does") {
     val refused =
       assertFailsWith<IllegalArgumentException> {
         // A widget template asked of the phone catalog, which is the easy mistake to make.
@@ -89,8 +82,7 @@ class DesktopLaunchOptionsTest {
     assertEquals(true, refused.message?.contains("blank"), refused.message)
   }
 
-  @Test
-  fun `a named template keeps a workspace of its own`() {
+  test("a named template keeps a workspace of its own") {
     val widgets = designStorePath(OfflineCatalog.REMOTE_M3)
 
     assertEquals(
@@ -103,8 +95,7 @@ class DesktopLaunchOptionsTest {
     )
   }
 
-  @Test
-  fun `a template and a design file are not asked for together`() {
+  test("a template and a design file are not asked for together") {
     assertFailsWith<IllegalArgumentException> {
       DesktopLaunchOptions.parse(
         arrayOf("--catalog", "remote-m3", "--template", "weather-widget", "a.uid"),
@@ -112,8 +103,7 @@ class DesktopLaunchOptionsTest {
     }
   }
 
-  @Test
-  fun `a template is named for people in the menu and the title`() {
+  test("a template is named for people in the menu and the title") {
     assertEquals("Weather widget", templateLabel("weather-widget"))
     assertEquals(
       "Wear widgets Weather widget",
@@ -122,15 +112,13 @@ class DesktopLaunchOptionsTest {
     assertEquals("Wear widgets scratch", DesktopDesign.Scratch(OfflineCatalog.REMOTE_M3).title)
   }
 
-  @Test
-  fun `the menu says which templates are blank starting points`() {
+  test("the menu says which templates are blank starting points") {
     assertEquals("Wear screen (blank starter)", templateMenuLabel("wear-screen"))
     assertEquals("Wear widget adaptive (blank starter)", templateMenuLabel("wear-widget-adaptive"))
     assertEquals("Weather widget", templateMenuLabel("weather-widget"))
   }
 
-  @Test
-  fun `a catalog file picks its own catalog and must agree with --catalog`() {
+  test("a catalog file picks its own catalog and must agree with --catalog") {
     val file = java.nio.file.Files.createTempFile("wear", ".json")
     java.nio.file.Files.writeString(
       file,

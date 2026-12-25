@@ -313,9 +313,12 @@ materialkolor = "5.0.1"
 flexpress = "0.4.0"
 
 junit = "6.1.3"
+# What the tests that need no Robolectric are written with; see the root build.gradle.kts.
+testballoon = "1.2.1"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+testballoon-framework-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testballoon" }
 # The four upstream BOMs. THE only `ee.schimke.composeai` entries in this file that carry a
 # version: every coordinate below deliberately carries none of its own.
 #
@@ -387,6 +390,7 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 ktfmt = { id = "com.ncorti.ktfmt.gradle", version.ref = "ktfmt" }
+testballoon = { id = "de.infix.testBalloon", version.ref = "testballoon" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
 compose-preview = { id = "ee.schimke.composeai.preview", version.ref = "composeai-tools-plugin" }
 intellij-platform = { id = "org.jetbrains.intellij.platform", version.ref = "intellij-platform-gradle" }

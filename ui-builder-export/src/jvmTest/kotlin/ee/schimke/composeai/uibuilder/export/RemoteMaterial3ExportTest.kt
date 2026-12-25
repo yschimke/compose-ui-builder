@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -14,9 +14,8 @@ import kotlinx.serialization.json.buildJsonObject
  * served catalog's record ([RemoteMaterial3.records] stands in for it). The builder embeds none, so
  * without a record the component is refused.
  */
-class RemoteMaterial3ExportTest {
-  @Test
-  fun `every component in the table has a callable record`() {
+val RemoteMaterial3ExportTest by testSuite {
+  test("every component in the table has a callable record") {
     assertEquals(
       RemoteMaterial3.components.map { it.componentId }.toSet(),
       RemoteMaterial3.records.keys,
@@ -27,22 +26,22 @@ class RemoteMaterial3ExportTest {
     }
   }
 
-  @Test
-  fun `every component exports as its own call once its required values are set`() {
-    RemoteMaterial3.components.forEach { component ->
-      val source = emitted(UiBuilderNode("body", component.componentId, properties = starters))
-      val symbol = RemoteMaterial3.records.getValue(component.componentId).symbol
-      File("build/remoteMaterial3/${symbol.name}.kt")
-        .apply { parentFile.mkdirs() }
-        .writeText(source)
+  testSuite("every component exports as its own call once its required values are set") {
+    for (component in RemoteMaterial3.components) {
+      test(component.componentId) {
+        val source = emitted(UiBuilderNode("body", component.componentId, properties = starters))
+        val symbol = RemoteMaterial3.records.getValue(component.componentId).symbol
+        File("build/remoteMaterial3/${symbol.name}.kt")
+          .apply { parentFile.mkdirs() }
+          .writeText(source)
 
-      assertTrue("${symbol.name}(" in source || "${symbol.name} {" in source, source)
-      assertTrue("import ${symbol.callable}" in source, source)
+        assertTrue("${symbol.name}(" in source || "${symbol.name} {" in source, source)
+        assertTrue("import ${symbol.callable}" in source, source)
+      }
     }
   }
 
-  @Test
-  fun `a button writes its onClick placeholder and the text inside it`() {
+  test("a button writes its onClick placeholder and the text inside it") {
     val source =
       emitted(
         UiBuilderNode(
@@ -66,8 +65,7 @@ class RemoteMaterial3ExportTest {
    * An icon is named by key and written as the vector `RemoteIcon` takes — the call a launcher
    * widget's icon buttons need (yschimke/remote-m3-catalog#12).
    */
-  @Test
-  fun `an icon writes its key as a Material vector converted for Remote Compose`() {
+  test("an icon writes its key as a Material vector converted for Remote Compose") {
     val source =
       emitted(
         UiBuilderNode(
@@ -93,16 +91,14 @@ class RemoteMaterial3ExportTest {
     )
   }
 
-  @Test
-  fun `an icon with no key draws the catalog's default`() {
+  test("an icon with no key draws the catalog's default") {
     val source = emitted(UiBuilderNode("body", REMOTE_ICON_COMPONENT_ID))
 
     assertTrue("Icons.Filled.AddCircle.toRemoteImageVector()" in source, source)
     assertTrue("contentDescription = null" in source, source)
   }
 
-  @Test
-  fun `an icon key the table does not know is refused by name`() {
+  test("an icon key the table does not know is refused by name") {
     val result =
       WearWidgetCodeExporter.export(
         widget(
@@ -119,8 +115,9 @@ class RemoteMaterial3ExportTest {
     assertTrue(refused.reasons.any { "not-an-icon" in it }, refused.reasons.toString())
   }
 
-  @Test
-  fun `with no catalog record a remote-m3 component is refused, not written from a built-in copy`() {
+  test(
+    "with no catalog record a remote-m3 component is refused, not written from a built-in copy",
+  ) {
     val result =
       WearWidgetCodeExporter.export(widget(UiBuilderNode("body", "remote-m3/remote-card")))
 
@@ -128,8 +125,7 @@ class RemoteMaterial3ExportTest {
     assertTrue(refused.reasons.any { "remote-m3/remote-card" in it }, refused.reasons.toString())
   }
 
-  @Test
-  fun `the label button is the catalog button's label overload`() {
+  test("the label button is the catalog button's label overload") {
     val button = RemoteMaterial3.records.getValue("remote-m3/remote-button")
     val label =
       mapOf("remote-m3/remote-button" to button).withLabelButton().getValue(REMOTE_LABEL_BUTTON_ID)
@@ -149,8 +145,7 @@ class RemoteMaterial3ExportTest {
     )
   }
 
-  @Test
-  fun `a host's own record for an id is the one written`() {
+  test("a host's own record for an id is the one written") {
     val embedded = RemoteMaterial3.records.getValue("remote-m3/remote-card")
     val hosts =
       embedded
@@ -178,8 +173,7 @@ class RemoteMaterial3ExportTest {
   }
 
   /** The published catalog files each id against the same record this table names. */
-  @Test
-  fun `the ids and records are the published catalog's`() {
+  test("the ids and records are the published catalog's") {
     val published =
       kotlinx.serialization.json.Json.parseToJsonElement(
           fixture("remote-m3-published-v1.json").readText(),
@@ -199,48 +193,48 @@ class RemoteMaterial3ExportTest {
       )
     }
   }
-
-  private val starters = buildJsonObject {
-    put("progress", wrapped("float", JsonPrimitive(0.5)))
-    put("value", wrapped("float", JsonPrimitive(0.5)))
-    put("checked", wrapped("bool", JsonPrimitive(true)))
-    put("selected", wrapped("bool", JsonPrimitive(true)))
-  }
-
-  private fun wrapped(type: String, value: JsonPrimitive) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
-
-  private fun emitted(body: UiBuilderNode, vararg others: Pair<String, UiBuilderNode>): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(widget(body, *others), components = RemoteMaterial3.records),
-        "${body.componentId} refused",
-      )
-      .source
-
-  private fun widget(body: UiBuilderNode, vararg others: Pair<String, UiBuilderNode>) =
-    UiBuilderDocument(
-      schema = "ui-builder-design-v1",
-      id = "remote-material-3",
-      title = "Remote Material 3",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("host"),
-      nodes =
-        mapOf(
-          "host" to
-            UiBuilderNode(
-              "host",
-              "remote-m3/widget-container-small",
-              slots = mapOf("content" to listOf("body")),
-            ),
-          "body" to body,
-        ) + others,
-    )
-
-  private fun fixture(name: String): File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder/$name") }
-      .first { it.isFile }
 }
+
+private val starters = buildJsonObject {
+  put("progress", wrapped("float", JsonPrimitive(0.5)))
+  put("value", wrapped("float", JsonPrimitive(0.5)))
+  put("checked", wrapped("bool", JsonPrimitive(true)))
+  put("selected", wrapped("bool", JsonPrimitive(true)))
+}
+
+private fun wrapped(type: String, value: JsonPrimitive) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+
+private fun emitted(body: UiBuilderNode, vararg others: Pair<String, UiBuilderNode>): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(widget(body, *others), components = RemoteMaterial3.records),
+      "${body.componentId} refused",
+    )
+    .source
+
+private fun widget(body: UiBuilderNode, vararg others: Pair<String, UiBuilderNode>) =
+  UiBuilderDocument(
+    schema = "ui-builder-design-v1",
+    id = "remote-material-3",
+    title = "Remote Material 3",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("host"),
+    nodes =
+      mapOf(
+        "host" to
+          UiBuilderNode(
+            "host",
+            "remote-m3/widget-container-small",
+            slots = mapOf("content" to listOf("body")),
+          ),
+        "body" to body,
+      ) + others,
+  )
+
+private fun fixture(name: String): File =
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder/$name") }
+    .first { it.isFile }

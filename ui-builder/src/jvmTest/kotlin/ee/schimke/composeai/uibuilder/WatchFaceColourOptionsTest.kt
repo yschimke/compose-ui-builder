@@ -1,18 +1,14 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.watchFaceColourConfigurationReferences
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /** A face's own colour options are what a Fill or Stroke offers in place of a theme role. */
-class WatchFaceColourOptionsTest {
-  private fun import(xml: String) =
-    assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml)).document
-
-  @Test
-  fun `each colour slot of a face's colour configuration is offered as a reference`() {
+val WatchFaceColourOptionsTest by testSuite {
+  test("each colour slot of a face's colour configuration is offered as a reference") {
     val document =
       import(
         """
@@ -34,8 +30,7 @@ class WatchFaceColourOptionsTest {
     )
   }
 
-  @Test
-  fun `a face with no colour configuration offers none`() {
+  test("a face with no colour configuration offers none") {
     val document =
       import(
         """<WatchFace width="450" height="450"><Scene><Group name="g" x="0" y="0" width="450" height="450"/></Scene></WatchFace>""",
@@ -43,3 +38,6 @@ class WatchFaceColourOptionsTest {
     assertEquals(emptyList(), watchFaceColourConfigurationReferences(document))
   }
 }
+
+private fun import(xml: String) =
+  assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml)).document

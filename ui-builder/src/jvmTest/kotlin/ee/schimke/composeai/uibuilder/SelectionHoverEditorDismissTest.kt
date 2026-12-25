@@ -5,8 +5,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.SelectionHoverEditor
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -14,26 +14,27 @@ import kotlin.test.assertEquals
  * so without a close control the card could not be got out of the way of the design under it.
  */
 @OptIn(ExperimentalTestApi::class)
-class SelectionHoverEditorDismissTest {
-  @Test
-  fun `the selection card has a close control`() = runDesktopComposeUiTest {
-    var dismissed = 0
-    setContent {
-      MaterialTheme {
-        SelectionHoverEditor(
-          label = "RemoteButton · remote-m3/remote-button",
-          fields = emptyList(),
-          modifierFields = emptyList(),
-          focusTarget = null,
-          onFocusHandled = {},
-          onCommitProperty = { _, _ -> },
-          onCommitModifier = { _, _ -> },
-          onTextInputFocusChanged = {},
-          onDismiss = { dismissed++ },
-        )
+val SelectionHoverEditorDismissTest by testSuite {
+  test("the selection card has a close control") {
+    runDesktopComposeUiTest {
+      var dismissed = 0
+      setContent {
+        MaterialTheme {
+          SelectionHoverEditor(
+            label = "RemoteButton · remote-m3/remote-button",
+            fields = emptyList(),
+            modifierFields = emptyList(),
+            focusTarget = null,
+            onFocusHandled = {},
+            onCommitProperty = { _, _ -> },
+            onCommitModifier = { _, _ -> },
+            onTextInputFocusChanged = {},
+            onDismiss = { dismissed++ },
+          )
+        }
       }
+      onNodeWithContentDescription("Close selection editor").performClick()
+      assertEquals(1, dismissed)
     }
-    onNodeWithContentDescription("Close selection editor").performClick()
-    assertEquals(1, dismissed)
   }
 }

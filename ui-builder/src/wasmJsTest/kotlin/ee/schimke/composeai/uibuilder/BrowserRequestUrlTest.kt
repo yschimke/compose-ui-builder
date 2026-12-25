@@ -2,8 +2,8 @@
 
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -15,16 +15,13 @@ import kotlin.test.assertTrue
  * covers [sameOriginRequestUrl] end to end (failing on any 401); tests here reading
  * `window.location` pin that the page's `?token=` is never copied onto a request.
  */
-class BrowserRequestUrlTest {
-
-  @Test
-  fun `a catalog asset path interpolates rather than quoting its own source`() {
+val BrowserRequestUrlTest by testSuite {
+  test("a catalog asset path interpolates rather than quoting its own source") {
     assertEquals("/m3-catalog/api/previews", catalogAssetPath("m3-catalog", "/api/previews"))
     assertEquals("/remote-m3/render/hero.rc", catalogAssetPath("remote-m3", "/render/hero.rc"))
   }
 
-  @Test
-  fun `no catalog asset path contains an un-interpolated template`() {
+  test("no catalog asset path contains an un-interpolated template") {
     val path = catalogAssetPath("m3-catalog", "/render/hero.rc")
 
     // The specific failure, named: a `$` reaching the wire from this function means a template was
@@ -33,16 +30,14 @@ class BrowserRequestUrlTest {
     assertFalse(path.contains("encodeUriComponent"), path)
   }
 
-  @Test
-  fun `a catalog id is encoded, so it cannot open a path of its own`() {
+  test("a catalog id is encoded, so it cannot open a path of its own") {
     // `UI_BUILDER_CATALOG_ID` keeps these out on the server side, but this function is also the
     // one that would carry such an id into a request if the rule ever loosened.
     assertEquals("/a%2Fb/api/previews", catalogAssetPath("a/b", "/api/previews"))
     assertEquals("/a%3Fb/api/previews", catalogAssetPath("a?b", "/api/previews"))
   }
 
-  @Test
-  fun `the agent prompt hands any agent a credential-free MCP design handoff`() {
+  test("the agent prompt hands any agent a credential-free MCP design handoff") {
     val prompt =
       agentUiBuilderPrompt(
         mcpEndpoint = "https://preview.example/mcp",
@@ -68,8 +63,7 @@ class BrowserRequestUrlTest {
     )
   }
 
-  @Test
-  fun `the handoff names the design's home server, and says it is this page's server`() {
+  test("the handoff names the design's home server, and says it is this page's server") {
     val home = UiBuilderDocumentHome.Server(url = "https://preview.coo.ee", designId = "garage")
     val endpoint = agentMcpEndpoint(home, "garage", pageOrigin = "https://ha.coo.ee")
     assertEquals("https://preview.coo.ee/mcp", endpoint)
@@ -107,8 +101,7 @@ class BrowserRequestUrlTest {
     assertTrue(minimal.contains("(this is the same server as https://ha.coo.ee)"), minimal)
   }
 
-  @Test
-  fun `the handoff falls back to the page origin without a matching server home`() {
+  test("the handoff falls back to the page origin without a matching server home") {
     assertEquals(
       "https://ha.coo.ee/mcp",
       agentMcpEndpoint(null, "garage", pageOrigin = "https://ha.coo.ee/"),
@@ -148,8 +141,7 @@ class BrowserRequestUrlTest {
     assertFalse(prompt.contains("same server"), prompt)
   }
 
-  @Test
-  fun `minimal handoff keeps recovery clues and custom instructions without first time setup`() {
+  test("minimal handoff keeps recovery clues and custom instructions without first time setup") {
     val prompt =
       agentUiBuilderPrompt(
         "https://example.test/mcp",
@@ -165,8 +157,7 @@ class BrowserRequestUrlTest {
     assertFalse(prompt.contains("claude mcp add"))
   }
 
-  @Test
-  fun `request URLs never copy the page token`() {
+  test("request URLs never copy the page token") {
     withPageQuery("?token=operator-secret&actor=github%3Aa") {
       val request = sameOriginRequestUrl("/api/ui-builder/v1/identity")
       assertFalse(request.contains("token="), request)
@@ -180,8 +171,7 @@ class BrowserRequestUrlTest {
     }
   }
 
-  @Test
-  fun `the page token is taken out of the address bar and nothing else is`() {
+  test("the page token is taken out of the address bar and nothing else is") {
     withPageQuery("?token=operator-secret&node=hero") {
       stripPageToken()
       val location = currentLocation()
@@ -190,13 +180,11 @@ class BrowserRequestUrlTest {
     }
   }
 
-  @Test
-  fun `the page token is not an identity key carried across navigations`() {
+  test("the page token is not an identity key carried across navigations") {
     assertFalse("token" in DESIGN_URL_IDENTITY_KEYS)
   }
 
-  @Test
-  fun `an MCP App fetches its assets and the presets its shell names, and nothing else`() {
+  test("an MCP App fetches its assets and the presets its shell names, and nothing else") {
     // live.html: the editor under /site/editor/, the presets the shell names beside the site.
     setMcpApp("https://example.test/site/editor/", "https://example.test/site/device-presets.json")
     try {
@@ -214,8 +202,7 @@ class BrowserRequestUrlTest {
     }
   }
 
-  @Test
-  fun `an unfilled presets placeholder lets nothing extra through`() {
+  test("an unfilled presets placeholder lets nothing extra through") {
     setMcpApp("https://example.test/editor/", "__COMPOSE_UI_BUILDER_DEVICE_PRESETS__")
     try {
       assertFailsWith<Throwable> {
@@ -225,15 +212,15 @@ class BrowserRequestUrlTest {
       clearMcpApp()
     }
   }
+}
 
-  private fun withPageQuery(query: String, block: () -> Unit) {
-    val original = currentLocation()
-    try {
-      replaceLocation(query)
-      block()
-    } finally {
-      replaceLocation(original)
-    }
+private fun withPageQuery(query: String, block: () -> Unit) {
+  val original = currentLocation()
+  try {
+    replaceLocation(query)
+    block()
+  } finally {
+    replaceLocation(original)
   }
 }
 

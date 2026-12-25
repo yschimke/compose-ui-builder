@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertIs
 import kotlinx.serialization.json.Json
@@ -14,11 +14,27 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * `RemoteFitBox` have calls without a content lambda; an aligned box, a column or a row written
  * bare does not compile, and string assertions alone did not catch that.
  */
-class EmptyRemoteContainerCompileProofTest {
-  private val document: UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
+val EmptyRemoteContainerCompileProofTest by testSuite {
+  test("a widget of empty containers is written for the compile lane") {
+    val result = WearWidgetCodeExporter.export(document, packageName = "proof.draw")
+    val source =
+      assertIs<WearWidgetCodeExporter.Result.Emitted>(
+          result,
+          (result as? WearWidgetCodeExporter.Result.Refused)?.reasons?.toString(),
+        )
+        .source
+    File("build/draw-proof").apply { mkdirs() }.resolve("EmptyCellsWidget.kt").writeText(source)
+
+    assertContains(source, "RemoteBox(contentAlignment = RemoteAlignment.Center) {}")
+    assertContains(source, "RemoteColumn {}")
+    assertContains(source, "RemoteRow(verticalAlignment = RemoteAlignment.CenterVertically) {}")
+  }
+}
+
+private val document: UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
         {"schema":"ui-builder-design-v1","id":"empty-cells","title":"Empty cells","revision":1,
          "catalogPin":{},"environment":{},"stateVariables":{},
          "roots":["host"],
@@ -39,22 +55,5 @@ class EmptyRemoteContainerCompileProofTest {
           "row":{"id":"row","componentId":"layout/row","slots":{"children":[]}},
           "fitBox":{"id":"fitBox","componentId":"layout/fit-box","slots":{"children":[]}}}}
         """,
-      ) as JsonObject,
-    )
-
-  @Test
-  fun `a widget of empty containers is written for the compile lane`() {
-    val result = WearWidgetCodeExporter.export(document, packageName = "proof.draw")
-    val source =
-      assertIs<WearWidgetCodeExporter.Result.Emitted>(
-          result,
-          (result as? WearWidgetCodeExporter.Result.Refused)?.reasons?.toString(),
-        )
-        .source
-    File("build/draw-proof").apply { mkdirs() }.resolve("EmptyCellsWidget.kt").writeText(source)
-
-    assertContains(source, "RemoteBox(contentAlignment = RemoteAlignment.Center) {}")
-    assertContains(source, "RemoteColumn {}")
-    assertContains(source, "RemoteRow(verticalAlignment = RemoteAlignment.CenterVertically) {}")
-  }
-}
+    ) as JsonObject,
+  )

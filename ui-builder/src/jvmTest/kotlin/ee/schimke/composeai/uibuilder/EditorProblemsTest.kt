@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.codegen.ComposeExportSeverity
@@ -15,7 +16,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.weatherWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -33,19 +33,8 @@ import kotlinx.serialization.json.jsonObject
  * The editor validates each write; this checks the panel reports problems with the document as a
  * whole before export does.
  */
-class EditorProblemsTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun problems(document: UiBuilderDocument) = reducer.problems(document)
-
-  @Test
-  fun `the checked-in fixture reports what the real export would refuse`() {
+val EditorProblemsTest by testSuite {
+  test("the checked-in fixture reports what the real export would refuse") {
     // The panel also runs the server export's projection and generator, against which Jetcaster
     // doesn't export (enum values without Kotlin members, state comparisons, a text callback
     // consuming an event value, an adaptive grid spec).
@@ -67,8 +56,7 @@ class EditorProblemsTest {
    * The one problem that is not a refusal: a root surface's `containerColor` isn't the ground its
    * author assumed (see #485). The served export reports the same diagnostic.
    */
-  @Test
-  fun `a coloured root surface that does not fill the frame is a problem, and names the root`() {
+  test("a coloured root surface that does not fill the frame is a problem, and names the root") {
     val root = document.nodes.getValue("root-surface")
     assertTrue(root.properties.containsKey("containerColor"), "the fixture's root is coloured")
     assertTrue(
@@ -89,8 +77,7 @@ class EditorProblemsTest {
     assertTrue(!reported.blocking, "the root-surface notice is not a refusal")
   }
 
-  @Test
-  fun `a wear widget is judged by the emitter that writes it, not by the record-driven gate`() {
+  test("a wear widget is judged by the emitter that writes it, not by the record-driven gate") {
     // A widget is written by `WearWidgetCodeExporter`/`RemoteContentEmitter`, not
     // `ScreenExportGate`; the panel must not report the gate's refusals (host frame "no component",
     // unmapped `center`) for it.
@@ -107,8 +94,7 @@ class EditorProblemsTest {
     assertIs<EditorGeneratedCode.Source>(reducer.generatedCode(widget))
   }
 
-  @Test
-  fun `a widget's background picture exports from the bytes the editor fetched`() {
+  test("a widget's background picture exports from the bytes the editor fetched") {
     // The panel and code pane run the emitter in the browser with the editor's fetched picture
     // bytes, as the server reads its asset store.
     val widget =
@@ -164,8 +150,7 @@ class EditorProblemsTest {
     assertTrue(".image(" in code.kotlin, code.kotlin.take(400))
   }
 
-  @Test
-  fun `a widget the emitter genuinely cannot write is still reported`() {
+  test("a widget the emitter genuinely cannot write is still reported") {
     // The panel isn't silenced for widgets: a second body in a container is a real refusal.
     val widget =
       weatherWidgetUiBuilderDocument("weather", document.catalogPin, document.environment)
@@ -206,8 +191,7 @@ class EditorProblemsTest {
    * What the emitted widget carries beside its source is listed too, against its node, and never as
    * a blocker: the export still writes it (compose-preview-server #1666).
    */
-  @Test
-  fun `a widget export's diagnostics are listed as advisories on their node`() {
+  test("a widget export's diagnostics are listed as advisories on their node") {
     val widget =
       weatherWidgetUiBuilderDocument("weather", document.catalogPin, document.environment)
     val rootId = widget.roots.single()
@@ -245,8 +229,7 @@ class EditorProblemsTest {
     assertTrue(MaterialIconArtifacts.EXTENDED_ARTIFACT in reported.message, reported.message)
   }
 
-  @Test
-  fun `a legacy padding override is not a problem, because the host shape owns the frame`() {
+  test("a legacy padding override is not a problem, because the host shape owns the frame") {
     val widget =
       weatherWidgetUiBuilderDocument("weather", document.catalogPin, document.environment)
     val rootId = widget.roots.single()
@@ -272,8 +255,7 @@ class EditorProblemsTest {
     )
   }
 
-  @Test
-  fun `a node missing a property its component requires is reported against that node`() {
+  test("a node missing a property its component requires is reported against that node") {
     val placeholder = document.nodes.getValue("search-placeholder")
     val broken =
       document.copy(
@@ -291,8 +273,7 @@ class EditorProblemsTest {
     assertEquals("m3/text", problem.componentId)
   }
 
-  @Test
-  fun `a node no root can reach is reported, which no rejected write would have caught`() {
+  test("a node no root can reach is reported, which no rejected write would have caught") {
     // Nothing wrote to the icon. Its parent stopped naming it, which is the shape a botched delete
     // leaves behind and exactly what a per-edit check cannot see.
     val searchInput = document.nodes.getValue("search-input")
@@ -307,8 +288,7 @@ class EditorProblemsTest {
     assertEquals("search-account-icon", problem.nodeId)
   }
 
-  @Test
-  fun `a problem naming a node that does not exist is not offered as something to select`() {
+  test("a problem naming a node that does not exist is not offered as something to select") {
     // The row is clickable when it has a node. A dangling root has an id and no node behind it, and
     // selecting it would put the inspector on nothing.
     val ghostRoot = document.copy(roots = document.roots + "ghost")
@@ -318,8 +298,7 @@ class EditorProblemsTest {
     assertTrue(problem.message.contains("ghost"))
   }
 
-  @Test
-  fun `the panel reports exactly what the export gate refuses`() {
+  test("the panel reports exactly what the export gate refuses") {
     // The panel reads the exporter rather than having its own rules, so it can't disagree with the
     // export.
     val placeholder = document.nodes.getValue("search-placeholder")
@@ -362,8 +341,7 @@ class EditorProblemsTest {
     )
   }
 
-  @Test
-  fun `an undeclared property is preserved and can be explicitly dropped or mapped`() {
+  test("an undeclared property is preserved and can be explicitly dropped or mapped") {
     val original = document.nodes.getValue("search-placeholder")
     val staleValue =
       JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("normal")))
@@ -408,8 +386,7 @@ class EditorProblemsTest {
     assertTrue("oldText" !in dropped.document.nodes.getValue(original.id).properties)
   }
 
-  @Test
-  fun `something only the Compose projection refuses is reported too`() {
+  test("something only the Compose projection refuses is reported too") {
     // `remote-compose/document` is structurally valid but has no typed call emitter; the panel must
     // report it before export does.
     val player =
@@ -441,8 +418,7 @@ class EditorProblemsTest {
     )
   }
 
-  @Test
-  fun `a mobile component with no Kotlin symbol is still reported against its node`() {
+  test("a mobile component with no Kotlin symbol is still reported against its node") {
     // The Wear fix drops this diagnostic only where a dedicated emitter writes the design; a
     // refused Material 3 screen still points at the node.
     val unmapped =
@@ -480,8 +456,7 @@ class EditorProblemsTest {
     )
   }
 
-  @Test
-  fun `a warning the export proceeds through is not listed as a blocker`() {
+  test("a warning the export proceeds through is not listed as a blocker") {
     // The panel reports only what stops the build; warnings (like the floating toolbar's
     // dependency-floor note) are excluded.
     val diagnostics = CapabilityComposeCodeExporter.diagnose(document, catalog)
@@ -498,8 +473,7 @@ class EditorProblemsTest {
     assertTrue(problems(document).none { it.code == "FLOATING_TOOLBAR_COMPATIBILITY_HELPER" })
   }
 
-  @Test
-  fun `a graph the panel exists to describe can still be drawn`() {
+  test("a graph the panel exists to describe can still be drawn") {
     // The navigator is built before the inspector, so an unknown child or a cycle must not crash it
     // before the panel can name either.
     val row = document.nodes.getValue("category-row")
@@ -535,8 +509,7 @@ class EditorProblemsTest {
     assertTrue(problems(cyclic).isNotEmpty(), "and is reported")
   }
 
-  @Test
-  fun `a property encoded as the wrong shape is reported rather than thrown`() {
+  test("a property encoded as the wrong shape is reported rather than thrown") {
     // Building inspector fields for an `INVALID_PROPERTY_TYPE` node must not throw (`jsonPrimitive`
     // on an array).
     val placeholder = document.nodes.getValue("search-placeholder")
@@ -573,8 +546,7 @@ class EditorProblemsTest {
     )
   }
 
-  @Test
-  fun `an asset key encoded as the wrong shape is reported rather than thrown`() {
+  test("an asset key encoded as the wrong shape is reported rather than thrown") {
     // The editor asks for these diagnostics on every document now, so a throw in the export path's
     // asset-key decode became a way to take the whole editor down.
     val image = document.nodes.values.first { it.componentId == "asset/image" }
@@ -607,6 +579,19 @@ class EditorProblemsTest {
       "${problems(malformed)}",
     )
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun problems(document: UiBuilderDocument) = reducer.problems(document)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

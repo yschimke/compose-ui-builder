@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPane
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
@@ -26,7 +29,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeRender
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeStream
 import ee.schimke.composeai.uibuilder.editor.nativePaneCaption
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
@@ -36,59 +38,8 @@ import kotlinx.serialization.json.JsonObject
  * contract (the socket is the host's): a frame replaces the still, a stationary press arrives as
  * one `click` in frame pixels, and the caption says which you're looking at.
  */
-@OptIn(ExperimentalTestApi::class)
-class NativeLivePaneTest {
-
-  /** A stream a test drives directly: no socket, and every input it was sent, in order. */
-  private class FakeStream(width: Int = 40, height: Int = 20) : UiBuilderNativeStream {
-    val sent = mutableListOf<UiBuilderNativeInput>()
-    var closes = 0
-    // Filled rather than blank: a blank `ImageBitmap` is transparent, which composites to the
-    // pane's own surface colour and is indistinguishable from a stream that never painted.
-    private val painted =
-      ImageBitmap(width, height).also { bitmap ->
-        Canvas(bitmap)
-          .drawRect(
-            0f,
-            0f,
-            width.toFloat(),
-            height.toFloat(),
-            Paint().apply { color = FRAME_COLOR },
-          )
-      }
-
-    override var frame: UiBuilderNativeFrame? by mutableStateOf(null)
-
-    override var failure: String? by mutableStateOf(null)
-
-    fun paint(sequence: Long = 0) {
-      frame = UiBuilderNativeFrame(painted, sequence)
-    }
-
-    override fun send(input: UiBuilderNativeInput) {
-      sent += input
-    }
-
-    override fun close() {
-      closes++
-    }
-  }
-
-  private companion object {
-    /** Not a Material colour: nothing else in the pane can produce it by accident. */
-    val FRAME_COLOR = Color(0xFF12E3A2)
-  }
-
-  private fun blank(designId: String) =
-    blankUiBuilderDocument(designId, JsonObject(emptyMap()), JsonObject(emptyMap()))
-
-  private fun catalog() =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-
-  @Test
-  fun `opening any design does not request the costly native render`() =
+val NativeLivePaneTest by testSuite {
+  test("opening any design does not request the costly native render") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var requests = 0
       setContent {
@@ -107,14 +58,14 @@ class NativeLivePaneTest {
 
       assertEquals(0, requests)
     }
+  }
 
-  @Test
-  fun `a streamed frame replaces the still and says it is live`() =
+  test("a streamed frame replaces the still and says it is live") {
     runDesktopComposeUiTest(
       width = 1400,
       height = 900,
     ) {
-      val stream = FakeStream()
+      val stream = NativeLivePaneFakeStream()
       setContent {
         MaterialTheme {
           UiBuilderEditor(
@@ -139,11 +90,11 @@ class NativeLivePaneTest {
       onNodeWithText("taps reach the screen", substring = true).assertExists()
       onNodeWithContentDescription("Live native preview").assertExists()
     }
+  }
 
-  @Test
-  fun `a press that does not move arrives as one click in the frame's own pixels`() =
+  test("a press that does not move arrives as one click in the frame's own pixels") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
-      val stream = FakeStream(width = 40, height = 20)
+      val stream = NativeLivePaneFakeStream(width = 40, height = 20)
       setContent {
         MaterialTheme {
           UiBuilderEditor(
@@ -175,14 +126,14 @@ class NativeLivePaneTest {
       assertTrue(click.pixelY in 0 until 20, "y ${click.pixelY} is outside the frame")
       assertEquals(20 to 10, click.pixelX to click.pixelY)
     }
+  }
 
-  @Test
-  fun `closing the native pane releases the session`() =
+  test("closing the native pane releases the session") {
     runDesktopComposeUiTest(
       width = 1400,
       height = 900,
     ) {
-      val stream = FakeStream()
+      val stream = NativeLivePaneFakeStream()
       // `initialPanes` is read once, so dispose is exercised by leaving the composition (as a
       // closed tab does).
       var open by mutableStateOf(true)
@@ -213,9 +164,9 @@ class NativeLivePaneTest {
       // socket closing with the pane is not a tidiness detail.
       assertTrue(stream.closes >= 1, "the live session outlived the pane")
     }
+  }
 
-  @Test
-  fun `the caption names the backend the catalog declared`() {
+  test("the caption names the backend the catalog declared") {
     // "Native" is a claim about a toolkit; which one is the whole point of the pane.
     assertEquals(
       "Native · live on Android · taps reach the screen",
@@ -236,13 +187,12 @@ class NativeLivePaneTest {
     )
   }
 
-  @Test
-  fun `a stream failure is reported rather than left as an empty pane`() =
+  test("a stream failure is reported rather than left as an empty pane") {
     runDesktopComposeUiTest(
       width = 1400,
       height = 900,
     ) {
-      val stream = FakeStream()
+      val stream = NativeLivePaneFakeStream()
       stream.failure = "the live native session closed before it drew a frame"
       setContent {
         MaterialTheme {
@@ -261,9 +211,9 @@ class NativeLivePaneTest {
       }
       onNodeWithText("closed before it drew a frame", substring = true).assertExists()
     }
+  }
 
-  @Test
-  fun `a host with no stream seam keeps the still it always drew`() =
+  test("a host with no stream seam keeps the still it always drew") {
     runDesktopComposeUiTest(
       width = 1400,
       height = 900,
@@ -284,14 +234,14 @@ class NativeLivePaneTest {
       // And no live affordance is advertised, so nobody learns to tap a picture.
       onNodeWithContentDescription("Live native preview").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `the streamed frame is what the pane paints`() =
+  test("the streamed frame is what the pane paints") {
     runDesktopComposeUiTest(
       width = 1400,
       height = 900,
     ) {
-      val stream = FakeStream(width = 40, height = 20)
+      val stream = NativeLivePaneFakeStream(width = 40, height = 20)
       setContent {
         MaterialTheme {
           UiBuilderEditor(
@@ -315,11 +265,11 @@ class NativeLivePaneTest {
       // assertion that the streamed image is the thing being drawn.
       assertEquals(FRAME_COLOR, pixels[pixels.width / 2, pixels.height / 2])
     }
+  }
 
-  @Test
-  fun `a stream failure does not blank a still that arrived`() =
+  test("a stream failure does not blank a still that arrived") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
-      val stream = FakeStream()
+      val stream = NativeLivePaneFakeStream()
       stream.failure = "live preview at capacity — try again shortly"
       val still = ImageBitmap(8, 8)
       setContent {
@@ -343,4 +293,51 @@ class NativeLivePaneTest {
       // And the caption stops claiming to be connecting to something that has given up.
       onNodeWithText("Native render · compiled on the host").assertExists()
     }
+  }
 }
+
+/** A stream a test drives directly: no socket, and every input it was sent, in order. */
+private class NativeLivePaneFakeStream(width: Int = 40, height: Int = 20) : UiBuilderNativeStream {
+  val sent = mutableListOf<UiBuilderNativeInput>()
+  var closes = 0
+  // Filled rather than blank: a blank `ImageBitmap` is transparent, which composites to the
+  // pane's own surface colour and is indistinguishable from a stream that never painted.
+  private val painted =
+    ImageBitmap(width, height).also { bitmap ->
+      Canvas(bitmap)
+        .drawRect(
+          0f,
+          0f,
+          width.toFloat(),
+          height.toFloat(),
+          Paint().apply { color = FRAME_COLOR },
+        )
+    }
+
+  override var frame: UiBuilderNativeFrame? by mutableStateOf(null)
+
+  override var failure: String? by mutableStateOf(null)
+
+  fun paint(sequence: Long = 0) {
+    frame = UiBuilderNativeFrame(painted, sequence)
+  }
+
+  override fun send(input: UiBuilderNativeInput) {
+    sent += input
+  }
+
+  override fun close() {
+    closes++
+  }
+}
+
+/** Not a Material colour: nothing else in the pane can produce it by accident. */
+private val FRAME_COLOR = Color(0xFF12E3A2)
+
+private fun blank(designId: String) =
+  blankUiBuilderDocument(designId, JsonObject(emptyMap()), JsonObject(emptyMap()))
+
+private fun catalog() =
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )

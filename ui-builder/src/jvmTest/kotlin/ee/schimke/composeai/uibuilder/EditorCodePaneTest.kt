@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorGeneratedCode
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -12,7 +13,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -27,27 +27,8 @@ import kotlinx.serialization.json.jsonObject
  * the same [ScreenExportGate] as the server's export. The key case is an edit the source then
  * follows (a fixed snapshot would pass against a constant).
  */
-class EditorCodePaneTest {
-
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val jetcaster =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  /** The document a new design starts from: a scaffold holding a box, both backed by the record. */
-  private fun blank(): UiBuilderDocument =
-    blankUiBuilderDocument(
-      designId = "code-pane",
-      catalogPin = jetcaster.catalogPin,
-      environment = jetcaster.environment,
-    )
-
-  @Test
-  fun `a Remote catalog shows source for a plain layout root`() {
+val EditorCodePaneTest by testSuite {
+  test("a Remote catalog shows source for a plain layout root") {
     org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
       "Enable with -PuiBuilderRemoteCompose=true",
@@ -77,8 +58,7 @@ class EditorCodePaneTest {
     assertFalse("WearWidget" in code.kotlin, code.kotlin)
   }
 
-  @Test
-  fun `the existing code pane uses production bound callback factories`() {
+  test("the existing code pane uses production bound callback factories") {
     org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
       "Enable with -PuiBuilderRemoteCompose=true",
@@ -114,8 +94,7 @@ class EditorCodePaneTest {
     assertTrue("clickable(capture0(argument1))" in code)
   }
 
-  @Test
-  fun `a new design shows the Kotlin its export would write`() {
+  test("a new design shows the Kotlin its export would write") {
     val code = assertIs<EditorGeneratedCode.Source>(reducer.generatedCode(blank()))
 
     // The export's own package, so shadowing cases agree with the generator.
@@ -130,8 +109,7 @@ class EditorCodePaneTest {
     )
   }
 
-  @Test
-  fun `the source follows the document rather than a snapshot of it`() {
+  test("the source follows the document rather than a snapshot of it") {
     val before = assertIs<EditorGeneratedCode.Source>(reducer.generatedCode(blank()))
     assertFalse(before.kotlin.contains("Text("), before.kotlin)
 
@@ -177,8 +155,7 @@ class EditorCodePaneTest {
   }
 
   /** `increment` is refused by name until the shared generator can lower it. */
-  @Test
-  fun `a counter button names the missing increment lowering in the screen export`() {
+  test("a counter button names the missing increment lowering in the screen export") {
     org.junit.jupiter.api.Assumptions.assumeTrue(
       UiBuilderBuildFeatures.remoteCompose,
       "Enable with -PuiBuilderRemoteCompose=true",
@@ -213,8 +190,7 @@ class EditorCodePaneTest {
     assertTrue(code.reasons.any { "increments `count`" in it }, code.reasons.toString())
   }
 
-  @Test
-  fun `a design the export refuses shows the reasons where the source would be`() {
+  test("a design the export refuses shows the reasons where the source would be") {
     // The flagship fixture doesn't export (enum values without Kotlin members, a text callback
     // needing its event value, an adaptive grid spec); the pane shows the reasons rather than going
     // blank.
@@ -236,8 +212,7 @@ class EditorCodePaneTest {
     )
   }
 
-  @Test
-  fun `the pane toggles and survives the document changing underneath it`() {
+  test("the pane toggles and survives the document changing underneath it") {
     val opened = reducer.reduce(reducer.initial(blank()), UiBuilderEditorEvent.ToggleCodePane)
     assertTrue(opened.codePaneVisible)
 
@@ -248,6 +223,25 @@ class EditorCodePaneTest {
 
     assertFalse(reducer.reduce(opened, UiBuilderEditorEvent.ToggleCodePane).codePaneVisible)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val jetcaster =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+/** The document a new design starts from: a scaffold holding a box, both backed by the record. */
+private fun blank(): UiBuilderDocument =
+  blankUiBuilderDocument(
+    designId = "code-pane",
+    catalogPin = jetcaster.catalogPin,
+    environment = jetcaster.environment,
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

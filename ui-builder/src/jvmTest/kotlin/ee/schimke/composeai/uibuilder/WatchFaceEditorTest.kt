@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.graphics.toPixelMap
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.canvas.WffShapeDrawing
 import ee.schimke.composeai.uibuilder.canvas.drawWffShape
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.editor.newDesignDevice
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -25,41 +25,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** A Watch Face Format catalog in the editor: platform routing, device frames and the code pane. */
-class WatchFaceEditorTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      syntheticCatalogJson(
-        "wff-watchface",
-        buildJsonObject { put("platform", "watchface") },
-        listOf(
-          syntheticComponent(
-            "wff/scene",
-            "Watch face",
-            "Scaffold",
-            slots = listOf(syntheticSlot("content", max = null)),
-          ),
-          syntheticComponent("wff/part-text", "PartText", "Leaf") {
-            p("text", "string")
-            p("parameters", "string")
-          },
-        ),
-      ),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun document(vararg nodes: String) =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      """{"schema":"compose-ui-builder-document/v1-candidate","id":"face","title":"Face",
-        "revision":0,"catalogPin":{"systemId":"wff-watchface","catalogRevision":"synthetic","capabilityDigest":"synthetic","nativeRuntimeId":"candidate"},"environment":{"widthDp":227,"heightDp":227,"density":2.0,"theme":"dark","dynamicColor":false,"locale":"en-US","fontScale":1,"layoutDirection":"ltr","windowPosture":"flat","browserZoomPercent":100,"fixedTime":"2024-05-16T10:08:32Z","animations":"settled","networkAccess":false,"exportDevices":["id:wearos_large_round"]},
-        "stateVariables":{},"roots":["scene"],"nodes":{
-          "scene":{"id":"scene","componentId":"wff/scene","slots":{"content":[${nodes.joinToString { "\"$it\"" }}]}},
-          "hello":{"id":"hello","componentId":"wff/part-text",
-            "properties":{"text":{"type":"string","value":"Hi %s"},"parameters":{"type":"string","value":"[DAY_OF_WEEK_S]"}}}}}""",
-    )
-
-  @Test
-  fun `the catalog is a watch face platform and the code pane shows WFF XML, not Kotlin`() {
+val WatchFaceEditorTest by testSuite {
+  test("the catalog is a watch face platform and the code pane shows WFF XML, not Kotlin") {
     assertEquals(UiBuilderCatalogPlatform.WATCH_FACE, catalog.platform)
     val source = assertIs<EditorGeneratedCode.Source>(reducer.generatedCode(document("hello")))
     assertTrue(source.kotlin.contains("<WatchFace width=\"450\" height=\"450\""), source.kotlin)
@@ -71,8 +38,7 @@ class WatchFaceEditorTest {
     )
   }
 
-  @Test
-  fun `a node the face cannot write is refused in the code pane by name`() {
+  test("a node the face cannot write is refused in the code pane by name") {
     val foreign =
       document("hello").let {
         it.copy(
@@ -86,8 +52,7 @@ class WatchFaceEditorTest {
     )
   }
 
-  @Test
-  fun `a valid watch face has no issues, a refused one reports the exporter's reasons`() {
+  test("a valid watch face has no issues, a refused one reports the exporter's reasons") {
     assertEquals(emptyList(), reducer.problems(document("hello")))
     val foreign =
       document("hello").let {
@@ -103,8 +68,7 @@ class WatchFaceEditorTest {
     assertTrue(problems.none { "component record" in it.message }, problems.toString())
   }
 
-  @Test
-  fun `a watch face is offered on Wear OS frames and is a watch design`() {
+  test("a watch face is offered on Wear OS frames and is a watch design") {
     val watch =
       UiBuilderDevicePreset(
         "id:wearos_large_round",
@@ -130,8 +94,7 @@ class WatchFaceEditorTest {
     assertEquals(NewDesignDevice.WATCH, card.newDesignDevice)
   }
 
-  @Test
-  fun `a shape draws inside its own box, two rectangles apart`() {
+  test("a shape draws inside its own box, two rectangles apart") {
     fun rect(id: String, x: Int, y: Int) =
       UiBuilderNode(
         id,
@@ -151,14 +114,7 @@ class WatchFaceEditorTest {
     assertEquals(null, shapeBox(UiBuilderNode("c", "wff/shape")))
   }
 
-  private fun prop(type: String, value: kotlinx.serialization.json.JsonPrimitive) =
-    buildJsonObject {
-      put("type", type)
-      put("value", value)
-    }
-
-  @Test
-  fun `two rectangles in one part are drawn apart, each in its own box`() {
+  test("two rectangles in one part are drawn apart, each in its own box") {
     val image = androidx.compose.ui.graphics.ImageBitmap(100, 100)
     androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
       androidx.compose.ui.unit.Density(1f),
@@ -186,4 +142,42 @@ class WatchFaceEditorTest {
     assertEquals(0f, pixels[15, 65].alpha)
     assertEquals(0f, pixels[65, 15].alpha)
   }
+}
+
+private val catalog =
+  CapabilityCatalogParser.parse(
+    syntheticCatalogJson(
+      "wff-watchface",
+      buildJsonObject { put("platform", "watchface") },
+      listOf(
+        syntheticComponent(
+          "wff/scene",
+          "Watch face",
+          "Scaffold",
+          slots = listOf(syntheticSlot("content", max = null)),
+        ),
+        syntheticComponent("wff/part-text", "PartText", "Leaf") {
+          p("text", "string")
+          p("parameters", "string")
+        },
+      ),
+    ),
+  )
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private fun document(vararg nodes: String) =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    """{"schema":"compose-ui-builder-document/v1-candidate","id":"face","title":"Face",
+        "revision":0,"catalogPin":{"systemId":"wff-watchface","catalogRevision":"synthetic","capabilityDigest":"synthetic","nativeRuntimeId":"candidate"},"environment":{"widthDp":227,"heightDp":227,"density":2.0,"theme":"dark","dynamicColor":false,"locale":"en-US","fontScale":1,"layoutDirection":"ltr","windowPosture":"flat","browserZoomPercent":100,"fixedTime":"2024-05-16T10:08:32Z","animations":"settled","networkAccess":false,"exportDevices":["id:wearos_large_round"]},
+        "stateVariables":{},"roots":["scene"],"nodes":{
+          "scene":{"id":"scene","componentId":"wff/scene","slots":{"content":[${nodes.joinToString { "\"$it\"" }}]}},
+          "hello":{"id":"hello","componentId":"wff/part-text",
+            "properties":{"text":{"type":"string","value":"Hi %s"},"parameters":{"type":"string","value":"[DAY_OF_WEEK_S]"}}}}}""",
+  )
+
+private fun prop(type: String, value: kotlinx.serialization.json.JsonPrimitive) = buildJsonObject {
+  put("type", type)
+  put("value", value)
 }

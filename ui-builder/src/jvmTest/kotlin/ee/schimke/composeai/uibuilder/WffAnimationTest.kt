@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.WffAnimation
 import ee.schimke.composeai.uibuilder.canvas.WffAnimation.AngleDirection
 import ee.schimke.composeai.uibuilder.canvas.WffAnimation.Interpolation
 import ee.schimke.composeai.uibuilder.canvas.WffScrubTime
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -15,20 +15,15 @@ import kotlin.test.assertTrue
  * plays (-1 for ever), `interpolation` with `CUBIC_BEZIER`'s `controls`, `fps` steps and
  * `angleDirection`; at its end when settled.
  */
-class WffAnimationTest {
-  private fun linear(duration: Double = 1.0, repeat: Int = 0, fps: Int = 0) =
-    WffAnimation(duration, repeat = repeat, fps = fps)
-
-  @Test
-  fun `the settled frame is the end, whatever the time`() {
+val WffAnimationTest by testSuite {
+  test("the settled frame is the end, whatever the time") {
     val fade = linear()
     assertEquals(255.0, fade.valueAt(0.0, 255.0, null))
     assertEquals(255.0, fade.valueAt(0.0, 255.0, 1.0))
     assertEquals(255.0, fade.valueAt(0.0, 255.0, 30.0))
   }
 
-  @Test
-  fun `one play goes from the value before to the transform's`() {
+  test("one play goes from the value before to the transform's") {
     val fade = linear()
     assertEquals(0.0, fade.valueAt(0.0, 255.0, 0.0))
     assertEquals(127.5, fade.valueAt(0.0, 255.0, 0.5))
@@ -37,8 +32,7 @@ class WffAnimationTest {
     assertEquals(0.0, fade.valueAt(0.0, 255.0, -3.0))
   }
 
-  @Test
-  fun `repeat plays again from the start that many more times, -1 for ever`() {
+  test("repeat plays again from the start that many more times, -1 for ever") {
     val twice = linear(duration = 2.0, repeat = 1)
     assertEquals(4.0, twice.endSeconds)
     assertEquals(50.0, twice.valueAt(0.0, 100.0, 1.0))
@@ -53,8 +47,7 @@ class WffAnimationTest {
     assertEquals(100.0, forever.valueAt(0.0, 100.0, null))
   }
 
-  @Test
-  fun `time moves in whole frames at fps, 15 by default`() {
+  test("time moves in whole frames at fps, 15 by default") {
     val stepped = WffAnimation(1.0)
     assertEquals(15, stepped.fps)
     // 0.1 s is frame 1 of 15: 1/15 of the way.
@@ -64,8 +57,7 @@ class WffAnimationTest {
     assertEquals(50.0, WffAnimation(1.0, fps = 2).valueAt(0.0, 100.0, 0.5))
   }
 
-  @Test
-  fun `each interpolation eases as Android's interpolators do`() {
+  test("each interpolation eases as Android's interpolators do") {
     fun at(interpolation: Interpolation, p: Double) =
       WffAnimation(1.0, interpolation = interpolation).eased(p)
     for (interpolation in Interpolation.entries) {
@@ -81,8 +73,7 @@ class WffAnimationTest {
     assertTrue((1..99).any { at(Interpolation.OVERSHOOT, it / 100.0) > 1.0 })
   }
 
-  @Test
-  fun `a cubic bezier follows its control points`() {
+  test("a cubic bezier follows its control points") {
     // The default controls (all 0.5) are a straight line.
     val straight = WffAnimation(1.0, interpolation = Interpolation.CUBIC_BEZIER)
     for (p in listOf(0.1, 0.3, 0.5, 0.9)) assertEquals(p, straight.eased(p), 1e-6)
@@ -96,8 +87,7 @@ class WffAnimationTest {
     assertEquals(0.315, easeIn.eased(0.5), 0.01)
   }
 
-  @Test
-  fun `an angle turns the way angleDirection says, ending where the transform puts it`() {
+  test("an angle turns the way angleDirection says, ending where the transform puts it") {
     fun turn(direction: AngleDirection, from: Double, to: Double) =
       WffAnimation(1.0, angleDirection = direction, fps = 0).let {
         it.valueAt(from, to, 0.5, angle = true) to it.valueAt(from, to, null, angle = true)
@@ -119,8 +109,7 @@ class WffAnimationTest {
     )
   }
 
-  @Test
-  fun `attributes read as the reference gives them, defaults for what is missing`() {
+  test("attributes read as the reference gives them, defaults for what is missing") {
     val read =
       WffAnimation.of(
         mapOf(
@@ -154,8 +143,7 @@ class WffAnimationTest {
     assertNull(WffAnimation.of(mapOf("duration" to "soon")))
   }
 
-  @Test
-  fun `a scrubbed time stays a time of day and loops its minute`() {
+  test("a scrubbed time stays a time of day and loops its minute") {
     assertEquals(WffScrubTime(10, 8, 1.5), WffScrubTime(10, 8, 59.5).advancedBy(2.0))
     assertEquals(WffScrubTime(23, 59, WffScrubTime.MAX_SECONDS), WffScrubTime.of(23, 59, 60.0))
     assertEquals(WffScrubTime(1, 2, 0.0), WffScrubTime.of(25, 62, -1.0))
@@ -163,3 +151,6 @@ class WffAnimationTest {
     assertFailsWith<IllegalArgumentException> { WffScrubTime(0, 0, 60.0) }
   }
 }
+
+private fun linear(duration: Double = 1.0, repeat: Int = 0, fps: Int = 0) =
+  WffAnimation(duration, repeat = repeat, fps = fps)

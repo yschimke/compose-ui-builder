@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -6,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorInspectorMode
 import ee.schimke.composeai.uibuilder.editor.EditorProblem
 import ee.schimke.composeai.uibuilder.editor.ProblemAudience
@@ -14,16 +17,13 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.problemBadgeCount
 import ee.schimke.composeai.uibuilder.editor.problemHeading
 import ee.schimke.composeai.uibuilder.editor.triageProblems
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class)
-class ProblemsInspectorTriageTest {
-  @Test
-  fun `structural causes sort before grouped downstream failures and advisories`() {
+val ProblemsInspectorTriageTest by testSuite {
+  test("structural causes sort before grouped downstream failures and advisories") {
     val groups = triageProblems(problems)
 
     assertEquals("SLOT_CARDINALITY", groups[0].code)
@@ -37,8 +37,7 @@ class ProblemsInspectorTriageTest {
     assertEquals("Issues · 1 root cause", problemHeading(problems))
   }
 
-  @Test
-  fun `unlocated design refusals remain author owned`() {
+  test("unlocated design refusals remain author owned") {
     val group =
       triageProblems(
           listOf(
@@ -53,8 +52,7 @@ class ProblemsInspectorTriageTest {
     assertEquals(ProblemAudience.AUTHOR, group.audience)
   }
 
-  @Test
-  fun `same diagnostic on different components remains distinct`() {
+  test("same diagnostic on different components remains distinct") {
     val groups =
       triageProblems(
         listOf(
@@ -76,8 +74,7 @@ class ProblemsInspectorTriageTest {
     assertEquals(listOf("m3/card", "m3/text"), groups.mapNotNull { it.componentId }.sorted())
   }
 
-  @Test
-  fun `located group visibly navigates and retains copyable technical details`() =
+  test("located group visibly navigates and retains copyable technical details") {
     runDesktopComposeUiTest(width = 520, height = 700) {
       val events = mutableListOf<UiBuilderEditorEvent>()
       setContent { MaterialTheme { ProblemsInspector(problems, dispatch = { events += it }) } }
@@ -93,37 +90,36 @@ class ProblemsInspectorTriageTest {
       onNodeWithText("Emitter could not write argument one").assertExists()
       onNodeWithText("Emitter could not write argument two").assertExists()
     }
-
-  private companion object {
-    val problems =
-      listOf(
-        EditorProblem(
-          code = "COMPOSE_EXPORT_REFUSED",
-          message = "Emitter could not write argument one",
-          nodeId = "card",
-          componentId = "m3/card",
-        ),
-        EditorProblem(
-          code = "PROPERTY_NOT_DECLARED",
-          message = "oldTone is no longer declared",
-          nodeId = "headline",
-          componentId = "m3/text",
-          blocking = false,
-          propertyName = "oldTone",
-          replacementProperties = listOf("color"),
-        ),
-        EditorProblem(
-          code = "SLOT_CARDINALITY",
-          message = "content accepts one child but contains two",
-          nodeId = "card",
-          componentId = "m3/card",
-        ),
-        EditorProblem(
-          code = "COMPOSE_EXPORT_REFUSED",
-          message = "Emitter could not write argument two",
-          nodeId = "card",
-          componentId = "m3/card",
-        ),
-      )
   }
 }
+
+private val problems =
+  listOf(
+    EditorProblem(
+      code = "COMPOSE_EXPORT_REFUSED",
+      message = "Emitter could not write argument one",
+      nodeId = "card",
+      componentId = "m3/card",
+    ),
+    EditorProblem(
+      code = "PROPERTY_NOT_DECLARED",
+      message = "oldTone is no longer declared",
+      nodeId = "headline",
+      componentId = "m3/text",
+      blocking = false,
+      propertyName = "oldTone",
+      replacementProperties = listOf("color"),
+    ),
+    EditorProblem(
+      code = "SLOT_CARDINALITY",
+      message = "content accepts one child but contains two",
+      nodeId = "card",
+      componentId = "m3/card",
+    ),
+    EditorProblem(
+      code = "COMPOSE_EXPORT_REFUSED",
+      message = "Emitter could not write argument two",
+      nodeId = "card",
+      componentId = "m3/card",
+    ),
+  )

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -10,27 +10,12 @@ import kotlin.test.assertTrue
  * names every argument the emitter writes, so a release that renames one fails here before the
  * compile lane.
  */
-class RemoteLayoutSignaturesTest {
-  /** Each container `RemoteContentEmitter.container` writes, with every argument it can write. */
-  private val written =
-    mapOf(
-      "RemoteBox" to listOf("modifier", "contentAlignment"),
-      "RemoteColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
-      "RemoteRow" to listOf("modifier", "horizontalArrangement", "verticalAlignment"),
-      "RemoteFitBox" to listOf("modifier", "contentAlignment"),
-      "RemoteFlowRow" to
-        listOf("modifier", "horizontalArrangement", "verticalArrangement", "maxItemsInEachRow"),
-      "RemoteCollapsibleColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
-      "RemoteCollapsibleRow" to listOf("modifier", "horizontalArrangement", "verticalAlignment"),
-    )
-
-  @Test
-  fun `every container the emitter writes is recorded`() {
+val RemoteLayoutSignaturesTest by testSuite {
+  test("every container the emitter writes is recorded") {
     assertEquals(written.keys, RemoteLayoutSignatures.layouts.keys)
   }
 
-  @Test
-  fun `every argument the emitter writes is a released parameter of a content overload`() {
+  test("every argument the emitter writes is a released parameter of a content overload") {
     written.forEach { (symbol, arguments) ->
       arguments.forEach { argument ->
         assertTrue(
@@ -43,8 +28,7 @@ class RemoteLayoutSignaturesTest {
     }
   }
 
-  @Test
-  fun `only the spacer box may be written without content`() {
+  test("only the spacer box may be written without content") {
     assertTrue(RemoteLayoutSignatures.contentLambdaOptional("RemoteBox", emptyList()))
     assertTrue(RemoteLayoutSignatures.contentLambdaOptional("RemoteBox", listOf("modifier")))
     assertFalse(
@@ -73,8 +57,20 @@ class RemoteLayoutSignaturesTest {
       .forEach { assertFalse(RemoteLayoutSignatures.contentLambdaOptional(it, emptyList()), it) }
   }
 
-  @Test
-  fun `an unrecorded container writes the lambda`() {
+  test("an unrecorded container writes the lambda") {
     assertFalse(RemoteLayoutSignatures.contentLambdaOptional("RemoteSomethingNew", emptyList()))
   }
 }
+
+/** Each container `RemoteContentEmitter.container` writes, with every argument it can write. */
+private val written =
+  mapOf(
+    "RemoteBox" to listOf("modifier", "contentAlignment"),
+    "RemoteColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
+    "RemoteRow" to listOf("modifier", "horizontalArrangement", "verticalAlignment"),
+    "RemoteFitBox" to listOf("modifier", "contentAlignment"),
+    "RemoteFlowRow" to
+      listOf("modifier", "horizontalArrangement", "verticalArrangement", "maxItemsInEachRow"),
+    "RemoteCollapsibleColumn" to listOf("modifier", "verticalArrangement", "horizontalAlignment"),
+    "RemoteCollapsibleRow" to listOf("modifier", "horizontalArrangement", "verticalAlignment"),
+  )

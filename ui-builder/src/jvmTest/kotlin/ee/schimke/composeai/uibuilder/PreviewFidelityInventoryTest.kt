@@ -1,22 +1,17 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderRenderStrategy
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderRenderStrategy
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.export.UiBuilderPreviewSurfaces
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
  * Pins every Material component whose editor and bounded Preview intentionally use different APIs.
  */
-class PreviewFidelityInventoryTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `bounded preview uses real APIs wherever the pinned dependency provides them`() {
+val PreviewFidelityInventoryTest by testSuite {
+  test("bounded preview uses real APIs wherever the pinned dependency provides them") {
     val expected =
       mapOf(
         "layout/horizontal-carousel" to "HorizontalUncontainedCarousel",
@@ -38,8 +33,7 @@ class PreviewFidelityInventoryTest {
     }
   }
 
-  @Test
-  fun `floating toolbar remains the one declared compatibility adapter`() {
+  test("floating toolbar remains the one declared compatibility adapter") {
     assertEquals(
       "HorizontalFloatingToolbar",
       catalog.componentsById.getValue("m3/horizontal-floating-toolbar").code?.symbol,
@@ -62,3 +56,8 @@ class PreviewFidelityInventoryTest {
     )
   }
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.LAUNCHER_RESIZE_MAX
 import ee.schimke.composeai.uibuilder.editor.launcherSizeAfterDrag
 import ee.schimke.composeai.uibuilder.editor.mobileTabLabel
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.export.LauncherWidgetGrid
 import ee.schimke.composeai.uibuilder.export.LauncherWidgetTemplates
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -21,18 +21,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * A launcher widget previews on the launcher grid: fixed cell counts, and one pane that resizes.
  */
-class LauncherWidgetPreviewPaneTest {
-
-  private fun hello(): UiBuilderDocument =
-    LauncherWidgetTemplates.document(
-      templateId = LauncherWidgetTemplates.HELLO_TEMPLATE,
-      designId = "hello",
-      catalogPin = JsonObject(mapOf("systemId" to JsonPrimitive("remote-widgets"))),
-      environment = JsonObject(emptyMap()),
-    )
-
-  @Test
-  fun `a launcher widget previews resizable first, then each grid size smallest first`() {
+val LauncherWidgetPreviewPaneTest by testSuite {
+  test("a launcher widget previews resizable first, then each grid size smallest first") {
     val panes = hello().widgetPreviewPanes()!!
 
     assertEquals(
@@ -63,15 +53,13 @@ class LauncherWidgetPreviewPaneTest {
     }
   }
 
-  @Test
-  fun `a host drawing fixed renders gets the grid sizes alone`() {
+  test("a host drawing fixed renders gets the grid sizes alone") {
     val panes = hello().widgetPreviewPanes(resizable = false)!!
     assertTrue(panes.none { it.launcherGridResizable })
     assertEquals("3x2", panes.first { it.widthDp == 203f && it.heightDp == 220f }.mobileTabLabel())
   }
 
-  @Test
-  fun `an off-grid frame keeps its own pane, and the resizable pane starts beside it`() {
+  test("an off-grid frame keeps its own pane, and the resizable pane starts beside it") {
     val offGrid =
       hello()
         .withEnvironmentOverrides(
@@ -86,16 +74,14 @@ class LauncherWidgetPreviewPaneTest {
     assertEquals(LauncherWidgetGrid.Size(3, 1), offGrid.nearestLauncherGridSize())
   }
 
-  @Test
-  fun `a design that is not a widget keeps its device strip`() {
+  test("a design that is not a widget keeps its device strip") {
     assertNull(
       blankUiBuilderDocument("blank", JsonObject(emptyMap()), JsonObject(emptyMap()))
         .widgetPreviewPanes(),
     )
   }
 
-  @Test
-  fun `a drag snaps to the nearest whole cell and stays on the patch`() {
+  test("a drag snaps to the nearest whole cell and stays on the patch") {
     val from = LauncherWidgetGrid.Size(2, 2)
     assertEquals(LauncherWidgetGrid.Size(2, 2), launcherSizeAfterDrag(from, 0.4f, -0.4f))
     assertEquals(LauncherWidgetGrid.Size(3, 1), launcherSizeAfterDrag(from, 0.6f, -0.6f))
@@ -103,3 +89,11 @@ class LauncherWidgetPreviewPaneTest {
     assertEquals(LAUNCHER_RESIZE_MAX, launcherSizeAfterDrag(from, 9f, 9f))
   }
 }
+
+private fun hello(): UiBuilderDocument =
+  LauncherWidgetTemplates.document(
+    templateId = LauncherWidgetTemplates.HELLO_TEMPLATE,
+    designId = "hello",
+    catalogPin = JsonObject(mapOf("systemId" to JsonPrimitive("remote-widgets"))),
+    environment = JsonObject(emptyMap()),
+  )

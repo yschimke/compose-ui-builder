@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
@@ -10,10 +10,8 @@ import kotlin.test.assertSame
  * than the union for authorization and the first for display. Built by hand: the current write path
  * cannot create such a record.
  */
-class LegacyActorGrantCollapseTest {
-
-  @Test
-  fun `two case variants of one login collapse to the last grant written`() {
+val LegacyActorGrantCollapseTest by testSuite {
+  test("two case variants of one login collapse to the last grant written") {
     val access =
       access(
         grant("github:Alice", DesignAccessRoleV1.EDITOR, DesignAccessActionV1.entries, 1_000),
@@ -29,8 +27,7 @@ class LegacyActorGrantCollapseTest {
     assertEquals(listOf(DesignAccessActionV1.READ), effective.allowedActions)
   }
 
-  @Test
-  fun `the surviving grant is the same one the listing reports`() {
+  test("the surviving grant is the same one the listing reports") {
     val access =
       access(
         grant("github:alice", DesignAccessRoleV1.VIEWER, listOf(DesignAccessActionV1.READ), 1_000),
@@ -43,8 +40,7 @@ class LegacyActorGrantCollapseTest {
     assertEquals(DesignAccessRoleV1.EDITOR, access.effectiveGrants().single().role)
   }
 
-  @Test
-  fun `a non-github actor is not folded`() {
+  test("a non-github actor is not folded") {
     // Case is meaningful in an agent fingerprint: folding one would make two distinct agents equal,
     // which would be a widening of access rather than a narrowing.
     val access =
@@ -56,8 +52,7 @@ class LegacyActorGrantCollapseTest {
     assertEquals(2, access.effectiveGrants().size)
   }
 
-  @Test
-  fun `an ordinary record is returned unchanged`() {
+  test("an ordinary record is returned unchanged") {
     // The common case allocates nothing: every record already has one grant per actor.
     val access =
       access(
@@ -67,19 +62,19 @@ class LegacyActorGrantCollapseTest {
 
     assertSame(access.actorGrants, access.effectiveGrants())
   }
-
-  private fun access(vararg grants: DesignActorGrantV1) =
-    DesignAccessControlV1(
-      ownerActorId = "github:owner",
-      accessRevision = 1,
-      actorGrants = grants.toList(),
-    )
-
-  /** [grantedAtEpochMillis] is the rule the collapse reads, so each caller states it. */
-  private fun grant(
-    actorId: String,
-    role: DesignAccessRoleV1,
-    actions: List<DesignAccessActionV1>,
-    grantedAtEpochMillis: Long = 0,
-  ) = DesignActorGrantV1(actorId, role, actions, "github:owner", grantedAtEpochMillis)
 }
+
+private fun access(vararg grants: DesignActorGrantV1) =
+  DesignAccessControlV1(
+    ownerActorId = "github:owner",
+    accessRevision = 1,
+    actorGrants = grants.toList(),
+  )
+
+/** [grantedAtEpochMillis] is the rule the collapse reads, so each caller states it. */
+private fun grant(
+  actorId: String,
+  role: DesignAccessRoleV1,
+  actions: List<DesignAccessActionV1>,
+  grantedAtEpochMillis: Long = 0,
+) = DesignActorGrantV1(actorId, role, actions, "github:owner", grantedAtEpochMillis)

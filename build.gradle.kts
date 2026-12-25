@@ -20,6 +20,7 @@ plugins {
   alias(libs.plugins.compose.compiler) apply false
   alias(libs.plugins.ktfmt) apply false
   alias(libs.plugins.maven.publish) apply false
+  alias(libs.plugins.testballoon) apply false
 }
 
 val materialIconGeneratorClasspath =
@@ -143,6 +144,17 @@ subprojects {
   configurations
     .matching { it.name == "testImplementation" || it.name == "jvmTestImplementation" }
     .configureEach { dependencies.addLater(junitBom.map { project.dependencies.platform(it) }) }
+}
+
+// A module that applies the TestBalloon plugin writes its tests as suites. It runs on the JUnit
+// Platform on the JVM, and Karma on Wasm.
+val testBalloon = libs.testballoon.framework.core
+subprojects {
+  pluginManager.withPlugin("de.infix.testBalloon") {
+    configurations
+      .matching { it.name == "testImplementation" || it.name == "commonTestImplementation" }
+      .configureEach { dependencies.addLater(testBalloon) }
+  }
 }
 
 // Gradle 9 validates this task's non-optional input before its action can treat an absent Yarn

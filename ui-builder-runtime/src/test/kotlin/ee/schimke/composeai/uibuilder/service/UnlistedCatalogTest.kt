@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.CatalogListing
 import ee.schimke.composeai.uibuilder.export.UiBuilderNewDesignSeed
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
@@ -11,7 +12,6 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -24,21 +24,8 @@ import kotlinx.serialization.json.jsonObject
  * A host can serve a catalog without listing it: it is still served, pinned, created against and
  * opened by id, and `list-catalogs` carries it with the unlisted mark so the chooser can skip it.
  */
-class UnlistedCatalogTest {
-  private val m3 = CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID
-  private val wearM3 = CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID
-
-  private fun executor(unlisted: Set<String>) =
-    CurrentM3UiBuilderCatalogExecutor.Builder()
-      .also {
-        it.catalogSystemIds = linkedSetOf(m3, wearM3)
-        it.published = PublishedCatalogFixtures.publishedFor(setOf(m3, wearM3))
-        it.unlistedCatalogIds = unlisted
-      }
-      .build()
-
-  @Test
-  fun `by default every served catalog is listed`() {
+val UnlistedCatalogTest by testSuite {
+  test("by default every served catalog is listed") {
     val executor = executor(emptySet())
     assertEquals(emptySet(), executor.unlistedCatalogIds)
     assertEquals(
@@ -47,8 +34,7 @@ class UnlistedCatalogTest {
     )
   }
 
-  @Test
-  fun `an unlisted catalog is still served, marked, and resolves by its pin`() {
+  test("an unlisted catalog is still served, marked, and resolves by its pin") {
     val executor = executor(setOf(wearM3, "not-served"))
     val served = executor.listCatalogs()
     assertEquals(listOf(m3, wearM3), served.map { it.benchmark.catalogSystemId })
@@ -68,8 +54,7 @@ class UnlistedCatalogTest {
     )
   }
 
-  @Test
-  fun `list-catalogs keeps the unlisted catalog, with its pin, and a design opens against it`() {
+  test("list-catalogs keeps the unlisted catalog, with its pin, and a design opens against it") {
     val executor = executor(setOf(wearM3))
     val service =
       PersistentUiBuilderService(
@@ -111,22 +96,35 @@ class UnlistedCatalogTest {
       execute(service, UiBuilderServiceRequest.OpenDesign("pilot-design")),
     )
   }
+}
 
-  private fun execute(
-    service: PersistentUiBuilderService,
-    request: UiBuilderServiceRequest,
-  ): UiBuilderServiceResponse {
-    var completion: Result<UiBuilderServiceResponse>? = null
-    suspend { service.execute(UiBuilderServiceCall(AuthenticatedUiBuilderActor("owner"), request)) }
-      .startCoroutine(
-        object : Continuation<UiBuilderServiceResponse> {
-          override val context = EmptyCoroutineContext
+private val m3 = CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID
 
-          override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
-            completion = result
-          }
-        },
-      )
-    return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
-  }
+private val wearM3 = CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID
+
+private fun executor(unlisted: Set<String>) =
+  CurrentM3UiBuilderCatalogExecutor.Builder()
+    .also {
+      it.catalogSystemIds = linkedSetOf(m3, wearM3)
+      it.published = PublishedCatalogFixtures.publishedFor(setOf(m3, wearM3))
+      it.unlistedCatalogIds = unlisted
+    }
+    .build()
+
+private fun execute(
+  service: PersistentUiBuilderService,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse {
+  var completion: Result<UiBuilderServiceResponse>? = null
+  suspend { service.execute(UiBuilderServiceCall(AuthenticatedUiBuilderActor("owner"), request)) }
+    .startCoroutine(
+      object : Continuation<UiBuilderServiceResponse> {
+        override val context = EmptyCoroutineContext
+
+        override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
+          completion = result
+        }
+      },
+    )
+  return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
 }

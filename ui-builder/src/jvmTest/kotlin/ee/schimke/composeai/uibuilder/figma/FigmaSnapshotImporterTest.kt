@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.figma
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.optionalString
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -18,31 +18,22 @@ import kotlinx.serialization.json.jsonPrimitive
  * A Figma frame imports as an operation log that replays, validates against the catalog it pins,
  * and exports as Compose — and says exactly what it could not carry across.
  */
-class FigmaSnapshotImporterTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
-  private val snapshot = FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json"))
-  private val result = FigmaSnapshotImporter(catalog, map).import(snapshot, designId = "checkout")
-  private val document: UiBuilderDocument = UiBuilderReducer.replay(result.operations).document
-
-  @Test
-  fun `the import replays and validates against the pinned catalog`() {
+val FigmaSnapshotImporterTest by testSuite {
+  test("the import replays and validates against the pinned catalog") {
     assertEquals("checkout", document.id)
     assertEquals("Checkout", document.title)
     assertEquals(listOf("figma-10-1"), document.roots)
     assertEquals(emptyList(), CapabilityValidator(catalog).validate(document).issues)
   }
 
-  @Test
-  fun `and exports as Compose`() {
+  test("and exports as Compose") {
     val source = CapabilityComposeCodeExporter.export(document, catalog).requireSource()
     assertTrue("@Composable" in source)
     assertTrue("Button(" in source, source)
     assertTrue("Checkbox(" in source, source)
   }
 
-  @Test
-  fun `auto layout becomes Row and Column, keeping spacing, padding and alignment`() {
+  test("auto layout becomes Row and Column, keeping spacing, padding and alignment") {
     val root = node("figma-10-1")
     assertEquals("layout/column", root.componentId)
     assertEquals("16.0", root.properties.value("verticalSpacingDp"))
@@ -66,8 +57,7 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `children keep their Figma order`() {
+  test("children keep their Figma order") {
     assertEquals(
       listOf(
         "figma-10-2",
@@ -83,8 +73,7 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `a mapped instance becomes its catalog component with its label`() {
+  test("a mapped instance becomes its catalog component with its label") {
     val pay = node("figma-10-13")
     assertEquals("m3/button", pay.componentId)
     assertEquals("filled", pay.properties.value("style"))
@@ -100,8 +89,7 @@ class FigmaSnapshotImporterTest {
     assertEquals("true", checkbox.properties.value("checked"))
   }
 
-  @Test
-  fun `text takes its style from the map, and its size and weight when unmapped`() {
+  test("text takes its style from the map, and its size and weight when unmapped") {
     val title = node("figma-10-2")
     assertEquals("headlineMedium", title.properties.value("style"))
     assertNull(title.properties["fontSizeSp"])
@@ -113,8 +101,7 @@ class FigmaSnapshotImporterTest {
     assertEquals("end", amount.properties.value("textAlign"))
   }
 
-  @Test
-  fun `a shape becomes a painted box, and an unmapped layer a sized hole with a diagnostic`() {
+  test("a shape becomes a painted box, and an unmapped layer a sized hole with a diagnostic") {
     val promo = node("figma-10-10")
     assertEquals("layout/box", promo.componentId)
     val background = promo.modifiers.single { it.jsonObject.optionalString("type") == "background" }
@@ -134,14 +121,12 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `every builder node remembers the Figma node it came from`() {
+  test("every builder node remembers the Figma node it came from") {
     assertEquals(document.nodes.keys, result.figmaNodeIds.keys)
     assertEquals("10:13", result.figmaNodeIds["figma-10-13-label"])
   }
 
-  @Test
-  fun `a stamped node keeps the builder id it was exported with`() {
+  test("a stamped node keeps the builder id it was exported with") {
     val stamped =
       snapshot.copy(
         root =
@@ -153,8 +138,7 @@ class FigmaSnapshotImporterTest {
     assertEquals(listOf("screen"), UiBuilderReducer.replay(imported.operations).document.roots)
   }
 
-  @Test
-  fun `the design is pinned to the catalog it was checked against`() {
+  test("the design is pinned to the catalog it was checked against") {
     val pin = document.catalogPin
     assertEquals(catalog.benchmark.catalogSystemId, pin.string("systemId"))
     assertEquals(catalog.benchmark.catalogRevision, pin.string("catalogRevision"))
@@ -165,8 +149,7 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `a mapped instance that cannot fill a required slot is a placeholder`() {
+  test("a mapped instance that cannot fill a required slot is a placeholder") {
     val bare =
       FigmaSnapshotNode(
         id = "30:1",
@@ -192,8 +175,7 @@ class FigmaSnapshotImporterTest {
     assertTrue(imported.diagnostics.single { it.figmaNodeId == "30:2" }.message.contains("content"))
   }
 
-  @Test
-  fun `an ellipse is a placeholder rather than a square`() {
+  test("an ellipse is a placeholder rather than a square") {
     val ellipse =
       snapshot.root.copy(
         children =
@@ -214,8 +196,7 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `a duplicated or foreign stamp does not take over an exported node's identity`() {
+  test("a duplicated or foreign stamp does not take over an exported node's identity") {
     val stamp = FigmaStamp(designId = "checkout", nodeId = "title", revision = 7)
     val text = snapshot.root.children.first()
     val root =
@@ -237,19 +218,28 @@ class FigmaSnapshotImporterTest {
     )
   }
 
-  @Test
-  fun `the import is deterministic`() {
+  test("the import is deterministic") {
     val again = FigmaSnapshotImporter(catalog, map).import(snapshot, designId = "checkout")
     assertEquals(result.operations, again.operations)
   }
-
-  private fun node(id: String) = document.nodes.getValue(id)
-
-  private fun JsonObject.value(name: String): String? =
-    (this[name] as? JsonObject)?.get("value")?.jsonPrimitive?.content
-
-  private fun JsonObject.string(name: String): String? = this[name]?.jsonPrimitive?.content
-
-  private fun resource(path: String): String =
-    checkNotNull(javaClass.getResource(path)) { "missing resource $path" }.readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+
+private val snapshot = FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json"))
+
+private val result = FigmaSnapshotImporter(catalog, map).import(snapshot, designId = "checkout")
+
+private val document: UiBuilderDocument = UiBuilderReducer.replay(result.operations).document
+
+private fun node(id: String) = document.nodes.getValue(id)
+
+private fun JsonObject.value(name: String): String? =
+  (this[name] as? JsonObject)?.get("value")?.jsonPrimitive?.content
+
+private fun JsonObject.string(name: String): String? = this[name]?.jsonPrimitive?.content
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()

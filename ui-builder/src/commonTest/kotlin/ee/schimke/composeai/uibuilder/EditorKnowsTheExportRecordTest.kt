@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -9,10 +9,8 @@ import kotlin.test.assertTrue
  * refuse (e.g. a component the record doesn't cover) is reported in the browser before export.
  * Asserts the join: the record reaches the browser, and an unbacked component is reported.
  */
-class EditorKnowsTheExportRecordTest {
-
-  @Test
-  fun `the component record the export reads is embedded and parses`() {
+val EditorKnowsTheExportRecordTest by testSuite {
+  test("the component record the export reads is embedded and parses") {
     val record = assertNotNull(embeddedComponentRecord(), "the embedded record did not parse")
     assertTrue(record.components.isNotEmpty(), "the embedded record is empty")
     val ids = record.components.flatMap { it.componentIds }
@@ -23,8 +21,7 @@ class EditorKnowsTheExportRecordTest {
     assertTrue("layout/horizontal-carousel" !in ids, ids.toString())
   }
 
-  @Test
-  fun `the editor and the export share one expression allow-list`() {
+  test("the editor and the export share one expression allow-list") {
     // A copy on either side is a copy that can be widened without the other's review.
     assertTrue(
       "androidx.compose" in

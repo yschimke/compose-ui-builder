@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.protocol.RcDocument
 import ee.schimke.composeai.rcplayer.protocol.RcDocumentCodec
 import ee.schimke.composeai.rcplayer.protocol.RcHeader
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -24,28 +24,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Adding one of the serving catalog's published Remote Compose documents, so a
  * `remote-compose/document` arrives with real `documentBase64` content rather than empty.
  */
-class EditorRemoteComposeInsertTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val source =
-    RemoteComposeSource("appcard__ideal__default__compact", "App card", "appcard")
-  private val encoded =
-    Base64.Default.encode(
-      RcDocumentCodec.encode(
-        RcDocument(
-          header = RcHeader(RcVersion(0, 1, 0)),
-          operations = listOf(RcRemark("published sticker")),
-        ),
-      ),
-    )
-
-  @Test
-  fun `an added source lands as a document the renderer can play`() {
+val EditorRemoteComposeInsertTest by testSuite {
+  test("an added source lands as a document the renderer can play") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = assertNotNull(reducer.dropTarget(initial, REMOTE_COMPOSE_DOCUMENT_COMPONENT_ID))
 
@@ -65,8 +45,7 @@ class EditorRemoteComposeInsertTest {
     assertTrue(decodeRemoteComposeDocument(stored).isSuccess)
   }
 
-  @Test
-  fun `bytes that are not a document are refused rather than saved`() {
+  test("bytes that are not a document are refused rather than saved") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = assertNotNull(reducer.dropTarget(initial, REMOTE_COMPOSE_DOCUMENT_COMPONENT_ID))
 
@@ -87,8 +66,7 @@ class EditorRemoteComposeInsertTest {
     assertEquals(document.nodes.size, refused.document.nodes.size)
   }
 
-  @Test
-  fun `a pointer target remains valid when selection moves during the fetch`() {
+  test("a pointer target remains valid when selection moves during the fetch") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = assertNotNull(reducer.dropTarget(initial, REMOTE_COMPOSE_DOCUMENT_COMPONENT_ID))
     // The fetch is a round trip, so the selection can move under it. A pointer-resolved target is
@@ -108,6 +86,29 @@ class EditorRemoteComposeInsertTest {
       inserted.document.nodes.getValue(target.nodeId).slots.getValue(target.slot).last(),
     )
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val source = RemoteComposeSource("appcard__ideal__default__compact", "App card", "appcard")
+
+private val encoded =
+  Base64.Default.encode(
+    RcDocumentCodec.encode(
+      RcDocument(
+        header = RcHeader(RcVersion(0, 1, 0)),
+        operations = listOf(RcRemark("published sticker")),
+      ),
+    ),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

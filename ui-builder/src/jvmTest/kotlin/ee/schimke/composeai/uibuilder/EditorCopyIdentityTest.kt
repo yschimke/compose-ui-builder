@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -18,26 +18,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * What a copy may and may not inherit: concatenated ids can collide, and identity properties must
  * not be copied.
  */
-class EditorCopyIdentityTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun stringProperty(state: UiBuilderEditorState, nodeId: String, name: String) =
-    state.document.nodes
-      .getValue(nodeId)
-      .properties[name]
-      ?.jsonObject
-      ?.get("value")
-      ?.jsonPrimitive
-      ?.content
-
-  @Test
-  fun `a copied lazy item does not share its neighbour's key`() {
+val EditorCopyIdentityTest by testSuite {
+  test("a copied lazy item does not share its neighbour's key") {
     // `stableKey` becomes the lazy item's `key(…)` in the exported Compose. Two siblings in one
     // lazy slot under the same key is a runtime failure, not a cosmetic clash.
     val duplicated =
@@ -56,8 +38,7 @@ class EditorCopyIdentityTest {
     assertTrue(original != copy)
   }
 
-  @Test
-  fun `content keys are not instance keys and are carried across`() {
+  test("content keys are not instance keys and are carried across") {
     // `iconKey` and `assetKey` name catalog content every copy keeps; the rule is the exporter's
     // short list of what becomes a `key(…)`, not a name suffix.
     val duplicated =
@@ -78,8 +59,7 @@ class EditorCopyIdentityTest {
     }
   }
 
-  @Test
-  fun `every copied id is allocated rather than concatenated`() {
+  test("every copied id is allocated rather than concatenated") {
     // Ids are allocated against the document and everything the batch already took, so `x-y` plus
     // `y` under `x` can't yield one id twice (the reducer rejects duplicate batches).
     val duplicated =
@@ -94,8 +74,7 @@ class EditorCopyIdentityTest {
     assertEquals(document.nodes.size + subtreeSize("main-episode-card"), ids.size)
   }
 
-  @Test
-  fun `pasting the same subtree twice collides with neither the document nor itself`() {
+  test("pasting the same subtree twice collides with neither the document nor itself") {
     val copied =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "main-episode-card"),
@@ -115,12 +94,32 @@ class EditorCopyIdentityTest {
         .mapNotNull { it.properties["stableKey"]?.jsonObject?.get("value")?.jsonPrimitive?.content }
     assertEquals(keys.size, keys.distinct().size, keys.toString())
   }
-
-  private fun subtreeSize(nodeId: String): Int {
-    var count = 1
-    document.nodes.getValue(nodeId).slots.values.flatten().forEach { count += subtreeSize(it) }
-    return count
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun stringProperty(state: UiBuilderEditorState, nodeId: String, name: String) =
+  state.document.nodes
+    .getValue(nodeId)
+    .properties[name]
+    ?.jsonObject
+    ?.get("value")
+    ?.jsonPrimitive
+    ?.content
+
+private fun subtreeSize(nodeId: String): Int {
+  var count = 1
+  document.nodes.getValue(nodeId).slots.values.flatten().forEach { count += subtreeSize(it) }
+  return count
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

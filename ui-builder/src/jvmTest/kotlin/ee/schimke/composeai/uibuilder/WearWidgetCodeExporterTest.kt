@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorGeneratedCode
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -14,7 +15,6 @@ import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.weatherWidgetUiBuilderDocument
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -22,12 +22,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class WearWidgetCodeExporterTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
-
-  @Test
-  fun `hello generates the sample's own shape`() {
+val WearWidgetCodeExporterTest by testSuite {
+  test("hello generates the sample's own shape") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(helloWidgetUiBuilderDocument("hello", pin, environment)),
@@ -56,8 +52,7 @@ class WearWidgetCodeExporterTest {
    * The body fills the widget frame, as the container lays it out on the canvas:
    * `RemoteModifier.fillMaxSize()` on the root is the layout rule a widget must not skip.
    */
-  @Test
-  fun `the widget body fills the frame whether or not the author said so`() {
+  test("the widget body fills the frame whether or not the author said so") {
     val authored = weatherWidgetUiBuilderDocument("weather", pin, environment)
     fun source(document: UiBuilderDocument) =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(WearWidgetCodeExporter.export(document))
@@ -84,8 +79,7 @@ class WearWidgetCodeExporterTest {
    * A fill later in the chain is not the frame's fill (`size(48).fillMaxSize()` fills the 48dp), so
    * the container's fill still comes first.
    */
-  @Test
-  fun `a fill after a size in the body's chain still gets the frame's fill ahead of it`() {
+  test("a fill after a size in the body's chain still gets the frame's fill ahead of it") {
     val authored = weatherWidgetUiBuilderDocument("weather", pin, environment)
     val sized =
       authored.copy(
@@ -119,8 +113,7 @@ class WearWidgetCodeExporterTest {
     )
   }
 
-  @Test
-  fun `weather generates its literal colours and its column`() {
+  test("weather generates its literal colours and its column") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -143,8 +136,7 @@ class WearWidgetCodeExporterTest {
    * The empty host frame (`wear-widget-small` / `wear-widget-large` templates) is written by the
    * exporter itself, and must register its imports (`RemoteBox`, `RemoteModifier`, `fillMaxSize`).
    */
-  @Test
-  fun `an empty host frame imports the box it fills the frame with`() {
+  test("an empty host frame imports the box it fills the frame with") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -178,8 +170,7 @@ class WearWidgetCodeExporterTest {
    * A gradient in the background slot becomes the `WearWidgetBrush` chain the container takes;
    * `shape/linear-gradient` is authorable in the `remote-m3` subset.
    */
-  @Test
-  fun `a linear gradient in the background slot is written as a brush chain`() {
+  test("a linear gradient in the background slot is written as a brush chain") {
     val base = weatherWidgetUiBuilderDocument("weather", pin, environment)
     val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/") }
     val gradient =
@@ -226,8 +217,7 @@ class WearWidgetCodeExporterTest {
    * file imports it from the module `yschimke/rc-players` vendors, and the animation is a top-level
    * constant.
    */
-  @Test
-  fun `a lottie element is compiled into the widget's document`() {
+  test("a lottie element is compiled into the widget's document") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(lottieWidget(LOTTIE_JSON)),
@@ -249,8 +239,7 @@ class WearWidgetCodeExporterTest {
   }
 
   /** A pinned frame is an argument; the absence of one is what makes the animation loop. */
-  @Test
-  fun `a pinned progress is emitted as a remote float`() {
+  test("a pinned progress is emitted as a remote float") {
     val base = lottieWidget(LOTTIE_JSON)
     val lottie = base.nodes.values.first { it.componentId == LOTTIE_COMPONENT_ID }
     val document =
@@ -276,8 +265,7 @@ class WearWidgetCodeExporterTest {
    * A URL alone is refused: the generated widget has no network when it needs the animation, and
    * the builder resolves URLs into JSON while the design is open.
    */
-  @Test
-  fun `a lottie element carrying only a url is refused by name`() {
+  test("a lottie element carrying only a url is refused by name") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(
@@ -293,8 +281,7 @@ class WearWidgetCodeExporterTest {
   }
 
   /** Not JSON is caught here rather than by the compiler of whoever pasted the file. */
-  @Test
-  fun `a lottie element holding something other than json is refused`() {
+  test("a lottie element holding something other than json is refused") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(lottieWidget("not an animation")),
@@ -303,58 +290,8 @@ class WearWidgetCodeExporterTest {
     assertTrue("valid JSON" in refused.reasons.single(), refused.reasons.single())
   }
 
-  /** A small, real Lottie: one solid layer, which is enough for the compiler to have something. */
-  private val LOTTIE_JSON =
-    """
-    {
-      "v": "5.9.6",
-      "fr": 30,
-      "ip": 0,
-      "op": 30,
-      "w": 64,
-      "h": 64,
-      "layers": [
-        { "ty": 1, "ind": 1, "sc": "#2196f3", "sw": 64, "sh": 64, "ip": 0, "op": 30, "st": 0 }
-      ]
-    }
-    """
-      .trimIndent()
-
-  private fun lottieWidget(json: String, url: String = ""): UiBuilderDocument {
-    val base = helloWidgetUiBuilderDocument("lottie", pin, environment)
-    val scaffold =
-      base.nodes.values.first { it.componentId.startsWith("remote-m3/widget-container") }
-    val lottie =
-      UiBuilderNode(
-        id = "spinner",
-        componentId = LOTTIE_COMPONENT_ID,
-        properties =
-          JsonObject(
-            buildMap {
-              if (json.isNotEmpty()) put("json", literal("string", json))
-              if (url.isNotEmpty()) put("url", literal("string", url))
-            },
-          ),
-      )
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            lottie.id to lottie,
-            scaffold.id to scaffold.copy(slots = scaffold.slots + ("content" to listOf(lottie.id))),
-          ),
-    )
-  }
-
-  private fun literalNumber(type: String, value: Float): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  private fun literal(type: String, value: String): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
   /** A screen is the Compose exporter's job, and saying so beats emitting something plausible. */
-  @Test
-  fun `a design that is not a widget is refused by name`() {
+  test("a design that is not a widget is refused by name") {
     val blank = blankUiBuilderDocument("screen", pin, environment)
 
     val refused =
@@ -365,11 +302,11 @@ class WearWidgetCodeExporterTest {
   }
 
   /** The Code pane routes a widget design here rather than to the Compose gate. */
-  @Test
-  fun `the editor's code pane generates the widget, not a compose refusal`() {
+  test("the editor's code pane generates the widget, not a compose refusal") {
     val catalog =
       ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser.parse(
-        checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+        checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+          .readText(),
       )
     val reducer = UiBuilderEditorReducer(catalog)
 
@@ -379,19 +316,12 @@ class WearWidgetCodeExporterTest {
     assertTrue("class HelloWidget : GlanceWearWidget()" in source, source)
   }
 
-  private fun write(name: String, source: String) {
-    val directory = Path.of("build", "generated-widget-source")
-    Files.createDirectories(directory)
-    Files.writeString(directory.resolve(name), source)
-  }
-
   /**
    * A picture in the background slot is **inlined**, not named: the launcher draws the document
    * outside the app's process, where `R.drawable` can't resolve. The bundle lane below is the
    * alternative.
    */
-  @Test
-  fun `an image background inlines its bytes and builds the brush`() {
+  test("an image background inlines its bytes and builds the brush") {
     val document = imageBackgroundDocument()
 
     val source =
@@ -422,8 +352,7 @@ class WearWidgetCodeExporterTest {
    * A background is a fill, not a child, so an authored modifier on one is refused by name:
    * `WearWidgetBrush` has nowhere to apply it, though the canvas would.
    */
-  @Test
-  fun `a background carrying a drawing modifier is refused rather than silently flattened`() {
+  test("a background carrying a drawing modifier is refused rather than silently flattened") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(
@@ -447,8 +376,7 @@ class WearWidgetCodeExporterTest {
   }
 
   /** `testTag` is the exception: it draws nothing. */
-  @Test
-  fun `a background's testTag is not a refusal`() {
+  test("a background's testTag is not a refusal") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -465,18 +393,8 @@ class WearWidgetCodeExporterTest {
     assertTrue(".image(cover)" in source, source)
   }
 
-  /** [imageBackgroundDocument] with [modifiers] authored on its background node. */
-  private fun backgroundWithModifiers(vararg modifiers: JsonObject): UiBuilderDocument {
-    val base = imageBackgroundDocument()
-    val art = base.nodes.getValue("bg-art")
-    return base.copy(
-      nodes = base.nodes + ("bg-art" to art.copy(modifiers = JsonArray(modifiers.toList()))),
-    )
-  }
-
   /** A key the registry cannot answer refuses by name rather than emitting a picture. */
-  @Test
-  fun `an image background with no bytes is refused by name`() {
+  test("an image background with no bytes is refused by name") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(imageBackgroundDocument()),
@@ -490,8 +408,7 @@ class WearWidgetCodeExporterTest {
    * under a design-scoped path, with no base64 machinery. See
    * `docs/design/UI_BUILDER_EXPORT_BUNDLE.md`.
    */
-  @Test
-  fun `a bundled image background opens the file the archive carries`() {
+  test("a bundled image background opens the file the archive carries") {
     val bundle =
       assertIs<WearWidgetCodeExporter.BundleResult.Emitted>(
           WearWidgetCodeExporter.exportBundle(
@@ -529,8 +446,7 @@ class WearWidgetCodeExporterTest {
    * A **content** picture keeps its parameter and gains the design's artwork as its default:
    * nullable, resolved in `provideWidgetData`, so the generated `@Preview` draws the design.
    */
-  @Test
-  fun `a bundled content picture defaults its parameter to the design's artwork`() {
+  test("a bundled content picture defaults its parameter to the design's artwork") {
     val bundle =
       assertIs<WearWidgetCodeExporter.BundleResult.Emitted>(
           WearWidgetCodeExporter.exportBundle(
@@ -563,8 +479,7 @@ class WearWidgetCodeExporterTest {
    * a background (the design's own picture, so a missing key is a refusal), a content picture is
    * the application's.
    */
-  @Test
-  fun `a content picture with no bytes still exports as a parameter`() {
+  test("a content picture with no bytes still exports as a parameter") {
     val bundle =
       assertIs<WearWidgetCodeExporter.BundleResult.Emitted>(
           WearWidgetCodeExporter.exportBundle(contentImageDocument(), assets = { null }),
@@ -579,8 +494,7 @@ class WearWidgetCodeExporterTest {
   }
 
   /** A background key the registry cannot answer refuses in this lane too, and by name. */
-  @Test
-  fun `a bundled image background with no bytes is refused by name`() {
+  test("a bundled image background with no bytes is refused by name") {
     val refused =
       assertIs<WearWidgetCodeExporter.BundleResult.Refused>(
         WearWidgetCodeExporter.exportBundle(imageBackgroundDocument(), assets = { null }),
@@ -588,44 +502,111 @@ class WearWidgetCodeExporterTest {
 
     assertTrue(refused.reasons.any { "bg-art" in it }, refused.reasons.toString())
   }
+}
 
-  /** The weather widget with an `asset/image` as its whole body. */
-  private fun contentImageDocument(): UiBuilderDocument {
-    val base = weatherWidgetUiBuilderDocument("album-widget", pin, environment)
-    val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/") }
-    val art =
-      UiBuilderNode(
-        id = "art",
-        componentId = "asset/image",
-        properties = JsonObject(mapOf("assetKey" to literal("string", "album-art"))),
-      )
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            art.id to art,
-            scaffold.id to scaffold.copy(slots = scaffold.slots + ("content" to listOf(art.id))),
-          ),
-    )
-  }
+private val pin = JsonObject(emptyMap())
 
-  /** The weather widget with an `asset/image` in its background slot instead of a colour. */
-  private fun imageBackgroundDocument(): UiBuilderDocument {
-    val base = weatherWidgetUiBuilderDocument("cover-widget", pin, environment)
-    val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/") }
-    val art =
-      UiBuilderNode(
-        id = "bg-art",
-        componentId = "asset/image",
-        properties = JsonObject(mapOf("assetKey" to literal("string", "cover"))),
-      )
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            art.id to art,
-            scaffold.id to scaffold.copy(slots = scaffold.slots + ("background" to listOf(art.id))),
-          ),
-    )
+private val environment = JsonObject(emptyMap())
+
+/** A small, real Lottie: one solid layer, which is enough for the compiler to have something. */
+private val LOTTIE_JSON =
+  """
+  {
+    "v": "5.9.6",
+    "fr": 30,
+    "ip": 0,
+    "op": 30,
+    "w": 64,
+    "h": 64,
+    "layers": [
+      { "ty": 1, "ind": 1, "sc": "#2196f3", "sw": 64, "sh": 64, "ip": 0, "op": 30, "st": 0 }
+    ]
   }
+  """
+    .trimIndent()
+
+private fun lottieWidget(json: String, url: String = ""): UiBuilderDocument {
+  val base = helloWidgetUiBuilderDocument("lottie", pin, environment)
+  val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/widget-container") }
+  val lottie =
+    UiBuilderNode(
+      id = "spinner",
+      componentId = LOTTIE_COMPONENT_ID,
+      properties =
+        JsonObject(
+          buildMap {
+            if (json.isNotEmpty()) put("json", literal("string", json))
+            if (url.isNotEmpty()) put("url", literal("string", url))
+          },
+        ),
+    )
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          lottie.id to lottie,
+          scaffold.id to scaffold.copy(slots = scaffold.slots + ("content" to listOf(lottie.id))),
+        ),
+  )
+}
+
+private fun literalNumber(type: String, value: Float): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+private fun literal(type: String, value: String): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+private fun write(name: String, source: String) {
+  val directory = Path.of("build", "generated-widget-source")
+  Files.createDirectories(directory)
+  Files.writeString(directory.resolve(name), source)
+}
+
+/** [imageBackgroundDocument] with [modifiers] authored on its background node. */
+private fun backgroundWithModifiers(vararg modifiers: JsonObject): UiBuilderDocument {
+  val base = imageBackgroundDocument()
+  val art = base.nodes.getValue("bg-art")
+  return base.copy(
+    nodes = base.nodes + ("bg-art" to art.copy(modifiers = JsonArray(modifiers.toList()))),
+  )
+}
+
+/** The weather widget with an `asset/image` as its whole body. */
+private fun contentImageDocument(): UiBuilderDocument {
+  val base = weatherWidgetUiBuilderDocument("album-widget", pin, environment)
+  val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/") }
+  val art =
+    UiBuilderNode(
+      id = "art",
+      componentId = "asset/image",
+      properties = JsonObject(mapOf("assetKey" to literal("string", "album-art"))),
+    )
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          art.id to art,
+          scaffold.id to scaffold.copy(slots = scaffold.slots + ("content" to listOf(art.id))),
+        ),
+  )
+}
+
+/** The weather widget with an `asset/image` in its background slot instead of a colour. */
+private fun imageBackgroundDocument(): UiBuilderDocument {
+  val base = weatherWidgetUiBuilderDocument("cover-widget", pin, environment)
+  val scaffold = base.nodes.values.first { it.componentId.startsWith("remote-m3/") }
+  val art =
+    UiBuilderNode(
+      id = "bg-art",
+      componentId = "asset/image",
+      properties = JsonObject(mapOf("assetKey" to literal("string", "cover"))),
+    )
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          art.id to art,
+          scaffold.id to scaffold.copy(slots = scaffold.slots + ("background" to listOf(art.id))),
+        ),
+  )
 }

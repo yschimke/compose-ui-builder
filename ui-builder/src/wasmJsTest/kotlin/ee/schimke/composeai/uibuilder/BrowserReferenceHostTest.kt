@@ -1,21 +1,15 @@
-@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class, DelicateCoroutinesApi::class)
-
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.client.BrowserUiBuilderHttpTransport
 import ee.schimke.composeai.uibuilder.client.MonotonicUiBuilderRequestIds
 import ee.schimke.composeai.uibuilder.client.UiBuilderProtocolHttpClient
 import ee.schimke.composeai.uibuilder.reference.ReferenceImportOutcome
-import kotlin.js.JsAny
-import kotlin.js.Promise
-import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.promise
 import kotlinx.coroutines.yield
 
 /**
@@ -23,11 +17,9 @@ import kotlinx.coroutines.yield
  * [BrowserReferenceHost.awaitPaste], so cancellation must propagate rather than return `Refused`,
  * or the loop spins without yielding and freezes the tab.
  */
-class BrowserReferenceHostTest {
-
-  @Test
-  fun `a cancelled paste wait is cancelled rather than refused`(): Promise<JsAny?> =
-    GlobalScope.promise {
+val BrowserReferenceHostTest by testSuite {
+  test("a cancelled paste wait is cancelled rather than refused") {
+    coroutineScope {
       val host =
         BrowserReferenceHost(
           designId = "paste-test",
@@ -47,6 +39,6 @@ class BrowserReferenceHostTest {
 
       assertTrue(waiting.isCancelled)
       assertNull(outcome, "a cancelled wait must not return an outcome the loop would go round on")
-      null
     }
+  }
 }

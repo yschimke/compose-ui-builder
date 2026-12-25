@@ -1,13 +1,12 @@
 package ee.schimke.composeai.uibuilder.host
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.net.URI
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class RemotePreviewClientTest {
-  @Test
-  fun `server configuration is one secure origin`() {
+val RemotePreviewClientTest by testSuite {
+  test("server configuration is one secure origin") {
     assertEquals(URI("https://preview.example"), validatedServerOrigin("https://preview.example/"))
     assertEquals(URI("http://localhost:8080"), validatedServerOrigin("http://localhost:8080"))
     assertEquals(URI("http://[::1]:8080"), validatedServerOrigin("http://[::1]:8080"))
@@ -24,8 +23,7 @@ class RemotePreviewClientTest {
       }
   }
 
-  @Test
-  fun `device grant polling cannot leave the configured origin`() {
+  test("device grant polling cannot leave the configured origin") {
     val origin = URI("https://preview.example")
     assertEquals(
       URI("https://preview.example/agent-access/poll?id=7"),

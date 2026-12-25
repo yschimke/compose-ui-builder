@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.guidelines
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -9,9 +9,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-class GuidelineReviewFixesTest {
-  @Test
-  fun `the device picture speaks of a watch only on Wear`() {
+val GuidelineReviewFixesTest by testSuite {
+  test("the device picture speaks of a watch only on Wear") {
     val wear = DesignGuidelinePicture.device(192, 192, "data:,", platform = "wear").description
     val glasses =
       DesignGuidelinePicture.device(640, 480, "data:,", platform = "glasses").description
@@ -19,8 +18,7 @@ class GuidelineReviewFixesTest {
     assertFalse("edge button" in glasses || "Wear" in glasses || "watch" in glasses, glasses)
   }
 
-  @Test
-  fun `an unrolled frame covers the measured content, or says a longer list is cut`() {
+  test("an unrolled frame covers the measured content, or says a longer list is cut") {
     val measured = DesignGuidelineFrames.unrolled(192, 192, contentHeightDp = 1400, "wear")
     assertEquals(1400, measured.heightDp)
     assertTrue("tall enough for its whole list" in measured.describe(2))
@@ -30,8 +28,7 @@ class GuidelineReviewFixesTest {
     assertFalse("its whole list" in fixed.describe(2))
   }
 
-  @Test
-  fun `the picture and its provenance agree on whether the unrolled canvas shows the whole list`() {
+  test("the picture and its provenance agree on whether the unrolled canvas shows the whole list") {
     val measured =
       DesignGuidelinePicture.of(
         DesignGuidelineFrames.unrolled(192, 192, contentHeightDp = 1400, "wear"),
@@ -58,8 +55,7 @@ class GuidelineReviewFixesTest {
     assertEquals(null, DesignGuidelinePicture.device(192, 192, null).coversWholeContent)
   }
 
-  @Test
-  fun `a catalog's own launcher root is a widget, and Remote inline content is neither`() {
+  test("a catalog's own launcher root is a widget, and Remote inline content is neither") {
     val renamed = encoded(document("remote-widgets", "acme/launcher-root"))
     assertEquals(
       DesignGuidelineRule.SURFACE_WIDGET,
@@ -75,8 +71,7 @@ class GuidelineReviewFixesTest {
     assertEquals(DesignGuidelineRule.SURFACE_SCREEN, DesignGuidelinePrompt.surfaceOf(wearScreen))
   }
 
-  @Test
-  fun `mobile visual rules wait for both the phone and the tablet picture`() {
+  test("mobile visual rules wait for both the phone and the tablet picture") {
     val doc = encoded(document("m3-catalog", "layout/column", 412, 915))
     val oneThumbnail =
       DesignGuidelinePrompt.prepare(DesignGuidelineRuleSet.Bundled, "d", 1, doc, "data:,", null)
@@ -97,8 +92,7 @@ class GuidelineReviewFixesTest {
     assertTrue(both.rules.asked.any { it.visual })
   }
 
-  @Test
-  fun `catalog visual rules wait for every picture the catalog plans`() {
+  test("catalog visual rules wait for every picture the catalog plans") {
     val guidelines =
       CatalogGuidelines(
         catalog = "m3-catalog",
@@ -128,8 +122,7 @@ class GuidelineReviewFixesTest {
     assertEquals(listOf("compare", "tree"), asked("phone", "tablet"))
   }
 
-  @Test
-  fun `triage keeps every rule when the design is too long for it`() {
+  test("triage keeps every rule when the design is too long for it") {
     val rules = (1..20).map { rule("rule-$it") }
     val request =
       DesignGuidelineRequest(
@@ -145,25 +138,26 @@ class GuidelineReviewFixesTest {
     rules.forEach { assertTrue(it.id in rulesText, it.id) }
     assertTrue(state["design"].toString().length < 200_000)
   }
+}
 
-  private fun rule(
-    id: String,
-    kind: String = "structure",
-    surfaces: List<String> = emptyList(),
-  ) = DesignGuidelineRule(id, emptyList(), kind, "info", "g", "$id?", "https://x", surfaces)
+private fun rule(
+  id: String,
+  kind: String = "structure",
+  surfaces: List<String> = emptyList(),
+) = DesignGuidelineRule(id, emptyList(), kind, "info", "g", "$id?", "https://x", surfaces)
 
-  private fun encoded(document: UiBuilderDocument): JsonObject =
-    Json.encodeToJsonElement(UiBuilderDocument.serializer(), document).jsonObject
+private fun encoded(document: UiBuilderDocument): JsonObject =
+  Json.encodeToJsonElement(UiBuilderDocument.serializer(), document).jsonObject
 
-  private fun document(
-    systemId: String,
-    root: String,
-    width: Int = 192,
-    height: Int = 192,
-  ): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      """
+private fun document(
+  systemId: String,
+  root: String,
+  width: Int = 192,
+  height: Int = 192,
+): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    """
       {
         "schema": "compose-ui-builder-document/v1-candidate",
         "id": "d", "title": "D", "revision": 1,
@@ -174,5 +168,4 @@ class GuidelineReviewFixesTest {
         "nodes": {"root": {"id": "root", "componentId": "$root"}}
       }
       """,
-    )
-}
+  )

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -9,14 +9,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-class UiBuilderDocumentHomeTest {
-  private val json = Json {
-    encodeDefaults = true
-    explicitNulls = false
-  }
-
-  @Test
-  fun `repository home round trips with its stable kind`() {
+val UiBuilderDocumentHomeTest by testSuite {
+  test("repository home round trips with its stable kind") {
     val document = document(home = UiBuilderDocumentHome.Repo("ui-builder/designs/login-v2.uid"))
 
     val encoded = json.encodeToString(document)
@@ -25,15 +19,13 @@ class UiBuilderDocumentHomeTest {
     assertEquals(document, json.decodeFromString<UiBuilderDocument>(encoded))
   }
 
-  @Test
-  fun `absent home preserves the v1 wire shape`() {
+  test("absent home preserves the v1 wire shape") {
     val encoded = json.encodeToString(document())
 
     assertFalse(encoded.contains("\"home\":"), encoded)
   }
 
-  @Test
-  fun `home crosses the released document boundary`() {
+  test("home crosses the released document boundary") {
     val document =
       document(home = UiBuilderDocumentHome.Server("https://preview.coo.ee", "login-v2"))
 
@@ -43,8 +35,7 @@ class UiBuilderDocumentHomeTest {
     )
   }
 
-  @Test
-  fun `candidate replay ignores future home fields`() {
+  test("candidate replay ignores future home fields") {
     val replayed =
       UiBuilderReducer.replay(
         fixture(
@@ -58,15 +49,13 @@ class UiBuilderDocumentHomeTest {
     )
   }
 
-  @Test
-  fun `candidate replay degrades an unknown future home kind to unhomed`() {
+  test("candidate replay degrades an unknown future home kind to unhomed") {
     val replayed = UiBuilderReducer.replay(fixture("""{"kind":"workspace","id":"future"}"""))
 
     assertEquals(null, replayed.document.home)
   }
 
-  @Test
-  fun `normal document decoding degrades an unknown future home kind to unhomed`() {
+  test("normal document decoding degrades an unknown future home kind to unhomed") {
     val encoded =
       json
         .encodeToString(document(home = UiBuilderDocumentHome.Repo("ui-builder/designs/login.uid")))
@@ -80,11 +69,17 @@ class UiBuilderDocumentHomeTest {
     assertEquals(null, decoded.home)
     assertEquals("login-v2", decoded.id)
   }
+}
 
-  private fun fixture(home: String) =
-    json
-      .parseToJsonElement(
-        """
+private val json = Json {
+  encodeDefaults = true
+  explicitNulls = false
+}
+
+private fun fixture(home: String) =
+  json
+    .parseToJsonElement(
+      """
         {
           "documentSchema":"compose-ui-builder-document/v1-candidate",
           "designId":"login-v2",
@@ -96,36 +91,35 @@ class UiBuilderDocumentHomeTest {
           }]
         }
         """
-          .trimIndent(),
-      )
-      .jsonObject
-
-  private fun document(home: UiBuilderDocumentHome? = null) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "login-v2",
-      title = "Login",
-      revision = 4,
-      catalogPin =
-        kotlinx.serialization.json.buildJsonObject {
-          put("systemId", JsonPrimitive("m3-catalog"))
-          put("catalogRevision", JsonPrimitive("candidate"))
-          put("capabilityDigest", JsonPrimitive("candidate"))
-          put("nativeRuntimeId", JsonPrimitive("m3"))
-        },
-      environment =
-        kotlinx.serialization.json.buildJsonObject {
-          put("widthDp", JsonPrimitive(360))
-          put("heightDp", JsonPrimitive(800))
-          put("density", JsonPrimitive(1.0))
-          put("theme", JsonPrimitive("light"))
-          put("locale", JsonPrimitive("en-US"))
-          put("fontScale", JsonPrimitive(1.0))
-          put("layoutDirection", JsonPrimitive("ltr"))
-        },
-      stateVariables = kotlinx.serialization.json.JsonObject(emptyMap()),
-      roots = emptyList(),
-      nodes = emptyMap(),
-      home = home,
+        .trimIndent(),
     )
-}
+    .jsonObject
+
+private fun document(home: UiBuilderDocumentHome? = null) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "login-v2",
+    title = "Login",
+    revision = 4,
+    catalogPin =
+      kotlinx.serialization.json.buildJsonObject {
+        put("systemId", JsonPrimitive("m3-catalog"))
+        put("catalogRevision", JsonPrimitive("candidate"))
+        put("capabilityDigest", JsonPrimitive("candidate"))
+        put("nativeRuntimeId", JsonPrimitive("m3"))
+      },
+    environment =
+      kotlinx.serialization.json.buildJsonObject {
+        put("widthDp", JsonPrimitive(360))
+        put("heightDp", JsonPrimitive(800))
+        put("density", JsonPrimitive(1.0))
+        put("theme", JsonPrimitive("light"))
+        put("locale", JsonPrimitive("en-US"))
+        put("fontScale", JsonPrimitive(1.0))
+        put("layoutDirection", JsonPrimitive("ltr"))
+      },
+    stateVariables = kotlinx.serialization.json.JsonObject(emptyMap()),
+    roots = emptyList(),
+    nodes = emptyMap(),
+    home = home,
+  )

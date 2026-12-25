@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderLayer
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderLayers
 import ee.schimke.composeai.uibuilder.codegen.ComposeCodeExporter
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.canonicalJson
 import java.security.MessageDigest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -15,11 +15,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-class UiBuilderContractTest {
-  private val json = Json { encodeDefaults = true }
-
-  @Test
-  fun `shared public operations reduce to the cross-language document hash`() {
+val UiBuilderContractTest by testSuite {
+  test("shared public operations reduce to the cross-language document hash") {
     val fixture = confettiFixture()
     val result = UiBuilderReducer.replay(fixture)
     val canonical = canonicalJson(json.parseToJsonElement(json.encodeToString(result.document)))
@@ -35,8 +32,7 @@ class UiBuilderContractTest {
     )
   }
 
-  @Test
-  fun `operation retries are idempotent`() {
+  test("operation retries are idempotent") {
     val fixture = confettiFixture()
     val operations = fixture.getValue("operations") as kotlinx.serialization.json.JsonArray
     val retried =
@@ -50,8 +46,7 @@ class UiBuilderContractTest {
     )
   }
 
-  @Test
-  fun `stale insertion anchors fail instead of changing order`() {
+  test("stale insertion anchors fail instead of changing order") {
     val fixture = confettiFixture()
     val operations = fixture.getValue("operations") as kotlinx.serialization.json.JsonArray
     val last = operations.last().jsonObject
@@ -67,8 +62,7 @@ class UiBuilderContractTest {
     assertTrue(error.message.orEmpty().contains("unknown insertion anchor"))
   }
 
-  @Test
-  fun `editor overlay is a sibling product and clean mode has design only`() {
+  test("editor overlay is a sibling product and clean mode has design only") {
     assertEquals(listOf(UiBuilderLayer.Design), uiBuilderLayers(editorOverlay = false))
     assertEquals(
       listOf(UiBuilderLayer.Design, UiBuilderLayer.EditorOverlay),
@@ -76,8 +70,7 @@ class UiBuilderContractTest {
     )
   }
 
-  @Test
-  fun `same reduced document exports recognizable Compose`() {
+  test("same reduced document exports recognizable Compose") {
     val code = ComposeCodeExporter.export(UiBuilderReducer.replay(confettiFixture()).document)
 
     assertTrue(code.contains("fun ConfettiScheduleHeader()"))
@@ -97,8 +90,7 @@ class UiBuilderContractTest {
     assertTrue(code.contains("ScheduleBreak(title = \"Coffee Break\""))
   }
 
-  @Test
-  fun `Jetcaster public operations reduce to the cross-language document hash`() {
+  test("Jetcaster public operations reduce to the cross-language document hash") {
     val fixture = fixture("/jetcaster-discover-operations-v1.json")
     val result = UiBuilderReducer.replay(fixture)
     val canonical = canonicalJson(json.parseToJsonElement(json.encodeToString(result.document)))
@@ -119,13 +111,15 @@ class UiBuilderContractTest {
       canonical.sha256(),
     )
   }
+}
 
-  private fun confettiFixture(): JsonObject = fixture("/confetti-schedule-operations-v1.json")
+private val json = Json { encodeDefaults = true }
 
-  private fun fixture(path: String): JsonObject {
-    val resource = checkNotNull(javaClass.getResource(path))
-    return json.parseToJsonElement(resource.readText()).jsonObject
-  }
+private fun confettiFixture(): JsonObject = fixture("/confetti-schedule-operations-v1.json")
+
+private fun fixture(path: String): JsonObject {
+  val resource = checkNotNull(object {}.javaClass.getResource(path))
+  return json.parseToJsonElement(resource.readText()).jsonObject
 }
 
 private fun String.sha256(): String =

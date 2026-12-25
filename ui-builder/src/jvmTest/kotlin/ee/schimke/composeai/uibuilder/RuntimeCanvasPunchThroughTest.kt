@@ -15,12 +15,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import java.io.File
 import kotlin.math.roundToInt
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlinx.serialization.json.Json
@@ -31,14 +31,14 @@ import kotlinx.serialization.json.Json
  * inside an offscreen layer, it would only empty that layer, leaving a blank canvas.
  */
 @OptIn(ExperimentalTestApi::class)
-class RuntimeCanvasPunchThroughTest {
-  @Test
-  fun `a runtime renderer's cleared frame reaches the window`() =
+val RuntimeCanvasPunchThroughTest by testSuite {
+  test("a runtime renderer's cleared frame reaches the window") {
     runDesktopComposeUiTest(width = 1200, height = 800) {
       val root = File(System.getProperty("uiBuilderProjectDir"), "..")
       val catalog =
         CapabilityCatalogParser.parse(
-          checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+          checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+            .readText(),
         )
       val document = Json {
         ignoreUnknownKeys = true
@@ -77,4 +77,5 @@ class RuntimeCanvasPunchThroughTest {
         "the frame at ($x, $y) is painted over; the runtime layer beneath it cannot show",
       )
     }
+  }
 }

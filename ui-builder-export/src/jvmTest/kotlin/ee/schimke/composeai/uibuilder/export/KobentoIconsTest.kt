@@ -1,17 +1,12 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 
 /** Material Symbols' SVG paths, written as Kobento's `$icon` writes them. */
-class KobentoIconsTest {
-  private fun ops(d: String) = KobentoIcons.ops(d).toString()
-
-  private fun json(text: String) = Json.parseToJsonElement(text).toString()
-
-  @Test
-  fun `relative commands are absolute and y is measured from the top`() {
+val KobentoIconsTest by testSuite {
+  test("relative commands are absolute and y is measured from the top") {
     // Material's `home`, filled: a move, lines, `H`, `V` and a close.
     assertEquals(
       json(
@@ -25,8 +20,7 @@ class KobentoIconsTest {
     )
   }
 
-  @Test
-  fun `smooth curves reflect the last control point, and a fraction is kept`() {
+  test("smooth curves reflect the last control point, and a fraction is kept") {
     assertEquals(
       json(
         """[{"type":"moveTo","x":480,"y":840},{"type":"quadTo","x1":438,"y1":840,"x2":409,"y2":811},
@@ -38,8 +32,7 @@ class KobentoIconsTest {
     )
   }
 
-  @Test
-  fun `a line back to the start, and a size marker, are left out`() {
+  test("a line back to the start, and a size marker, are left out") {
     assertEquals(
       json(
         """[{"type":"moveTo","x":0,"y":960},{"type":"lineTo","x":100,"y":960},
@@ -58,8 +51,7 @@ class KobentoIconsTest {
     )
   }
 
-  @Test
-  fun `a shard is named by style, fill and first character`() {
+  test("a shard is named by style, fill and first character") {
     val template = "kobento/icons/{variant}/{shard}.json"
     assertEquals(
       "kobento/icons/rounded-filled/b.json",
@@ -76,3 +68,7 @@ class KobentoIconsTest {
     assertEquals(null, source.path("bell", "rounded", true))
   }
 }
+
+private fun ops(d: String) = KobentoIcons.ops(d).toString()
+
+private fun json(text: String) = Json.parseToJsonElement(text).toString()

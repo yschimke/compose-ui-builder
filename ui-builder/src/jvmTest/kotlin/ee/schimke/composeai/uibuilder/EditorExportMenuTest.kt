@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorExportFormat
 import ee.schimke.composeai.uibuilder.editor.EditorExportMenuEntry
 import ee.schimke.composeai.uibuilder.editor.UiBuilderExportHost
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.exportFormatsFor
 import ee.schimke.composeai.uibuilder.editor.exportMenuEntries
 import ee.schimke.composeai.uibuilder.editor.perform
 import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -18,17 +18,15 @@ import kotlinx.coroutines.runBlocking
  * menu that offered SVG to a catalog whose renderer cannot draw it would be a row that always
  * fails, and a menu that hid PNG from one that can would be the export lane nobody could reach.
  */
-class EditorExportMenuTest {
-  @Test
-  fun `a Lovelace dashboard offers host config through JSON without Remote Compose`() {
+val EditorExportMenuTest by testSuite {
+  test("a Lovelace dashboard offers host config through JSON without Remote Compose") {
     val formats = exportFormatsFor(svg = false, png = false, lovelaceJson = true)
     assertEquals(listOf(EditorExportFormat.LovelaceJson), formats)
     assertEquals("json", formats.single().extension)
     assertTrue(exportMenuEntries(formats).flatten().any { it.label == "Download Lovelace JSON" })
   }
 
-  @Test
-  fun `remote source and document downloads need no image renderer`() {
+  test("remote source and document downloads need no image renderer") {
     val formats = exportFormatsFor(svg = false, png = false, json = true, rc = true)
     val entries = exportMenuEntries(formats).flatten()
     assertEquals(
@@ -50,8 +48,7 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `an A2UI catalog offers its messages as A2UI JSON in every build`() {
+  test("an A2UI catalog offers its messages as A2UI JSON in every build") {
     val formats = exportFormatsFor(svg = false, png = true, a2uiJson = true)
     assertEquals(listOf(EditorExportFormat.Png, EditorExportFormat.A2uiJson), formats)
     val labels = exportMenuEntries(formats).flatten().map { it.label }
@@ -60,8 +57,7 @@ class EditorExportMenuTest {
     assertEquals("json", EditorExportFormat.A2uiJson.extension)
   }
 
-  @Test
-  fun `the menu lists every verb for every format the catalog can render, verb by verb`() {
+  test("the menu lists every verb for every format the catalog can render, verb by verb") {
     val groups = exportMenuEntries(exportFormatsFor(svg = true, png = true))
 
     assertEquals(
@@ -74,8 +70,7 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `a phone that can share files gets a Share row for each picture, before Download`() {
+  test("a phone that can share files gets a Share row for each picture, before Download") {
     val groups =
       exportMenuEntries(
         exportFormatsFor(svg = true, png = true, a2uiJson = true),
@@ -93,8 +88,7 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `a host that cannot share answers Share by downloading`() {
+  test("a host that cannot share answers Share by downloading") {
     val host =
       object : UiBuilderExportHost {
         override val formats = listOf(EditorExportFormat.Png)
@@ -113,8 +107,7 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `a catalog without svg keeps every png row and loses every svg row`() {
+  test("a catalog without svg keeps every png row and loses every svg row") {
     val groups = exportMenuEntries(exportFormatsFor(svg = false, png = true))
 
     assertEquals(
@@ -123,8 +116,7 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `a host with the editor's faces downloads a bitmap-font rc for each widget host`() {
+  test("a host with the editor's faces downloads a bitmap-font rc for each widget host") {
     val rc = listOf(EditorExportFormat.Rc)
     val downloads = exportMenuEntries(rc, supportsBitmapFonts = true).last()
     assertEquals(
@@ -148,14 +140,12 @@ class EditorExportMenuTest {
     )
   }
 
-  @Test
-  fun `a catalog that renders nothing has no menu at all`() {
+  test("a catalog that renders nothing has no menu at all") {
     assertEquals(emptyList(), exportFormatsFor(svg = false, png = false))
     assertEquals(emptyList(), exportMenuEntries(emptyList()))
   }
 
-  @Test
-  fun `svg leads because the Figma route is what the menu is for`() {
+  test("svg leads because the Figma route is what the menu is for") {
     val entries = exportMenuEntries(exportFormatsFor(svg = true, png = true)).flatten()
     assertEquals(EditorExportFormat.Svg, entries.first().format)
     val copySvg = entries.first { it.label == "Copy SVG" }
@@ -164,8 +154,7 @@ class EditorExportMenuTest {
     assertTrue("live" in link.detail, link.detail)
   }
 
-  @Test
-  fun `each row reaches the host verb it names`() {
+  test("each row reaches the host verb it names") {
     val calls = mutableListOf<String>()
     val host =
       object : UiBuilderExportHost {
@@ -199,8 +188,7 @@ class EditorExportMenuTest {
     assertEquals(answers, calls)
   }
 
-  @Test
-  fun `a compiled rc is offered without the remote compose authoring flag`() {
+  test("a compiled rc is offered without the remote compose authoring flag") {
     assertTrue(
       EditorExportFormat.Rc in exportFormatsFor(svg = false, png = true, compiledRc = true),
     )

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -15,12 +17,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -31,16 +33,8 @@ import kotlinx.serialization.json.jsonObject
  * being swallowed. Driven through the real palette drag: gesture, empty-ground decision, board
  * prelude, insert, and the selection following the new node.
  */
-@OptIn(ExperimentalTestApi::class)
-class BesideDropTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `a palette drop builds an editable component beside the design`() =
+val BesideDropTest by testSuite {
+  test("a palette drop builds an editable component beside the design") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var frameBounds = Rect.Zero
       var state: UiBuilderEditorState? = null
@@ -97,9 +91,9 @@ class BesideDropTest {
         "the inspector edit is rendered on the newly inserted component",
       )
     }
+  }
 
-  @Test
-  fun `a palette drop inside the design still inserts into a slot`() =
+  test("a palette drop inside the design still inserts into a slot") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var frameBounds = Rect.Zero
       setContent {
@@ -138,9 +132,9 @@ class BesideDropTest {
         "the inserted text is on the canvas",
       )
     }
+  }
 
-  @Test
-  fun `a mouse drag reorders layers through their handles`() =
+  test("a mouse drag reorders layers through their handles") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -177,77 +171,85 @@ class BesideDropTest {
         )
       }
     }
-
-  /** The palette row whose thumbnail carries the drag named by [contentDescription]. */
-  private fun androidx.compose.ui.test.ComposeUiTest.onDragRow(
-    contentDescription: String,
-  ): SemanticsNodeInteraction = onNodeWithContentDescription(contentDescription)
-
-  private companion object {
-    private val FIXTURE =
-      Json.parseToJsonElement(
-          """
-          {
-            "documentSchema": "compose-ui-builder-document/v1-candidate",
-            "designId": "beside-drop-fixture",
-            "operations": [
-              {
-                "operationId": "create",
-                "type": "createDesign",
-                "title": "Beside drop fixture",
-                "catalogPin": {
-                  "systemId": "m3-catalog",
-                  "catalogRevision": "candidate",
-                  "capabilityDigest": "candidate",
-                  "nativeRuntimeId": "candidate"
-                },
-                "environment": {
-                  "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
-                  "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
-                  "layoutDirection": "ltr", "windowPosture": "flat",
-                  "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
-                  "animations": "settled", "networkAccess": false
-                },
-                "stateVariables": {}
-              },
-              {
-                "operationId": "scaffold",
-                "type": "insertNode",
-                "parent": null,
-                "node": {"id": "beside-scaffold", "componentId": "layout/scaffold"}
-              },
-              {
-                "operationId": "column",
-                "type": "insertNode",
-                "parent": {"nodeId": "beside-scaffold", "slot": "content"},
-                "node": {"id": "beside-column", "componentId": "layout/column"}
-              },
-              {
-                "operationId": "a",
-                "type": "insertNode",
-                "parent": {"nodeId": "beside-column", "slot": "children"},
-                "node": {
-                  "id": "beside-a",
-                  "componentId": "m3/text",
-                  "properties": {"text": {"type": "string", "value": "A"}}
-                }
-              },
-              {
-                "operationId": "b",
-                "type": "insertNode",
-                "parent": {"nodeId": "beside-column", "slot": "children"},
-                "afterNodeId": "beside-a",
-                "node": {
-                  "id": "beside-b",
-                  "componentId": "m3/text",
-                  "properties": {"text": {"type": "string", "value": "B"}}
-                }
-              }
-            ]
-          }
-          """
-            .trimIndent(),
-        )
-        .jsonObject
   }
 }
+
+private val FIXTURE =
+  Json.parseToJsonElement(
+      """
+      {
+        "documentSchema": "compose-ui-builder-document/v1-candidate",
+        "designId": "beside-drop-fixture",
+        "operations": [
+          {
+            "operationId": "create",
+            "type": "createDesign",
+            "title": "Beside drop fixture",
+            "catalogPin": {
+              "systemId": "m3-catalog",
+              "catalogRevision": "candidate",
+              "capabilityDigest": "candidate",
+              "nativeRuntimeId": "candidate"
+            },
+            "environment": {
+              "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
+              "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
+              "layoutDirection": "ltr", "windowPosture": "flat",
+              "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
+              "animations": "settled", "networkAccess": false
+            },
+            "stateVariables": {}
+          },
+          {
+            "operationId": "scaffold",
+            "type": "insertNode",
+            "parent": null,
+            "node": {"id": "beside-scaffold", "componentId": "layout/scaffold"}
+          },
+          {
+            "operationId": "column",
+            "type": "insertNode",
+            "parent": {"nodeId": "beside-scaffold", "slot": "content"},
+            "node": {"id": "beside-column", "componentId": "layout/column"}
+          },
+          {
+            "operationId": "a",
+            "type": "insertNode",
+            "parent": {"nodeId": "beside-column", "slot": "children"},
+            "node": {
+              "id": "beside-a",
+              "componentId": "m3/text",
+              "properties": {"text": {"type": "string", "value": "A"}}
+            }
+          },
+          {
+            "operationId": "b",
+            "type": "insertNode",
+            "parent": {"nodeId": "beside-column", "slot": "children"},
+            "afterNodeId": "beside-a",
+            "node": {
+              "id": "beside-b",
+              "componentId": "m3/text",
+              "properties": {"text": {"type": "string", "value": "B"}}
+            }
+          }
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+/** The palette row whose thumbnail carries the drag named by [contentDescription]. */
+private fun androidx.compose.ui.test.ComposeUiTest.onDragRow(
+  contentDescription: String,
+): SemanticsNodeInteraction = onNodeWithContentDescription(contentDescription)

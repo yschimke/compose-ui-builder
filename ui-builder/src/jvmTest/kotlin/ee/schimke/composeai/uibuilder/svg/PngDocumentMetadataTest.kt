@@ -1,15 +1,14 @@
 package ee.schimke.composeai.uibuilder.svg
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
-import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonObject
 
-class PngDocumentMetadataTest {
-  @Test
-  fun `PNG international text metadata preserves Unicode canonical home and revision`() {
+val PngDocumentMetadataTest by testSuite {
+  test("PNG international text metadata preserves Unicode canonical home and revision") {
     val png =
       byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, -82, 66, 96, -126)
     val document =
@@ -39,21 +38,21 @@ class PngDocumentMetadataTest {
       payload.decodeToString(keywordEnd + 5, payload.size),
     )
   }
-
-  private fun ByteArray.chunkPayload(expectedType: String): ByteArray {
-    var offset = 8
-    while (offset + 12 <= size) {
-      val length = readPngInt(offset)
-      val type = decodeToString(offset + 4, offset + 8)
-      if (type == expectedType) return copyOfRange(offset + 8, offset + 8 + length)
-      offset += 12 + length
-    }
-    error("PNG has no $expectedType chunk")
-  }
-
-  private fun ByteArray.readPngInt(offset: Int): Int =
-    ((this[offset].toInt() and 0xff) shl 24) or
-      ((this[offset + 1].toInt() and 0xff) shl 16) or
-      ((this[offset + 2].toInt() and 0xff) shl 8) or
-      (this[offset + 3].toInt() and 0xff)
 }
+
+private fun ByteArray.chunkPayload(expectedType: String): ByteArray {
+  var offset = 8
+  while (offset + 12 <= size) {
+    val length = readPngInt(offset)
+    val type = decodeToString(offset + 4, offset + 8)
+    if (type == expectedType) return copyOfRange(offset + 8, offset + 8 + length)
+    offset += 12 + length
+  }
+  error("PNG has no $expectedType chunk")
+}
+
+private fun ByteArray.readPngInt(offset: Int): Int =
+  ((this[offset].toInt() and 0xff) shl 24) or
+    ((this[offset + 1].toInt() and 0xff) shl 16) or
+    ((this[offset + 2].toInt() and 0xff) shl 8) or
+    (this[offset + 3].toInt() and 0xff)

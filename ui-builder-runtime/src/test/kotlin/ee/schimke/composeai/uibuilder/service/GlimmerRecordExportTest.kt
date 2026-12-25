@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.ScreenExportGate
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -11,12 +11,8 @@ import kotlin.test.fail
  * Glimmer's published seeds export as Glimmer Kotlin through the record-driven gate. Every seed
  * draws `glimmer/icon`, whose `iconKey` must be recognised like `m3/icon`'s.
  */
-class GlimmerRecordExportTest {
-
-  private val id = "glimmer-catalog"
-
-  @Test
-  fun `every glimmer seed exports through its records, as Glimmer and not Material 3`() {
+val GlimmerRecordExportTest by testSuite {
+  test("every glimmer seed exports through its records, as Glimmer and not Material 3") {
     val catalog = CatalogCutoverFixtures.catalog(id)
     val templates = CatalogCutoverFixtures.templates(id)
     val record = CatalogCutoverFixtures.exportRecord(id)
@@ -46,3 +42,5 @@ class GlimmerRecordExportTest {
     }
   }
 }
+
+private val id = "glimmer-catalog"

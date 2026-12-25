@@ -11,17 +11,16 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalWearWidgetClipContent
 import ee.schimke.composeai.uibuilder.canvas.WearWidgetContainerScaffold
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostSpec
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalComposeUiApi::class)
-class WearWidgetClipPreviewTest {
-  @Test
-  fun `clipped profile cuts overflowing corners while preserving the centre`() {
+val WearWidgetClipPreviewTest by testSuite {
+  test("clipped profile cuts overflowing corners while preserving the centre") {
     fun pixels(clipped: Boolean) =
       renderComposeScene(100, 60, Density(1f)) {
           CompositionLocalProvider(LocalWearWidgetClipContent provides clipped) {

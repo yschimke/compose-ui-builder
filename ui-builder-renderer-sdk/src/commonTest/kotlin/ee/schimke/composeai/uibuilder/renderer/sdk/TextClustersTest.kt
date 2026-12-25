@@ -1,17 +1,15 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 
 /** Curved text places one reader-visible character at a time, never half of one. */
-class TextClustersTest {
-  @Test
-  fun `plain text splits per character`() {
+val TextClustersTest by testSuite {
+  test("plain text splits per character") {
     assertEquals(listOf("1", "2", ":", "3", "0"), clusters("12:30"))
   }
 
-  @Test
-  fun `surrogate pairs, marks and emoji sequences stay whole`() {
+  test("surrogate pairs, marks and emoji sequences stay whole") {
     val thumbsUpDark = "👍🏿"
     val family = "👩‍👧"
     val flag = "🇬🇧"

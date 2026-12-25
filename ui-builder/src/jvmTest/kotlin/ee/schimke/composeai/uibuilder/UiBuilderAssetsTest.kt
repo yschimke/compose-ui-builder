@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.artwork.ANDROID_DEVELOPERS_BACKSTAGE_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -13,7 +14,6 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -32,10 +32,8 @@ import kotlinx.serialization.json.putJsonObject
  * goes through [resolveAsset], and an unresolved key is a drawn placeholder (see
  * yschimke/compose-preview-server#484).
  */
-class UiBuilderAssetsTest {
-
-  @Test
-  fun `a catalog runtime is sent the uploaded pictures the editor fetched, inlined`() {
+val UiBuilderAssetsTest by testSuite {
+  test("a catalog runtime is sent the uploaded pictures the editor fetched, inlined") {
     val document =
       document(
         node("photo", "remote"),
@@ -53,8 +51,7 @@ class UiBuilderAssetsTest {
     assertTrue(document.withInlinedUploadedAssets { null } === document)
   }
 
-  @Test
-  fun `a key resolves to the document's registry before anything the build ships`() {
+  test("a key resolves to the document's registry before anything the build ships") {
     val document =
       document(
         node("photo", "avatar"),
@@ -94,8 +91,7 @@ class UiBuilderAssetsTest {
     )
   }
 
-  @Test
-  fun `a key nothing resolves draws a placeholder instead of failing the frame`() {
+  test("a key nothing resolves draws a placeholder instead of failing the frame") {
     val document = document(node("photo", "avatar-lain"))
     // Composes the whole surface through the same renderer the editor and the daemon use; before
     // the registry this threw `unsupported asset 'avatar-lain' on photo` out of the scene.
@@ -108,8 +104,7 @@ class UiBuilderAssetsTest {
     assertFalse(recording.svg.contains("<text"), recording.svg)
   }
 
-  @Test
-  fun `an embedded asset is drawn from the document's own bytes`() {
+  test("an embedded asset is drawn from the document's own bytes") {
     val document =
       document(
         node("photo", "avatar"),
@@ -135,8 +130,7 @@ class UiBuilderAssetsTest {
     assertTrue(unresolved.declaredRasterFallbackNodeIds.isEmpty())
   }
 
-  @Test
-  fun `bytes that do not decode leave the design drawing`() {
+  test("bytes that do not decode leave the design drawing") {
     val document =
       document(
         node("photo", "broken"),
@@ -144,127 +138,125 @@ class UiBuilderAssetsTest {
       )
     assertTrue(JvmSkiaStructuredSvgRecorder.record(document).svg.contains("<svg"))
   }
+}
 
-  private fun node(id: String, assetKey: String) = buildJsonObject {
-    put("id", id)
-    put("componentId", "asset/image")
-    putJsonObject("properties") {
-      putJsonObject("assetKey") {
-        put("type", "assetKey")
-        put("value", assetKey)
-      }
-      putJsonObject("contentScale") {
-        put("type", "enum")
-        put("value", "crop")
-      }
+private val PNG_1X1: ByteArray =
+  ByteArrayOutputStream()
+    .also { out ->
+      val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
+      image.setRGB(0, 0, Color.RED.rgb)
+      image.setRGB(1, 1, Color.BLUE.rgb)
+      ImageIO.write(image, "png", out)
     }
-    put(
-      "modifiers",
-      buildJsonArray {
-        add(
-          buildJsonObject {
-            put("type", "size")
-            put("widthDp", 40)
-            put("heightDp", 40)
-          },
-        )
-      },
-    )
-    put("slots", buildJsonObject {})
+    .toByteArray()
+
+private const val PNG_1X1_DIGEST = "sha256:test"
+
+private fun node(id: String, assetKey: String) = buildJsonObject {
+  put("id", id)
+  put("componentId", "asset/image")
+  putJsonObject("properties") {
+    putJsonObject("assetKey") {
+      put("type", "assetKey")
+      put("value", assetKey)
+    }
+    putJsonObject("contentScale") {
+      put("type", "enum")
+      put("value", "crop")
+    }
+  }
+  put(
+    "modifiers",
+    buildJsonArray {
+      add(
+        buildJsonObject {
+          put("type", "size")
+          put("widthDp", 40)
+          put("heightDp", 40)
+        },
+      )
+    },
+  )
+  put("slots", buildJsonObject {})
+  put("eventBindings", buildJsonObject {})
+}
+
+private fun document(
+  node: JsonObject,
+  assets: Map<String, JsonObject> = emptyMap(),
+): UiBuilderDocument {
+  // The picture sits inside a box: a root can never be a raster fallback (it would flatten the
+  // whole design), and a design's picture is never the whole design anyway.
+  val id = node.getValue("id").let { (it as JsonPrimitive).content }
+  val box = buildJsonObject {
+    put("id", "frame")
+    put("componentId", "layout/box")
+    put("properties", buildJsonObject {})
+    put("modifiers", buildJsonArray {})
+    put("slots", buildJsonObject { put("children", buildJsonArray { add(JsonPrimitive(id)) }) })
     put("eventBindings", buildJsonObject {})
   }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "asset-test",
+    title = "Asset test",
+    revision = 1,
+    catalogPin =
+      buildJsonObject {
+        put("systemId", "m3-catalog")
+        put("catalogRevision", "candidate")
+        put("capabilityDigest", "candidate")
+        put("nativeRuntimeId", "candidate")
+      },
+    environment =
+      buildJsonObject {
+        put("widthDp", 120)
+        put("heightDp", 120)
+        put("density", 1.0)
+        put("theme", "light")
+        put("dynamicColor", false)
+        put("locale", "en-US")
+        put("fontScale", 1.0)
+        put("layoutDirection", "ltr")
+        put("windowPosture", "flat")
+        put("browserZoomPercent", 100)
+        put("fixedTime", "2024-05-16T12:00:00Z")
+        put("animations", "settled")
+        put("networkAccess", false)
+      },
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("frame"),
+    nodes =
+      mapOf(
+        "frame" to Json.decodeFromJsonElement(UiBuilderNode.serializer(), box),
+        id to Json.decodeFromJsonElement(UiBuilderNode.serializer(), node),
+      ),
+    assets = JsonObject(assets),
+  )
+}
 
-  private fun document(
-    node: JsonObject,
-    assets: Map<String, JsonObject> = emptyMap(),
-  ): UiBuilderDocument {
-    // The picture sits inside a box: a root can never be a raster fallback (it would flatten the
-    // whole design), and a design's picture is never the whole design anyway.
-    val id = node.getValue("id").let { (it as JsonPrimitive).content }
-    val box = buildJsonObject {
-      put("id", "frame")
-      put("componentId", "layout/box")
-      put("properties", buildJsonObject {})
-      put("modifiers", buildJsonArray {})
-      put("slots", buildJsonObject { put("children", buildJsonArray { add(JsonPrimitive(id)) }) })
-      put("eventBindings", buildJsonObject {})
-    }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "asset-test",
-      title = "Asset test",
-      revision = 1,
-      catalogPin =
-        buildJsonObject {
-          put("systemId", "m3-catalog")
-          put("catalogRevision", "candidate")
-          put("capabilityDigest", "candidate")
-          put("nativeRuntimeId", "candidate")
-        },
-      environment =
-        buildJsonObject {
-          put("widthDp", 120)
-          put("heightDp", 120)
-          put("density", 1.0)
-          put("theme", "light")
-          put("dynamicColor", false)
-          put("locale", "en-US")
-          put("fontScale", 1.0)
-          put("layoutDirection", "ltr")
-          put("windowPosture", "flat")
-          put("browserZoomPercent", 100)
-          put("fixedTime", "2024-05-16T12:00:00Z")
-          put("animations", "settled")
-          put("networkAccess", false)
-        },
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("frame"),
-      nodes =
-        mapOf(
-          "frame" to Json.decodeFromJsonElement(UiBuilderNode.serializer(), box),
-          id to Json.decodeFromJsonElement(UiBuilderNode.serializer(), node),
-        ),
-      assets = JsonObject(assets),
-    )
-  }
-
-  private fun embedded(bytes: ByteArray, digest: String) = buildJsonObject {
-    put("mediaType", "image/png")
-    put("contentDigest", digest)
-    putJsonObject("source") {
-      put("type", "embedded")
-      put("base64", Base64.Default.encode(bytes))
-    }
-  }
-
-  private fun uploaded(digest: String) = buildJsonObject {
-    put("mediaType", "image/png")
-    put("contentDigest", digest)
-    putJsonObject("source") {
-      put("type", "uploaded")
-      put("storageKey", digest)
-    }
-  }
-
-  private fun readiness(
-    document: UiBuilderDocument,
-    catalog: ee.schimke.composeai.uibuilder.capability.CapabilityCatalog,
-  ) =
-    inspectDocumentSvgExport(document, catalog, DocumentSvgExecutionBridge.JVM_SKIA_SCENE_RECORDING)
-
-  private fun resource(path: String): String =
-    checkNotNull(UiBuilderAssetsTest::class.java.getResource(path)) { path }.readText()
-
-  private companion object {
-    val PNG_1X1: ByteArray =
-      ByteArrayOutputStream()
-        .also { out ->
-          val image = BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB)
-          image.setRGB(0, 0, Color.RED.rgb)
-          image.setRGB(1, 1, Color.BLUE.rgb)
-          ImageIO.write(image, "png", out)
-        }
-        .toByteArray()
-    const val PNG_1X1_DIGEST = "sha256:test"
+private fun embedded(bytes: ByteArray, digest: String) = buildJsonObject {
+  put("mediaType", "image/png")
+  put("contentDigest", digest)
+  putJsonObject("source") {
+    put("type", "embedded")
+    put("base64", Base64.Default.encode(bytes))
   }
 }
+
+private fun uploaded(digest: String) = buildJsonObject {
+  put("mediaType", "image/png")
+  put("contentDigest", digest)
+  putJsonObject("source") {
+    put("type", "uploaded")
+    put("storageKey", digest)
+  }
+}
+
+private fun readiness(
+  document: UiBuilderDocument,
+  catalog: ee.schimke.composeai.uibuilder.capability.CapabilityCatalog,
+) = inspectDocumentSvgExport(document, catalog, DocumentSvgExecutionBridge.JVM_SKIA_SCENE_RECORDING)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { path }.readText()

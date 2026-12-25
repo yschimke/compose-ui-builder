@@ -4,6 +4,7 @@ import org.gradle.api.tasks.PathSensitivity
 
 plugins {
   alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ktfmt)
   id("composeai.maven-publishing")
@@ -70,8 +71,6 @@ tasks.named<Test>("test") {
   if (externalCatalog != null) {
     inputs.dir(externalCatalog)
     systemProperty("typedCatalogSmokeDirectory", externalCatalog.absolutePath)
-  } else {
-    exclude("**/ExternalTypedCatalogSmokeTest*")
   }
   // BundledDrawCatalogTest checks the bundled remote-m3 catalog, and writes the runtime's drawing
   // entries to -PwriteDrawCatalog=<file> for regenerating it.

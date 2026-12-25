@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -21,10 +21,8 @@ import kotlinx.serialization.json.putJsonObject
  *
  * Every `m3/text` is the same component; only its position decides the vocabulary.
  */
-class RemoteScopesTest {
-
-  @Test
-  fun `scope switches on at inline content and back off inside a custom component`() {
+val RemoteScopesTest by testSuite {
+  test("scope switches on at inline content and back off inside a custom component") {
     val scopes = RemoteScopes.of(threeScopeDocument())
 
     assertFalse(scopes.isRemote("screen"), "the enclosing column is Compose")
@@ -38,8 +36,7 @@ class RemoteScopesTest {
     assertFalse(scopes.isRemote("field"), "what fills it is host content again")
   }
 
-  @Test
-  fun `a widget body is remote without anything saying so`() {
+  test("a widget body is remote without anything saying so") {
     val widget =
       document(
         roots = listOf("widget"),
@@ -57,8 +54,7 @@ class RemoteScopesTest {
     assertTrue(scopes.isRemote("label"))
   }
 
-  @Test
-  fun `a Remote catalog's design is remote from its roots until a custom component`() {
+  test("a Remote catalog's design is remote from its roots until a custom component") {
     val card =
       document(
         roots = listOf("card"),
@@ -79,8 +75,7 @@ class RemoteScopesTest {
     assertTrue(RemoteScopes.of(card).isEmpty, "and a Compose catalog's same design has none")
   }
 
-  @Test
-  fun `a design with no remote content has no remote scope`() {
+  test("a design with no remote content has no remote scope") {
     val plain =
       document(
         roots = listOf("screen"),
@@ -93,8 +88,7 @@ class RemoteScopesTest {
     assertTrue(RemoteScopes.of(plain).isEmpty)
   }
 
-  @Test
-  fun `a cycle is walked once rather than for ever`() {
+  test("a cycle is walked once rather than for ever") {
     val looped =
       document(
         roots = listOf("a"),
@@ -108,8 +102,7 @@ class RemoteScopesTest {
     assertTrue(RemoteScopes.of(looped).isEmpty)
   }
 
-  @Test
-  fun `the inline body generates a RemoteComposable function in the remote vocabulary`() {
+  test("the inline body generates a RemoteComposable function in the remote vocabulary") {
     val result = InlineRemoteContentExporter.export(threeScopeDocument(), "remote")
     val emitted = result as? InlineRemoteContentExporter.Result.Emitted
 
@@ -127,8 +120,7 @@ class RemoteScopesTest {
     )
   }
 
-  @Test
-  fun `a custom component reserves the bounds it declares`() {
+  test("a custom component reserves the bounds it declares") {
     val sized =
       threeScopeDocument().let { design ->
         design.copy(
@@ -175,8 +167,7 @@ class RemoteScopesTest {
   }
 
   /** A name is the whole contract, so an unnamed hole is refused rather than emitted as `""`. */
-  @Test
-  fun `an unnamed custom component is refused by name`() {
+  test("an unnamed custom component is refused by name") {
     val unnamed =
       threeScopeDocument().let { design ->
         design.copy(
@@ -194,8 +185,7 @@ class RemoteScopesTest {
     assertTrue(refused.reasons.any { "`custom` has no name" in it }, refused.reasons.toString())
   }
 
-  @Test
-  fun `an inline body without a custom component emits RemoteColumn and RemoteText`() {
+  test("an inline body without a custom component emits RemoteColumn and RemoteText") {
     val design =
       document(
         roots = listOf("screen"),
@@ -226,71 +216,70 @@ class RemoteScopesTest {
     )
   }
 
-  @Test
-  fun `only an inline node has a body to generate`() {
+  test("only an inline node has a body to generate") {
     val refused =
       InlineRemoteContentExporter.export(threeScopeDocument(), "screen")
         as InlineRemoteContentExporter.Result.Refused
     assertTrue(refused.reasons.single().contains("layout/column"), refused.reasons.toString())
   }
-
-  private fun threeScopeDocument(): UiBuilderDocument =
-    document(
-      roots = listOf("screen"),
-      nodes =
-        listOf(
-          node("screen", "layout/column", "children" to listOf("intro", "remote", "outro")),
-          text("intro", "Library"),
-          node("remote", REMOTE_COMPOSE_INLINE_COMPONENT_ID, "content" to listOf("remoteColumn")),
-          node("remoteColumn", "layout/column", "children" to listOf("remoteLabel", "custom")),
-          text("remoteLabel", "Search"),
-          UiBuilderNode(
-            id = "custom",
-            componentId = REMOTE_COMPOSE_CUSTOM_COMPONENT_ID,
-            properties =
-              buildJsonObject {
-                putJsonObject("name") {
-                  put("type", "string")
-                  put("value", "field")
-                }
-              },
-            slots = mapOf("content" to listOf("field")),
-          ),
-          text("field", "type here"),
-          text("outro", "Recently played"),
-        ),
-    )
-
-  private fun text(id: String, value: String) =
-    UiBuilderNode(
-      id = id,
-      componentId = "m3/text",
-      properties =
-        buildJsonObject {
-          putJsonObject("text") {
-            put("type", "string")
-            put("value", value)
-          }
-        },
-    )
-
-  private fun node(id: String, componentId: String, vararg slots: Pair<String, List<String>>) =
-    UiBuilderNode(id = id, componentId = componentId, slots = slots.toMap())
-
-  private fun document(
-    roots: List<String>,
-    nodes: List<UiBuilderNode>,
-    title: String = "Design",
-  ) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "design",
-      title = title,
-      revision = 1,
-      catalogPin = JsonObject(mapOf("systemId" to JsonPrimitive("m3-catalog"))),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = roots,
-      nodes = nodes.associateBy { it.id },
-    )
 }
+
+private fun threeScopeDocument(): UiBuilderDocument =
+  document(
+    roots = listOf("screen"),
+    nodes =
+      listOf(
+        node("screen", "layout/column", "children" to listOf("intro", "remote", "outro")),
+        text("intro", "Library"),
+        node("remote", REMOTE_COMPOSE_INLINE_COMPONENT_ID, "content" to listOf("remoteColumn")),
+        node("remoteColumn", "layout/column", "children" to listOf("remoteLabel", "custom")),
+        text("remoteLabel", "Search"),
+        UiBuilderNode(
+          id = "custom",
+          componentId = REMOTE_COMPOSE_CUSTOM_COMPONENT_ID,
+          properties =
+            buildJsonObject {
+              putJsonObject("name") {
+                put("type", "string")
+                put("value", "field")
+              }
+            },
+          slots = mapOf("content" to listOf("field")),
+        ),
+        text("field", "type here"),
+        text("outro", "Recently played"),
+      ),
+  )
+
+private fun text(id: String, value: String) =
+  UiBuilderNode(
+    id = id,
+    componentId = "m3/text",
+    properties =
+      buildJsonObject {
+        putJsonObject("text") {
+          put("type", "string")
+          put("value", value)
+        }
+      },
+  )
+
+private fun node(id: String, componentId: String, vararg slots: Pair<String, List<String>>) =
+  UiBuilderNode(id = id, componentId = componentId, slots = slots.toMap())
+
+private fun document(
+  roots: List<String>,
+  nodes: List<UiBuilderNode>,
+  title: String = "Design",
+) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "design",
+    title = title,
+    revision = 1,
+    catalogPin = JsonObject(mapOf("systemId" to JsonPrimitive("m3-catalog"))),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = roots,
+    nodes = nodes.associateBy { it.id },
+  )

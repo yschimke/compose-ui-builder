@@ -1,15 +1,17 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.protocol.CanvasAdapterMappingV1
 import ee.schimke.composeai.uibuilder.renderer.sdk.canvasAdapterRegistry
-import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -22,43 +24,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * No catalog populates `components[].wasm.canvas` yet, so the map is supplied directly here; the
  * dispatch is what's under test.
  */
-@OptIn(ExperimentalTestApi::class)
-class CanvasAdapterIdTest {
-  private fun document(componentId: String, label: String) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "adapter-id",
-      title = "Adapter id",
-      revision = 0,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("node"),
-      nodes =
-        mapOf(
-          "node" to
-            UiBuilderNode(
-              id = "node",
-              componentId = componentId,
-              // The wrapper shape every property takes on the wire: a kind and a value.
-              properties =
-                JsonObject(
-                  mapOf(
-                    "text" to
-                      JsonObject(
-                        mapOf(
-                          "type" to JsonPrimitive("string"),
-                          "value" to JsonPrimitive(label),
-                        ),
-                      ),
-                  ),
-                ),
-            ),
-        ),
-    )
-
-  @Test
-  fun `a component draws through the adapter its catalog names`() =
+val CanvasAdapterIdTest by testSuite {
+  test("a component draws through the adapter its catalog names") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       // An id this canvas has no case for, pointed at one it does. Nothing in this repository
       // knows `acme/headline` exists; the catalog says "draw it with the text adapter".
@@ -76,9 +43,9 @@ class CanvasAdapterIdTest {
           "as m3/text and shown its text",
       )
     }
+  }
 
-  @Test
-  fun `a catalog runtime draws through its executable registry`() =
+  test("a catalog runtime draws through its executable registry") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       val registry = canvasAdapterRegistry {
         register("acme/text") { Text(string("text"), modifier = modifier) }
@@ -99,9 +66,9 @@ class CanvasAdapterIdTest {
         "the generic interpreter did not invoke the catalog-owned adapter",
       )
     }
+  }
 
-  @Test
-  fun `a catalog can normalize a property only for its canvas adapter`() =
+  test("a catalog can normalize a property only for its canvas adapter") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       val source =
         document("acme/headline", "ignored").let { document ->
@@ -142,9 +109,9 @@ class CanvasAdapterIdTest {
         onAllNodesWithText("Mapped", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(),
       )
     }
+  }
 
-  @Test
-  fun `an adapter this build lacks draws the placeholder, not the error`() =
+  test("an adapter this build lacks draws the placeholder, not the error") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       // The catalog offers the component and names an adapter this build doesn't ship (a newer
       // catalog against an older server).
@@ -173,9 +140,9 @@ class CanvasAdapterIdTest {
         "a component the catalog offers must never draw the error container",
       )
     }
+  }
 
-  @Test
-  fun `a component the catalog does not offer still draws the error`() =
+  test("a component the catalog does not offer still draws the error") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       // The other half of the same `else`, kept honest: an id from nowhere is still wrong, and
       // must not be softened into a placeholder by the restructuring above.
@@ -193,9 +160,9 @@ class CanvasAdapterIdTest {
         "an id no catalog offers must still say so",
       )
     }
+  }
 
-  @Test
-  fun `with no mapping a component keys on its own id`() =
+  test("with no mapping a component keys on its own id") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       // Today's state for every catalog, asserted so the no-op stays a no-op.
       setContent { UiBuilderSurface(document("m3/text", "Unmapped")) }
@@ -205,4 +172,38 @@ class CanvasAdapterIdTest {
         "an empty adapter map must leave the component keying on its own id",
       )
     }
+  }
 }
+
+private fun document(componentId: String, label: String) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "adapter-id",
+    title = "Adapter id",
+    revision = 0,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("node"),
+    nodes =
+      mapOf(
+        "node" to
+          UiBuilderNode(
+            id = "node",
+            componentId = componentId,
+            // The wrapper shape every property takes on the wire: a kind and a value.
+            properties =
+              JsonObject(
+                mapOf(
+                  "text" to
+                    JsonObject(
+                      mapOf(
+                        "type" to JsonPrimitive("string"),
+                        "value" to JsonPrimitive(label),
+                      ),
+                    ),
+                ),
+              ),
+          ),
+      ),
+  )

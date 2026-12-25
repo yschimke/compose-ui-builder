@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorClipboard
 import ee.schimke.composeai.uibuilder.editor.EditorStateAction
@@ -8,7 +9,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -18,26 +18,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /** Wrapping and copying produce an order, which must be document order rather than click order. */
-class EditorWrapOrderTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  /** The three chips, selected last-then-first so click order and tree order disagree. */
-  private fun outOfOrderSelection(): UiBuilderEditorState {
-    val start = reducer.initial(document, selectedNodeId = "chip-comedy")
-    val extended = reducer.reduce(start, UiBuilderEditorEvent.ToggleNode("chip-crime"))
-    return reducer.reduce(extended, UiBuilderEditorEvent.ToggleNode("chip-news")).also {
-      assertEquals(listOf("chip-comedy", "chip-crime", "chip-news"), it.selection)
-    }
-  }
-
-  @Test
-  fun `wrapping keeps the order the nodes were in, not the order they were clicked`() {
+val EditorWrapOrderTest by testSuite {
+  test("wrapping keeps the order the nodes were in, not the order they were clicked") {
     val wrapped =
       reducer.reduce(outOfOrderSelection(), UiBuilderEditorEvent.WrapSelection("layout/row"))
     assertIs<CommandOutcome.Accepted>(wrapped.lastOutcome)
@@ -49,8 +31,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `a wrapper does not keep the placeholder it was born with`() {
+  test("a wrapper does not keep the placeholder it was born with") {
     // A container with a required slot arrives holding a default child. Wrapping one text in a
     // Card produced a Card containing `New text` *and* the text, and unwrap could not undo it.
     val single = reducer.initial(document, selectedNodeId = "main-episode-title")
@@ -69,8 +50,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `a wrap and an unwrap put the slot back exactly as it was`() {
+  test("a wrap and an unwrap put the slot back exactly as it was") {
     // Only true once the placeholder is gone: an extra child is one unwrap cannot remove.
     val before = document.nodes.getValue("category-row").slots.getValue("items")
     val wrapped =
@@ -83,8 +63,7 @@ class EditorWrapOrderTest {
     assertEquals(before, unwrapped.document.nodes.getValue("category-row").slots.getValue("items"))
   }
 
-  @Test
-  fun `the clipboard holds what was copied in the order it sits in`() {
+  test("the clipboard holds what was copied in the order it sits in") {
     val copied = reducer.reduce(outOfOrderSelection(), UiBuilderEditorEvent.CopySelected)
 
     assertEquals(
@@ -93,8 +72,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `pasting reproduces that order`() {
+  test("pasting reproduces that order") {
     val copied = reducer.reduce(outOfOrderSelection(), UiBuilderEditorEvent.CopySelected)
     val pasted = reducer.reduce(copied, UiBuilderEditorEvent.Paste)
     assertIs<CommandOutcome.Accepted>(pasted.lastOutcome)
@@ -106,8 +84,7 @@ class EditorWrapOrderTest {
     assertTrue(labels.last().contains("Comedy"), labels.toString())
   }
 
-  @Test
-  fun `a paste beside a leaf lands next to it, not at the end of its list`() {
+  test("a paste beside a leaf lands next to it, not at the end of its list") {
     // When pasting falls back to the selection's parent slot, the copy goes right after the
     // selection, not to the end of the row.
     val (rowId, rowSlot) =
@@ -134,8 +111,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `an authoritative document keeps the selection and the clipboard`() {
+  test("an authoritative document keeps the selection and the clipboard") {
     // Rebuilding the editor on each accepted edit or remote delta must keep the multi-selection and
     // the clipboard.
     val copied = reducer.reduce(outOfOrderSelection(), UiBuilderEditorEvent.CopySelected)
@@ -149,8 +125,7 @@ class EditorWrapOrderTest {
     assertEquals("chip-news", reconciled.selectedNodeId, "the anchor is still the last entry")
   }
 
-  @Test
-  fun `a node the new document dropped leaves the selection rather than emptying it`() {
+  test("a node the new document dropped leaves the selection rather than emptying it") {
     val copied = reducer.reduce(outOfOrderSelection(), UiBuilderEditorEvent.CopySelected)
     val without =
       copied.document.let { document ->
@@ -163,8 +138,7 @@ class EditorWrapOrderTest {
     assertEquals("chip-crime", reconciled.selectedNodeId)
   }
 
-  @Test
-  fun `a property two components spell differently is not offered across both`() {
+  test("a property two components spell differently is not offered across both") {
     // Properties shared by name but with different declarations (`m3/button.style` vs
     // `m3/text.style`) must not be offered as one multi-node field: every choice would be rejected
     // for one node.
@@ -183,8 +157,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `a property two components spell identically is still offered across both`() {
+  test("a property two components spell identically is still offered across both") {
     val one = reducer.initial(document, selectedNodeId = "main-episode-title")
     val two = reducer.reduce(one, UiBuilderEditorEvent.ToggleNode("main-episode-summary"))
 
@@ -194,37 +167,7 @@ class EditorWrapOrderTest {
     assertTrue(style.choices.contains("bodyMedium"), style.choices.toString())
   }
 
-  private fun withState(name: String, declaration: JsonObject): UiBuilderDocument =
-    document.copy(stateVariables = JsonObject(mapOf(name to declaration)))
-
-  private fun textState(name: String) =
-    withState(
-      name,
-      JsonObject(
-        mapOf(
-          "type" to JsonPrimitive("text"),
-          "valueType" to JsonPrimitive("string"),
-          "nullable" to JsonPrimitive(false),
-          "initialValue" to JsonPrimitive("a"),
-          "persistence" to JsonPrimitive("preview"),
-        ),
-      ),
-    )
-
-  private fun insertWith(
-    documentWithState: UiBuilderDocument,
-    action: EditorStateAction,
-  ): UiBuilderEditorState {
-    val start = reducer.initial(documentWithState, selectedNodeId = "main-episode-footer")
-    val target = ParentSlot("main-episode-footer", "children")
-    return reducer.reduce(
-      start,
-      UiBuilderEditorEvent.InsertComponentWithAction("m3/button", target, action),
-    )
-  }
-
-  @Test
-  fun `toggling something that is not a flag is refused at insert time`() {
+  test("toggling something that is not a flag is refused at insert time") {
     // A design must not hold an action only one of its consumers can perform (the renderer coerces,
     // the exporter refuses).
     val refused = insertWith(textState("caption"), EditorStateAction.Toggle("caption"))
@@ -233,16 +176,14 @@ class EditorWrapOrderTest {
     assertTrue(outcome.message.contains("not a flag"), outcome.message)
   }
 
-  @Test
-  fun `clearing something that is not nullable is refused at insert time`() {
+  test("clearing something that is not nullable is refused at insert time") {
     val refused = insertWith(textState("caption"), EditorStateAction.SelectOrClear("caption", "x"))
 
     val outcome = assertIs<CommandOutcome.Rejected>(refused.lastOutcome)
     assertTrue(outcome.message.contains("not nullable"), outcome.message)
   }
 
-  @Test
-  fun `a value that is not of the declared type is refused rather than coerced`() {
+  test("a value that is not of the declared type is refused rather than coerced") {
     // The encoder's fallbacks (`false`, `0`, `0.0`) must not silently replace the requested value.
     val flag =
       withState(
@@ -264,8 +205,7 @@ class EditorWrapOrderTest {
     assertTrue(outcome.message.contains("not a boolean value"), outcome.message)
   }
 
-  @Test
-  fun `a comparison operand is typed against the variable it compares with`() {
+  test("a comparison operand is typed against the variable it compares with") {
     // The operand is compared against the variable in exported Kotlin, so it must be encoded in the
     // variable's declared type.
     val flag =
@@ -292,8 +232,7 @@ class EditorWrapOrderTest {
     assertEquals(JsonPrimitive(true), encoded["value"], encoded.toString())
   }
 
-  @Test
-  fun `a comparison operand that is not of the declared type is refused`() {
+  test("a comparison operand that is not of the declared type is refused") {
     val flag =
       withState(
         "expanded",
@@ -318,8 +257,7 @@ class EditorWrapOrderTest {
     assertTrue(outcome.message.contains("not a boolean value"), outcome.message)
   }
 
-  @Test
-  fun `an integer past the exported Int range is refused`() {
+  test("an integer past the exported Int range is refused") {
     // The exporter declares an integer variable as `Int`, so a value only a Long can hold would be
     // authored here and emitted as a literal the generated Kotlin cannot take.
     val number =
@@ -342,8 +280,7 @@ class EditorWrapOrderTest {
     assertTrue(outcome.message.contains("not a integer value"), outcome.message)
   }
 
-  @Test
-  fun `a decimal that is not a finite number is refused`() {
+  test("a decimal that is not a finite number is refused") {
     // `NaN` and `Infinity` must be refused: `kotlinLiteral` would emit them as undeclared
     // identifiers.
     val ratio =
@@ -373,8 +310,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `wrapping a selection with a gap in it is refused rather than reordering the screen`() {
+  test("wrapping a selection with a gap in it is refused rather than reordering the screen") {
     // The container takes the place of the first node it swallows, so wrapping the first and last
     // chip moved the middle one — which nobody selected — out from between them.
     val row = document.nodes.getValue("category-row").slots.getValue("items")
@@ -395,8 +331,7 @@ class EditorWrapOrderTest {
     assertEquals(row, refused.document.nodes.getValue("category-row").slots.getValue("items"))
   }
 
-  @Test
-  fun `two neighbours are still wrappable`() {
+  test("two neighbours are still wrappable") {
     val adjacent =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "chip-crime"),
@@ -409,8 +344,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `a cut pasted back lands where it was cut from, not at the end of the slot`() {
+  test("a cut pasted back lands where it was cut from, not at the end of the slot") {
     // Cut-then-paste moves a node, so pasting straight back must restore its position.
     val cut =
       reducer.reduce(
@@ -430,8 +364,7 @@ class EditorWrapOrderTest {
     assertEquals(1, items.indexOf(assertIs<String>(pasted.selectedNodeId)), "$items")
   }
 
-  @Test
-  fun `a cut from the head of a slot goes back to the head`() {
+  test("a cut from the head of a slot goes back to the head") {
     // The one position "paste at the end" can never reach, and so the reason the origin records a
     // position rather than a neighbour to select.
     val cut =
@@ -446,8 +379,7 @@ class EditorWrapOrderTest {
     assertEquals(0, items.indexOf(assertIs<String>(pasted.selectedNodeId)), "$items")
   }
 
-  @Test
-  fun `a copy still lands beside the selection rather than where anything was cut`() {
+  test("a copy still lands beside the selection rather than where anything was cut") {
     // Only a cut carries an origin: a copy was never removed from anywhere, so there is no
     // position to restore and the paste belongs next to what you have selected.
     val copied =
@@ -462,8 +394,7 @@ class EditorWrapOrderTest {
     assertEquals(2, items.indexOf(assertIs<String>(pasted.selectedNodeId)), "$items")
   }
 
-  @Test
-  fun `a generated node id carries the operation prefix so two clients cannot collide`() {
+  test("a generated node id carries the operation prefix so two clients cannot collide") {
     // Node ids from wrapping must be qualified like operation ids, or two people's first wraps
     // collide.
     fun wrapWith(prefix: String): String {
@@ -484,8 +415,7 @@ class EditorWrapOrderTest {
     assertTrue(first.contains("browser-editor-aaa"), first)
   }
 
-  @Test
-  fun `a copy does not take an id a sibling already uses as its key`() {
+  test("a copy does not take an id a sibling already uses as its key") {
     // A copy's `stableKey` must not collide with a sibling's (two `key(...)` groups with one key
     // fail at runtime).
     val collidingKey = "main-episode-card-copy-interactive-canvas-001"
@@ -526,8 +456,7 @@ class EditorWrapOrderTest {
     )
   }
 
-  @Test
-  fun `toggling a flag is accepted`() {
+  test("toggling a flag is accepted") {
     val flag =
       withState(
         "expanded",
@@ -546,6 +475,55 @@ class EditorWrapOrderTest {
 
     assertIs<CommandOutcome.Accepted>(inserted.lastOutcome)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+/** The three chips, selected last-then-first so click order and tree order disagree. */
+private fun outOfOrderSelection(): UiBuilderEditorState {
+  val start = reducer.initial(document, selectedNodeId = "chip-comedy")
+  val extended = reducer.reduce(start, UiBuilderEditorEvent.ToggleNode("chip-crime"))
+  return reducer.reduce(extended, UiBuilderEditorEvent.ToggleNode("chip-news")).also {
+    assertEquals(listOf("chip-comedy", "chip-crime", "chip-news"), it.selection)
+  }
+}
+
+private fun withState(name: String, declaration: JsonObject): UiBuilderDocument =
+  document.copy(stateVariables = JsonObject(mapOf(name to declaration)))
+
+private fun textState(name: String) =
+  withState(
+    name,
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive("text"),
+        "valueType" to JsonPrimitive("string"),
+        "nullable" to JsonPrimitive(false),
+        "initialValue" to JsonPrimitive("a"),
+        "persistence" to JsonPrimitive("preview"),
+      ),
+    ),
+  )
+
+private fun insertWith(
+  documentWithState: UiBuilderDocument,
+  action: EditorStateAction,
+): UiBuilderEditorState {
+  val start = reducer.initial(documentWithState, selectedNodeId = "main-episode-footer")
+  val target = ParentSlot("main-episode-footer", "children")
+  return reducer.reduce(
+    start,
+    UiBuilderEditorEvent.InsertComponentWithAction("m3/button", target, action),
+  )
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

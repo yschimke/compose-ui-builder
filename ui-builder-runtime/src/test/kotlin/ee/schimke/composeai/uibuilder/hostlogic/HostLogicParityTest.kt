@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.hostlogic
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -17,15 +17,8 @@ import kotlinx.serialization.json.long
  * the browser's engine is held to by `scripts/ui-builder-web-smoke/host-logic-engine.test.mjs`. So
  * a simulation on the server and a press on the canvas cannot disagree.
  */
-class HostLogicParityTest {
-  private val fixture =
-    Json.parseToJsonElement(
-        File("../docs/design/fixtures/ui-builder/host-logic-parity-v1.json").readText(),
-      )
-      .jsonObject
-
-  @Test
-  fun `the JVM engine answers as the browser's does`() {
+val HostLogicParityTest by testSuite {
+  test("the JVM engine answers as the browser's does") {
     // A short budget keeps the runaway case quick; the rest finish in a few milliseconds.
     val engine = JvmHostLogicEngine(callBudgetMs = 300)
     for (case in fixture.getValue("cases").jsonArray.map { it.jsonObject }) {
@@ -64,6 +57,12 @@ class HostLogicParityTest {
       }
     }
   }
-
-  private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content
 }
+
+private val fixture =
+  Json.parseToJsonElement(
+      File("../docs/design/fixtures/ui-builder/host-logic-parity-v1.json").readText(),
+    )
+    .jsonObject
+
+private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content

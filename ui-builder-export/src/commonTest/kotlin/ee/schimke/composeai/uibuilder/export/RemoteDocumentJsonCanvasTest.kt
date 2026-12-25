@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
@@ -281,28 +282,8 @@ internal fun remoteJsonArrangedFixture(
   )
 }
 
-class RemoteDocumentJsonCanvasTest {
-  private fun emitted(document: UiBuilderDocument): JsonObject {
-    val result = RemoteDocumentJsonExporter.export(document)
-    assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
-    return Json.parseToJsonElement(result.source).jsonObject
-  }
-
-  private fun refusals(document: UiBuilderDocument): List<String> {
-    val result = RemoteDocumentJsonExporter.export(document)
-    assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, "$result")
-    return result.reasons
-  }
-
-  private fun JsonObject.layoutRoot(): JsonObject = this["root"]!!.jsonArray.last().jsonObject
-
-  private fun JsonObject.canvas(): JsonObject =
-    layoutRoot()["children"]!!.jsonArray.single().jsonObject
-
-  private fun JsonElement.string(key: String) = jsonObject[key]!!.jsonPrimitive.content
-
-  @Test
-  fun `a row and a column lower their main-axis arrangement`() {
+val RemoteDocumentJsonCanvasTest by testSuite {
+  test("a row and a column lower their main-axis arrangement") {
     val column = emitted(remoteJsonArrangedFixture()).layoutRoot()
     assertEquals("column", column.string("type"))
     assertEquals("spaceBetween", column.string("verticalAlignment"))
@@ -316,8 +297,7 @@ class RemoteDocumentJsonCanvasTest {
     assertTrue(row["modifiers"]!!.jsonArray.none { "spacedBy" in it.jsonObject })
   }
 
-  @Test
-  fun `an aligned arrangement keeps its spacing`() {
+  test("an aligned arrangement keeps its spacing") {
     val column =
       emitted(
           remoteJsonArrangedFixture(
@@ -340,8 +320,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `a collapsible row takes an arrangement too`() {
+  test("a collapsible row takes an arrangement too") {
     val row =
       emitted(remoteJsonArrangedFixture(rowComponent = "layout/collapsible-row"))
         .layoutRoot()["children"]!!
@@ -351,8 +330,7 @@ class RemoteDocumentJsonCanvasTest {
     assertEquals("spaceBetween", row.string("horizontalAlignment"))
   }
 
-  @Test
-  fun `an unknown arrangement is refused with its path`() {
+  test("an unknown arrangement is refused with its path") {
     val reasons =
       refusals(remoteJsonArrangedFixture(rowArrangement = "top", columnArrangement = "end"))
     assertContains(
@@ -365,8 +343,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `each draw operation lowers to the command the importer reads`() {
+  test("each draw operation lowers to the command the importer reads") {
     val canvas = emitted(remoteJsonCanvasFixture()).canvas()
     assertEquals("canvas", canvas.string("type"))
     assertEquals(
@@ -477,8 +454,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `lengths are pixels at the captured density, and a viewport scales its units`() {
+  test("lengths are pixels at the captured density, and a viewport scales its units") {
     val dense = emitted(remoteJsonCanvasFixture(density = 2)).canvas()
     assertEquals(
       listOf(buildJsonObject { put("width", 224.0) }, buildJsonObject { put("height", 356.0) }),
@@ -499,8 +475,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `a viewport on a measured canvas reads the canvas's size`() {
+  test("a viewport on a measured canvas reads the canvas's size") {
     val fill =
       emitted(
           remoteJsonCanvasFixture(canvasModifiers = listOf(FILL_MAX_SIZE), viewportMode = "fill"),
@@ -544,8 +519,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `defaults follow the canvas and a float state is read live`() {
+  test("defaults follow the canvas and a float state is read live") {
     val document =
       remoteJsonCanvasFixture(
           extraOps =
@@ -584,8 +558,7 @@ class RemoteDocumentJsonCanvasTest {
     assertEquals(Json.parseToJsonElement("""{"alpha":"@level"}"""), ops[1])
   }
 
-  @Test
-  fun `a translucent colour's alpha is multiplied by the operation's`() {
+  test("a translucent colour's alpha is multiplied by the operation's") {
     val document =
       remoteJsonCanvasFixture(
         extraOps =
@@ -627,8 +600,7 @@ class RemoteDocumentJsonCanvasTest {
     assertEquals(listOf(buildJsonObject { put("color", "#FF00FF00") }), paints[2])
   }
 
-  @Test
-  fun `canvas text is sized in sp at the captured font scale`() {
+  test("canvas text is sized in sp at the captured font scale") {
     val fixture =
       remoteJsonCanvasFixture(
         density = 2,
@@ -664,8 +636,7 @@ class RemoteDocumentJsonCanvasTest {
     )
   }
 
-  @Test
-  fun `what has no faithful lowering is refused with its path`() {
+  test("what has no faithful lowering is refused with its path") {
     val document =
       remoteJsonCanvasFixture(
         extraOps =
@@ -748,3 +719,22 @@ class RemoteDocumentJsonCanvasTest {
       }
   }
 }
+
+private fun emitted(document: UiBuilderDocument): JsonObject {
+  val result = RemoteDocumentJsonExporter.export(document)
+  assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
+  return Json.parseToJsonElement(result.source).jsonObject
+}
+
+private fun refusals(document: UiBuilderDocument): List<String> {
+  val result = RemoteDocumentJsonExporter.export(document)
+  assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, "$result")
+  return result.reasons
+}
+
+private fun JsonObject.layoutRoot(): JsonObject = this["root"]!!.jsonArray.last().jsonObject
+
+private fun JsonObject.canvas(): JsonObject =
+  layoutRoot()["children"]!!.jsonArray.single().jsonObject
+
+private fun JsonElement.string(key: String) = jsonObject[key]!!.jsonPrimitive.content

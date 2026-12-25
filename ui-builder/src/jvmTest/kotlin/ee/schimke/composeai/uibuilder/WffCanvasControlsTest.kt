@@ -16,18 +16,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.WffPreviewClockState
 import ee.schimke.composeai.uibuilder.editor.WffCanvasControls
-import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
  * A watch face canvas's mode and clock chips sit above the canvas at a phone's width, not on it.
  */
 @OptIn(ExperimentalTestApi::class)
-class WffCanvasControlsTest {
-  @Test
-  fun `the canvas starts below the controls, which fit one row on a phone`() =
+val WffCanvasControlsTest by testSuite {
+  test("the canvas starts below the controls, which fit one row on a phone") {
     runDesktopComposeUiTest(width = 412, height = 800) {
       setContent {
         var top by remember { mutableStateOf(0.dp) }
@@ -58,4 +57,5 @@ class WffCanvasControlsTest {
       // One row of chips at 412 dp: the canvas loses one chip's height, not two.
       assertTrue(canvas.top < 80.dp, "the controls take ${canvas.top}")
     }
+  }
 }

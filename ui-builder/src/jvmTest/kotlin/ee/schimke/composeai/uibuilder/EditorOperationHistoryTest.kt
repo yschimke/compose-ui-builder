@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorOperationChange
 import ee.schimke.composeai.uibuilder.editor.EditorOperationStanding
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.readable
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -22,25 +22,12 @@ import kotlinx.serialization.json.jsonObject
  * already exists (each accepted command carries its operations and before/after values); these test
  * the reading: right change, right order, markers moving as undo and redo do.
  */
-class EditorOperationHistoryTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val titleId = "main-episode-title"
-  private val originalTitle = "Episode 140: Lorem ipsum dolor"
-
-  @Test
-  fun `an untouched design has no history to show`() {
+val EditorOperationHistoryTest by testSuite {
+  test("an untouched design has no history to show") {
     assertTrue(reducer.operationHistory(reducer.initial(document)).isEmpty())
   }
 
-  @Test
-  fun `a property edit is named, and carries the value it moved from and to`() {
+  test("a property edit is named, and carries the value it moved from and to") {
     val state = edit(reducer.initial(document, selectedNodeId = titleId), "Nightcall")
 
     val entry = reducer.operationHistory(state).single()
@@ -55,8 +42,7 @@ class EditorOperationHistoryTest {
     )
   }
 
-  @Test
-  fun `the newest change is the one undo would take back, and the rest are just applied`() {
+  test("the newest change is the one undo would take back, and the rest are just applied") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     listOf("one", "two", "three").forEach { state = edit(state, it) }
 
@@ -67,8 +53,7 @@ class EditorOperationHistoryTest {
   }
 
   /** The marker follows the buttons: what undo just took back is what redo would put back. */
-  @Test
-  fun `an undo moves the undo marker down and leaves a redo marker behind`() {
+  test("an undo moves the undo marker down and leaves a redo marker behind") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     listOf("one", "two").forEach { state = edit(state, it) }
     state = reducer.reduce(state, UiBuilderEditorEvent.Undo)
@@ -80,8 +65,7 @@ class EditorOperationHistoryTest {
     assertTrue(reducer.canUndo(state) && reducer.canRedo(state))
   }
 
-  @Test
-  fun `a redone change is back to being the one undo would take`() {
+  test("a redone change is back to being the one undo would take") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     state = edit(state, "one")
     state = reducer.reduce(state, UiBuilderEditorEvent.Undo)
@@ -93,8 +77,7 @@ class EditorOperationHistoryTest {
     )
   }
 
-  @Test
-  fun `an insert names the component and where it went`() {
+  test("an insert names the component and where it went") {
     val state = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = assertNotNull(reducer.dropTarget(state, "m3/text"))
     val inserted =
@@ -107,8 +90,7 @@ class EditorOperationHistoryTest {
   }
 
   /** A screen change belongs to no node, so the row has nothing to select and says so. */
-  @Test
-  fun `an environment change names the field and points at no node`() {
+  test("an environment change names the field and points at no node") {
     val initial = reducer.initial(document)
     val state =
       reducer.reduce(
@@ -126,8 +108,7 @@ class EditorOperationHistoryTest {
   }
 
   /** A chain is summarised at both ends, so "what was the padding before" has an answer. */
-  @Test
-  fun `a layout change shows the chain either side of it`() {
+  test("a layout change shows the chain either side of it") {
     val state =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = titleId),
@@ -143,8 +124,7 @@ class EditorOperationHistoryTest {
    * A collaborator's change appears in the list above the undo target, and isn't yours to take
    * back.
    */
-  @Test
-  fun `a collaborator's change is listed, and never the one undo is aimed at`() {
+  test("a collaborator's change is listed, and never the one undo is aimed at") {
     val other = UiBuilderEditorReducer(catalog, actorId = "someone-else", clientId = "their-tab")
     var state = edit(reducer.initial(document, selectedNodeId = titleId), "mine")
     state = other.reduce(state, UiBuilderEditorEvent.CommitProperty(titleId, "text", "theirs"))
@@ -161,8 +141,7 @@ class EditorOperationHistoryTest {
   }
 
   /** The row's line uses only characters the Wasm font has glyphs for (an arrow drew as a box). */
-  @Test
-  fun `a change reads as what it is now and what it was, without an arrow`() {
+  test("a change reads as what it is now and what it was, without an arrow") {
     assertEquals(
       "text  Nightcall  \u00b7  was Kavinsky",
       EditorOperationChange("text", before = "Kavinsky", after = "Nightcall").readable(),
@@ -180,13 +159,28 @@ class EditorOperationHistoryTest {
       "the line has to stay inside the glyphs the browser build ships",
     )
   }
-
-  private fun edit(state: UiBuilderEditorState, value: String): UiBuilderEditorState =
-    reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(titleId, "text", value))
-
-  /** The layers panel's name for a node, which is what the history calls it too. */
-  private fun UiBuilderEditorReducer.nodeName(nodeId: String): String =
-    treeRows(document).first { it.nodeId == nodeId }.label
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val titleId = "main-episode-title"
+
+private val originalTitle = "Episode 140: Lorem ipsum dolor"
+
+private fun edit(state: UiBuilderEditorState, value: String): UiBuilderEditorState =
+  reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(titleId, "text", value))
+
+/** The layers panel's name for a node, which is what the history calls it too. */
+private fun UiBuilderEditorReducer.nodeName(nodeId: String): String =
+  treeRows(document).first { it.nodeId == nodeId }.label
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

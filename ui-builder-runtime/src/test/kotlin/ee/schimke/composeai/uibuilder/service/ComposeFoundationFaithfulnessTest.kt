@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.CatalogBenchmarkV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.WasmAdapterStatusV1
 import ee.schimke.composeai.uibuilder.protocol.WasmCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -21,69 +21,17 @@ import kotlinx.serialization.json.JsonPrimitive
  * Checks the foundation against the catalog-owned Wear definition. The per-platform sets are not
  * interchangeable (e.g. Wear must not get `layout/lazy-grid`).
  */
-class ComposeFoundationFaithfulnessTest {
-
-  private val executor =
-    PublishedCatalogFixtures.executor(
-      catalogSystemIds =
-        linkedSetOf(
-          CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
-          CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-        ),
-    )
-
-  private fun served(systemId: String): CatalogCapabilityV1 =
-    executor.listCatalogs().single { it.benchmark.catalogSystemId == systemId }
-
-  /** What a donor is read for: its builder-namespace components, in its own order. */
-  private fun CatalogCapabilityV1.donated() = components.filter { component ->
-    BUILDER_NAMESPACES.any { namespace -> component.componentId.startsWith(namespace) }
-  }
-
-  /**
-   * The seam source the runtime builds when no published catalog declares a `remote-compose/`
-   * component (every deployment today): the packaged catalog's own seams.
-   */
-  private fun packagedSeams(base: CatalogCapabilityV1) =
-    base.components
-      .filter { it.componentId.startsWith(REMOTE_COMPOSE_NAMESPACE) }
-      .associateBy { it.componentId }
-
-  /**
-   * The foundation for a served catalog's platform, derived from the served packaged catalog
-   * (`baseCatalog` is private). The only difference, the `remoteCompose` property filter, applies
-   * uniformly to both sides.
-   */
-  private fun foundationFor(catalog: CatalogCapabilityV1) =
-    served(DEFAULT_CATALOG_SYSTEM_ID).let { base ->
-      composeFoundationCatalog(base, catalog.platform, packagedSeams(base))
-    }
-
-  private fun assertDonatesTheSame(systemId: String) {
-    val old = served(systemId)
-    val new = foundationFor(old)
-
-    // Component by component: order decides insert-panel placement, and notes and modifier lists
-    // are checked nowhere else.
-    assertEquals(
-      old.donated().map { it.componentId },
-      new.components.map { it.componentId },
-      "the $systemId foundation donates a different vocabulary, or in a different order",
-    )
-    assertEquals(old.donated(), new.components, "a donated component differs field-for-field")
-  }
+val ComposeFoundationFaithfulnessTest by testSuite {
 
   /**
    * Holds by construction (mobile's curation is the identity); here to catch a future mobile
    * curation. The wear case is the real check.
    */
-  @Test
-  fun `the mobile foundation donates what the packaged catalog donates`() {
+  test("the mobile foundation donates what the packaged catalog donates") {
     assertDonatesTheSame(DEFAULT_CATALOG_SYSTEM_ID)
   }
 
-  @Test
-  fun `the wear foundation donates what wear-m3 donates`() {
+  test("the wear foundation donates what wear-m3 donates") {
     assertDonatesTheSame(CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID)
   }
 
@@ -91,47 +39,47 @@ class ComposeFoundationFaithfulnessTest {
    * The donor's asset registry and its shelves with their order, both read by
    * `withBuilderVocabulary`.
    */
-  @Test
-  fun `every foundation carries the donor's asset registry and shelves`() {
+  testSuite("every foundation carries the donor's asset registry and shelves") {
     for (systemId in
       listOf(
         DEFAULT_CATALOG_SYSTEM_ID,
         CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
       )) {
-      val old = served(systemId)
-      val new = foundationFor(old)
+      test(systemId) {
+        val old = served(systemId)
+        val new = foundationFor(old)
 
-      assertEquals(
-        CurrentM3UiBuilderCatalogExecutor.declaredAssetKeys(old),
-        CurrentM3UiBuilderCatalogExecutor.declaredAssetKeys(new),
-        "$systemId: the foundation's asset registry differs, so a donated asset/image validates " +
-          "against different keys",
-      )
-      assertEquals(
-        old.platform,
-        new.platform,
-        "$systemId: the foundation declares another platform",
-      )
-      // The published Wear catalog owns its shelf names and ordering.
-      if (systemId == CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID) continue
-      for (componentId in new.components.map { it.componentId }) {
         assertEquals(
-          old.statusSemantics.shelfOf(componentId),
-          new.statusSemantics.shelfOf(componentId),
-          "$systemId: $componentId is filed under a different shelf",
+          CurrentM3UiBuilderCatalogExecutor.declaredAssetKeys(old),
+          CurrentM3UiBuilderCatalogExecutor.declaredAssetKeys(new),
+          "$systemId: the foundation's asset registry differs, so a donated asset/image validates " +
+            "against different keys",
+        )
+        assertEquals(
+          old.platform,
+          new.platform,
+          "$systemId: the foundation declares another platform",
+        )
+        // The published Wear catalog owns its shelf names and ordering.
+        if (systemId == CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID) return@test
+        for (componentId in new.components.map { it.componentId }) {
+          assertEquals(
+            old.statusSemantics.shelfOf(componentId),
+            new.statusSemantics.shelfOf(componentId),
+            "$systemId: $componentId is filed under a different shelf",
+          )
+        }
+        assertEquals(
+          old.statusSemantics.shelfOrder(),
+          new.statusSemantics.shelfOrder(),
+          "$systemId: a new shelf would be inserted in a different place",
         )
       }
-      assertEquals(
-        old.statusSemantics.shelfOrder(),
-        new.statusSemantics.shelfOrder(),
-        "$systemId: a new shelf would be inserted in a different place",
-      )
     }
   }
 
   /** The premise: the platforms donate different vocabularies, so these tests are not vacuous. */
-  @Test
-  fun `the two remaining platforms donate different vocabularies`() {
+  test("the two remaining platforms donate different vocabularies") {
     val sets =
       listOf(
           DEFAULT_CATALOG_SYSTEM_ID,
@@ -158,8 +106,7 @@ class ComposeFoundationFaithfulnessTest {
    * An A2UI catalog borrows none of the builder's vocabulary: no A2UI exporter writes a `layout/`,
    * `shape/` or `asset/` component, so offering one is a palette entry that fails at export.
    */
-  @Test
-  fun `the a2ui foundation donates nothing`() {
+  test("the a2ui foundation donates nothing") {
     val base = served(DEFAULT_CATALOG_SYSTEM_ID)
 
     assertEquals(
@@ -169,8 +116,7 @@ class ComposeFoundationFaithfulnessTest {
   }
 
   /** An unknown platform gets the mobile vocabulary, which is where the fallback always pointed. */
-  @Test
-  fun `a platform the foundation has never heard of falls back to mobile`() {
+  test("a platform the foundation has never heard of falls back to mobile") {
     val base = served(DEFAULT_CATALOG_SYSTEM_ID)
 
     assertEquals(
@@ -188,8 +134,7 @@ class ComposeFoundationFaithfulnessTest {
    * Deliberate change: the donor is chosen by declared platform, not catalog id, so the palette
    * agrees with the exporter. A publication without a platform is refused.
    */
-  @Test
-  fun `a declared Wear platform selects Wear and no declaration is refused`() {
+  test("a declared Wear platform selects Wear and no declaration is refused") {
     val wearVocabulary =
       foundationFor(served(CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID))
         .components
@@ -218,8 +163,7 @@ class ComposeFoundationFaithfulnessTest {
    * A `remote-compose/` seam that `remote-m3` publishes wins; the packaged catalog is the fallback.
    * Sourced from what was published, since the served catalog already has seams injected.
    */
-  @Test
-  fun `a seam remote-m3 declares itself wins over the packaged one`() {
+  test("a seam remote-m3 declares itself wins over the packaged one") {
     val base = served(DEFAULT_CATALOG_SYSTEM_ID)
     val packaged = packagedSeams(base).getValue("remote-compose/document")
     val remoteM3Owned =
@@ -255,8 +199,7 @@ class ComposeFoundationFaithfulnessTest {
    * A seam no source has is left off the palette rather than invented, instead of a `getValue`
    * startup crash.
    */
-  @Test
-  fun `a seam no source declares is left off the palette`() {
+  test("a seam no source declares is left off the palette") {
     val base = served(DEFAULT_CATALOG_SYSTEM_ID)
 
     val foundation = composeFoundationCatalog(base, "wear", emptyMap())
@@ -274,66 +217,114 @@ class ComposeFoundationFaithfulnessTest {
       foundation.components.map { it.componentId },
     )
   }
+}
 
-  /** The smallest thing that is a catalog, under the Wear id, optionally declaring a platform. */
-  private fun stub(platform: String? = null) =
-    CatalogCapabilityV1.Builder(
-        "compose-catalog-capabilities/v1",
-        CatalogBenchmarkV1.Builder(
-            CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-            "ui-builder.json",
-            CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-            "sha256:stub",
-            "candidate",
+private const val DEFAULT_CATALOG_SYSTEM_ID =
+  CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID
+
+private val executor =
+  PublishedCatalogFixtures.executor(
+    catalogSystemIds =
+      linkedSetOf(
+        CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
+        CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+      ),
+  )
+
+private fun served(systemId: String): CatalogCapabilityV1 =
+  executor.listCatalogs().single { it.benchmark.catalogSystemId == systemId }
+
+/** What a donor is read for: its builder-namespace components, in its own order. */
+private fun CatalogCapabilityV1.donated() = components.filter { component ->
+  BUILDER_NAMESPACES.any { namespace -> component.componentId.startsWith(namespace) }
+}
+
+/**
+ * The seam source the runtime builds when no published catalog declares a `remote-compose/`
+ * component (every deployment today): the packaged catalog's own seams.
+ */
+private fun packagedSeams(base: CatalogCapabilityV1) =
+  base.components
+    .filter { it.componentId.startsWith(REMOTE_COMPOSE_NAMESPACE) }
+    .associateBy { it.componentId }
+
+/**
+ * The foundation for a served catalog's platform, derived from the served packaged catalog
+ * (`baseCatalog` is private). The only difference, the `remoteCompose` property filter, applies
+ * uniformly to both sides.
+ */
+private fun foundationFor(catalog: CatalogCapabilityV1) =
+  served(DEFAULT_CATALOG_SYSTEM_ID).let { base ->
+    composeFoundationCatalog(base, catalog.platform, packagedSeams(base))
+  }
+
+private fun assertDonatesTheSame(systemId: String) {
+  val old = served(systemId)
+  val new = foundationFor(old)
+
+  // Component by component: order decides insert-panel placement, and notes and modifier lists
+  // are checked nowhere else.
+  assertEquals(
+    old.donated().map { it.componentId },
+    new.components.map { it.componentId },
+    "the $systemId foundation donates a different vocabulary, or in a different order",
+  )
+  assertEquals(old.donated(), new.components, "a donated component differs field-for-field")
+}
+
+/** The smallest thing that is a catalog, under the Wear id, optionally declaring a platform. */
+private fun stub(platform: String? = null) =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder(
+          CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+          "ui-builder.json",
+          CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+          "sha256:stub",
+          "candidate",
+        )
+        .build(),
+      listOf(
+        ComponentCapabilityV1.Builder(
+            "stub/only",
+            "Only",
+            "Leaf",
+            WasmCapabilityV1.Builder(
+                platformSupported = JsonPrimitive(false),
+                adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
+              )
+              .build(),
           )
           .build(),
-        listOf(
-          ComponentCapabilityV1.Builder(
-              "stub/only",
-              "Only",
-              "Leaf",
-              WasmCapabilityV1.Builder(
-                  platformSupported = JsonPrimitive(false),
-                  adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
-                )
-                .build(),
-            )
-            .build(),
-        ),
-      )
-      .also {
-        it.statusSemantics =
-          platform?.let {
-            JsonObject(mapOf(CurrentM3UiBuilderCatalogExecutor.PLATFORM_KEY to JsonPrimitive(it)))
-          } ?: JsonObject(emptyMap())
-        it.exportCapabilities =
-          ExportCapabilitiesV1.Builder()
-            .also {
-              it.composeCode = false
-              it.svg = false
-              it.png = false
-            }
-            .build()
-      }
-      .build()
-
-  /**
-   * The two things `withBuilderVocabulary` reads out of a donor's `componentMenu`, re-read here
-   * because the runtime's helpers are file-private.
-   */
-  private fun JsonObject.shelfOf(componentId: String): String? =
-    ((((this["componentMenu"] as? JsonObject)?.get("components") as? JsonObject)?.get(componentId)
-          as? JsonObject)
-        ?.get("group") as? JsonPrimitive)
-      ?.content
-
-  private fun JsonObject.shelfOrder(): List<String> =
-    ((this["componentMenu"] as? JsonObject)?.get("groupOrder") as? JsonArray).orEmpty().mapNotNull {
-      (it as? JsonPrimitive)?.content
+      ),
+    )
+    .also {
+      it.statusSemantics =
+        platform?.let {
+          JsonObject(mapOf(CurrentM3UiBuilderCatalogExecutor.PLATFORM_KEY to JsonPrimitive(it)))
+        } ?: JsonObject(emptyMap())
+      it.exportCapabilities =
+        ExportCapabilitiesV1.Builder()
+          .also {
+            it.composeCode = false
+            it.svg = false
+            it.png = false
+          }
+          .build()
     }
+    .build()
 
-  private companion object {
-    const val DEFAULT_CATALOG_SYSTEM_ID =
-      CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID
+/**
+ * The two things `withBuilderVocabulary` reads out of a donor's `componentMenu`, re-read here
+ * because the runtime's helpers are file-private.
+ */
+private fun JsonObject.shelfOf(componentId: String): String? =
+  ((((this["componentMenu"] as? JsonObject)?.get("components") as? JsonObject)?.get(componentId)
+        as? JsonObject)
+      ?.get("group") as? JsonPrimitive)
+    ?.content
+
+private fun JsonObject.shelfOrder(): List<String> =
+  ((this["componentMenu"] as? JsonObject)?.get("groupOrder") as? JsonArray).orEmpty().mapNotNull {
+    (it as? JsonPrimitive)?.content
   }
-}

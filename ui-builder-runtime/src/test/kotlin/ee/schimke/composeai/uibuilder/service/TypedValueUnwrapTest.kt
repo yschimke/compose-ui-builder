@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -8,16 +8,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The JSON a property literal stands for, as the catalog's `jsonType` check reads it. */
-class TypedValueUnwrapTest {
-  private fun parse(text: String) = Json.parseToJsonElement(text)
-
-  @Test
-  fun `a scalar literal is its value`() {
+val TypedValueUnwrapTest by testSuite {
+  test("a scalar literal is its value") {
     assertEquals(JsonPrimitive(3.0), parse("""{"type":"float","value":3.0}""").unwrapTypedValue())
   }
 
-  @Test
-  fun `a list literal is an array, an empty one included`() {
+  test("a list literal is an array, an empty one included") {
     assertEquals(
       parse("""[{"type":"float","value":1.0}]"""),
       parse("""{"type":"list","values":[{"type":"float","value":1.0}]}""").unwrapTypedValue(),
@@ -28,8 +24,7 @@ class TypedValueUnwrapTest {
     )
   }
 
-  @Test
-  fun `an object literal is an object`() {
+  test("an object literal is an object") {
     assertEquals(
       parse("""{"label":{"type":"string","value":"Heating"}}"""),
       parse("""{"type":"object","fields":{"label":{"type":"string","value":"Heating"}}}""")
@@ -37,10 +32,11 @@ class TypedValueUnwrapTest {
     )
   }
 
-  @Test
-  fun `anything else is left as it is`() {
+  test("anything else is left as it is") {
     val binding = parse("""{"type":"state","name":"page"}""")
     assertEquals(binding, binding.unwrapTypedValue())
     assertEquals(JsonObject(emptyMap()), JsonObject(emptyMap()).unwrapTypedValue())
   }
 }
+
+private fun parse(text: String) = Json.parseToJsonElement(text)

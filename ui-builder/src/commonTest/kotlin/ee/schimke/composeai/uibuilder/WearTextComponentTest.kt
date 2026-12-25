@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.renderer.sdk.isUiBuilderTextComponent
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -11,9 +11,8 @@ import kotlin.test.assertTrue
  * gone; this pins the one job that table also did for `UiBuilderInspection`. Drawing is covered by
  * `WearCanvasDrawsRealComponentsTest`.
  */
-class WearTextComponentTest {
-  @Test
-  fun `text nodes are recognised on both platforms`() {
+val WearTextComponentTest by testSuite {
+  test("text nodes are recognised on both platforms") {
     assertTrue("material3/Text".isUiBuilderTextComponent())
     assertTrue("m3/text".isUiBuilderTextComponent())
     // `wear-m3/text` must be named explicitly, or Wear text stops reporting its layout to the
@@ -23,8 +22,7 @@ class WearTextComponentTest {
     assertTrue("remote-widgets/remote-text".isUiBuilderTextComponent())
   }
 
-  @Test
-  fun `components that merely contain text are not text nodes`() {
+  test("components that merely contain text are not text nodes") {
     // Each of these draws a label and none of them reports a text layout of its own. A predicate
     // that said yes here would have the inspector waiting for measurements that never arrive.
     listOf(

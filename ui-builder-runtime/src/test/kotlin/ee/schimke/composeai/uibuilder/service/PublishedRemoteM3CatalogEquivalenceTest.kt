@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.uibuilder.export.REMOTE_CONTENT_COMPONENT_IDS
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearWidgetCodeExporter
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -38,78 +38,10 @@ import kotlinx.serialization.json.put
  * The donor only unions `layout/`, `shape/`, `asset/` and `remote-compose/`; anything else the
  * published file omits is gone.
  */
-class PublishedRemoteM3CatalogEquivalenceTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
-  private val exports =
-    ExportCapabilitiesV1.Builder()
-      .also {
-        it.composeCode = true
-        it.svg = false
-        it.png = false
-      }
-      .build()
-
-  /** See [PUBLISHED_CATALOG_FIXTURES]. */
-  private fun fixture(name: String) = publishedCatalogFixture(name)
-
-  private val frozen: CatalogCapabilityV1 =
-    json.decodeFromString(fixture("remote-m3-capabilities-v1.json"))
-
-  private val result: PublishedUiBuilderCatalog.Result.Composed by lazy {
-    val record = json.decodeFromString<ComponentRecordFile>(fixture("remote-m3-record-v1.json"))
-    val result =
-      PublishedUiBuilderCatalog.compose(fixture("remote-m3-published-v1.json"), record, exports)
-    assertTrue(
-      result is PublishedUiBuilderCatalog.Result.Composed,
-      "the generated pair must compose: ${(result as? PublishedUiBuilderCatalog.Result.Unusable)?.reason}",
-    )
-    result as PublishedUiBuilderCatalog.Result.Composed
-  }
-
-  private val composed: CatalogCapabilityV1
-    get() = result.catalog
-
-  /**
-   * The record behind each published component, under its builder id — the composition's own join,
-   * the same map `ServeRunner` hands the export executor.
-   */
-  private val composedRecords: Map<String, ComponentRecord>
-    get() = result.records
-
-  /**
-   * The ones the published catalog cannot offer, and why. Asserted absent rather than skipped, so
-   * one that starts composing fails this test.
-   */
-  private val knownAbsent =
-    mapOf(
-      "remote-m3/lottie" to
-        "the catalog draws no Lottie sticker at all — `grep -r Lottie remote-catalog/src/main` " +
-          "finds nothing — so there is no component here to publish. It exists on the " +
-          "synthesised shelf because the server builds one from `asset/image` and the emitter " +
-          "can write Horologist's `LottieAnimation`. Publishing it means the catalog drawing " +
-          "one, on a shelf it would have to declare",
-      "m3/text" to
-        "NOT a loss: `m3/text` IS `RemoteText` in " +
-          "remote-material3, and this catalog publishes it under its own id, " +
-          "`remote-m3/remote-text`. What the swap changes is the id a design stores, not whether " +
-          "the component is there — and the emitter has written `m3/text` as `RemoteText` all " +
-          "along, which is the same identity spelled the m3 way",
-    )
-
-  /** The four namespaces `ProductionUiBuilderRuntime` donates back to a published catalog. */
-  private val donorNamespaces = listOf("layout/", "shape/", "asset/", "remote-compose/")
-
-  /**
-   * Everything the synthesised shelf offers that the donor will not put back; the published file
-   * must carry these.
-   */
-  private fun frozenOwned() =
-    frozen.components.filterNot { c -> donorNamespaces.any { c.componentId.startsWith(it) } }
+val PublishedRemoteM3CatalogEquivalenceTest by testSuite {
 
   /** Every component the pair composes, by name; a count floor would miss components vanishing. */
-  @Test
-  fun `the generated pair composes exactly the components it should`() {
+  test("the generated pair composes exactly the components it should") {
     assertEquals(
       listOf(
         "remote-m3/remote-app-card",
@@ -154,8 +86,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * served, not exported, and not on the menu. The menu assertion guards a fix that lives in
    * another repository.
    */
-  @Test
-  fun `an excluded component is not served`() {
+  test("an excluded component is not served") {
     val semantics =
       json
         .parseToJsonElement(fixture("remote-m3-published-v1.json"))
@@ -197,8 +128,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * The restored containers match the frozen ones field by field (name, traits, slots including
    * `max: 1`, properties) — not just ids. An empty list here means no divergence.
    */
-  @Test
-  fun `a restored widget container matches the frozen one field by field`() {
+  test("a restored widget container matches the frozen one field by field") {
     val byId = composed.components.associateBy { it.componentId }
     val frozenById = frozen.components.associateBy { it.componentId }
     val differences = mutableListOf<String>()
@@ -234,8 +164,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
     )
   }
 
-  @Test
-  fun `every component the frozen catalog owns is offered, or known absent for a stated reason`() {
+  test("every component the frozen catalog owns is offered, or known absent for a stated reason") {
     val composedIds = composed.components.map { it.componentId }.toSet()
     val missing = frozenOwned().map { it.componentId }.filterNot { it in composedIds }
     assertEquals(
@@ -249,8 +178,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * The components reach the shelf at all, so a discovery regression shows up here. Exportability
    * is measured separately below.
    */
-  @Test
-  fun `the Remote Compose components the catalog draws are all offered`() {
+  test("the Remote Compose components the catalog draws are all offered") {
     val offered = composed.components.map { it.componentId }.toSet()
     val expected =
       listOf(
@@ -280,8 +208,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * hand-written case for it, or writes it from the catalog's own record (the builder embeds none).
    * A new component the catalog grows without a record needs a case. Asserted as the exact set.
    */
-  @Test
-  fun `every component the catalog offers has an emitter case or a catalog record`() {
+  test("every component the catalog offers has an emitter case or a catalog record") {
     val offered = composed.components.map { it.componentId }
     // Written from the catalog's record, which the builder no longer embeds.
     val recordWritten = RemoteMaterial3.records.keys
@@ -309,8 +236,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * Every modifier the published catalog advertises is one this lane can write: a control you can
    * apply but not export is worse than a missing one. Asserted empty; any entry is a regression.
    */
-  @Test
-  fun `every modifier the published catalog advertises can be written`() {
+  test("every modifier the published catalog advertises can be written") {
     val offending =
       composed.components
         .filter { it.componentId.startsWith("remote-m3/") }
@@ -334,8 +260,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * value), except `Action`, which designs do not carry. Compilation of generated source is checked
    * in wear-m3-catalog, not here.
    */
-  @Test
-  fun `the export blocker is six value types, not twenty-five components`() {
+  test("the export blocker is six value types, not twenty-five components") {
     val record = json.decodeFromString<ComponentRecordFile>(fixture("remote-m3-record-v1.json"))
     val refusals =
       record.components.mapNotNull { it.code?.refusedReason }.groupingBy { it }.eachCount()
@@ -373,8 +298,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * whose body is that component with every expressible required parameter authored. What still
    * refuses is pinned with the emitter's reason.
    */
-  @Test
-  fun `what the published shelf can export is the reviewed set`() {
+  test("what the published shelf can export is the reviewed set") {
     val byId = composedRecords.filterKeys {
       it.startsWith("remote-m3/") && !it.startsWith("remote-m3/widget-container-")
     }
@@ -405,60 +329,11 @@ class PublishedRemoteM3CatalogEquivalenceTest {
     )
   }
 
-  /** A widget whose whole body is [id], with every required parameter the design can express. */
-  private fun widgetAround(id: String, component: ComponentRecord): UiBuilderDocument {
-    val properties = buildJsonObject {
-      for (parameter in component.parameters) {
-        if (parameter.hasDefault || parameter.composableSlot) continue
-        val authored =
-          when (parameter.typeFqn) {
-            "androidx.compose.remote.creation.compose.state.RemoteString",
-            "kotlin.String" -> designValue("string", JsonPrimitive("value"))
-            "androidx.compose.remote.creation.compose.state.RemoteFloat",
-            "kotlin.Float" -> designValue("number", JsonPrimitive(0.5))
-            "androidx.compose.remote.creation.compose.state.RemoteBoolean",
-            "kotlin.Boolean" -> designValue("boolean", JsonPrimitive(true))
-            "androidx.compose.remote.creation.compose.state.RemoteColor" ->
-              designValue("string", JsonPrimitive("#FF6750A4"))
-            "kotlin.Int" -> designValue("number", JsonPrimitive(1))
-            else -> null
-          }
-        if (authored != null) put(parameter.name, authored)
-      }
-    }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "export-parity",
-      title = "Export parity",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("host"),
-      nodes =
-        mapOf(
-          "host" to
-            UiBuilderNode(
-              id = "host",
-              componentId = "remote-m3/widget-container-small",
-              slots = mapOf("content" to listOf("subject")),
-            ),
-          "subject" to UiBuilderNode(id = "subject", componentId = id, properties = properties),
-        ),
-    )
-  }
-
-  private fun designValue(type: String, value: JsonPrimitive) = buildJsonObject {
-    put("type", JsonPrimitive(type))
-    put("value", value)
-  }
-
   /**
    * Every shelf the components use must be in the menu order, or the editor appends and sorts it
    * itself. Both directions are asserted; an ordered group with no component is covered below.
    */
-  @Test
-  fun `the menu order covers the groups the shelf actually uses`() {
+  test("the menu order covers the groups the shelf actually uses") {
     val menu =
       json
         .parseToJsonElement(fixture("remote-m3-published-v1.json"))
@@ -506,8 +381,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * The builder's own vocabulary survives the swap; the frozen entries outside donor namespaces are
    * asserted in the gap test above.
    */
-  @Test
-  fun `a published remote-m3 catalog is still served the builder's own vocabulary`() {
+  test("a published remote-m3 catalog is still served the builder's own vocabulary") {
     val served =
       fixtureCatalogExecutor(
           catalogSystemIds = linkedSetOf("remote-m3"),
@@ -532,8 +406,7 @@ class PublishedRemoteM3CatalogEquivalenceTest {
    * The platform traits every record component gets on a Remote Compose catalog, which the
    * synthesised shelf always gave and a published catalog stating nothing used to lose.
    */
-  @Test
-  fun `a remote record component carries the emitter's traits, slots, bindings and modifiers`() {
+  test("a remote record component carries the emitter's traits, slots, bindings and modifiers") {
     val button = composed.components.single { it.componentId == "remote-m3/remote-button" }
     assertTrue(
       button.traits.containsAll(listOf("RemoteContent", "RemoteAuthorable")),
@@ -557,30 +430,144 @@ class PublishedRemoteM3CatalogEquivalenceTest {
       )
     }
   }
+}
 
-  private companion object {
-    /**
-     * Reviewed container differences, one line per container.
-     *
-     * The frozen shelf narrows the content slot to `RemoteAuthorable`, but traits reach a published
-     * catalog only from the record, which never carries it, so `AnyContent` is correct until it
-     * can. Delete a line when the published side carries the trait.
-     */
-    val REVIEWED_CONTAINER_DIFFERENCES =
-      listOf("small", "large").map {
-        "remote-m3/widget-container-$it.slots[content].acceptedTraits: " +
-          "frozen=[RemoteAuthorable] composed=[AnyContent]"
-      }
-
-    /**
-     * The published components the widget exporter cannot write, and why.
-     * `remote-m3/theme-specimen` is not public, so no generated file can call it.
-     */
-    val EXPORT_REFUSALS =
-      mapOf(
-        "remote-m3/theme-specimen" to
-          "`remote-m3/theme-specimen` is not public or internal, so a generated file cannot " +
-            "call it",
-      )
+/**
+ * Reviewed container differences, one line per container.
+ *
+ * The frozen shelf narrows the content slot to `RemoteAuthorable`, but traits reach a published
+ * catalog only from the record, which never carries it, so `AnyContent` is correct until it can.
+ * Delete a line when the published side carries the trait.
+ */
+private val REVIEWED_CONTAINER_DIFFERENCES =
+  listOf("small", "large").map {
+    "remote-m3/widget-container-$it.slots[content].acceptedTraits: " +
+      "frozen=[RemoteAuthorable] composed=[AnyContent]"
   }
+
+/**
+ * The published components the widget exporter cannot write, and why. `remote-m3/theme-specimen` is
+ * not public, so no generated file can call it.
+ */
+private val EXPORT_REFUSALS =
+  mapOf(
+    "remote-m3/theme-specimen" to
+      "`remote-m3/theme-specimen` is not public or internal, so a generated file cannot " +
+        "call it",
+  )
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private val exports =
+  ExportCapabilitiesV1.Builder()
+    .also {
+      it.composeCode = true
+      it.svg = false
+      it.png = false
+    }
+    .build()
+
+/** See [PUBLISHED_CATALOG_FIXTURES]. */
+private fun fixture(name: String) = publishedCatalogFixture(name)
+
+private val frozen: CatalogCapabilityV1 =
+  json.decodeFromString(fixture("remote-m3-capabilities-v1.json"))
+
+private val result: PublishedUiBuilderCatalog.Result.Composed by lazy {
+  val record = json.decodeFromString<ComponentRecordFile>(fixture("remote-m3-record-v1.json"))
+  val result =
+    PublishedUiBuilderCatalog.compose(fixture("remote-m3-published-v1.json"), record, exports)
+  assertTrue(
+    result is PublishedUiBuilderCatalog.Result.Composed,
+    "the generated pair must compose: ${(result as? PublishedUiBuilderCatalog.Result.Unusable)?.reason}",
+  )
+  result as PublishedUiBuilderCatalog.Result.Composed
+}
+
+private val composed: CatalogCapabilityV1
+  get() = result.catalog
+
+/**
+ * The record behind each published component, under its builder id — the composition's own join,
+ * the same map `ServeRunner` hands the export executor.
+ */
+private val composedRecords: Map<String, ComponentRecord>
+  get() = result.records
+
+/**
+ * The ones the published catalog cannot offer, and why. Asserted absent rather than skipped, so one
+ * that starts composing fails this test.
+ */
+private val knownAbsent =
+  mapOf(
+    "remote-m3/lottie" to
+      "the catalog draws no Lottie sticker at all — `grep -r Lottie remote-catalog/src/main` " +
+        "finds nothing — so there is no component here to publish. It exists on the " +
+        "synthesised shelf because the server builds one from `asset/image` and the emitter " +
+        "can write Horologist's `LottieAnimation`. Publishing it means the catalog drawing " +
+        "one, on a shelf it would have to declare",
+    "m3/text" to
+      "NOT a loss: `m3/text` IS `RemoteText` in " +
+        "remote-material3, and this catalog publishes it under its own id, " +
+        "`remote-m3/remote-text`. What the swap changes is the id a design stores, not whether " +
+        "the component is there — and the emitter has written `m3/text` as `RemoteText` all " +
+        "along, which is the same identity spelled the m3 way",
+  )
+
+/** The four namespaces `ProductionUiBuilderRuntime` donates back to a published catalog. */
+private val donorNamespaces = listOf("layout/", "shape/", "asset/", "remote-compose/")
+
+/**
+ * Everything the synthesised shelf offers that the donor will not put back; the published file must
+ * carry these.
+ */
+private fun frozenOwned() =
+  frozen.components.filterNot { c -> donorNamespaces.any { c.componentId.startsWith(it) } }
+
+/** A widget whose whole body is [id], with every required parameter the design can express. */
+private fun widgetAround(id: String, component: ComponentRecord): UiBuilderDocument {
+  val properties = buildJsonObject {
+    for (parameter in component.parameters) {
+      if (parameter.hasDefault || parameter.composableSlot) continue
+      val authored =
+        when (parameter.typeFqn) {
+          "androidx.compose.remote.creation.compose.state.RemoteString",
+          "kotlin.String" -> designValue("string", JsonPrimitive("value"))
+          "androidx.compose.remote.creation.compose.state.RemoteFloat",
+          "kotlin.Float" -> designValue("number", JsonPrimitive(0.5))
+          "androidx.compose.remote.creation.compose.state.RemoteBoolean",
+          "kotlin.Boolean" -> designValue("boolean", JsonPrimitive(true))
+          "androidx.compose.remote.creation.compose.state.RemoteColor" ->
+            designValue("string", JsonPrimitive("#FF6750A4"))
+          "kotlin.Int" -> designValue("number", JsonPrimitive(1))
+          else -> null
+        }
+      if (authored != null) put(parameter.name, authored)
+    }
+  }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "export-parity",
+    title = "Export parity",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("host"),
+    nodes =
+      mapOf(
+        "host" to
+          UiBuilderNode(
+            id = "host",
+            componentId = "remote-m3/widget-container-small",
+            slots = mapOf("content" to listOf("subject")),
+          ),
+        "subject" to UiBuilderNode(id = "subject", componentId = id, properties = properties),
+      ),
+  )
+}
+
+private fun designValue(type: String, value: JsonPrimitive) = buildJsonObject {
+  put("type", JsonPrimitive(type))
+  put("value", value)
 }

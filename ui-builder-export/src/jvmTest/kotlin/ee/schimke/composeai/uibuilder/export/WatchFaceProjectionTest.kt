@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.watchface.wff.WffValidator
 import ee.schimke.watchface.wff.WffVersion
 import ee.schimke.watchface.wff.WffXmlParser
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -22,113 +22,8 @@ import kotlinx.serialization.json.put
  * with no code of its own: where each is written, what each requires, the format version each
  * needs, a face the format's own validator accepts, and a lossless round trip.
  */
-class WatchFaceProjectionTest {
-  private fun import(xml: String, version: Int = 5) =
-    assertIs<WatchFaceXmlImporter.Result.Imported>(
-      WatchFaceXmlImporter.import(
-        xml,
-        WatchFaceXmlImporter.Options(wffVersion = version, projection = publishedProjection),
-      ),
-    )
-
-  private fun export(document: UiBuilderDocument): String = exportedXml(document)
-
-  private fun face(scene: String) =
-    "<WatchFace width=\"450\" height=\"450\">\n<Scene>\n$scene\n</Scene>\n</WatchFace>"
-
-  /** Imports [scene] as a face, checks the tree comes back identical, and returns the import. */
-  private fun roundTrip(scene: String): WatchFaceXmlImporter.Result.Imported {
-    val xml = face(scene)
-    val imported = import(xml)
-    assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(export(imported.document)))
-    return imported
-  }
-
-  private fun WatchFaceXmlImporter.Result.Imported.nodes(component: String) =
-    document.nodes.values.filter { it.componentId == component }
-
-  private fun WatchFaceXmlImporter.Result.Imported.raws() = nodes(WatchFaceXmlExporter.RAW).size
-
-  private fun UiBuilderNode.text(name: String): String? =
-    ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
-
-  private fun UiBuilderDocument.ofComponent(component: String) =
-    nodes.values.filter { it.componentId == component }
-
-  private fun string(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  private fun UiBuilderDocument.with(node: UiBuilderNode, vararg properties: Pair<String, String>) =
-    copy(
-      nodes =
-        nodes +
-          (node.id to
-            node.copy(
-              properties =
-                JsonObject(node.properties + properties.map { (k, v) -> k to string(v) }),
-            )),
-    )
-
-  private fun UiBuilderDocument.set(
-    node: UiBuilderNode,
-    name: String,
-    type: String,
-    value: JsonPrimitive,
-  ): UiBuilderDocument =
-    copy(
-      nodes =
-        nodes +
-          (node.id to
-            nodes
-              .getValue(node.id)
-              .copy(
-                properties =
-                  JsonObject(
-                    nodes.getValue(node.id).properties +
-                      (name to
-                        buildJsonObject {
-                          put("type", type)
-                          put("value", value)
-                        }),
-                  ),
-              )),
-    )
-
-  private fun imported(xml: String) = import(xml, version = 2).document
-
-  private fun values(vararg pairs: Pair<String, String>) =
-    object : XmlProjection.Values {
-      override fun string(name: String) = pairs.toMap()[name]
-
-      override fun number(name: String) = pairs.toMap()[name]
-    }
-
-  private fun emitted(document: UiBuilderDocument) =
-    assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document, projected))
-
-  private fun valid(xml: String, version: Int) {
-    val errors = WffValidator.errors(WffXmlParser.parse(xml), WffVersion.fromNumber(version)!!)
-    assertEquals(emptyList(), errors.map { "${it.path}: ${it.message}" }, xml)
-  }
-
-  private fun circle(vararg paint: String) =
-    listOf(
-      wffNode(
-        "part",
-        WatchFaceXmlExporter.PART_DRAW,
-        mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450),
-        mapOf("content" to listOf("circle")),
-      ),
-      wffNode(
-        "circle",
-        WatchFaceXmlExporter.SHAPE,
-        mapOf("shape" to "ellipse", "x" to 0, "y" to 0, "width" to 450, "height" to 450),
-        mapOf("content" to paint.toList()),
-      ),
-    )
-
-  @Test
-  fun `a gradient is written inside its fill or stroke and needs its colours and stops`() {
+val WatchFaceProjectionTest by testSuite {
+  test("a gradient is written inside its fill or stroke and needs its colours and stops") {
     val document =
       watchFaceDesign(
         listOf("part"),
@@ -200,8 +95,7 @@ class WatchFaceProjectionTest {
     assertTrue("nodes.linear" in reason && "colors and positions" in reason, reason)
   }
 
-  @Test
-  fun `a sweep gradient keeps its direction and angles`() {
+  test("a sweep gradient keeps its direction and angles") {
     val xml =
       exportedXml(
         watchFaceDesign(
@@ -236,40 +130,7 @@ class WatchFaceProjectionTest {
     )
   }
 
-  private fun photoFace(version: Int, vararg configuration: Pair<String, Any>) =
-    watchFaceDesign(
-      listOf("picture"),
-      wffNode(
-        "configs",
-        WatchFaceXmlExporter.USER_CONFIGURATIONS,
-        slots = mapOf("content" to listOf("wall")),
-      ),
-      wffNode(
-        "wall",
-        "wff/photos-configuration",
-        mapOf("id" to "wall", "configType" to "SINGLE") + configuration,
-      ),
-      wffNode(
-        "picture",
-        WatchFaceXmlExporter.PART_IMAGE,
-        mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450),
-        mapOf("variants" to listOf("photos")),
-      ),
-      wffNode(
-        "photos",
-        "wff/photos",
-        mapOf(
-          "source" to "[CONFIGURATION.wall]",
-          "defaultImageResource" to "default_photo",
-          "change" to "TAP",
-        ),
-      ),
-      face = listOf("configs"),
-      wffVersion = version,
-    )
-
-  @Test
-  fun `photos draw in place of the image from version 4, and are refused below it`() {
+  test("photos draw in place of the image from version 4, and are refused below it") {
     val xml = exportedXml(photoFace(4))
     valid(xml, 4)
     assertTrue("<PhotosConfiguration id=\"wall\" configType=\"SINGLE\"/>" in xml, xml)
@@ -305,73 +166,7 @@ class WatchFaceProjectionTest {
     assertTrue("draws the wearer's photos" in refusalOf(both), refusalOf(both))
   }
 
-  private fun bitmapFace(fontName: String = "digits") =
-    watchFaceDesign(
-      listOf("steps", "clock"),
-      wffNode(
-        "configs",
-        WatchFaceXmlExporter.USER_CONFIGURATIONS,
-        slots = mapOf("content" to listOf("hr")),
-      ),
-      wffNode(
-        "hr",
-        WatchFaceXmlExporter.BOOLEAN_CONFIGURATION,
-        mapOf("id" to "hr", "displayName" to "hr_label", "defaultValue" to "TRUE"),
-      ),
-      wffNode("fonts", "wff/bitmap-fonts", slots = mapOf("content" to listOf("font"))),
-      wffNode(
-        "font",
-        "wff/bitmap-font",
-        mapOf("name" to fontName),
-        mapOf("content" to listOf("zero", "am")),
-      ),
-      wffNode(
-        "zero",
-        "wff/bitmap-character",
-        mapOf("name" to "0", "resource" to "digit_0", "width" to 40, "height" to 60),
-      ),
-      wffNode(
-        "am",
-        "wff/bitmap-word",
-        mapOf(
-          "name" to "AM",
-          "resource" to "word_am",
-          "width" to 50,
-          "height" to 30,
-          "marginTop" to 2,
-        ),
-      ),
-      wffNode(
-        "steps",
-        WatchFaceXmlExporter.PART_TEXT,
-        mapOf(
-          "x" to 0,
-          "y" to 300,
-          "width" to 450,
-          "height" to 60,
-          "text" to "%d",
-          "parameters" to "[STEP_COUNT]",
-          "bitmapFont" to "digits",
-          "fontSize" to 60,
-        ),
-      ),
-      wffNode(
-        "clock",
-        WatchFaceXmlExporter.DIGITAL_CLOCK,
-        mapOf("x" to 0, "y" to 150, "width" to 450, "height" to 80),
-        mapOf("texts" to listOf("time")),
-      ),
-      wffNode(
-        "time",
-        WatchFaceXmlExporter.TIME_TEXT,
-        mapOf("bitmapFont" to "digits", "fontSize" to 80, "color" to "#ffffcc00"),
-      ),
-      // The fonts are listed first: the export still writes them after the configurations.
-      face = listOf("fonts", "configs"),
-    )
-
-  @Test
-  fun `bitmap fonts sit between the configurations and the scene and texts draw with them`() {
+  test("bitmap fonts sit between the configurations and the scene and texts draw with them") {
     val xml = exportedXml(bitmapFace())
     valid(xml, 2)
     val face = WffXmlParser.parse(xml).root.childElements.map { it.name }
@@ -393,8 +188,7 @@ class WatchFaceProjectionTest {
     assertTrue("<Font" !in xml, xml)
   }
 
-  @Test
-  fun `a glyph without its image or size is refused`() {
+  test("a glyph without its image or size is refused") {
     val document = bitmapFace()
     val zero = document.nodes.getValue("zero")
     val reason =
@@ -409,8 +203,7 @@ class WatchFaceProjectionTest {
     assertTrue("nodes.zero" in reason && "resource and width" in reason, reason)
   }
 
-  @Test
-  fun `an animation is written inside its transform and needs a duration`() {
+  test("an animation is written inside its transform and needs a duration") {
     fun face(vararg animation: Pair<String, Any>) =
       watchFaceDesign(
         listOf("g"),
@@ -440,14 +233,7 @@ class WatchFaceProjectionTest {
     assertTrue("nodes.a" in reason && "duration" in reason, reason)
   }
 
-  private fun asset(mediaType: String) = buildJsonObject {
-    put("mediaType", mediaType)
-    put("contentDigest", "sha256:" + "0".repeat(64))
-    put("source", buildJsonObject { put("type", "uploaded") })
-  }
-
-  @Test
-  fun `a font family may name a font asset, which the bundle carries as res font`() {
+  test("a font family may name a font asset, which the bundle carries as res font") {
     fun face(family: String, assets: JsonObject) =
       watchFaceDesign(
         listOf("label", "dial"),
@@ -488,40 +274,7 @@ class WatchFaceProjectionTest {
     assertTrue("must name a `font` asset" in refusalOf(wrong))
   }
 
-  // ---- Arc sweeps and stroke thickness --------------------------------------------------------
-
-  /** A part drawing one inline arc, -150 to 150 degrees, stroked, with [transforms] under it. */
-  private fun inlineArc(vararg transforms: UiBuilderNode, shape: String = "arc") =
-    watchFaceDesign(
-      listOf("ring"),
-      wffNode(
-        "ring",
-        WatchFaceXmlExporter.PART_DRAW,
-        mapOf(
-          "x" to 0,
-          "y" to 0,
-          "width" to 450,
-          "height" to 450,
-          "shape" to shape,
-          "centerX" to 225,
-          "centerY" to 225,
-          "shapeWidth" to 400,
-          "shapeHeight" to 400,
-          "startAngle" to -150,
-          "endAngle" to 150,
-          "strokeColor" to "#ff4488ff",
-          "strokeWidth" to 12,
-        ),
-        mapOf("content" to transforms.map { it.id }),
-      ),
-      *transforms,
-    )
-
-  private fun transform(id: String, vararg properties: Pair<String, Any>) =
-    wffNode(id, WatchFaceXmlExporter.TRANSFORM, properties.toMap())
-
-  @Test
-  fun `each fill-with preset writes its endAngle expression inside the arc`() {
+  test("each fill-with preset writes its endAngle expression inside the arc") {
     val fractions =
       mapOf(
         "ranged-value" to
@@ -571,8 +324,7 @@ class WatchFaceProjectionTest {
     assertTrue("<Transform target=\"endAngle\" value=\"[SECOND]*6\"/>" in custom, custom)
   }
 
-  @Test
-  fun `arc angle and thickness transforms are written inside the arc and its stroke`() {
+  test("arc angle and thickness transforms are written inside the arc and its stroke") {
     val inline =
       exportedXml(
         inlineArc(
@@ -642,8 +394,7 @@ class WatchFaceProjectionTest {
     )
   }
 
-  @Test
-  fun `an arc transform with no arc to drive is refused by name`() {
+  test("an arc transform with no arc to drive is refused by name") {
     // An ellipse part draws no arc.
     val ellipse =
       refusalOf(
@@ -695,8 +446,7 @@ class WatchFaceProjectionTest {
     )
   }
 
-  @Test
-  fun `an arc swept by a preset's expression imports as that preset and round trips`() {
+  test("an arc swept by a preset's expression imports as that preset and round trips") {
     val xml =
       """
       <WatchFace width="450" height="450" clipShape="CIRCLE">
@@ -734,7 +484,7 @@ class WatchFaceProjectionTest {
     assertEquals(1, document.ofComponent("wff/animation").size)
     assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(emitted(document).xml))
     // Another preset is written from the arc it sits in.
-    val steps = emitted(document.with(battery, "fillWith" to "steps-goal")).xml
+    val steps = emitted(document.withWatchFaceProjection(battery, "fillWith" to "steps-goal")).xml
     assertTrue("-150 + 300 * clamp([STEP_PERCENT]/100, 0, 1)" in steps, steps)
     // A preset's value wins over the node's own.
     assertEquals(
@@ -749,8 +499,7 @@ class WatchFaceProjectionTest {
     )
   }
 
-  @Test
-  fun `gradients in a fill and a stroke are builtins with their transforms`() {
+  test("gradients in a fill and a stroke are builtins with their transforms") {
     val imported =
       roundTrip(
         """
@@ -792,8 +541,7 @@ class WatchFaceProjectionTest {
     assertTrue("""colors="#ff111111 #ff222222 #ff333333"""" in edited, edited)
   }
 
-  @Test
-  fun `photos and their configuration are builtins, the part image needing no resource`() {
+  test("photos and their configuration are builtins, the part image needing no resource") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -822,30 +570,7 @@ class WatchFaceProjectionTest {
     assertTrue("""defaultImageResource="other"""" in edited, edited)
   }
 
-  private fun circularText(vararg extra: Pair<String, Any>) =
-    watchFaceDesign(
-      listOf("rim"),
-      wffNode(
-        "rim",
-        WatchFaceXmlExporter.PART_TEXT,
-        mapOf(
-          "x" to 0,
-          "y" to 0,
-          "width" to 450,
-          "height" to 450,
-          "text" to "%s",
-          "parameters" to "[DAY_OF_WEEK_S]",
-          "fontSize" to 26,
-          "color" to "#ffff9800",
-          "align" to "CENTER",
-          "circleStartAngle" to 30,
-          "circleEndAngle" to 90,
-        ) + extra,
-      ),
-    )
-
-  @Test
-  fun `a part-text with a circle is written as a TextCircular round the part's own box`() {
+  test("a part-text with a circle is written as a TextCircular round the part's own box") {
     val xml = exportedXml(circularText())
     valid(xml, 2)
     assertTrue(
@@ -881,8 +606,7 @@ class WatchFaceProjectionTest {
     )
   }
 
-  @Test
-  fun `a TextCircular reads back as the part-text with its circle`() {
+  test("a TextCircular reads back as the part-text with its circle") {
     val scene =
       """
       <PartText x="0" y="0" width="450" height="450">
@@ -902,17 +626,16 @@ class WatchFaceProjectionTest {
     assertEquals("CLOCKWISE", text.text("circleDirection"))
     assertEquals("CENTER", text.text("align"))
     // Edited, the circle moves.
-    val out = export(imported.document.with(text, "circleEndAngle" to "120"))
+    val out = export(imported.document.withWatchFaceProjection(text, "circleEndAngle" to "120"))
     assertTrue("endAngle=\"120\"" in out, out)
     valid(out, 5)
     // Cleared, it is a plain <Text> again, with none of the circle's attributes.
-    val plain = export(imported.document.with(text, "circleStartAngle" to ""))
+    val plain = export(imported.document.withWatchFaceProjection(text, "circleStartAngle" to ""))
     assertTrue("<Text align=\"CENTER\">" in plain, plain)
     valid(plain, 5)
   }
 
-  @Test
-  fun `bitmap fonts, their glyphs and the texts that draw with them are builtins`() {
+  test("bitmap fonts, their glyphs and the texts that draw with them are builtins") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -960,8 +683,7 @@ class WatchFaceProjectionTest {
     assertTrue("<BitmapFont family=\"digits\" size=\"80\" color=\"#ffffcc00\"/>" in out, out)
   }
 
-  @Test
-  fun `every wear-os-samples face round trips with the projection, holding less raw xml`() {
+  test("every wear-os-samples face round trips with the projection, holding less raw xml") {
     val samples =
       generateSequence(File("").absoluteFile) { it.parentFile }
         .map { File(it, "ui-builder-export/src/jvmTest/resources/wear-os-samples") }
@@ -998,8 +720,7 @@ class WatchFaceProjectionTest {
     assertTrue(withoutRaw < withRaw, "raw nodes: $withoutRaw with the projection, $withRaw without")
   }
 
-  @Test
-  fun `an animation inside a transform is a builtin`() {
+  test("an animation inside a transform is a builtin") {
     val imported =
       roundTrip(
         """
@@ -1016,3 +737,266 @@ class WatchFaceProjectionTest {
     assertTrue("""<Animation duration="1.5"""" in edited, edited)
   }
 }
+
+private fun import(xml: String, version: Int = 5) =
+  assertIs<WatchFaceXmlImporter.Result.Imported>(
+    WatchFaceXmlImporter.import(
+      xml,
+      WatchFaceXmlImporter.Options(wffVersion = version, projection = publishedProjection),
+    ),
+  )
+
+private fun export(document: UiBuilderDocument): String = exportedXml(document)
+
+private fun face(scene: String) =
+  "<WatchFace width=\"450\" height=\"450\">\n<Scene>\n$scene\n</Scene>\n</WatchFace>"
+
+/** Imports [scene] as a face, checks the tree comes back identical, and returns the import. */
+private fun roundTrip(scene: String): WatchFaceXmlImporter.Result.Imported {
+  val xml = face(scene)
+  val imported = import(xml)
+  assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(export(imported.document)))
+  return imported
+}
+
+private fun WatchFaceXmlImporter.Result.Imported.nodes(component: String) =
+  document.nodes.values.filter { it.componentId == component }
+
+private fun WatchFaceXmlImporter.Result.Imported.raws() = nodes(WatchFaceXmlExporter.RAW).size
+
+private fun UiBuilderNode.text(name: String): String? =
+  ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+
+private fun UiBuilderDocument.ofComponent(component: String) =
+  nodes.values.filter { it.componentId == component }
+
+private fun string(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+private fun UiBuilderDocument.withWatchFaceProjection(
+  node: UiBuilderNode,
+  vararg properties: Pair<String, String>,
+) =
+  copy(
+    nodes =
+      nodes +
+        (node.id to
+          node.copy(
+            properties = JsonObject(node.properties + properties.map { (k, v) -> k to string(v) }),
+          )),
+  )
+
+private fun UiBuilderDocument.set(
+  node: UiBuilderNode,
+  name: String,
+  type: String,
+  value: JsonPrimitive,
+): UiBuilderDocument =
+  copy(
+    nodes =
+      nodes +
+        (node.id to
+          nodes
+            .getValue(node.id)
+            .copy(
+              properties =
+                JsonObject(
+                  nodes.getValue(node.id).properties +
+                    (name to
+                      buildJsonObject {
+                        put("type", type)
+                        put("value", value)
+                      }),
+                ),
+            )),
+  )
+
+private fun imported(xml: String) = import(xml, version = 2).document
+
+private fun values(vararg pairs: Pair<String, String>) =
+  object : XmlProjection.Values {
+    override fun string(name: String) = pairs.toMap()[name]
+
+    override fun number(name: String) = pairs.toMap()[name]
+  }
+
+private fun emitted(document: UiBuilderDocument) =
+  assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document, projected))
+
+private fun valid(xml: String, version: Int) {
+  val errors = WffValidator.errors(WffXmlParser.parse(xml), WffVersion.fromNumber(version)!!)
+  assertEquals(emptyList(), errors.map { "${it.path}: ${it.message}" }, xml)
+}
+
+private fun circle(vararg paint: String) =
+  listOf(
+    wffNode(
+      "part",
+      WatchFaceXmlExporter.PART_DRAW,
+      mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450),
+      mapOf("content" to listOf("circle")),
+    ),
+    wffNode(
+      "circle",
+      WatchFaceXmlExporter.SHAPE,
+      mapOf("shape" to "ellipse", "x" to 0, "y" to 0, "width" to 450, "height" to 450),
+      mapOf("content" to paint.toList()),
+    ),
+  )
+
+private fun photoFace(version: Int, vararg configuration: Pair<String, Any>) =
+  watchFaceDesign(
+    listOf("picture"),
+    wffNode(
+      "configs",
+      WatchFaceXmlExporter.USER_CONFIGURATIONS,
+      slots = mapOf("content" to listOf("wall")),
+    ),
+    wffNode(
+      "wall",
+      "wff/photos-configuration",
+      mapOf("id" to "wall", "configType" to "SINGLE") + configuration,
+    ),
+    wffNode(
+      "picture",
+      WatchFaceXmlExporter.PART_IMAGE,
+      mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450),
+      mapOf("variants" to listOf("photos")),
+    ),
+    wffNode(
+      "photos",
+      "wff/photos",
+      mapOf(
+        "source" to "[CONFIGURATION.wall]",
+        "defaultImageResource" to "default_photo",
+        "change" to "TAP",
+      ),
+    ),
+    face = listOf("configs"),
+    wffVersion = version,
+  )
+
+private fun bitmapFace(fontName: String = "digits") =
+  watchFaceDesign(
+    listOf("steps", "clock"),
+    wffNode(
+      "configs",
+      WatchFaceXmlExporter.USER_CONFIGURATIONS,
+      slots = mapOf("content" to listOf("hr")),
+    ),
+    wffNode(
+      "hr",
+      WatchFaceXmlExporter.BOOLEAN_CONFIGURATION,
+      mapOf("id" to "hr", "displayName" to "hr_label", "defaultValue" to "TRUE"),
+    ),
+    wffNode("fonts", "wff/bitmap-fonts", slots = mapOf("content" to listOf("font"))),
+    wffNode(
+      "font",
+      "wff/bitmap-font",
+      mapOf("name" to fontName),
+      mapOf("content" to listOf("zero", "am")),
+    ),
+    wffNode(
+      "zero",
+      "wff/bitmap-character",
+      mapOf("name" to "0", "resource" to "digit_0", "width" to 40, "height" to 60),
+    ),
+    wffNode(
+      "am",
+      "wff/bitmap-word",
+      mapOf(
+        "name" to "AM",
+        "resource" to "word_am",
+        "width" to 50,
+        "height" to 30,
+        "marginTop" to 2,
+      ),
+    ),
+    wffNode(
+      "steps",
+      WatchFaceXmlExporter.PART_TEXT,
+      mapOf(
+        "x" to 0,
+        "y" to 300,
+        "width" to 450,
+        "height" to 60,
+        "text" to "%d",
+        "parameters" to "[STEP_COUNT]",
+        "bitmapFont" to "digits",
+        "fontSize" to 60,
+      ),
+    ),
+    wffNode(
+      "clock",
+      WatchFaceXmlExporter.DIGITAL_CLOCK,
+      mapOf("x" to 0, "y" to 150, "width" to 450, "height" to 80),
+      mapOf("texts" to listOf("time")),
+    ),
+    wffNode(
+      "time",
+      WatchFaceXmlExporter.TIME_TEXT,
+      mapOf("bitmapFont" to "digits", "fontSize" to 80, "color" to "#ffffcc00"),
+    ),
+    // The fonts are listed first: the export still writes them after the configurations.
+    face = listOf("fonts", "configs"),
+  )
+
+private fun asset(mediaType: String) = buildJsonObject {
+  put("mediaType", mediaType)
+  put("contentDigest", "sha256:" + "0".repeat(64))
+  put("source", buildJsonObject { put("type", "uploaded") })
+}
+
+// ---- Arc sweeps and stroke thickness --------------------------------------------------------
+
+/** A part drawing one inline arc, -150 to 150 degrees, stroked, with [transforms] under it. */
+private fun inlineArc(vararg transforms: UiBuilderNode, shape: String = "arc") =
+  watchFaceDesign(
+    listOf("ring"),
+    wffNode(
+      "ring",
+      WatchFaceXmlExporter.PART_DRAW,
+      mapOf(
+        "x" to 0,
+        "y" to 0,
+        "width" to 450,
+        "height" to 450,
+        "shape" to shape,
+        "centerX" to 225,
+        "centerY" to 225,
+        "shapeWidth" to 400,
+        "shapeHeight" to 400,
+        "startAngle" to -150,
+        "endAngle" to 150,
+        "strokeColor" to "#ff4488ff",
+        "strokeWidth" to 12,
+      ),
+      mapOf("content" to transforms.map { it.id }),
+    ),
+    *transforms,
+  )
+
+private fun transform(id: String, vararg properties: Pair<String, Any>) =
+  wffNode(id, WatchFaceXmlExporter.TRANSFORM, properties.toMap())
+
+private fun circularText(vararg extra: Pair<String, Any>) =
+  watchFaceDesign(
+    listOf("rim"),
+    wffNode(
+      "rim",
+      WatchFaceXmlExporter.PART_TEXT,
+      mapOf(
+        "x" to 0,
+        "y" to 0,
+        "width" to 450,
+        "height" to 450,
+        "text" to "%s",
+        "parameters" to "[DAY_OF_WEEK_S]",
+        "fontSize" to 26,
+        "color" to "#ffff9800",
+        "align" to "CENTER",
+        "circleStartAngle" to 30,
+        "circleEndAngle" to 90,
+      ) + extra,
+    ),
+  )

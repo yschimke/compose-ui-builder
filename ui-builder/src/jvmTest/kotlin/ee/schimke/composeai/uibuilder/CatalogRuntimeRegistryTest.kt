@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.CatalogRuntimeCoordinateMapper
 import ee.schimke.composeai.uibuilder.canvas.CatalogRuntimeDescriptor
 import ee.schimke.composeai.uibuilder.canvas.CatalogRuntimeLifecycle
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.canvas.CatalogRuntimeRegistry
 import ee.schimke.composeai.uibuilder.canvas.CatalogRuntimeResolution
 import ee.schimke.composeai.uibuilder.canvas.RuntimePoint
 import ee.schimke.composeai.uibuilder.canvas.RuntimeRect
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -15,12 +15,8 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CatalogRuntimeRegistryTest {
-  private val retained = runtime("runtime-1", "catalog-1", "digest-1")
-  private val next = runtime("runtime-2", "catalog-2", "digest-2")
-
-  @Test
-  fun `old designs reopen through their exact retained runtime`() {
+val CatalogRuntimeRegistryTest by testSuite {
+  test("old designs reopen through their exact retained runtime") {
     val registry = CatalogRuntimeRegistry(listOf(retained, next), setOf(1))
 
     val resolved = assertIs<CatalogRuntimeResolution.Ready>(registry.resolve(pin(retained)))
@@ -28,8 +24,7 @@ class CatalogRuntimeRegistryTest {
     assertEquals(retained, resolved.runtime)
   }
 
-  @Test
-  fun `missing retired and unsupported runtimes require explicit migration`() {
+  test("missing retired and unsupported runtimes require explicit migration") {
     val retired =
       runtime("runtime-old", "catalog-old", "digest-old")
         .copy(lifecycle = CatalogRuntimeLifecycle.RETIRED)
@@ -44,8 +39,7 @@ class CatalogRuntimeRegistryTest {
     }
   }
 
-  @Test
-  fun `runtime identity never hides catalog or capability drift`() {
+  test("runtime identity never hides catalog or capability drift") {
     val registry = CatalogRuntimeRegistry(listOf(retained), setOf(1))
     val drifted = JsonObject(pin(retained) + ("capabilityDigest" to JsonPrimitive("other")))
 
@@ -54,8 +48,7 @@ class CatalogRuntimeRegistryTest {
     assertTrue(invalid.issues.single().contains("does not match"))
   }
 
-  @Test
-  fun `pin and descriptor shapes fail closed`() {
+  test("pin and descriptor shapes fail closed") {
     val registry = CatalogRuntimeRegistry(listOf(retained), setOf(1))
     val incomplete = JsonObject(mapOf("nativeRuntimeId" to JsonPrimitive(retained.runtimeId)))
 
@@ -68,8 +61,7 @@ class CatalogRuntimeRegistryTest {
     }
   }
 
-  @Test
-  fun `surface mapping is reversible without changing runtime geometry`() {
+  test("surface mapping is reversible without changing runtime geometry") {
     val mapper =
       CatalogRuntimeCoordinateMapper(
         editorSurface = RuntimeRect(100f, 50f, 640f, 400f),
@@ -85,25 +77,29 @@ class CatalogRuntimeRegistryTest {
     assertEquals(150f, mappedTopLeft.y)
     assertEquals(runtimeBounds, RuntimeRect(240f, 160f, 320f, 120f))
   }
-
-  private fun runtime(id: String, revision: String, digest: String) =
-    CatalogRuntimeDescriptor(
-      runtimeId = id,
-      catalogSystemId = "m3-catalog",
-      catalogRevision = revision,
-      capabilityDigest = digest,
-      protocolVersion = 1,
-      assetRoot = "/ui-builder/runtime/$id/",
-      integritySha256 = "a".repeat(64),
-    )
-
-  private fun pin(runtime: CatalogRuntimeDescriptor) =
-    JsonObject(
-      mapOf(
-        "systemId" to JsonPrimitive(runtime.catalogSystemId),
-        "catalogRevision" to JsonPrimitive(runtime.catalogRevision),
-        "capabilityDigest" to JsonPrimitive(runtime.capabilityDigest),
-        "nativeRuntimeId" to JsonPrimitive(runtime.runtimeId),
-      ),
-    )
 }
+
+private val retained = runtime("runtime-1", "catalog-1", "digest-1")
+
+private val next = runtime("runtime-2", "catalog-2", "digest-2")
+
+private fun runtime(id: String, revision: String, digest: String) =
+  CatalogRuntimeDescriptor(
+    runtimeId = id,
+    catalogSystemId = "m3-catalog",
+    catalogRevision = revision,
+    capabilityDigest = digest,
+    protocolVersion = 1,
+    assetRoot = "/ui-builder/runtime/$id/",
+    integritySha256 = "a".repeat(64),
+  )
+
+private fun pin(runtime: CatalogRuntimeDescriptor) =
+  JsonObject(
+    mapOf(
+      "systemId" to JsonPrimitive(runtime.catalogSystemId),
+      "catalogRevision" to JsonPrimitive(runtime.catalogRevision),
+      "capabilityDigest" to JsonPrimitive(runtime.capabilityDigest),
+      "nativeRuntimeId" to JsonPrimitive(runtime.runtimeId),
+    ),
+  )

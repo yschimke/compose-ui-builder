@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -20,81 +20,13 @@ import kotlinx.serialization.json.putJsonObject
  * description here and the Android render lane's input. Asserted: the upstream composable, the
  * arguments it declares, and its import.
  */
-class WearComponentExportTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
-
-  /**
-   * A cheap structural check on emitted Kotlin: brackets balance, and none closes before it opens.
-   * Not a parser; it catches stray closers that substring assertions can't see.
-   */
-  private fun assertBalanced(source: String) {
-    val pairs = mapOf(')' to '(', '}' to '{', ']' to '[')
-    val open = pairs.values.toSet()
-    val stack = ArrayDeque<Char>()
-    var line = 1
-    source.forEach { character ->
-      if (character == '\n') line++
-      when (character) {
-        in open -> stack.addLast(character)
-        in pairs.keys -> {
-          val expected = pairs.getValue(character)
-          val actual = stack.removeLastOrNull()
-          assertEquals(
-            expected,
-            actual,
-            "line $line closes `$character` with no matching `$expected` open:\n$source",
-          )
-        }
-      }
-    }
-    assertTrue(stack.isEmpty(), "unclosed ${stack.joinToString("")} at end of source:\n$source")
-  }
-
-  private fun screenWith(vararg nodes: UiBuilderNode): UiBuilderDocument {
-    val base = wearScreenUiBuilderDocument("activity", pin, environment)
-    val list = base.nodes.getValue("wear-list")
-    return base.copy(
-      nodes =
-        base.nodes +
-          ("wear-list" to list.copy(slots = mapOf("items" to nodes.map { it.id }))) +
-          nodes.associateBy { it.id },
-    )
-  }
-
-  /** The wire's typed-value wrappers, which is how every property reaches an emitter. */
-  private fun properties(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
-    pairs.forEach { (name, value) ->
-      putJsonObject(name) {
-        put(
-          "type",
-          when (value) {
-            is Boolean -> "boolean"
-            is Number -> "number"
-            else -> "string"
-          },
-        )
-        put(
-          "value",
-          when (value) {
-            is Boolean -> JsonPrimitive(value)
-            is Number -> JsonPrimitive(value)
-            else -> JsonPrimitive(value.toString())
-          },
-        )
-      }
-    }
-  }
-
-  private fun export(document: UiBuilderDocument): String =
-    assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source
+val WearComponentExportTest by testSuite {
 
   /**
    * The three selection controls: one labelled full-width row (with a `label` slot) holding
    * different controls, not the mobile 20dp square.
    */
-  @Test
-  fun `a checkbox button generates a labelled CheckboxButton with hoisted state`() {
+  test("a checkbox button generates a labelled CheckboxButton with hoisted state") {
     val source =
       export(
         screenWith(
@@ -122,8 +54,7 @@ class WearComponentExportTest {
    * Two controls bound to one design flag share its variable: declared once, read by both, written
    * back by each callback.
    */
-  @Test
-  fun `checkbox buttons bound to a design flag share it two-way`() {
+  test("checkbox buttons bound to a design flag share it two-way") {
     val bound = buildJsonObject {
       putJsonObject("checked") {
         put("type", "state")
@@ -176,8 +107,7 @@ class WearComponentExportTest {
    * An unbound row reached first must not take a design variable's name (`wifiChecked`) that a
    * later bound row needs.
    */
-  @Test
-  fun `a node local never takes the name of a design variable`() {
+  test("a node local never takes the name of a design variable") {
     val screen =
       screenWith(
         UiBuilderNode(
@@ -223,8 +153,7 @@ class WearComponentExportTest {
   }
 
   /** `RadioButton`'s callback takes no argument, because a radio row selects itself. */
-  @Test
-  fun `a radio button generates onSelect rather than onCheckedChange`() {
+  test("a radio button generates onSelect rather than onCheckedChange") {
     val source =
       export(
         screenWith(
@@ -243,8 +172,7 @@ class WearComponentExportTest {
   }
 
   /** A switch is the same row again, and differs only in the composable it names. */
-  @Test
-  fun `a switch button generates SwitchButton`() {
+  test("a switch button generates SwitchButton") {
     val source =
       export(
         screenWith(
@@ -263,8 +191,7 @@ class WearComponentExportTest {
     assertTrue("secondaryLabel" !in source, source)
   }
 
-  @Test
-  fun `a slider generates a range, its steps and the state it is driven by`() {
+  test("a slider generates a range, its steps and the state it is driven by") {
     val source =
       export(
         screenWith(
@@ -291,8 +218,7 @@ class WearComponentExportTest {
   }
 
   /** The variant selects the composable, exactly as `m3/button`'s style does on the mobile side. */
-  @Test
-  fun `an icon button's variant names the composable rather than tinting one`() {
+  test("an icon button's variant names the composable rather than tinting one") {
     val source =
       export(
         screenWith(
@@ -319,8 +245,7 @@ class WearComponentExportTest {
   }
 
   /** An unknown icon key is refused by name, and lists what it could have been. */
-  @Test
-  fun `an unknown icon key is refused rather than emitted`() {
+  test("an unknown icon key is refused rather than emitted") {
     val refused =
       assertIs<WearScreenCodeExporter.Result.Refused>(
         WearScreenCodeExporter.export(
@@ -341,8 +266,7 @@ class WearComponentExportTest {
    * A picker owns the round display, so it goes in the scaffold's content slot, not the list, as
    * itself rather than `item { … }` (no `TransformingLazyColumnScope` there).
    */
-  @Test
-  fun `a full-screen picker replaces the list rather than becoming a row of it`() {
+  test("a full-screen picker replaces the list rather than becoming a row of it") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val root = base.nodes.getValue(base.roots.single())
     val document =
@@ -370,8 +294,7 @@ class WearComponentExportTest {
    * A dialog is a screen state, emitted in the scaffold's `overlays` slot rather than its content;
    * the content path refuses one by name.
    */
-  @Test
-  fun `an alert dialog generates beside the ScreenScaffold, from the overlays slot`() {
+  test("an alert dialog generates beside the ScreenScaffold, from the overlays slot") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val root = base.nodes.getValue(base.roots.single())
     val document =
@@ -399,8 +322,7 @@ class WearComponentExportTest {
     assertTrue(source.indexOf("AlertDialog(") > source.indexOf("ScreenScaffold("), source)
   }
 
-  @Test
-  fun `a dialog placed in the list is refused, and says where it belongs`() {
+  test("a dialog placed in the list is refused, and says where it belongs") {
     val refused =
       assertIs<WearScreenCodeExporter.Result.Refused>(
         WearScreenCodeExporter.export(
@@ -418,8 +340,7 @@ class WearComponentExportTest {
   }
 
   /** The edge button is its own component now, and can choose the size upstream publishes. */
-  @Test
-  fun `an edge button generates its size from the enum rather than in dp`() {
+  test("an edge button generates its size from the enum rather than in dp") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val root = base.nodes.getValue(base.roots.single())
     val document =
@@ -455,8 +376,7 @@ class WearComponentExportTest {
    * Every id the catalog offers as native-only generates something, driven off
    * `NATIVE_ONLY_COMPONENT_IDS`, so no palette entry is unexportable.
    */
-  @Test
-  fun `every native-only component the catalog advertises generates a call site`() {
+  test("every native-only component the catalog advertises generates a call site") {
     val required =
       mapOf(
         WearScreenCodeExporter.ICON to properties("iconKey" to "check"),
@@ -509,8 +429,7 @@ class WearComponentExportTest {
   /**
    * The generator and the canvas read one list, so neither can grow a component the other lacks.
    */
-  @Test
-  fun `the native-only set covers every id the branches handle`() {
+  test("the native-only set covers every id the branches handle") {
     assertEquals(
       17,
       WearScreenCodeExporter.NATIVE_ONLY_COMPONENT_IDS.size,
@@ -518,3 +437,72 @@ class WearComponentExportTest {
     )
   }
 }
+
+private val pin = JsonObject(emptyMap())
+
+private val environment = JsonObject(emptyMap())
+
+/**
+ * A cheap structural check on emitted Kotlin: brackets balance, and none closes before it opens.
+ * Not a parser; it catches stray closers that substring assertions can't see.
+ */
+private fun assertBalanced(source: String) {
+  val pairs = mapOf(')' to '(', '}' to '{', ']' to '[')
+  val open = pairs.values.toSet()
+  val stack = ArrayDeque<Char>()
+  var line = 1
+  source.forEach { character ->
+    if (character == '\n') line++
+    when (character) {
+      in open -> stack.addLast(character)
+      in pairs.keys -> {
+        val expected = pairs.getValue(character)
+        val actual = stack.removeLastOrNull()
+        assertEquals(
+          expected,
+          actual,
+          "line $line closes `$character` with no matching `$expected` open:\n$source",
+        )
+      }
+    }
+  }
+  assertTrue(stack.isEmpty(), "unclosed ${stack.joinToString("")} at end of source:\n$source")
+}
+
+private fun screenWith(vararg nodes: UiBuilderNode): UiBuilderDocument {
+  val base = wearScreenUiBuilderDocument("activity", pin, environment)
+  val list = base.nodes.getValue("wear-list")
+  return base.copy(
+    nodes =
+      base.nodes +
+        ("wear-list" to list.copy(slots = mapOf("items" to nodes.map { it.id }))) +
+        nodes.associateBy { it.id },
+  )
+}
+
+/** The wire's typed-value wrappers, which is how every property reaches an emitter. */
+private fun properties(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
+  pairs.forEach { (name, value) ->
+    putJsonObject(name) {
+      put(
+        "type",
+        when (value) {
+          is Boolean -> "boolean"
+          is Number -> "number"
+          else -> "string"
+        },
+      )
+      put(
+        "value",
+        when (value) {
+          is Boolean -> JsonPrimitive(value)
+          is Number -> JsonPrimitive(value)
+          else -> JsonPrimitive(value.toString())
+        },
+      )
+    }
+  }
+}
+
+private fun export(document: UiBuilderDocument): String =
+  assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source

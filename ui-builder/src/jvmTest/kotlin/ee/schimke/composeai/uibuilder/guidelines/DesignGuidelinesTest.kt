@@ -1,14 +1,15 @@
 package ee.schimke.composeai.uibuilder.guidelines
 
+import de.infix.testBalloon.framework.core.TestConfig
+import de.infix.testBalloon.framework.core.testScope
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,69 +17,68 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class DesignGuidelinesTest {
-  @Test
-  fun `the embedded rules are the docs file, and every rule is complete and uniquely named`() {
-    val file = File("../docs/guidelines/android-design-guidelines.json").readText()
-    // Embedded at build time by :ui-builder-export:embedDesignGuidelines, so they cannot drift.
-    assertEquals(
-      Json { ignoreUnknownKeys = true }.decodeFromString(DesignGuidelineRuleSet.serializer(), file),
-      DesignGuidelineRuleSet.Bundled,
-    )
-    val rules = DesignGuidelineRuleSet.Bundled.rules
-    assertEquals(rules.size, rules.map { it.id }.toSet().size)
-    rules.forEach { rule ->
-      assertTrue(rule.kind == "structure" || rule.kind == "visual", rule.id)
-      assertTrue(rule.severity == "warning" || rule.severity == "info", rule.id)
-      assertTrue('?' in rule.check, rule.id)
-      assertTrue(RULE_SOURCES.any { rule.source.startsWith(it) }, rule.id)
-    }
-    assertTrue(DesignGuidelineRuleSet.Bundled.forPlatform("wear").isNotEmpty())
-    assertTrue(DesignGuidelineRuleSet.Bundled.forPlatform("glasses").isNotEmpty())
-  }
-
-  @Test
-  fun `the platform comes from the catalog`() {
-    assertEquals("wear", DesignGuidelinePrompt.platformOf("wear-m3"))
-    assertEquals("wear", DesignGuidelinePrompt.platformOf("remote-m3"))
-    assertEquals("glasses", DesignGuidelinePrompt.platformOf("glimmer"))
-    assertEquals("mobile", DesignGuidelinePrompt.platformOf("m3"))
-    assertNull(DesignGuidelinePrompt.platformOf("compose-foundation"))
-  }
-
-  @Test
-  fun `the outline is the tree a model reads, and the request carries the rules`() {
-    val encoded = DesignGuidelineController.encode(wearDocument())
-    val outline = DesignGuidelinePrompt.outline(encoded)
-    assertTrue("- screen: wear-m3/screen-scaffold {timeText=\"10:10\"}" in outline, outline)
-    assertTrue("- stop: wear-m3/button {label=\"Stop\"} modifiers[width(value=80)]" in outline)
-
-    val rules = DesignGuidelineRuleSet.Bundled.forPlatform("wear", "screen").filterNot { it.visual }
-    val request =
-      DesignGuidelinePrompt.prepare(
+val DesignGuidelinesTest by
+  testSuite(testConfig = TestConfig.testScope(isEnabled = false)) {
+    test("the embedded rules are the docs file, and every rule is complete and uniquely named") {
+      val file = File("../docs/guidelines/android-design-guidelines.json").readText()
+      // Embedded at build time by :ui-builder-export:embedDesignGuidelines, so they cannot drift.
+      assertEquals(
+        Json { ignoreUnknownKeys = true }
+          .decodeFromString(DesignGuidelineRuleSet.serializer(), file),
         DesignGuidelineRuleSet.Bundled,
-        "workout",
-        3,
-        encoded,
-        null,
-        null,
       )
-    assertEquals(rules.map { it.id }, request.rules.asked.map { it.id })
-    val body = DesignGuidelinePrompt.body(request, "m")
-    val content = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray
-    assertEquals(1, content.size)
-    val text = content.single().jsonObject["text"]!!.jsonPrimitive.content
-    rules.forEach { assertTrue("ruleId: ${it.id}" in text, it.id) }
-    assertEquals("m", body["model"]!!.jsonPrimitive.content)
-  }
+      val rules = DesignGuidelineRuleSet.Bundled.rules
+      assertEquals(rules.size, rules.map { it.id }.toSet().size)
+      rules.forEach { rule ->
+        assertTrue(rule.kind == "structure" || rule.kind == "visual", rule.id)
+        assertTrue(rule.severity == "warning" || rule.severity == "info", rule.id)
+        assertTrue('?' in rule.check, rule.id)
+        assertTrue(RULE_SOURCES.any { rule.source.startsWith(it) }, rule.id)
+      }
+      assertTrue(DesignGuidelineRuleSet.Bundled.forPlatform("wear").isNotEmpty())
+      assertTrue(DesignGuidelineRuleSet.Bundled.forPlatform("glasses").isNotEmpty())
+    }
 
-  @Test
-  fun `confident failures on asked rules become findings on nodes that exist`() {
-    val asked = DesignGuidelineRuleSet.Bundled.forPlatform("wear")
-    val findings =
-      DesignGuidelinePrompt.findings(
-        DesignGuidelinePrompt.parseVerdicts(
-          """
+    test("the platform comes from the catalog") {
+      assertEquals("wear", DesignGuidelinePrompt.platformOf("wear-m3"))
+      assertEquals("wear", DesignGuidelinePrompt.platformOf("remote-m3"))
+      assertEquals("glasses", DesignGuidelinePrompt.platformOf("glimmer"))
+      assertEquals("mobile", DesignGuidelinePrompt.platformOf("m3"))
+      assertNull(DesignGuidelinePrompt.platformOf("compose-foundation"))
+    }
+
+    test("the outline is the tree a model reads, and the request carries the rules") {
+      val encoded = DesignGuidelineController.encode(wearDocument())
+      val outline = DesignGuidelinePrompt.outline(encoded)
+      assertTrue("- screen: wear-m3/screen-scaffold {timeText=\"10:10\"}" in outline, outline)
+      assertTrue("- stop: wear-m3/button {label=\"Stop\"} modifiers[width(value=80)]" in outline)
+
+      val rules =
+        DesignGuidelineRuleSet.Bundled.forPlatform("wear", "screen").filterNot { it.visual }
+      val request =
+        DesignGuidelinePrompt.prepare(
+          DesignGuidelineRuleSet.Bundled,
+          "workout",
+          3,
+          encoded,
+          null,
+          null,
+        )
+      assertEquals(rules.map { it.id }, request.rules.asked.map { it.id })
+      val body = DesignGuidelinePrompt.body(request, "m")
+      val content = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray
+      assertEquals(1, content.size)
+      val text = content.single().jsonObject["text"]!!.jsonPrimitive.content
+      rules.forEach { assertTrue("ruleId: ${it.id}" in text, it.id) }
+      assertEquals("m", body["model"]!!.jsonPrimitive.content)
+    }
+
+    test("confident failures on asked rules become findings on nodes that exist") {
+      val asked = DesignGuidelineRuleSet.Bundled.forPlatform("wear")
+      val findings =
+        DesignGuidelinePrompt.findings(
+          DesignGuidelinePrompt.parseVerdicts(
+            """
           {"verdicts":[
             {"ruleId":"wear.layout.responsive-width","verdict":"fail","confidence":0.8,
               "nodeIds":["stop","ghost"],"reason":"Fixed width."},
@@ -87,21 +87,20 @@ class DesignGuidelinesTest {
             {"ruleId":"wear.layout.time-text-shown","verdict":"pass","confidence":0.9,"nodeIds":[],"reason":""}
           ]}
           """,
-        ),
-        asked,
-        setOf("screen", "stop"),
-      )
-    val finding = findings.single()
-    assertEquals("wear.layout.responsive-width", finding.rule.id)
-    assertEquals(listOf("stop"), finding.nodeIds)
-    assertEquals(80, finding.confidencePercent)
-  }
+          ),
+          asked,
+          setOf("screen", "stop"),
+        )
+      val finding = findings.single()
+      assertEquals("wear.layout.responsive-width", finding.rule.id)
+      assertEquals(listOf("stop"), finding.nodeIds)
+      assertEquals(80, finding.confidencePercent)
+    }
 
-  @Test
-  fun `a component's body is outlined once, and each placement names it`() {
-    val document =
-      Json.parseToJsonElement(
-          """
+    test("a component's body is outlined once, and each placement names it") {
+      val document =
+        Json.parseToJsonElement(
+            """
           {
             "roots": ["screen"],
             "components": {"card": {"name": "Card", "root": "card-root"}},
@@ -116,17 +115,18 @@ class DesignGuidelinesTest {
             }
           }
           """,
-        )
-        .jsonObject
-    val outline = DesignGuidelinePrompt.outline(document)
-    assertTrue("- a: design/component-instance instance of card (title=\"Hi\")" in outline, outline)
-    assertTrue("component card (Card):\n  - card-root: wear-m3/card" in outline, outline)
-    assertFalse("more nodes not shown" in outline, outline)
-  }
+          )
+          .jsonObject
+      val outline = DesignGuidelinePrompt.outline(document)
+      assertTrue(
+        "- a: design/component-instance instance of card (title=\"Hi\")" in outline,
+        outline,
+      )
+      assertTrue("component card (Card):\n  - card-root: wear-m3/card" in outline, outline)
+      assertFalse("more nodes not shown" in outline, outline)
+    }
 
-  @Test
-  fun `the prompt preview includes generated source when the host can export it`(): Unit =
-    runBlocking {
+    test("the prompt preview includes generated source when the host can export it") {
       val host = FakeHost()
       val controller = DesignGuidelineController(host)
       val document = wearDocument()
@@ -145,9 +145,7 @@ class DesignGuidelinesTest {
       assertTrue("Modifier.width(80.dp)" in with.userText, with.userText)
     }
 
-  @Test
-  fun `the prompt is shown without a server key, and prefers the host's request`(): Unit =
-    runBlocking {
+    test("the prompt is shown without a server key, and prefers the host's request") {
       val host = FakeHost()
       val controller = DesignGuidelineController(host)
       val document = wearDocument()
@@ -187,79 +185,76 @@ class DesignGuidelinesTest {
       assertIs<DesignGuidelineController.PromptView.Hidden>(controller.prompt.value)
     }
 
-  @Test
-  fun `a recorded result reads back as findings`(): Unit = runBlocking {
-    val host = FakeHost()
-    host.recorded =
-      DesignGuidelineRecord(
-        designId = "workout",
-        revision = 2,
-        model = "anthropic/claude-haiku-5.5",
-        rulesVersion = 3,
-        asked = listOf("wear.layout.responsive-width", "wear.from-a-newer-set"),
-        verdicts =
-          DesignGuidelinePrompt.parseVerdicts(
-            """
-            {"verdicts":[
-              {"ruleId":"wear.layout.responsive-width","verdict":"fail","confidence":0.8,
-                "nodeIds":["stop"],"reason":"Fixed width."},
-              {"ruleId":"wear.from-a-newer-set","verdict":"fail","confidence":0.9,
-                "nodeIds":[],"reason":"Kept."}
-            ]}
-            """,
-          ),
-        ranBy = "agent:review-bot",
-      )
-    val controller = DesignGuidelineController(host)
-
-    controller.loadShared()
-
-    val shared = controller.shared.value!!
-    assertEquals("agent:review-bot", shared.ranBy)
-    assertEquals(2, shared.revision)
-    assertEquals(
-      listOf("wear.layout.responsive-width", "wear.from-a-newer-set"),
-      shared.findings.map { it.rule.id },
-    )
-  }
-
-  @Test
-  fun `an account the server allows checks on the server's key`(): Unit = runBlocking {
-    val host = FakeHost()
-    host.access = DesignGuidelineHost.ServerCheckAccess(true, "deepseek/deepseek-v4.1-flash", null)
-    host.serverOutcome =
-      DesignGuidelineHost.ServerCheckOutcome.Recorded(
+    test("a recorded result reads back as findings") {
+      val host = FakeHost()
+      host.recorded =
         DesignGuidelineRecord(
-          revision = 3,
-          model = "deepseek/deepseek-v4.1-flash",
-          rulesVersion = 6,
-          asked = listOf("wear.layout.responsive-width"),
+          designId = "workout",
+          revision = 2,
+          model = "anthropic/claude-haiku-5.5",
+          rulesVersion = 3,
+          asked = listOf("wear.layout.responsive-width", "wear.from-a-newer-set"),
           verdicts =
             DesignGuidelinePrompt.parseVerdicts(
-              """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"fail",""" +
-                """"confidence":0.9,"nodeIds":["stop"],"reason":"Fixed width."}]}""",
+              """
+        {"verdicts":[
+          {"ruleId":"wear.layout.responsive-width","verdict":"fail","confidence":0.8,
+            "nodeIds":["stop"],"reason":"Fixed width."},
+          {"ruleId":"wear.from-a-newer-set","verdict":"fail","confidence":0.9,
+            "nodeIds":[],"reason":"Kept."}
+        ]}
+        """,
             ),
-          ranBy = "github:yschimke",
-          servedModel = "deepseek/deepseek-v4.1-flash",
-        ),
+          ranBy = "agent:review-bot",
+        )
+      val controller = DesignGuidelineController(host)
+
+      controller.loadShared()
+
+      val shared = controller.shared.value!!
+      assertEquals("agent:review-bot", shared.ranBy)
+      assertEquals(2, shared.revision)
+      assertEquals(
+        listOf("wear.layout.responsive-width", "wear.from-a-newer-set"),
+        shared.findings.map { it.rule.id },
       )
-    val controller = DesignGuidelineController(host)
-    assertIs<DesignGuidelineState.AgentOnly>(controller.state.value)
+    }
 
-    controller.loadAccess()
-    assertIs<DesignGuidelineState.ServerReady>(controller.state.value)
-    assertTrue(controller.canUseServer)
-    controller.check(wearDocument())
+    test("an account the server allows checks on the server's key") {
+      val host = FakeHost()
+      host.access =
+        DesignGuidelineHost.ServerCheckAccess(true, "deepseek/deepseek-v4.1-flash", null)
+      host.serverOutcome =
+        DesignGuidelineHost.ServerCheckOutcome.Recorded(
+          DesignGuidelineRecord(
+            revision = 3,
+            model = "deepseek/deepseek-v4.1-flash",
+            rulesVersion = 6,
+            asked = listOf("wear.layout.responsive-width"),
+            verdicts =
+              DesignGuidelinePrompt.parseVerdicts(
+                """{"verdicts":[{"ruleId":"wear.layout.responsive-width","verdict":"fail",""" +
+                  """"confidence":0.9,"nodeIds":["stop"],"reason":"Fixed width."}]}""",
+              ),
+            ranBy = "github:yschimke",
+            servedModel = "deepseek/deepseek-v4.1-flash",
+          ),
+        )
+      val controller = DesignGuidelineController(host)
+      assertIs<DesignGuidelineState.AgentOnly>(controller.state.value)
 
-    val result = assertIs<DesignGuidelineState.ServerReady>(controller.state.value).result!!
-    assertEquals(listOf("wear.layout.responsive-width"), result.findings.map { it.rule.id })
-    assertEquals("github:yschimke", result.ranBy)
-    assertEquals("github:yschimke", controller.shared.value!!.ranBy)
-  }
+      controller.loadAccess()
+      assertIs<DesignGuidelineState.ServerReady>(controller.state.value)
+      assertTrue(controller.canUseServer)
+      controller.check(wearDocument())
 
-  @Test
-  fun `an account the server does not allow stays in agent-only handoff state`(): Unit =
-    runBlocking {
+      val result = assertIs<DesignGuidelineState.ServerReady>(controller.state.value).result!!
+      assertEquals(listOf("wear.layout.responsive-width"), result.findings.map { it.rule.id })
+      assertEquals("github:yschimke", result.ranBy)
+      assertEquals("github:yschimke", controller.shared.value!!.ranBy)
+    }
+
+    test("an account the server does not allow stays in agent-only handoff state") {
       val host = FakeHost()
       host.access =
         DesignGuidelineHost.ServerCheckAccess(false, null, "not enabled for this account")
@@ -269,56 +264,55 @@ class DesignGuidelinesTest {
       assertFalse(controller.canUseServer)
     }
 
-  @Test
-  fun `agent guidelines prompt names the design and both MCP tools`() {
-    val prompt = agentGuidelinesPrompt("workout-screen")
-    assertTrue("workout-screen" in prompt)
-    assertTrue("ui_builder_guidelines_prompt" in prompt)
-    assertTrue("ui_builder_record_guidelines" in prompt)
+    test("agent guidelines prompt names the design and both MCP tools") {
+      val prompt = agentGuidelinesPrompt("workout-screen")
+      assertTrue("workout-screen" in prompt)
+      assertTrue("ui_builder_guidelines_prompt" in prompt)
+      assertTrue("ui_builder_record_guidelines" in prompt)
+    }
+
+    test("a record from before a rule was renamed still reads as that rule") {
+      val record =
+        DesignGuidelineRecord(
+          revision = 1,
+          model = "m",
+          rulesVersion = 5,
+          asked = listOf("wear.containers-have-actions"),
+          verdicts =
+            DesignGuidelinePrompt.parseVerdicts(
+              """{"verdicts":[{"ruleId":"wear.containers-have-actions","verdict":"fail",""" +
+                """"confidence":0.9,"nodeIds":["stop"],"reason":"No action."}]}""",
+            ),
+        )
+      val finding = record.toResult(DesignGuidelineRuleSet.Bundled).findings.single()
+      assertEquals("wear.containers-have-actions", finding.rule.id)
+      assertTrue(finding.rule.guidance.isNotBlank(), "the renamed rule's guidance is found")
+    }
   }
 
-  @Test
-  fun `a record from before a rule was renamed still reads as that rule`() {
-    val record =
-      DesignGuidelineRecord(
-        revision = 1,
-        model = "m",
-        rulesVersion = 5,
-        asked = listOf("wear.containers-have-actions"),
-        verdicts =
-          DesignGuidelinePrompt.parseVerdicts(
-            """{"verdicts":[{"ruleId":"wear.containers-have-actions","verdict":"fail",""" +
-              """"confidence":0.9,"nodeIds":["stop"],"reason":"No action."}]}""",
-          ),
-      )
-    val finding = record.toResult(DesignGuidelineRuleSet.Bundled).findings.single()
-    assertEquals("wear.containers-have-actions", finding.rule.id)
-    assertTrue(finding.rule.guidance.isNotBlank(), "the renamed rule's guidance is found")
-  }
+private class FakeHost : DesignGuidelineHost {
+  var sourceText: String? = null
+  var hosted: DesignGuidelineRequest? = null
+  var recorded: DesignGuidelineRecord? = null
+  var access: DesignGuidelineHost.ServerCheckAccess? = null
+  var serverOutcome: DesignGuidelineHost.ServerCheckOutcome =
+    DesignGuidelineHost.ServerCheckOutcome.Refused("none")
 
-  private class FakeHost : DesignGuidelineHost {
-    var sourceText: String? = null
-    var hosted: DesignGuidelineRequest? = null
-    var recorded: DesignGuidelineRecord? = null
-    var access: DesignGuidelineHost.ServerCheckAccess? = null
-    var serverOutcome: DesignGuidelineHost.ServerCheckOutcome =
-      DesignGuidelineHost.ServerCheckOutcome.Refused("none")
+  override suspend fun source(document: UiBuilderDocument) = sourceText
 
-    override suspend fun source(document: UiBuilderDocument) = sourceText
+  override suspend fun hostedRequest(document: UiBuilderDocument) = hosted
 
-    override suspend fun hostedRequest(document: UiBuilderDocument) = hosted
+  override suspend fun sharedResult() = recorded
 
-    override suspend fun sharedResult() = recorded
+  override suspend fun serverAccess() = access
 
-    override suspend fun serverAccess() = access
+  override suspend fun runServerCheck(document: UiBuilderDocument) = serverOutcome
+}
 
-    override suspend fun runServerCheck(document: UiBuilderDocument) = serverOutcome
-  }
-
-  private fun wearDocument(): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      """
+private fun wearDocument(): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    """
       {
         "schema": "compose-ui-builder-document/v1-candidate",
         "id": "workout",
@@ -338,11 +332,10 @@ class DesignGuidelinesTest {
         }
       }
       """,
-    )
+  )
 
-  @Suppress("unused")
-  private fun JsonObject.text(name: String) = (this[name] as JsonPrimitive).content
-}
+@Suppress("unused")
+private fun JsonObject.text(name: String) = (this[name] as JsonPrimitive).content
 
 /**
  * Where a rule's guidance may be quoted from: developer.android.com design guides and agent skills,

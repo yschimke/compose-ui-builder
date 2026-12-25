@@ -45,7 +45,7 @@ pinned. Local contracts and the compiler can be staged into one manifest:
 ```shell
 python3 scripts/stage-local-dependency.py --checkout /path/to/contracts --module :ui-builder-protocol --output build/local-dependencies/remote-export
 python3 scripts/stage-local-dependency.py --checkout /path/to/compose-ai-tools --module :remotecompose-json --output build/local-dependencies/remote-export
-VERIFY_REMOTE_DOCUMENT_EXPORTS=true ./gradlew -PlocalDependencies=build/local-dependencies/remote-export/local-dependencies.properties :server:test --tests '*RemoteDocumentExportExecutorTest' --tests '*ServeUiBuilderRoutesTest' :mcp:test --tests '*UiBuilderMcpAdapterTest' :ui-builder:jvmTest --tests '*EditorExportMenuTest' :ui-builder:wasmFrontendDist :server:installDist
+VERIFY_REMOTE_DOCUMENT_EXPORTS=true ./gradlew -PlocalDependencies=build/local-dependencies/remote-export/local-dependencies.properties :server:test --tests '*RemoteDocumentExportExecutorTest*' --tests '*ServeUiBuilderRoutesTest*' :mcp:test --tests '*UiBuilderMcpAdapterTest*' :ui-builder:jvmTest --tests '*EditorExportMenuTest*' :ui-builder:wasmFrontendDist :server:installDist
 ```
 
 The hosted `ui_builder_export` accepts these formats. Standalone MCP adds `export_design`, with an

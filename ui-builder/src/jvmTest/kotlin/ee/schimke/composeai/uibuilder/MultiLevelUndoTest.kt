@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.canvas.withDevicePreset
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -23,20 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * rather than stamping its own, so the next undo doesn't misread its predecessor as a foreign write
  * (`UNSAFE_COMPENSATION`) while `canUndo` stays true.
  */
-class MultiLevelUndoTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val titleId = "main-episode-title"
-  private val originalTitle = "Episode 140: Lorem ipsum dolor"
-
-  @Test
-  fun `three property edits undo one at a time, all the way back`() {
+val MultiLevelUndoTest by testSuite {
+  test("three property edits undo one at a time, all the way back") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     assertEquals(originalTitle, state.title())
 
@@ -54,8 +42,7 @@ class MultiLevelUndoTest {
     assertFalse(reducer.canUndo(state))
   }
 
-  @Test
-  fun `redo walks the same history forward, and undo can walk it back again`() {
+  test("redo walks the same history forward, and undo can walk it back again") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     listOf("one", "two", "three").forEach { value ->
       state = reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(titleId, "text", value))
@@ -77,8 +64,7 @@ class MultiLevelUndoTest {
     }
   }
 
-  @Test
-  fun `switching phone to foldable to tablet leaves one undo per device`() {
+  test("switching phone to foldable to tablet leaves one undo per device") {
     // The environment lane: the device-preset menu is a few clicks plus an undo, which must restore
     // the frame.
     val phone = UiBuilderDevicePreset("id:pixel_7", "Pixel 7", "Phones", 411, 914, 2.625)
@@ -97,19 +83,23 @@ class MultiLevelUndoTest {
           ),
         )
     }
-    assertEquals(tablet.frame(), state.frame())
+    assertEquals(tablet.frameMultiLevelUndo(), state.frameMultiLevelUndo())
 
-    listOf(foldable.frame(), phone.frame(), original.frame()).forEach { expected ->
-      state = reducer.reduce(state, UiBuilderEditorEvent.Undo)
-      assertIs<CommandOutcome.Accepted>(state.lastOutcome, "undo back to $expected")
-      // All three fields together, every step — including density, which two of the presets share
-      // and one does not.
-      assertEquals(expected, state.frame())
-    }
+    listOf(
+        foldable.frameMultiLevelUndo(),
+        phone.frameMultiLevelUndo(),
+        original.frameMultiLevelUndo(),
+      )
+      .forEach { expected ->
+        state = reducer.reduce(state, UiBuilderEditorEvent.Undo)
+        assertIs<CommandOutcome.Accepted>(state.lastOutcome, "undo back to $expected")
+        // All three fields together, every step — including density, which two of the presets share
+        // and one does not.
+        assertEquals(expected, state.frameMultiLevelUndo())
+      }
   }
 
-  @Test
-  fun `a collaborator's write still blocks the undo that would clobber it`() {
+  test("a collaborator's write still blocks the undo that would clobber it") {
     // The check the fix must not have loosened. `CollaborationConvergenceTest` covers this at the
     // reducer; asserted here too because the rewrite moved the revision this guard reads.
     val mine = UiBuilderEditorReducer(catalog, actorId = "github:alice", clientId = "tab-a")
@@ -125,8 +115,7 @@ class MultiLevelUndoTest {
     assertEquals("theirs", refused.title())
   }
 
-  @Test
-  fun `undoing does not disturb the nodes an edit never touched`() {
+  test("undoing does not disturb the nodes an edit never touched") {
     var state = reducer.initial(document, selectedNodeId = titleId)
     val originalNodes = state.document.nodes
     listOf("one", "two").forEach { value ->
@@ -137,25 +126,40 @@ class MultiLevelUndoTest {
     assertEquals(originalNodes, state.document.nodes)
     assertTrue(state.document.revision > document.revision, "history still advances the revision")
   }
-
-  private fun UiBuilderEditorState.title(): String =
-    document.nodes
-      .getValue(titleId)
-      .properties
-      .getValue("text")
-      .jsonObject
-      .getValue("value")
-      .jsonPrimitive
-      .content
-
-  private fun UiBuilderEditorState.frame(): Triple<Int, Int, Double> =
-    document.screenEnvironmentSettings().frame()
-
-  private fun ScreenEnvironmentSettings.frame(): Triple<Int, Int, Double> =
-    Triple(widthDp, heightDp, density)
-
-  private fun UiBuilderDevicePreset.frame(): Triple<Int, Int, Double> =
-    Triple(widthDp, heightDp, density)
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val titleId = "main-episode-title"
+
+private val originalTitle = "Episode 140: Lorem ipsum dolor"
+
+private fun UiBuilderEditorState.title(): String =
+  document.nodes
+    .getValue(titleId)
+    .properties
+    .getValue("text")
+    .jsonObject
+    .getValue("value")
+    .jsonPrimitive
+    .content
+
+private fun UiBuilderEditorState.frameMultiLevelUndo(): Triple<Int, Int, Double> =
+  document.screenEnvironmentSettings().frameMultiLevelUndo()
+
+private fun ScreenEnvironmentSettings.frameMultiLevelUndo(): Triple<Int, Int, Double> =
+  Triple(widthDp, heightDp, density)
+
+private fun UiBuilderDevicePreset.frameMultiLevelUndo(): Triple<Int, Int, Double> =
+  Triple(widthDp, heightDp, density)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

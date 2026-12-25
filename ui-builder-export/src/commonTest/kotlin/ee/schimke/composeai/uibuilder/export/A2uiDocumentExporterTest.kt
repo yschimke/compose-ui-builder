@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -14,109 +14,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-class A2uiDocumentExporterTest {
-
-  private fun wrapped(type: String, value: String) = buildJsonObject {
-    put("type", type)
-    put("value", value)
-  }
-
-  private fun document(
-    nodes: List<UiBuilderNode>,
-    roots: List<String> = listOf(nodes.first().id),
-    state: JsonObject = JsonObject(emptyMap()),
-  ) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "booking",
-      title = "Booking",
-      revision = 1,
-      catalogPin = buildJsonObject { put("catalogId", "a2ui-catalog") },
-      environment = JsonObject(emptyMap()),
-      stateVariables = state,
-      roots = roots,
-      nodes = nodes.associateBy { it.id },
-    )
-
-  private val card =
-    listOf(
-      UiBuilderNode("card", "a2ui/Card", slots = mapOf("child" to listOf("column"))),
-      UiBuilderNode(
-        "column",
-        "a2ui/Column",
-        properties = buildJsonObject { put("align", wrapped("enum", "stretch")) },
-        slots = mapOf("children" to listOf("title", "name", "book")),
-      ),
-      UiBuilderNode(
-        "title",
-        "a2ui/Text",
-        properties =
-          buildJsonObject {
-            put("text", wrapped("string", "Weekend in Lisbon"))
-            put("variant", wrapped("enum", "h3"))
-          },
-      ),
-      UiBuilderNode(
-        "name",
-        "a2ui/TextField",
-        properties =
-          buildJsonObject {
-            put("label", wrapped("string", "Full name"))
-            put(
-              "value",
-              buildJsonObject {
-                put("type", "state")
-                put("variable", "fullName")
-              },
-            )
-          },
-      ),
-      UiBuilderNode(
-        "book",
-        "a2ui/Button",
-        properties =
-          buildJsonObject {
-            put("variant", wrapped("enum", "primary"))
-            put(
-              "action",
-              buildJsonObject {
-                put("type", "object")
-                put(
-                  "fields",
-                  buildJsonObject {
-                    put(
-                      "event",
-                      buildJsonObject {
-                        put("type", "object")
-                        put("fields", buildJsonObject { put("name", wrapped("string", "book")) })
-                      },
-                    )
-                  },
-                )
-              },
-            )
-          },
-        slots = mapOf("child" to listOf("book_label")),
-      ),
-      UiBuilderNode(
-        "book_label",
-        "a2ui/Text",
-        properties = buildJsonObject { put("text", wrapped("string", "Book")) },
-      ),
-    )
-
-  private val state = buildJsonObject {
-    put(
-      "fullName",
-      buildJsonObject {
-        put("type", "text")
-        put("initialValue", "Ada Lovelace")
-      },
-    )
-  }
-
-  @Test
-  fun `a design lowers to createSurface, updateDataModel and updateComponents`() {
+val A2uiDocumentExporterTest by testSuite {
+  test("a design lowers to createSurface, updateDataModel and updateComponents") {
     val emitted =
       assertIs<A2uiDocumentExporter.Result.Emitted>(
         A2uiDocumentExporter.export(document(card, state = state)),
@@ -136,8 +35,7 @@ class A2uiDocumentExporterTest {
     )
   }
 
-  @Test
-  fun `components are flat, the root is renamed and references follow`() {
+  test("components are flat, the root is renamed and references follow") {
     val emitted =
       assertIs<A2uiDocumentExporter.Result.Emitted>(
         A2uiDocumentExporter.export(document(card, state = state)),
@@ -175,8 +73,7 @@ class A2uiDocumentExporterTest {
     )
   }
 
-  @Test
-  fun `the source is JSON Lines, one message per line`() {
+  test("the source is JSON Lines, one message per line") {
     val emitted =
       assertIs<A2uiDocumentExporter.Result.Emitted>(
         A2uiDocumentExporter.export(document(card, state = state)),
@@ -186,8 +83,7 @@ class A2uiDocumentExporterTest {
     lines.forEach { Json.parseToJsonElement(it).jsonObject }
   }
 
-  @Test
-  fun `what A2UI cannot express is refused with a reason`() {
+  test("what A2UI cannot express is refused with a reason") {
     val bad =
       listOf(
         UiBuilderNode("col", "a2ui/Column", slots = mapOf("children" to listOf("box", "label"))),
@@ -218,8 +114,7 @@ class A2uiDocumentExporterTest {
     assertTrue("state `missing` is not declared" in reasons, reasons)
   }
 
-  @Test
-  fun `a design with two roots is refused`() {
+  test("a design with two roots is refused") {
     val refused =
       assertIs<A2uiDocumentExporter.Result.Refused>(
         A2uiDocumentExporter.export(
@@ -236,8 +131,7 @@ class A2uiDocumentExporterTest {
    * `Tabs` nests its bodies in `[{title, child}]`, so the builder holds them in a `tabs` slot (each
    * one a placed node the export reaches) and the titles in a `titles` list beside it.
    */
-  @Test
-  fun `tabs zip their slot with their titles and emit every body`() {
+  test("tabs zip their slot with their titles and emit every body") {
     val nodes =
       listOf(
         UiBuilderNode(
@@ -283,8 +177,7 @@ class A2uiDocumentExporterTest {
     )
   }
 
-  @Test
-  fun `a reference to a missing node is refused`() {
+  test("a reference to a missing node is refused") {
     val refused =
       assertIs<A2uiDocumentExporter.Result.Refused>(
         A2uiDocumentExporter.export(
@@ -298,4 +191,103 @@ class A2uiDocumentExporterTest {
       refused.reasons,
     )
   }
+}
+
+private fun wrapped(type: String, value: String) = buildJsonObject {
+  put("type", type)
+  put("value", value)
+}
+
+private fun document(
+  nodes: List<UiBuilderNode>,
+  roots: List<String> = listOf(nodes.first().id),
+  state: JsonObject = JsonObject(emptyMap()),
+) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "booking",
+    title = "Booking",
+    revision = 1,
+    catalogPin = buildJsonObject { put("catalogId", "a2ui-catalog") },
+    environment = JsonObject(emptyMap()),
+    stateVariables = state,
+    roots = roots,
+    nodes = nodes.associateBy { it.id },
+  )
+
+private val card =
+  listOf(
+    UiBuilderNode("card", "a2ui/Card", slots = mapOf("child" to listOf("column"))),
+    UiBuilderNode(
+      "column",
+      "a2ui/Column",
+      properties = buildJsonObject { put("align", wrapped("enum", "stretch")) },
+      slots = mapOf("children" to listOf("title", "name", "book")),
+    ),
+    UiBuilderNode(
+      "title",
+      "a2ui/Text",
+      properties =
+        buildJsonObject {
+          put("text", wrapped("string", "Weekend in Lisbon"))
+          put("variant", wrapped("enum", "h3"))
+        },
+    ),
+    UiBuilderNode(
+      "name",
+      "a2ui/TextField",
+      properties =
+        buildJsonObject {
+          put("label", wrapped("string", "Full name"))
+          put(
+            "value",
+            buildJsonObject {
+              put("type", "state")
+              put("variable", "fullName")
+            },
+          )
+        },
+    ),
+    UiBuilderNode(
+      "book",
+      "a2ui/Button",
+      properties =
+        buildJsonObject {
+          put("variant", wrapped("enum", "primary"))
+          put(
+            "action",
+            buildJsonObject {
+              put("type", "object")
+              put(
+                "fields",
+                buildJsonObject {
+                  put(
+                    "event",
+                    buildJsonObject {
+                      put("type", "object")
+                      put("fields", buildJsonObject { put("name", wrapped("string", "book")) })
+                    },
+                  )
+                },
+              )
+            },
+          )
+        },
+      slots = mapOf("child" to listOf("book_label")),
+    ),
+    UiBuilderNode(
+      "book_label",
+      "a2ui/Text",
+      properties = buildJsonObject { put("text", wrapped("string", "Book")) },
+    ),
+  )
+
+private val state = buildJsonObject {
+  put(
+    "fullName",
+    buildJsonObject {
+      put("type", "text")
+      put("initialValue", "Ada Lovelace")
+    },
+  )
 }

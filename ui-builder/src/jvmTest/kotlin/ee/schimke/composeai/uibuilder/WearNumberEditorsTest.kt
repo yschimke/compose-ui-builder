@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlinx.serialization.json.JsonObject
@@ -12,11 +12,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * Wear's numbers (Slider, Stepper, progress ring, Text size) are editable where their Material 3
  * counterparts are, though the editor overrides are keyed on `m3/…` ids.
  */
-class WearNumberEditorsTest {
-  private val catalog = SyntheticCatalogs.wear
-
-  @Test
-  fun `every Wear slider, stepper, progress and text number has an editor`() {
+val WearNumberEditorsTest by testSuite {
+  test("every Wear slider, stepper, progress and text number has an editor") {
     val properties =
       mapOf(
         "wear-m3/slider" to listOf("value", "valueFrom", "valueTo", "steps"),
@@ -33,8 +30,7 @@ class WearNumberEditorsTest {
     assertEquals(emptyList(), missing, "Wear numbers with no editor")
   }
 
-  @Test
-  fun `a Wear slider's range can be set`() {
+  test("a Wear slider's range can be set") {
     val reducer = UiBuilderEditorReducer(catalog)
     val document = assertNotNull(reducer.previewDocument("wear-m3/slider"))
     val slider = document.nodes.values.single { it.componentId == "wear-m3/slider" }
@@ -47,8 +43,7 @@ class WearNumberEditorsTest {
     assertEquals(2.0, (valueTo?.get("value") as? JsonPrimitive)?.content?.toDouble())
   }
 
-  @Test
-  fun `a Wear slider's steps are a count, so a fraction is refused`() {
+  test("a Wear slider's steps are a count, so a fraction is refused") {
     val reducer = UiBuilderEditorReducer(catalog)
     val document = assertNotNull(reducer.previewDocument("wear-m3/slider"))
     val slider = document.nodes.values.single { it.componentId == "wear-m3/slider" }
@@ -64,3 +59,5 @@ class WearNumberEditorsTest {
     assertEquals("3", (steps?.get("value") as? JsonPrimitive)?.content)
   }
 }
+
+private val catalog = SyntheticCatalogs.wear

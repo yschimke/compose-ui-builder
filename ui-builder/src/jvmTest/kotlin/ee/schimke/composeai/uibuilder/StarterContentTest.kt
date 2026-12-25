@@ -1,5 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
+import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.capability.ComponentCapability
@@ -17,7 +19,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.VariableFontText
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -31,36 +32,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * runtime silently drops entries that don't fit, so these tests make a stale entry (renamed slot,
  * dropped icon key) fail the build.
  */
-class StarterContentTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-
-  /**
-   * The widget catalog, whose Remote Material 3 seeds are checked against it rather than M3. It
-   * stays the real published one: these checks hold the builder's own [StarterContent] and
-   * `RemoteMaterial3` tables to what remote-m3 declares, which a catalog built here would only
-   * restate.
-   */
-  private val remoteCatalog = publishedTestCatalog("remote-m3")
-
-  /** An A2UI-shaped catalog, whose required values are seeded against it. */
-  private val a2uiCatalog = SyntheticCatalogs.a2ui
-
-  private fun catalogFor(componentId: String) =
-    when {
-      componentId.startsWith("remote-m3/") -> remoteCatalog
-      componentId.startsWith("a2ui/") -> a2uiCatalog
-      else -> catalog
-    }
-
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `every starter entry names a component slot and value the catalog declares`() {
+val StarterContentTest by testSuite {
+  test("every starter entry names a component slot and value the catalog declares") {
     // `wear-m3` is synthesised at runtime by `:ui-builder-runtime` (not a dependency here), so Wear
     // seeds are only checked to name a component the generator publishes; `WearM3ScreenCatalogTest`
     // in the runtime checks the palette offers exactly those ids.
@@ -102,8 +75,7 @@ class StarterContentTest {
    * The values a Remote Material 3 component is inserted with name properties it declares
    * (`checked`, `progress` are required for export).
    */
-  @Test
-  fun `every Remote Material 3 number has an editor with finite bounds`() {
+  test("every Remote Material 3 number has an editor with finite bounds") {
     RemoteMaterial3.components.forEach { entry ->
       val component = assertNotNull(remoteCatalog.componentsById[entry.componentId])
       component.properties
@@ -124,8 +96,7 @@ class StarterContentTest {
     }
   }
 
-  @Test
-  fun `the adaptive widget is seeded into every slot it declares`() {
+  test("the adaptive widget is seeded into every slot it declares") {
     val component = assertNotNull(remoteCatalog.componentsById[AdaptiveWearWidget.COMPONENT_ID])
     val seeded = StarterContent.forComponent(AdaptiveWearWidget.COMPONENT_ID)
     assertEquals(AdaptiveWearWidget.CONTENT_SLOTS.toSet(), seeded.keys)
@@ -138,8 +109,7 @@ class StarterContentTest {
     }
   }
 
-  @Test
-  fun `every Remote Material 3 property seed names a declared property`() {
+  test("every Remote Material 3 property seed names a declared property") {
     val offered = RemoteMaterial3.components.map { it.componentId }
     StarterContent.componentIds
       .filter { it.startsWith("remote-m3/remote-") }
@@ -164,61 +134,11 @@ class StarterContentTest {
     }
   }
 
-  private fun assertCheckedSeed(
-    parent: ComponentCapability,
-    slot: SlotCapability,
-    children: List<StarterNode>,
-    catalog: ee.schimke.composeai.uibuilder.capability.CapabilityCatalog = this.catalog,
-  ) {
-    val where = "${parent.componentId}.${slot.name}"
-    assertTrue(
-      children.size >= slot.cardinality.min,
-      "$where seeds fewer children than its minimum",
-    )
-    slot.cardinality.max?.let {
-      assertTrue(children.size <= it, "$where seeds more children than its maximum")
-    }
-    children.forEach { child ->
-      val capability =
-        assertNotNull(
-          catalog.componentsById[child.componentId],
-          "$where seeds ${child.componentId}, which is not in the catalog",
-        )
-      assertTrue(
-        slot.accepts(capability),
-        "$where does not accept ${child.componentId}",
-      )
-      child.properties.forEach { (name, encoded) ->
-        val property =
-          assertNotNull(
-            capability.propertiesByName[name],
-            "${child.componentId} does not declare property $name",
-          )
-        val value = assertNotNull(encoded["value"], "$name is seeded without a value")
-        if (property.allowedValues.isNotEmpty()) {
-          assertTrue(
-            value in property.allowedValues,
-            "${child.componentId}.$name is seeded with a value outside its allowed set",
-          )
-        }
-      }
-      child.slots.forEach { (childSlotName, grandchildren) ->
-        val childSlot =
-          assertNotNull(
-            capability.slotsByName[childSlotName],
-            "${child.componentId} does not declare slot $childSlotName",
-          )
-        assertCheckedSeed(capability, childSlot, grandchildren, catalog)
-      }
-    }
-  }
-
   /**
    * Inserting any catalog component leaves a document the validator accepts, including parent
    * cardinality.
    */
-  @Test
-  fun `inserting any catalog component leaves a capability valid document`() {
+  test("inserting any catalog component leaves a capability valid document") {
     val validator = CapabilityValidator(catalog)
     catalog.components.forEach { component ->
       val initial = reducer.initial(document, selectedNodeId = "main-background")
@@ -241,8 +161,7 @@ class StarterContentTest {
    * The same for an A2UI palette: every component inserts into the column validly, thanks to the
    * seeded schema-required `action`, `max`, `value` and `options`.
    */
-  @Test
-  fun `inserting any A2UI component into the A2UI seed leaves a valid document`() {
+  test("inserting any A2UI component into the A2UI seed leaves a valid document") {
     val a2uiReducer = UiBuilderEditorReducer(a2uiCatalog)
     val validator = CapabilityValidator(a2uiCatalog)
     val seed =
@@ -282,8 +201,7 @@ class StarterContentTest {
   /**
    * A2UI's numbers aren't `…Dp` or ranged, so they need the catalog's editor rules to be editable.
    */
-  @Test
-  fun `an A2UI slider's range, value and weight are editable numbers`() {
+  test("an A2UI slider's range, value and weight are editable numbers") {
     val a2uiReducer = UiBuilderEditorReducer(a2uiCatalog)
     val seed =
       publishedTestSeed(
@@ -311,8 +229,7 @@ class StarterContentTest {
     assertEquals(0.1, assertNotNull(fields["weight"]).numberBounds?.minimum)
   }
 
-  @Test
-  fun `an icon button arrives holding an icon`() {
+  test("an icon button arrives holding an icon") {
     val inserted = insert("m3/icon-button")
     val iconId =
       inserted.document.nodes.getValue(inserted.rootId).slots.getValue("content").single()
@@ -326,8 +243,7 @@ class StarterContentTest {
    * A button arrives with a text label, not the enum's first icon (the generic fill tried icons
    * first).
    */
-  @Test
-  fun `a button arrives reading Button rather than holding an icon`() {
+  test("a button arrives reading Button rather than holding an icon") {
     val inserted = insert("m3/button")
     val labelId =
       inserted.document.nodes.getValue(inserted.rootId).slots.getValue("content").single()
@@ -337,8 +253,7 @@ class StarterContentTest {
     assertEquals("Button", label.stringProperty("text"))
   }
 
-  @Test
-  fun `a card arrives with a title over supporting text`() {
+  test("a card arrives with a title over supporting text") {
     val inserted = insert("m3/card")
     val columnId =
       inserted.document.nodes.getValue(inserted.rootId).slots.getValue("content").single()
@@ -350,8 +265,7 @@ class StarterContentTest {
     assertEquals(listOf("Card title", "Supporting text for this card."), lines)
   }
 
-  @Test
-  fun `a lazy column arrives with three item cards`() {
+  test("a lazy column arrives with three item cards") {
     val inserted = insert("layout/lazy-column")
     val items = inserted.document.nodes.getValue(inserted.rootId).slots.getValue("items")
 
@@ -371,8 +285,7 @@ class StarterContentTest {
    * A seed reached through a required-slot fill: `m3/search-bar`'s `inputField` minimum resolves to
    * a search field carrying the placeholder and magnifier.
    */
-  @Test
-  fun `a search bar arrives with a placeholder and a leading icon`() {
+  test("a search bar arrives with a placeholder and a leading icon") {
     val inserted = insert("m3/search-bar")
     val fieldId =
       inserted.document.nodes.getValue(inserted.rootId).slots.getValue("inputField").single()
@@ -393,8 +306,7 @@ class StarterContentTest {
   }
 
   /** The promise the seed makes: everything it adds is an ordinary node that can be deleted. */
-  @Test
-  fun `a seeded child can be deleted and leaves a valid document`() {
+  test("a seeded child can be deleted and leaves a valid document") {
     val inserted = insert("layout/lazy-column")
     val firstItem =
       inserted.document.nodes.getValue(inserted.rootId).slots.getValue("items").first()
@@ -410,8 +322,7 @@ class StarterContentTest {
    * Wrapping supplies the content itself, so the created container isn't seeded (its seed would
    * outlive the placeholder sweep).
    */
-  @Test
-  fun `wrapping a selection does not seed starter content`() {
+  test("wrapping a selection does not seed starter content") {
     val initial = reducer.initial(document, selectedNodeId = "main-episode-title")
     val wrapped = reducer.reduce(initial, UiBuilderEditorEvent.WrapSelection("m3/card"))
 
@@ -424,8 +335,7 @@ class StarterContentTest {
    * A seeded insert's batch stays far inside `maximumOperationsPerBatch` (256); a large seed should
    * be reconsidered, not the batch enlarged.
    */
-  @Test
-  fun `no seeded insert exceeds a reviewable number of nodes`() {
+  test("no seeded insert exceeds a reviewable number of nodes") {
     catalog.components.forEach { component ->
       val initial = reducer.initial(document, selectedNodeId = "main-background")
       val target = reducer.dropTarget(initial, component.componentId) ?: return@forEach
@@ -435,23 +345,100 @@ class StarterContentTest {
       assertTrue(added <= 16, "${component.componentId} inserts $added nodes")
     }
   }
-
-  private data class Insertion(val state: UiBuilderEditorState, val rootId: String) {
-    val document: UiBuilderDocument
-      get() = state.document
-  }
-
-  private fun insert(componentId: String): Insertion {
-    val initial = reducer.initial(document, selectedNodeId = "main-background")
-    val target = requireNotNull(reducer.dropTarget(initial, componentId))
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
-    assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
-    return Insertion(inserted, assertNotNull(inserted.selectedNodeId))
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private fun UiBuilderNode.stringProperty(name: String): String =
-    properties.getValue(name).jsonObject.getValue("value").jsonPrimitive.content
 }
+
+private data class Insertion(val state: UiBuilderEditorState, val rootId: String) {
+  val document: UiBuilderDocument
+    get() = state.document
+}
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+/**
+ * The widget catalog, whose Remote Material 3 seeds are checked against it rather than M3. It stays
+ * the real published one: these checks hold the builder's own [StarterContent] and
+ * `RemoteMaterial3` tables to what remote-m3 declares, which a catalog built here would only
+ * restate.
+ */
+private val remoteCatalog = publishedTestCatalog("remote-m3")
+
+/** An A2UI-shaped catalog, whose required values are seeded against it. */
+private val a2uiCatalog = SyntheticCatalogs.a2ui
+
+private fun catalogFor(componentId: String) =
+  when {
+    componentId.startsWith("remote-m3/") -> remoteCatalog
+    componentId.startsWith("a2ui/") -> a2uiCatalog
+    else -> catalog
+  }
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun assertCheckedSeed(
+  parent: ComponentCapability,
+  slot: SlotCapability,
+  children: List<StarterNode>,
+  within: CapabilityCatalog = catalog,
+) {
+  val where = "${parent.componentId}.${slot.name}"
+  assertTrue(
+    children.size >= slot.cardinality.min,
+    "$where seeds fewer children than its minimum",
+  )
+  slot.cardinality.max?.let {
+    assertTrue(children.size <= it, "$where seeds more children than its maximum")
+  }
+  children.forEach { child ->
+    val capability =
+      assertNotNull(
+        within.componentsById[child.componentId],
+        "$where seeds ${child.componentId}, which is not in the catalog",
+      )
+    assertTrue(
+      slot.accepts(capability),
+      "$where does not accept ${child.componentId}",
+    )
+    child.properties.forEach { (name, encoded) ->
+      val property =
+        assertNotNull(
+          capability.propertiesByName[name],
+          "${child.componentId} does not declare property $name",
+        )
+      val value = assertNotNull(encoded["value"], "$name is seeded without a value")
+      if (property.allowedValues.isNotEmpty()) {
+        assertTrue(
+          value in property.allowedValues,
+          "${child.componentId}.$name is seeded with a value outside its allowed set",
+        )
+      }
+    }
+    child.slots.forEach { (childSlotName, grandchildren) ->
+      val childSlot =
+        assertNotNull(
+          capability.slotsByName[childSlotName],
+          "${child.componentId} does not declare slot $childSlotName",
+        )
+      assertCheckedSeed(capability, childSlot, grandchildren, within)
+    }
+  }
+}
+
+private fun insert(componentId: String): Insertion {
+  val initial = reducer.initial(document, selectedNodeId = "main-background")
+  val target = requireNotNull(reducer.dropTarget(initial, componentId))
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
+  assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
+  return Insertion(inserted, assertNotNull(inserted.selectedNodeId))
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+private fun UiBuilderNode.stringProperty(name: String): String =
+  properties.getValue(name).jsonObject.getValue("value").jsonPrimitive.content

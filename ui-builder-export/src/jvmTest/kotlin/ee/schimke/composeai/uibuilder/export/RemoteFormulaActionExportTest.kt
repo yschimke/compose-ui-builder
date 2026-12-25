@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContains
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -13,34 +13,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * is then, so `x = x + 40` moves `x` on from wherever it has got to rather than to a value fixed at
  * export.
  */
-class RemoteFormulaActionExportTest {
-  private fun export(actions: String): WearWidgetCodeExporter.Result =
-    WearWidgetCodeExporter.export(
-      Json.decodeFromJsonElement<UiBuilderDocument>(
-        Json.parseToJsonElement(
-          """
-          {"schema":"ui-builder-design-v1","id":"steps","title":"Steps","revision":1,
-           "catalogPin":{},"environment":{},
-           "stateVariables":{
-             "x":{"type":"value","valueType":"float","initialValue":40,
-               "nullable":false,"persistence":"session"},
-             "count":{"type":"value","valueType":"int","initialValue":0,
-               "nullable":false,"persistence":"session"},
-             "label":{"type":"value","valueType":"string","initialValue":"",
-               "nullable":false,"persistence":"session"}},
-           "roots":["host"],
-           "nodes":{
-            "host":{"id":"host","componentId":"remote-m3/widget-container-small",
-              "slots":{"content":["box"]}},
-            "box":{"id":"box","componentId":"layout/box",
-              "eventBindings":{"click":$actions}}}}
-          """,
-        ) as JsonObject,
-      ),
-    )
-
-  @Test
-  fun `a click sets state to a formula over state`() {
+val RemoteFormulaActionExportTest by testSuite {
+  test("a click sets state to a formula over state") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           export(
@@ -57,8 +31,7 @@ class RemoteFormulaActionExportTest {
     assertContains(source, "combinedAction(")
   }
 
-  @Test
-  fun `an increment may add a formula`() {
+  test("an increment may add a formula") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           export(
@@ -71,8 +44,7 @@ class RemoteFormulaActionExportTest {
     assertContains(source, "valueChangeAction(count, (count + (count + 1.ri)))")
   }
 
-  @Test
-  fun `a formula the variable cannot hold is refused where it is`() {
+  test("a formula the variable cannot hold is refused where it is") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         export(
@@ -84,3 +56,28 @@ class RemoteFormulaActionExportTest {
     assertTrue(refused.reasons.any { "box" in it && "click" in it }, refused.reasons.toString())
   }
 }
+
+private fun export(actions: String): WearWidgetCodeExporter.Result =
+  WearWidgetCodeExporter.export(
+    Json.decodeFromJsonElement<UiBuilderDocument>(
+      Json.parseToJsonElement(
+        """
+          {"schema":"ui-builder-design-v1","id":"steps","title":"Steps","revision":1,
+           "catalogPin":{},"environment":{},
+           "stateVariables":{
+             "x":{"type":"value","valueType":"float","initialValue":40,
+               "nullable":false,"persistence":"session"},
+             "count":{"type":"value","valueType":"int","initialValue":0,
+               "nullable":false,"persistence":"session"},
+             "label":{"type":"value","valueType":"string","initialValue":"",
+               "nullable":false,"persistence":"session"}},
+           "roots":["host"],
+           "nodes":{
+            "host":{"id":"host","componentId":"remote-m3/widget-container-small",
+              "slots":{"content":["box"]}},
+            "box":{"id":"box","componentId":"layout/box",
+              "eventBindings":{"click":$actions}}}}
+          """,
+      ) as JsonObject,
+    ),
+  )

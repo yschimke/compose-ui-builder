@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.DRAG_GHOST_CELL_ID
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -16,20 +16,8 @@ import kotlinx.serialization.json.jsonObject
  * The ghost a drag carries is what will land: the component at its own size in the design's theme,
  * a moved subtree as is, and null for components that can't stand alone.
  */
-class DragGhostDocumentTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val state = reducer.initial(document, selectedNodeId = null)
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `a palette ghost carries the component unconstrained, in the design's own theme`() {
+val DragGhostDocumentTest by testSuite {
+  test("a palette ghost carries the component unconstrained, in the design's own theme") {
     val ghost = assertNotNull(reducer.dragGhostDocument(state, "m3/button"))
 
     val cell = ghost.nodes.getValue(DRAG_GHOST_CELL_ID)
@@ -49,8 +37,7 @@ class DragGhostDocumentTest {
     assertNull(ghost.environment["density"])
   }
 
-  @Test
-  fun `every component the palette offers carries a ghost`() {
+  test("every component the palette offers carries a ghost") {
     // Kept empty like `CatalogThumbnailTest`'s list: a component losing its ghost would otherwise
     // go unnoticed (the canvas's named-chip fallback for null is only a guard).
     val ghostless =
@@ -65,8 +52,7 @@ class DragGhostDocumentTest {
    * A catalog framed by its own container (A2UI's `a2ui/Column`) must not carry that container in
    * the air.
    */
-  @Test
-  fun `an A2UI ghost is rooted at the component, not the column it was validated in`() {
+  test("an A2UI ghost is rooted at the component, not the column it was validated in") {
     val a2ui = SyntheticCatalogs.a2ui
     val a2uiReducer = UiBuilderEditorReducer(a2ui)
     val a2uiState = a2uiReducer.initial(document, selectedNodeId = null)
@@ -82,8 +68,7 @@ class DragGhostDocumentTest {
     }
   }
 
-  @Test
-  fun `a move ghost is the subtree being carried, rooted at the node`() {
+  test("a move ghost is the subtree being carried, rooted at the node") {
     val ghost = assertNotNull(reducer.nodeGhostDocument(state, "main-episode-copy"))
 
     assertEquals(listOf("main-episode-copy"), ghost.roots)
@@ -91,8 +76,22 @@ class DragGhostDocumentTest {
     assertTrue("root-surface" !in ghost.nodes, "the rest of the design does not")
   }
 
-  @Test
-  fun `a ghost names no node the document does not hold`() {
+  test("a ghost names no node the document does not hold") {
     assertNull(reducer.nodeGhostDocument(state, "not-a-node"))
   }
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val state = reducer.initial(document, selectedNodeId = null)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

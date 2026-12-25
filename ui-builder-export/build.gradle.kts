@@ -7,6 +7,7 @@
 plugins {
   alias(libs.plugins.ktfmt)
   alias(libs.plugins.kotlin.multiplatform)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.kotlin.serialization)
   id("composeai.maven-publishing")
 }

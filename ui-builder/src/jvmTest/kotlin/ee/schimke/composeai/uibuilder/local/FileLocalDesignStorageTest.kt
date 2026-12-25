@@ -1,13 +1,12 @@
 package ee.schimke.composeai.uibuilder.local
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class FileLocalDesignStorageTest {
-  @Test
-  fun `persists values and does not expose filesystem names as keys`() {
+val FileLocalDesignStorageTest by testSuite {
+  test("persists values and does not expose filesystem names as keys") {
     val directory = Files.createTempDirectory("ui-builder-local-storage")
     try {
       val storage = FileLocalDesignStorage(directory)

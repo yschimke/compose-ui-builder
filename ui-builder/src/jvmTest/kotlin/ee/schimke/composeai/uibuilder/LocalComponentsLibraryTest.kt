@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.editor.EditorLibraryComponent
@@ -8,7 +9,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -24,53 +24,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * placement imports it (body plus a `source` naming project, symbol and digest, for later drift
  * reports); later placements use the version the design holds.
  */
-class LocalComponentsLibraryTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val published =
-    EditorLibraryComponent(
-      system = "gmail",
-      componentId = "inbox-email",
-      paletteId = "project/inbox-email",
-      title = "Inbox email",
-    )
-
-  private fun symbol(digest: String = "sha256:one"): EditorLibrarySymbol {
-    fun binding(key: String) =
-      JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
-    return EditorLibrarySymbol(
-      component = published,
-      digest = digest,
-      declaration =
-        JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("row"))),
-      nodes =
-        listOf(
-            UiBuilderNode(
-              id = "row",
-              componentId = "layout/row",
-              slots = mapOf("children" to listOf("sender", "subject")),
-            ),
-            UiBuilderNode(
-              id = "sender",
-              componentId = "m3/text",
-              properties = JsonObject(mapOf("text" to binding("sender"))),
-            ),
-            UiBuilderNode(
-              id = "subject",
-              componentId = "m3/text",
-              properties = JsonObject(mapOf("text" to binding("subject"))),
-            ),
-          )
-          .associateBy { it.id },
-    )
-  }
-
-  @Test
-  fun `the first placement imports the symbol with its source, the next places it again`() {
+val LocalComponentsLibraryTest by testSuite {
+  test("the first placement imports the symbol with its source, the next places it again") {
     val start = reducer.initial(inbox("inbox"), "email-2")
     val target = assertNotNull(reducer.libraryComponentTarget(start, symbol()))
 
@@ -114,8 +69,7 @@ class LocalComponentsLibraryTest {
     assertTrue(source2.contains("private fun InboxEmail(sender: String, subject: String"), source2)
   }
 
-  @Test
-  fun `the drift report keeps a finding about the imported source`() {
+  test("the drift report keeps a finding about the imported source") {
     val start = reducer.initial(inbox("inbox"), "email-2")
     val imported =
       reducer.reduce(
@@ -140,65 +94,110 @@ class LocalComponentsLibraryTest {
 
     assertEquals(listOf(finding), reported.componentDrift)
   }
+}
 
-  private fun inbox(id: String): UiBuilderDocument {
-    fun literal(value: String) =
-      JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-    fun text(nodeId: String, value: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal(value))),
-      )
-    fun row(nodeId: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "layout/row",
-        slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
-      )
-    val nodes =
+private val catalog =
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val published =
+  EditorLibraryComponent(
+    system = "gmail",
+    componentId = "inbox-email",
+    paletteId = "project/inbox-email",
+    title = "Inbox email",
+  )
+
+private fun symbol(digest: String = "sha256:one"): EditorLibrarySymbol {
+  fun binding(key: String) =
+    JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
+  return EditorLibrarySymbol(
+    component = published,
+    digest = digest,
+    declaration =
+      JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("row"))),
+    nodes =
       listOf(
           UiBuilderNode(
-            id = "inbox",
-            componentId = "layout/column",
-            slots = mapOf("children" to listOf("email-1", "email-2")),
+            id = "row",
+            componentId = "layout/row",
+            slots = mapOf("children" to listOf("sender", "subject")),
           ),
-          row("email-1"),
-          text("email-1-sender", "Sender"),
-          text("email-1-subject", "Subject"),
-          row("email-2"),
-          text("email-2-sender", "Ada Lovelace"),
-          text("email-2-subject", "Notes on the engine"),
+          UiBuilderNode(
+            id = "sender",
+            componentId = "m3/text",
+            properties = JsonObject(mapOf("text" to binding("sender"))),
+          ),
+          UiBuilderNode(
+            id = "subject",
+            componentId = "m3/text",
+            properties = JsonObject(mapOf("text" to binding("subject"))),
+          ),
         )
-        .associateBy { it.id }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = id,
-      title = id,
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
+        .associateBy { it.id },
+  )
+}
+
+private fun inbox(id: String): UiBuilderDocument {
+  fun literal(value: String) =
+    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+  fun text(nodeId: String, value: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal(value))),
+    )
+  fun row(nodeId: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "layout/row",
+      slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
+    )
+  val nodes =
+    listOf(
+        UiBuilderNode(
+          id = "inbox",
+          componentId = "layout/column",
+          slots = mapOf("children" to listOf("email-1", "email-2")),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+        row("email-1"),
+        text("email-1-sender", "Sender"),
+        text("email-1-subject", "Subject"),
+        row("email-2"),
+        text("email-2-sender", "Ada Lovelace"),
+        text("email-2-subject", "Notes on the engine"),
+      )
+      .associateBy { it.id }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = id,
+    title = id,
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes = nodes,
-    )
-  }
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes = nodes,
+  )
 }

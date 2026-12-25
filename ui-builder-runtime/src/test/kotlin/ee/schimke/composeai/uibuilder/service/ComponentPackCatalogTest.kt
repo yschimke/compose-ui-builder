@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.DesignNodeV1
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.protocol.SlotCardinalityV1
 import ee.schimke.composeai.uibuilder.protocol.StringValueV1
 import ee.schimke.composeai.uibuilder.protocol.WasmAdapterStatusV1
 import ee.schimke.composeai.uibuilder.protocol.WasmCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -23,17 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Component packs: another catalog's components merged into the authoring catalogs of the same
  * platform, and nowhere else.
  */
-class ComponentPackCatalogTest {
-  private val all =
-    setOf(
-      CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
-      CurrentM3UiBuilderCatalogExecutor.REMOTE_M3_CATALOG_SYSTEM_ID,
-      CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-      CurrentM3UiBuilderCatalogExecutor.A2UI_CATALOG_SYSTEM_ID,
-    )
-
-  @Test
-  fun `every packaged catalog declares its platform`() {
+val ComponentPackCatalogTest by testSuite {
+  test("every packaged catalog declares its componentPackCatalogPlatform") {
     val catalogs = PublishedCatalogFixtures.executor(catalogSystemIds = all).listCatalogs()
     assertEquals(
       mapOf(
@@ -46,8 +37,7 @@ class ComponentPackCatalogTest {
     )
   }
 
-  @Test
-  fun `a mobile pack lands in the mobile catalog only, shelved under its own name`() {
+  test("a mobile pack lands in the mobile catalog only, shelved under its own name") {
     val executor =
       PublishedCatalogFixtures.executor(catalogSystemIds = all, packs = listOf(confetti()))
     val byId = executor.listCatalogs().associateBy { it.benchmark.catalogSystemId }
@@ -93,15 +83,14 @@ class ComponentPackCatalogTest {
     }
   }
 
-  @Test
-  fun `a design holding a pack component validates against its pinned catalog`() {
+  test("a design holding a pack component validates against its pinned catalog") {
     val executor =
       fixtureCatalogExecutor(
         catalogSystemIds = setOf("m3-catalog"),
         packs = listOf(confetti()),
       )
     val catalog = executor.listCatalogs().single()
-    val base = ProductionUiBuilderRuntimeTest.document()
+    val base = productionRuntimeDocument()
     val withPack =
       base.copy(
         nodes =
@@ -131,8 +120,7 @@ class ComponentPackCatalogTest {
     )
   }
 
-  @Test
-  fun `a pack is refused when it collides with a catalog, an enabled catalog or itself`() {
+  test("a pack is refused when it collides with a catalog, an enabled catalog or itself") {
     assertFailsWith<IllegalArgumentException> {
       fixtureCatalogExecutor(
         catalogSystemIds = setOf("m3-catalog"),
@@ -162,8 +150,7 @@ class ComponentPackCatalogTest {
     }
   }
 
-  @Test
-  fun `a pack for a platform no enabled catalog has is simply not offered`() {
+  test("a pack for a componentPackCatalogPlatform no enabled catalog has is simply not offered") {
     val executor =
       fixtureCatalogExecutor(
         catalogSystemIds = setOf("m3-catalog"),
@@ -179,58 +166,66 @@ class ComponentPackCatalogTest {
       catalog.components,
     )
   }
-
-  private fun confetti(): UiBuilderComponentPackSource =
-    UiBuilderComponentPackSource(
-      id = "confetti-mobile",
-      label = "Confetti Mobile",
-      platform = "mobile",
-      nativeCatalog = "confetti-mobile",
-      components =
-        listOf(
-          component(
-            "confetti-mobile/session-card",
-            properties =
-              listOf(
-                PropertyCapabilityV1.Builder("title", JsonPrimitive("string"))
-                  .also { it.required = true }
-                  .build(),
-              ),
-          ),
-          component(
-            "confetti-mobile/speaker-row",
-            slots =
-              listOf(
-                SlotCapabilityV1.Builder("content", SlotCardinalityV1.Builder().build(), true)
-                  .build(),
-              ),
-          ),
-        ),
-      notes = "Derived from the served catalog's component record.",
-    )
-
-  private fun component(
-    id: String,
-    properties: List<PropertyCapabilityV1> = emptyList(),
-    slots: List<SlotCapabilityV1> = emptyList(),
-  ): ComponentCapabilityV1 =
-    ComponentCapabilityV1.Builder(
-        id,
-        id.substringAfter('/'),
-        if (slots.isEmpty()) "Leaf" else "Container",
-        WasmCapabilityV1.Builder(
-            platformSupported = JsonPrimitive(false),
-            adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
-          )
-          .build(),
-      )
-      .also {
-        it.slots = slots
-        it.properties = properties
-        it.modifierCapabilities = listOf("padding", "fillMaxWidth")
-      }
-      .build()
-
-  private val CatalogCapabilityV1.platform: String
-    get() = statusSemantics.getValue("platform").jsonPrimitive.content
 }
+
+private val all =
+  setOf(
+    CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
+    CurrentM3UiBuilderCatalogExecutor.REMOTE_M3_CATALOG_SYSTEM_ID,
+    CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+    CurrentM3UiBuilderCatalogExecutor.A2UI_CATALOG_SYSTEM_ID,
+  )
+
+private fun confetti(): UiBuilderComponentPackSource =
+  UiBuilderComponentPackSource(
+    id = "confetti-mobile",
+    label = "Confetti Mobile",
+    platform = "mobile",
+    nativeCatalog = "confetti-mobile",
+    components =
+      listOf(
+        component(
+          "confetti-mobile/session-card",
+          properties =
+            listOf(
+              PropertyCapabilityV1.Builder("title", JsonPrimitive("string"))
+                .also { it.required = true }
+                .build(),
+            ),
+        ),
+        component(
+          "confetti-mobile/speaker-row",
+          slots =
+            listOf(
+              SlotCapabilityV1.Builder("content", SlotCardinalityV1.Builder().build(), true)
+                .build(),
+            ),
+        ),
+      ),
+    notes = "Derived from the served catalog's component record.",
+  )
+
+private fun component(
+  id: String,
+  properties: List<PropertyCapabilityV1> = emptyList(),
+  slots: List<SlotCapabilityV1> = emptyList(),
+): ComponentCapabilityV1 =
+  ComponentCapabilityV1.Builder(
+      id,
+      id.substringAfter('/'),
+      if (slots.isEmpty()) "Leaf" else "Container",
+      WasmCapabilityV1.Builder(
+          platformSupported = JsonPrimitive(false),
+          adapterStatus = WasmAdapterStatusV1.UNSUPPORTED,
+        )
+        .build(),
+    )
+    .also {
+      it.slots = slots
+      it.properties = properties
+      it.modifierCapabilities = listOf("padding", "fillMaxWidth")
+    }
+    .build()
+
+private val CatalogCapabilityV1.platform: String
+  get() = statusSemantics.getValue("platform").jsonPrimitive.content

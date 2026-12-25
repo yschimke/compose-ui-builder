@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -13,65 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * Computed values are written as the Remote operators the player evaluates, never folded to the
  * value they have at authoring time: a clock written as `10` is a picture of a clock.
  */
-class RemoteExpressionExportTest {
-  private val states = setOf("count", "on")
-
-  private fun formula(text: String): JsonObject = UiExpressions.parseFormula(text, states)
-
-  private fun emit(
-    properties: Map<String, JsonElement>,
-    modifiers: List<JsonObject> = emptyList(),
-  ): Pair<String, List<String>> {
-    val refusals = mutableListOf<String>()
-    val emitter =
-      RemoteContentEmitter(
-        UiBuilderDocument(
-          schema = "ui-builder-design-v1",
-          id = "expressions",
-          title = "Expressions",
-          revision = 1,
-          catalogPin = JsonObject(emptyMap()),
-          environment = JsonObject(emptyMap()),
-          stateVariables =
-            JsonObject(
-              mapOf(
-                "count" to state("int", JsonPrimitive(3)),
-                "on" to state("bool", JsonPrimitive(true)),
-              ),
-            ),
-          roots = listOf("label"),
-          nodes =
-            mapOf(
-              "label" to
-                UiBuilderNode(
-                  "label",
-                  REMOTE_TEXT_COMPONENT_ID,
-                  properties = JsonObject(properties),
-                  modifiers = JsonArray(modifiers),
-                ),
-            ),
-        ),
-        refusals,
-      )
-    val source = emitter.emit("label", 1).joinToString("\n")
-    return (source +
-      "\n" +
-      emitter.stateLocals().joinToString("\n") +
-      "\n" +
-      emitter.imports(null).joinToString("\n")) to refusals
-  }
-
-  private fun state(type: String, initial: JsonPrimitive) =
-    JsonObject(
-      mapOf(
-        "type" to JsonPrimitive("value"),
-        "valueType" to JsonPrimitive(type),
-        "initialValue" to initial,
-      ),
-    )
-
-  @Test
-  fun `text computed from state is a RemoteString expression over the state`() {
+val RemoteExpressionExportTest by testSuite {
+  test("text computed from state is a RemoteString expression over the state") {
     val (source, refusals) =
       emit(mapOf("text" to formula("concat(count + 1, \" items\", select(on, \"!\", \"\"))")))
 
@@ -84,8 +27,7 @@ class RemoteExpressionExportTest {
     assertContains(source, "androidx.compose.remote.creation.compose.state.ri")
   }
 
-  @Test
-  fun `a modifier argument can follow the clock`() {
+  test("a modifier argument can follow the clock") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -112,8 +54,7 @@ class RemoteExpressionExportTest {
     assertContains(source, "androidx.compose.remote.creation.compose.layout.RemoteTime")
   }
 
-  @Test
-  fun `animation time is the player's own clock, not the wall clock`() {
+  test("animation time is the player's own clock, not the wall clock") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -138,8 +79,7 @@ class RemoteExpressionExportTest {
     assertFalse("RemoteTime" in source, source)
   }
 
-  @Test
-  fun `an animated value is the player's animation toward it`() {
+  test("an animated value is the player's animation toward it") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -180,8 +120,7 @@ class RemoteExpressionExportTest {
     }
   }
 
-  @Test
-  fun `math functions import their top-level operator`() {
+  test("math functions import their top-level operator") {
     val (source, refusals) =
       emit(mapOf("text" to formula("toString(clamp(sin(time.continuousSecond), 0.0, 1.0))")))
 
@@ -191,8 +130,7 @@ class RemoteExpressionExportTest {
     assertContains(source, "androidx.compose.remote.creation.compose.state.sin")
   }
 
-  @Test
-  fun `library functions lower to the Remote operator of the same meaning`() {
+  test("library functions lower to the Remote operator of the same meaning") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -215,8 +153,7 @@ class RemoteExpressionExportTest {
     }
   }
 
-  @Test
-  fun `shaping functions are written out over public operators`() {
+  test("shaping functions are written out over public operators") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -243,8 +180,7 @@ class RemoteExpressionExportTest {
     }
   }
 
-  @Test
-  fun `format writes the player's text-from-float format`() {
+  test("format writes the player's text-from-float format") {
     val (source, refusals) =
       emit(mapOf("text" to formula("concat(format(time.animation, 1, 2), \" s\")")))
 
@@ -263,8 +199,7 @@ class RemoteExpressionExportTest {
     assertContains(whole, "DecimalFormat(\"0\", DecimalFormatSymbols(Locale.ROOT))")
   }
 
-  @Test
-  fun `date and device values read the player's context`() {
+  test("date and device values read the player's context") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -297,8 +232,7 @@ class RemoteExpressionExportTest {
     )
   }
 
-  @Test
-  fun `random, ping-pong, colour and text functions lower to public operators`() {
+  test("random, ping-pong, colour and text functions lower to public operators") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -334,8 +268,7 @@ class RemoteExpressionExportTest {
     }
   }
 
-  @Test
-  fun `a computed colour is a RemoteColor built from its components`() {
+  test("a computed colour is a RemoteColor built from its components") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -350,8 +283,7 @@ class RemoteExpressionExportTest {
     assertTrue("androidx.compose.remote.creation.compose.state.RemoteColor" in source.lines())
   }
 
-  @Test
-  fun `touch and sensor values are the player's context floats, touch lengths in dp`() {
+  test("touch and sensor values are the player's context floats, touch lengths in dp") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -377,8 +309,7 @@ class RemoteExpressionExportTest {
     assertContains(source, "\nandroidx.compose.remote.core.RemoteContext\n")
   }
 
-  @Test
-  fun `the canvas's size outside a canvas is a located refusal`() {
+  test("the canvas's size outside a canvas is a located refusal") {
     val (_, refusals) = emit(mapOf("text" to formula("toString(canvas.width)")))
 
     assertTrue(
@@ -387,8 +318,7 @@ class RemoteExpressionExportTest {
     )
   }
 
-  @Test
-  fun `splines, cube roots, copied signs and countdowns lower to the player's operators`() {
+  test("splines, cube roots, copied signs and countdowns lower to the player's operators") {
     val (source, refusals) =
       emit(
         mapOf(
@@ -426,10 +356,65 @@ class RemoteExpressionExportTest {
     }
   }
 
-  @Test
-  fun `a tree that does not type is a located refusal, not source`() {
+  test("a tree that does not type is a located refusal, not source") {
     val (_, refusals) = emit(mapOf("text" to formula("on * 2")))
 
     assertTrue(refusals.any { "nodes.label.text" in it && "mul" in it }, refusals.toString())
   }
 }
+
+private val states = setOf("count", "on")
+
+private fun formula(text: String): JsonObject = UiExpressions.parseFormula(text, states)
+
+private fun emit(
+  properties: Map<String, JsonElement>,
+  modifiers: List<JsonObject> = emptyList(),
+): Pair<String, List<String>> {
+  val refusals = mutableListOf<String>()
+  val emitter =
+    RemoteContentEmitter(
+      UiBuilderDocument(
+        schema = "ui-builder-design-v1",
+        id = "expressions",
+        title = "Expressions",
+        revision = 1,
+        catalogPin = JsonObject(emptyMap()),
+        environment = JsonObject(emptyMap()),
+        stateVariables =
+          JsonObject(
+            mapOf(
+              "count" to state("int", JsonPrimitive(3)),
+              "on" to state("bool", JsonPrimitive(true)),
+            ),
+          ),
+        roots = listOf("label"),
+        nodes =
+          mapOf(
+            "label" to
+              UiBuilderNode(
+                "label",
+                REMOTE_TEXT_COMPONENT_ID,
+                properties = JsonObject(properties),
+                modifiers = JsonArray(modifiers),
+              ),
+          ),
+      ),
+      refusals,
+    )
+  val source = emitter.emit("label", 1).joinToString("\n")
+  return (source +
+    "\n" +
+    emitter.stateLocals().joinToString("\n") +
+    "\n" +
+    emitter.imports(null).joinToString("\n")) to refusals
+}
+
+private fun state(type: String, initial: JsonPrimitive) =
+  JsonObject(
+    mapOf(
+      "type" to JsonPrimitive("value"),
+      "valueType" to JsonPrimitive(type),
+      "initialValue" to initial,
+    ),
+  )

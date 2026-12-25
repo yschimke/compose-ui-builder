@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.graphics.toPixelMap
@@ -5,42 +7,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /** Curved text on the editing canvas: round a circle, centred on its angle, and along a path. */
-@OptIn(ExperimentalTestApi::class)
-class DrawCurvedTextCanvasRenderTest {
-  /** How many red samples the text drew, and their mean height on screen. */
-  private fun red(label: String): Pair<Int, Double> {
-    var count = 0
-    var ys = 0.0
-    runDesktopComposeUiTest(width = 600, height = 400) {
-      setContent { ProductionUiBuilderSurface(decodeProductionRendererDocument(document(label))) }
-      val pixels = onRoot().captureToImage().toPixelMap()
-      for (x in 0 until pixels.width) {
-        for (y in 0 until pixels.height) {
-          val pixel = pixels[x, y]
-          if (pixel.red > 0.8f && pixel.green < 0.3f && pixel.blue < 0.3f) {
-            count++
-            ys += y
-          }
-        }
-      }
-    }
-    return count to if (count == 0) 0.0 else ys / count
-  }
-
-  private fun circle(angle: Int) =
-    """{"id":"label","componentId":"draw/text-circle","properties":{
-      "text":{"type":"string","value":"ROUND"},
-      "angle":{"type":"float","value":$angle},
-      "textSizeSp":{"type":"float","value":12},
-      "color":{"type":"color","value":"#FFFF0000"}},"modifiers":[],"slots":{},"eventBindings":{}}"""
-
-  @Test
-  fun `text on a circle sits where its angle says`() {
+val DrawCurvedTextCanvasRenderTest by testSuite {
+  test("text on a circle sits where its angle says") {
     val (top, topY) = red(circle(270))
     val (bottom, bottomY) = red(circle(90))
 
@@ -50,8 +23,7 @@ class DrawCurvedTextCanvasRenderTest {
     assertTrue(abs(top - bottom) < top / 3, "top $top, bottom $bottom")
   }
 
-  @Test
-  fun `text on a path follows it`() {
+  test("text on a path follows it") {
     val (count, _) =
       red(
         """{"id":"label","componentId":"draw/text-path","properties":{
@@ -63,9 +35,37 @@ class DrawCurvedTextCanvasRenderTest {
 
     assertTrue(count > 20, "no text along the path ($count samples)")
   }
+}
 
-  private fun document(label: String): String =
-    """
+/** How many red samples the text drew, and their mean height on screen. */
+private fun red(label: String): Pair<Int, Double> {
+  var count = 0
+  var ys = 0.0
+  runDesktopComposeUiTest(width = 600, height = 400) {
+    setContent { ProductionUiBuilderSurface(decodeProductionRendererDocument(document(label))) }
+    val pixels = onRoot().captureToImage().toPixelMap()
+    for (x in 0 until pixels.width) {
+      for (y in 0 until pixels.height) {
+        val pixel = pixels[x, y]
+        if (pixel.red > 0.8f && pixel.green < 0.3f && pixel.blue < 0.3f) {
+          count++
+          ys += y
+        }
+      }
+    }
+  }
+  return count to if (count == 0) 0.0 else ys / count
+}
+
+private fun circle(angle: Int) =
+  """{"id":"label","componentId":"draw/text-circle","properties":{
+      "text":{"type":"string","value":"ROUND"},
+      "angle":{"type":"float","value":$angle},
+      "textSizeSp":{"type":"float","value":12},
+      "color":{"type":"color","value":"#FFFF0000"}},"modifiers":[],"slots":{},"eventBindings":{}}"""
+
+private fun document(label: String): String =
+  """
     {"schema":"compose-ui-builder-document/v1-candidate","id":"curves","title":"Curves",
      "revision":1,
      "catalogPin":{"systemId":"remote-m3","catalogRevision":"candidate",
@@ -82,5 +82,4 @@ class DrawCurvedTextCanvasRenderTest {
         "slots":{"ops":["label"]},"eventBindings":{}},
       "label":$label}}
     """
-      .trimIndent()
-}
+    .trimIndent()

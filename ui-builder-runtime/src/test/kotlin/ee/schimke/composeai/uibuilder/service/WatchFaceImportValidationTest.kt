@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -16,49 +16,8 @@ import kotlinx.serialization.json.Json
  * A face imported from WFF XML is a design the real catalog validator accepts, node by node and
  * property by property, as inserting it through the service would require.
  */
-class WatchFaceImportValidationTest {
-  private val repo: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
-
-  private val composed =
-    assertIs<PublishedUiBuilderCatalog.Result.Composed>(
-        PublishedUiBuilderCatalog.compose(
-          File(repo, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json").readText(),
-          null,
-          ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
-        ),
-      )
-      .catalog
-
-  private val executor =
-    fixtureCatalogExecutor(
-      catalogSystemIds = setOf("wff-watchface"),
-      published = mapOf("wff-watchface" to composed),
-    )
-
-  /** The catalog as the service serves and validates against it. */
-  private val catalog =
-    executor.listCatalogs().single { it.benchmark.catalogSystemId == "wff-watchface" }
-
-  private fun assertValid(name: String, document: UiBuilderDocument) {
-    val wire =
-      document.toDesignDocumentV1().let {
-        it.copy(catalogPin = checkNotNull(executor.reference(catalog)))
-      }
-    assertNull(executor.validate(wire, catalog), "$name validates")
-    for (node in wire.nodes.values) {
-      for (property in node.properties.keys) {
-        assertNull(
-          executor.validateWrite(catalog, wire, node, property),
-          "$name nodes.${node.id}.$property",
-        )
-      }
-    }
-  }
-
-  @Test
-  fun `every imported sample and both templates validate against the published catalog`() {
+val WatchFaceImportValidationTest by testSuite {
+  test("every imported sample and both templates validate against the published catalog") {
     val samples =
       File(repo, "ui-builder-export/src/jvmTest/resources/wear-os-samples")
         .listFiles { f -> f.isDirectory }
@@ -92,15 +51,59 @@ class WatchFaceImportValidationTest {
     }
   }
 
-  @Test
-  fun `both shipped templates validate, property by property, against the published catalog`() {
+  testSuite(
+    "both shipped templates validate, property by property, against the published catalog",
+  ) {
     for (name in listOf("analog-watch-face", "digital-watch-face")) {
-      assertValid(
-        name,
-        Json.decodeFromString(
-          UiBuilderDocument.serializer(),
-          File(repo, "docs/design/fixtures/ui-builder/wff-watchface/designs/$name.json").readText(),
-        ),
+      test(name) {
+        assertValid(
+          name,
+          Json.decodeFromString(
+            UiBuilderDocument.serializer(),
+            File(repo, "docs/design/fixtures/ui-builder/wff-watchface/designs/$name.json")
+              .readText(),
+          ),
+        )
+      }
+    }
+  }
+}
+
+private val repo: File =
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+
+private val composed =
+  assertIs<PublishedUiBuilderCatalog.Result.Composed>(
+      PublishedUiBuilderCatalog.compose(
+        File(repo, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json").readText(),
+        null,
+        ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
+      ),
+    )
+    .catalog
+
+private val executor =
+  fixtureCatalogExecutor(
+    catalogSystemIds = setOf("wff-watchface"),
+    published = mapOf("wff-watchface" to composed),
+  )
+
+/** The catalog as the service serves and validates against it. */
+private val catalog =
+  executor.listCatalogs().single { it.benchmark.catalogSystemId == "wff-watchface" }
+
+private fun assertValid(name: String, document: UiBuilderDocument) {
+  val wire =
+    document.toDesignDocumentV1().let {
+      it.copy(catalogPin = checkNotNull(executor.reference(catalog)))
+    }
+  assertNull(executor.validate(wire, catalog), "$name validates")
+  for (node in wire.nodes.values) {
+    for (property in node.properties.keys) {
+      assertNull(
+        executor.validateWrite(catalog, wire, node, property),
+        "$name nodes.${node.id}.$property",
       )
     }
   }

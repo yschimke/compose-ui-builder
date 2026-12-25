@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
 import java.io.File
 import java.util.zip.ZipFile
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -19,69 +19,8 @@ import kotlin.test.assertTrue
  * of that name declares a `SurfaceTransformation` parameter), rather than a second hand-written
  * list.
  */
-class WearSurfaceTransformationTest {
-  /** Every Wear Material 3 function name whose signature declares a `SurfaceTransformation`. */
-  private val librarySymbols: Set<String> by lazy {
-    val jars =
-      System.getProperty("java.class.path").split(File.pathSeparator).filter {
-        "wear-compose-material3" in it && it.endsWith(".jar")
-      }
-    assertTrue(jars.isNotEmpty(), "the Wear Material 3 port is not on the test classpath")
-    val loader = javaClass.classLoader
-    buildSet {
-      jars.forEach { path ->
-        ZipFile(File(path)).use { zip ->
-          zip
-            .entries()
-            .asSequence()
-            .map { it.name }
-            .filter { it.startsWith("androidx/wear/compose/material3/") && it.endsWith("Kt.class") }
-            .forEach { entry ->
-              val type =
-                runCatching {
-                  loader.loadClass(entry.removeSuffix(".class").replace('/', '.'))
-                }
-                  .getOrNull() ?: return@forEach
-              type.declaredMethods.forEach { method ->
-                if (method.parameterTypes.any { it.simpleName == "SurfaceTransformation" }) {
-                  // Kotlin mangles a function taking an inline class: `ListHeader-qi6gXK8`.
-                  add(method.name.substringBefore('-'))
-                }
-              }
-            }
-        }
-      }
-    }
-  }
-
-  /**
-   * One Wear screen per component, as the sole list row (the only position where `transformation`
-   * is written).
-   */
-  private fun emittedRow(node: UiBuilderNode): String {
-    val base =
-      wearScreenUiBuilderDocument(
-        "t",
-        kotlinx.serialization.json.JsonObject(emptyMap()),
-        kotlinx.serialization.json.JsonObject(emptyMap()),
-      )
-    val list = base.nodes.getValue("wear-list")
-    val document =
-      base.copy(
-        nodes =
-          base.nodes +
-            ("wear-list" to list.copy(slots = mapOf("items" to listOf(node.id)))) +
-            (node.id to node),
-      )
-    return when (val result = WearScreenCodeExporter.export(document)) {
-      is WearScreenCodeExporter.Result.Emitted -> result.source
-      is WearScreenCodeExporter.Result.Refused ->
-        throw AssertionError("${node.componentId} refused: ${result.reasons}")
-    }
-  }
-
-  @Test
-  fun `the library declares the treatment on some components and not others`() {
+val WearSurfaceTransformationTest by testSuite {
+  test("the library declares the treatment on some components and not others") {
     // Guards the derivation: if the scan ever came back empty or total, every case below would
     // pass by comparing nothing to nothing.
     assertTrue("Card" in librarySymbols, "expected Card to carry it: $librarySymbols")
@@ -91,8 +30,7 @@ class WearSurfaceTransformationTest {
     assertTrue("IconButton" !in librarySymbols, "IconButton must not carry it: $librarySymbols")
   }
 
-  @Test
-  fun `the generator's own set is exactly what the library declares`() {
+  test("the generator's own set is exactly what the library declares") {
     // Both directions. A symbol the set claims and the library does not is a broken build; one the
     // library declares and the set omits is a row that silently loses its surface treatment.
     assertEquals(
@@ -102,8 +40,7 @@ class WearSurfaceTransformationTest {
     )
   }
 
-  @Test
-  fun `no emitted row passes transformation to a component that has no such parameter`() {
+  test("no emitted row passes transformation to a component that has no such parameter") {
     val rows =
       listOf(
         UiBuilderNode(
@@ -149,31 +86,91 @@ class WearSurfaceTransformationTest {
       )
     }
   }
+}
 
-  private fun properties(vararg pairs: Pair<String, Any>) =
-    kotlinx.serialization.json.buildJsonObject {
-      pairs.forEach { (name, value) ->
-        putJsonObject(name) {
-          put(
-            "type",
-            when (value) {
-              is Boolean -> "boolean"
-              is Number -> "number"
-              else -> "string"
-            },
-          )
-          put(
-            "value",
-            when (value) {
-              is Boolean -> kotlinx.serialization.json.JsonPrimitive(value)
-              is Number -> kotlinx.serialization.json.JsonPrimitive(value)
-              else -> kotlinx.serialization.json.JsonPrimitive(value.toString())
-            },
-          )
-        }
+/** Every Wear Material 3 function name whose signature declares a `SurfaceTransformation`. */
+private val librarySymbols: Set<String> by lazy {
+  val jars =
+    System.getProperty("java.class.path").split(File.pathSeparator).filter {
+      "wear-compose-material3" in it && it.endsWith(".jar")
+    }
+  assertTrue(jars.isNotEmpty(), "the Wear Material 3 port is not on the test classpath")
+  val loader = object {}.javaClass.classLoader
+  buildSet {
+    jars.forEach { path ->
+      ZipFile(File(path)).use { zip ->
+        zip
+          .entries()
+          .asSequence()
+          .map { it.name }
+          .filter { it.startsWith("androidx/wear/compose/material3/") && it.endsWith("Kt.class") }
+          .forEach { entry ->
+            val type =
+              runCatching {
+                loader.loadClass(entry.removeSuffix(".class").replace('/', '.'))
+              }
+                .getOrNull() ?: return@forEach
+            type.declaredMethods.forEach { method ->
+              if (method.parameterTypes.any { it.simpleName == "SurfaceTransformation" }) {
+                // Kotlin mangles a function taking an inline class: `ListHeader-qi6gXK8`.
+                add(method.name.substringBefore('-'))
+              }
+            }
+          }
       }
     }
+  }
 }
+
+/**
+ * One Wear screen per component, as the sole list row (the only position where `transformation` is
+ * written).
+ */
+private fun emittedRow(node: UiBuilderNode): String {
+  val base =
+    wearScreenUiBuilderDocument(
+      "t",
+      kotlinx.serialization.json.JsonObject(emptyMap()),
+      kotlinx.serialization.json.JsonObject(emptyMap()),
+    )
+  val list = base.nodes.getValue("wear-list")
+  val document =
+    base.copy(
+      nodes =
+        base.nodes +
+          ("wear-list" to list.copy(slots = mapOf("items" to listOf(node.id)))) +
+          (node.id to node),
+    )
+  return when (val result = WearScreenCodeExporter.export(document)) {
+    is WearScreenCodeExporter.Result.Emitted -> result.source
+    is WearScreenCodeExporter.Result.Refused ->
+      throw AssertionError("${node.componentId} refused: ${result.reasons}")
+  }
+}
+
+private fun properties(vararg pairs: Pair<String, Any>) =
+  kotlinx.serialization.json.buildJsonObject {
+    pairs.forEach { (name, value) ->
+      putJsonObject(name) {
+        put(
+          "type",
+          when (value) {
+            is Boolean -> "boolean"
+            is Number -> "number"
+            else -> "string"
+          },
+        )
+        put(
+          "value",
+          when (value) {
+            is Boolean -> kotlinx.serialization.json.JsonPrimitive(value)
+            is Number -> kotlinx.serialization.json.JsonPrimitive(value)
+            else -> kotlinx.serialization.json.JsonPrimitive(value.toString())
+          },
+        )
+      }
+    }
+  }
 
 private fun kotlinx.serialization.json.JsonObjectBuilder.putJsonObject(
   key: String,

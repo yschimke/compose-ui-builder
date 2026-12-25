@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.CatalogExportRouting
 import ee.schimke.composeai.uibuilder.export.CatalogOwnership
 import ee.schimke.composeai.uibuilder.export.RecordFreeExport
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComposeSourceExportCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,35 +22,8 @@ import kotlinx.serialization.json.jsonObject
  * templates are already catalog data. Read from its delivery branch
  * (`design-artifacts/remote-widgets`).
  */
-class LauncherWidgetCutoverTest {
-
-  private val id = "remote-widgets"
-  private val json = Json { classDiscriminator = "type" }
-
-  private val published: CatalogCapabilityV1
-    get() = CatalogCutoverFixtures.catalog(id)
-
-  /** The published `statusSemantics`: the catalog's policy, as its delivery branch serves it. */
-  private val policy: JsonObject
-    get() = published.statusSemantics
-
-  /**
-   * The catalog as served. An [adapter] other than the one it publishes asks "what if it declared
-   * this route instead", which is exactly the one-line change its repository would make.
-   */
-  private fun declared(adapter: String? = null): CatalogCapabilityV1 =
-    if (adapter == null) published
-    else
-      published
-        .newBuilder()
-        .also {
-          it.composeSourceExport =
-            ComposeSourceExportCapabilityV1.Builder(adapter, CatalogExportRouting.V1).build()
-        }
-        .build()
-
-  @Test
-  fun `it publishes the launcher widget route`() {
+val LauncherWidgetCutoverTest by testSuite {
+  test("it publishes the launcher widget route") {
     assertEquals(
       CatalogExportRouting.LAUNCHER_WIDGET,
       published.composeSourceExport?.adapter,
@@ -58,25 +31,14 @@ class LauncherWidgetCutoverTest {
     )
   }
 
-  private fun seed(templateId: String): UiBuilderDocument =
-    publishedTestSeed(
-      systemId = id,
-      templateId = templateId,
-      designId = "probe",
-      catalogRevision = "revision",
-      nativeRuntimeId = "candidate",
-    )
-
-  @Test
-  fun `it is offered exactly the templates it publishes`() {
+  test("it is offered exactly the templates it publishes") {
     assertEquals(
       listOf("hello-widget", "launcher-widget-2x1", "counter-widget"),
       CatalogCutoverFixtures.templates(id).ids,
     )
   }
 
-  @Test
-  fun `its frame sizes are the launcher grid, read from the catalog`() {
+  test("its frame sizes are the launcher grid, read from the catalog") {
     val sizes = CatalogExportRouting.frameSizes(policy)
     assertEquals("1x1", sizes.first().label)
     assertEquals(
@@ -87,8 +49,7 @@ class LauncherWidgetCutoverTest {
     )
   }
 
-  @Test
-  fun `a declared launcher widget route is the launcher emitter`() {
+  test("a declared launcher widget route is the launcher emitter") {
     assertEquals(
       CatalogExportRouting.Route.RecordFree(
         CatalogExportRouting.LAUNCHER_WIDGET,
@@ -98,8 +59,7 @@ class LauncherWidgetCutoverTest {
     )
   }
 
-  @Test
-  fun `its published seed exports as a launcher widget at the catalog's own size`() {
+  test("its published seed exports as a launcher widget at the catalog's own size") {
     val catalog = declared()
     val generated =
       RecordFreeExport.generate(
@@ -117,8 +77,7 @@ class LauncherWidgetCutoverTest {
    * Routing by declaration lets a launcher widget catalog name its root anything marked
    * `LauncherWidgetHost`; routed by component id, the renamed root is not recognised.
    */
-  @Test
-  fun `a renamed root still exports when the catalog declares the route`() {
+  test("a renamed root still exports when the catalog declares the route") {
     val renamed =
       json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -159,8 +118,7 @@ class LauncherWidgetCutoverTest {
     )
   }
 
-  @Test
-  fun `a declared route refuses a root the catalog does not mark as a launcher widget`() {
+  test("a declared route refuses a root the catalog does not mark as a launcher widget") {
     val buttonRooted =
       json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -180,8 +138,7 @@ class LauncherWidgetCutoverTest {
     assertContains(refused.reasons.single(), CatalogExportRouting.LAUNCHER_HOST_TRAIT)
   }
 
-  @Test
-  fun `the launcher widget root is the one the catalog marks as its host`() {
+  test("the launcher widget root is the one the catalog marks as its host") {
     assertEquals(
       setOf("remote-widgets/launcher-widget"),
       CatalogExportRouting.launcherRoots(policy),
@@ -194,8 +151,7 @@ class LauncherWidgetCutoverTest {
     )
   }
 
-  @Test
-  fun `a record-driven route is never answered by a record-free emitter`() {
+  test("a record-driven route is never answered by a record-free emitter") {
     val catalog =
       declared(
         ee.schimke.composeai.uibuilder.export.CatalogComposeSourceExportAdapters.COMPOSE_MATERIAL3,
@@ -209,3 +165,38 @@ class LauncherWidgetCutoverTest {
     )
   }
 }
+
+private val id = "remote-widgets"
+
+private val json = Json { classDiscriminator = "type" }
+
+private val published: CatalogCapabilityV1
+  get() = CatalogCutoverFixtures.catalog(id)
+
+/** The published `statusSemantics`: the catalog's policy, as its delivery branch serves it. */
+private val policy: JsonObject
+  get() = published.statusSemantics
+
+/**
+ * The catalog as served. An [adapter] other than the one it publishes asks "what if it declared
+ * this route instead", which is exactly the one-line change its repository would make.
+ */
+private fun declared(adapter: String? = null): CatalogCapabilityV1 =
+  if (adapter == null) published
+  else
+    published
+      .newBuilder()
+      .also {
+        it.composeSourceExport =
+          ComposeSourceExportCapabilityV1.Builder(adapter, CatalogExportRouting.V1).build()
+      }
+      .build()
+
+private fun seed(templateId: String): UiBuilderDocument =
+  publishedTestSeed(
+    systemId = id,
+    templateId = templateId,
+    designId = "probe",
+    catalogRevision = "revision",
+    nativeRuntimeId = "candidate",
+  )

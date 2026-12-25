@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.canvas.forPlatform
 import ee.schimke.composeai.uibuilder.canvas.matchingDevicePreset
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.editor.validationError
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -28,47 +28,25 @@ import kotlinx.serialization.json.jsonPrimitive
  * The device-preset contract the Screen inspector relies on: presets come from the server (from
  * `DeviceDimensions`); this tests what the editor does with them.
  */
-class DevicePresetTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val phone = UiBuilderDevicePreset("id:pixel_7", "Pixel 7", "Phones", 411, 914, 2.625)
-  private val tablet =
-    UiBuilderDevicePreset("id:pixel_tablet", "Pixel Tablet", "Tablets", 1280, 800, 2.0)
-  private val watch =
-    UiBuilderDevicePreset("id:wearos_square", "Wear OS Square", "Wear OS", 180, 180, 2.0)
-
-  private val tv = UiBuilderDevicePreset("id:tv_1080p", "TV 1080p", "TV", 960, 540, 2.0)
-  private val fold =
-    UiBuilderDevicePreset("id:pixel_fold", "Pixel Fold", "Foldables", 841, 701, 2.625)
-
-  private val everything = listOf(phone, tablet, fold, watch, tv)
+val DevicePresetTest by testSuite {
 
   /**
    * The host serves every family it can render; menus filter: a mobile design opens on handhelds, a
    * Wear design on watches.
    */
-  @Test
-  fun `a mobile design opens on handheld families only`() {
+  test("a mobile design opens on handheld families only") {
     assertEquals(
       listOf(phone, tablet, fold),
       everything.forPlatform(UiBuilderCatalogPlatform.MOBILE),
     )
   }
 
-  @Test
-  fun `a Wear design opens on watches only`() {
+  test("a Wear design opens on watches only") {
     assertEquals(listOf(watch), everything.forPlatform(UiBuilderCatalogPlatform.WEAR))
   }
 
   /** A widget body is drawn on a watch, so the Remote Compose catalog wants the watch frames. */
-  @Test
-  fun `a Remote Compose design opens on watches too`() {
+  test("a Remote Compose design opens on watches too") {
     assertEquals(listOf(watch), everything.forPlatform(UiBuilderCatalogPlatform.REMOTE_COMPOSE))
   }
 
@@ -76,16 +54,14 @@ class DevicePresetTest {
    * A device the design already names stays listed even outside its platform's families, so its
    * tick can be cleared.
    */
-  @Test
-  fun `a device the design already names is never filtered away`() {
+  test("a device the design already names is never filtered away") {
     assertEquals(
       listOf(phone, tablet, fold, tv),
       everything.forPlatform(UiBuilderCatalogPlatform.MOBILE, keep = listOf("id:tv_1080p")),
     )
   }
 
-  @Test
-  fun `a preset replaces the frame and leaves the rest of the environment alone`() {
+  test("a preset replaces the frame and leaves the rest of the environment alone") {
     val custom =
       ScreenEnvironmentSettings(
         widthDp = 500,
@@ -107,8 +83,7 @@ class DevicePresetTest {
     assertEquals(custom.copy(widthDp = 411, heightDp = 914, density = 2.625), applied)
   }
 
-  @Test
-  fun `choosing a preset is one undoable step covering width height and density`() {
+  test("choosing a preset is one undoable step covering width height and density") {
     val initial = reducer.initial(document, selectedNodeId = "main-episode-title")
     // Start on the phone so all three fields differ from the tablet; the fixture's own default
     // frame happens to be 1280 x 800, which would hide a width/height regression.
@@ -148,8 +123,7 @@ class DevicePresetTest {
     assertEquals(2.625, undone.environmentDouble("density"))
   }
 
-  @Test
-  fun `a preset only writes the fields it actually changes`() {
+  test("a preset only writes the fields it actually changes") {
     // `updateEnvironment` skips a field already at the target value, so switching between two
     // frames that share an axis stays a single-field command — still one undo step.
     val initial = reducer.initial(document, selectedNodeId = "main-episode-title")
@@ -168,8 +142,7 @@ class DevicePresetTest {
     )
   }
 
-  @Test
-  fun `the smallest catalog frame is applicable`() {
+  test("the smallest catalog frame is applicable") {
     // 180 x 180 (`id:wearos_square`) is the floor `validationError` is written against. A stricter
     // floor would list half the Wear presets in the menu and reject them on click.
     val initial = reducer.initial(document, selectedNodeId = "main-episode-title")
@@ -181,8 +154,7 @@ class DevicePresetTest {
     assertEquals(180, applied.environmentInt("widthDp"))
   }
 
-  @Test
-  fun `the picker names the frame the canvas is at, and says so when it is hand-typed`() {
+  test("the picker names the frame the canvas is at, and says so when it is hand-typed") {
     val presets = listOf(phone, tablet, watch)
     val base = document.screenEnvironmentSettings()
 
@@ -195,17 +167,42 @@ class DevicePresetTest {
     )
   }
 
-  @Test
-  fun `the menu summary reads as a frame, not a float dump`() {
+  test("the menu summary reads as a frame, not a float dump") {
     assertEquals("411 × 914 dp · 2.625×", phone.summary)
     assertEquals("1280 × 800 dp · 2×", tablet.summary)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private fun UiBuilderEditorState.environmentInt(field: String): Int =
-    document.environment.getValue(field).jsonPrimitive.content.toInt()
-
-  private fun UiBuilderEditorState.environmentDouble(field: String): Double =
-    document.environment.getValue(field).jsonPrimitive.content.toDouble()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val phone = UiBuilderDevicePreset("id:pixel_7", "Pixel 7", "Phones", 411, 914, 2.625)
+
+private val tablet =
+  UiBuilderDevicePreset("id:pixel_tablet", "Pixel Tablet", "Tablets", 1280, 800, 2.0)
+
+private val watch =
+  UiBuilderDevicePreset("id:wearos_square", "Wear OS Square", "Wear OS", 180, 180, 2.0)
+
+private val tv = UiBuilderDevicePreset("id:tv_1080p", "TV 1080p", "TV", 960, 540, 2.0)
+
+private val fold =
+  UiBuilderDevicePreset("id:pixel_fold", "Pixel Fold", "Foldables", 841, 701, 2.625)
+
+private val everything = listOf(phone, tablet, fold, watch, tv)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+private fun UiBuilderEditorState.environmentInt(field: String): Int =
+  document.environment.getValue(field).jsonPrimitive.content.toInt()
+
+private fun UiBuilderEditorState.environmentDouble(field: String): Double =
+  document.environment.getValue(field).jsonPrimitive.content.toDouble()

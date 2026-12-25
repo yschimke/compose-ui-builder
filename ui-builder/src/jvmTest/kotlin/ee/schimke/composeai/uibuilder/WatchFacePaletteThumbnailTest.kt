@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class, ExperimentalLayoutApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.background
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogComponentIds
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
@@ -35,7 +38,6 @@ import ee.schimke.composeai.uibuilder.service.CurrentM3UiBuilderCatalogExecutor
 import ee.schimke.composeai.uibuilder.service.PublishedUiBuilderCatalog
 import java.io.File
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -49,28 +51,13 @@ import kotlinx.serialization.json.Json
  *
  * Writes the panel as `build/catalog-thumbnails/wff-watchface.png`.
  */
-@OptIn(ExperimentalTestApi::class, ExperimentalLayoutApi::class)
-class WatchFacePaletteThumbnailTest {
-  private val catalog: CapabilityCatalog = wffCatalog()
-  private val reducer = UiBuilderEditorReducer(catalog)
-  /**
-   * The components this editor draws a sample for. A builtin the catalog declares only as data (its
-   * `xmlProjection` element) has no sample here: the catalog's own renderer draws it, and the panel
-   * shows its placeholder.
-   */
-  private val ids =
-    XmlProjection.from(catalog.statusSemantics).let { projection ->
-      catalog.components.map { it.componentId }.filter { projection?.element(it) == null }
-    }
-
-  @Test
-  fun `the catalog is the watch face one and offers every WFF element`() {
+val WatchFacePaletteThumbnailTest by testSuite {
+  test("the catalog is the watch face one and offers every WFF element") {
     assertEquals(UiBuilderCatalogPlatform.WATCH_FACE, catalog.platform)
     assertTrue(ids.size >= 29, ids.toString())
   }
 
-  @Test
-  fun `every component has a preview document that holds a scene`() {
+  test("every component has a preview document that holds a scene") {
     val none = ids.filter { reducer.previewDocument(it) == null }
     assertEquals(emptyList(), none, "components with no palette picture")
     for (id in ids) {
@@ -80,8 +67,7 @@ class WatchFacePaletteThumbnailTest {
     }
   }
 
-  @Test
-  fun `a component sits in its own picture`() {
+  test("a component sits in its own picture") {
     // The picture of a part is that part (or, for a configuration, the real element in `face`).
     for (id in ids) {
       val document = assertNotNull(reducer.previewDocument(id))
@@ -92,8 +78,7 @@ class WatchFacePaletteThumbnailTest {
     }
   }
 
-  @Test
-  fun `every thumbnail draws something, not the placeholder`() {
+  test("every thumbnail draws something, not the placeholder") {
     val outcomes = mutableMapOf<String, CatalogThumbnailOutcome>()
     runDesktopComposeUiTest(width = 1100, height = 700) {
       mainClock.autoAdvance = false
@@ -122,77 +107,89 @@ class WatchFacePaletteThumbnailTest {
       )
     }
   }
+}
 
-  /** The share of pixels that differ from the tile's background, its most common colour. */
-  private fun inkFraction(image: java.awt.image.BufferedImage): Double {
-    val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-    val background = pixels.groupBy { it }.maxByOrNull { it.value.size }!!.key
-    return pixels.count { it != background }.toDouble() / pixels.size
+/** A picture covers at least this share of its tile; a blank one is 0, a glyph is far under. */
+private const val MIN_INK = 0.04
+
+private fun wffCatalog(): CapabilityCatalog {
+  val published =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+      .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
+      .first { it.isFile }
+      .readText()
+  val composed =
+    assertIs<PublishedUiBuilderCatalog.Result.Composed>(
+      PublishedUiBuilderCatalog.compose(
+        published,
+        null,
+        ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
+      ),
+    )
+  // Served as the editor receives it: through the executor's listing.
+  val served =
+    CurrentM3UiBuilderCatalogExecutor.Builder()
+      .also {
+        it.catalogSystemIds = setOf("wff-watchface")
+        it.published = mapOf("wff-watchface" to composed.catalog)
+      }
+      .build()
+      .listCatalogs()
+      .single { it.benchmark.catalogSystemId == "wff-watchface" }
+  return CapabilityCatalogParser.parse(Json.encodeToString(served))
+}
+
+private val catalog: CapabilityCatalog = wffCatalog()
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+/**
+ * The components this editor draws a sample for. A builtin the catalog declares only as data (its
+ * `xmlProjection` element) has no sample here: the catalog's own renderer draws it, and the panel
+ * shows its placeholder.
+ */
+private val ids =
+  XmlProjection.from(catalog.statusSemantics).let { projection ->
+    catalog.components.map { it.componentId }.filter { projection?.element(it) == null }
   }
 
-  @androidx.compose.runtime.Composable
-  private fun Panel(onOutcome: (String, CatalogThumbnailOutcome) -> Unit) {
-    CompositionLocalProvider(
-      LocalUiBuilderCatalogComponentIds provides catalog.componentsById.keys,
-      LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,
-    ) {
-      MaterialTheme(colorScheme = darkColorScheme()) {
-        FlowRow(
-          Modifier.testTag("panel")
-            .width(1100.dp)
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(8.dp),
-        ) {
-          ids.forEachIndexed { index, id ->
-            val component = catalog.componentsById.getValue(id)
-            Column(Modifier.width(120.dp).padding(4.dp)) {
-              Column(Modifier.testTag("tile-$index")) {
-                CatalogThumbnail(
-                  document = reducer.previewDocument(id),
-                  componentId = id,
-                  label = component.displayName,
-                  size = DpSize(104.dp, 72.dp),
-                  container = false,
-                  onOutcome = { onOutcome(id, it) },
-                )
-              }
-              Text(component.displayName, color = Color.White, fontSize = 9.sp)
+/** The share of pixels that differ from the tile's background, its most common colour. */
+private fun inkFraction(image: java.awt.image.BufferedImage): Double {
+  val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+  val background = pixels.groupBy { it }.maxByOrNull { it.value.size }!!.key
+  return pixels.count { it != background }.toDouble() / pixels.size
+}
+
+@androidx.compose.runtime.Composable
+private fun Panel(onOutcome: (String, CatalogThumbnailOutcome) -> Unit) {
+  CompositionLocalProvider(
+    LocalUiBuilderCatalogComponentIds provides catalog.componentsById.keys,
+    LocalUiBuilderCatalogPlatform provides catalog.platform.wireValue,
+  ) {
+    MaterialTheme(colorScheme = darkColorScheme()) {
+      FlowRow(
+        Modifier.testTag("panel")
+          .width(1100.dp)
+          .background(MaterialTheme.colorScheme.surface)
+          .padding(8.dp),
+      ) {
+        ids.forEachIndexed { index, id ->
+          val component = catalog.componentsById.getValue(id)
+          Column(Modifier.width(120.dp).padding(4.dp)) {
+            Column(Modifier.testTag("tile-$index")) {
+              CatalogThumbnail(
+                document = reducer.previewDocument(id),
+                componentId = id,
+                label = component.displayName,
+                size = DpSize(104.dp, 72.dp),
+                container = false,
+                onOutcome = { onOutcome(id, it) },
+              )
             }
+            Text(component.displayName, color = Color.White, fontSize = 9.sp)
           }
         }
       }
-    }
-  }
-
-  private companion object {
-    /** A picture covers at least this share of its tile; a blank one is 0, a glyph is far under. */
-    const val MIN_INK = 0.04
-
-    fun wffCatalog(): CapabilityCatalog {
-      val published =
-        generateSequence(File("").absoluteFile) { it.parentFile }
-          .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
-          .first { it.isFile }
-          .readText()
-      val composed =
-        assertIs<PublishedUiBuilderCatalog.Result.Composed>(
-          PublishedUiBuilderCatalog.compose(
-            published,
-            null,
-            ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
-          ),
-        )
-      // Served as the editor receives it: through the executor's listing.
-      val served =
-        CurrentM3UiBuilderCatalogExecutor.Builder()
-          .also {
-            it.catalogSystemIds = setOf("wff-watchface")
-            it.published = mapOf("wff-watchface" to composed.catalog)
-          }
-          .build()
-          .listCatalogs()
-          .single { it.benchmark.catalogSystemId == "wff-watchface" }
-      return CapabilityCatalogParser.parse(Json.encodeToString(served))
     }
   }
 }

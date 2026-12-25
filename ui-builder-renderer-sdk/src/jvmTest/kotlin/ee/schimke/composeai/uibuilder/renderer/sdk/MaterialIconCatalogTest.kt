@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -11,26 +11,13 @@ import kotlin.test.assertTrue
  * key. This holds the derivation, and the catalog's order, to the inventory the build reads from
  * material-icons-extended.
  */
-class MaterialIconCatalogTest {
-  private val inventory: List<GoogleMaterialIcon> =
-    File(
-        checkNotNull(System.getProperty("materialIconInventory")) { "materialIconInventory unset" },
-      )
-      .readLines()
-      .filterNot { it.startsWith("#") || it.isBlank() }
-      .map { line ->
-        val (key, label, expression, _, canonical) = line.split('\t')
-        GoogleMaterialIcon(key, label, expression, canonical.toBooleanStrict())
-      }
-
-  @Test
-  fun everyIconIsDerivedExactlyAsTheInventoryHasIt() {
+val MaterialIconCatalogTest by testSuite {
+  test("every icon is derived exactly as the inventory has it") {
     assertEquals(11_431, inventory.size)
     inventory.forEach { expected -> assertEquals(expected, googleMaterialIcon(expected.key)) }
   }
 
-  @Test
-  fun theCatalogFollowsItsOrder() {
+  test("the catalog follows its order") {
     val ordered =
       inventory.sortedWith(
         compareByDescending(GoogleMaterialIcon::canonical)
@@ -43,8 +30,7 @@ class MaterialIconCatalogTest {
     }
   }
 
-  @Test
-  fun keysOutsideTheCatalogAreUnknown() {
+  test("keys outside the catalog are unknown") {
     listOf(
         "",
         "filled",
@@ -58,8 +44,7 @@ class MaterialIconCatalogTest {
     assertEquals(-1, GoogleMaterialIconKeys.positionOf("filled/notAnIcon"))
   }
 
-  @Test
-  fun searchFindsWhatTheLabelFilterFoundWithoutTheCatalog() {
+  test("search finds what the label filter found without the catalog") {
     assertEquals(SelectableGoogleMaterialIcons.size, SelectableGoogleMaterialIconCount)
     assertEquals(SelectableGoogleMaterialIcons.take(80), searchGoogleMaterialIcons("", limit = 80))
     listOf(
@@ -87,3 +72,14 @@ class MaterialIconCatalogTest {
     assertEquals(emptyList(), searchGoogleMaterialIcons("zzzz", limit = 80))
   }
 }
+
+private val inventory: List<GoogleMaterialIcon> =
+  File(
+      checkNotNull(System.getProperty("materialIconInventory")) { "materialIconInventory unset" },
+    )
+    .readLines()
+    .filterNot { it.startsWith("#") || it.isBlank() }
+    .map { line ->
+      val (key, label, expression, _, canonical) = line.split('\t')
+      GoogleMaterialIcon(key, label, expression, canonical.toBooleanStrict())
+    }

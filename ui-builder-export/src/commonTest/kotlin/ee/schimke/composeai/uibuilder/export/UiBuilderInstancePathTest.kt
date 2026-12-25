@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -9,9 +9,8 @@ import kotlin.test.assertTrue
  * What a path claims, as the cases that would break a consumer. Most important: with no repetition,
  * a path is spelled exactly like its node id, so existing keys are unchanged.
  */
-class UiBuilderInstancePathTest {
-  @Test
-  fun `without a repeat a path is the node id, spelling included`() {
+val UiBuilderInstancePathTest by testSuite {
+  test("without a repeat a path is the node id, spelling included") {
     val root = UiBuilderInstancePath.of("root")
     val child = root.child("row").child("cell-0")
 
@@ -21,8 +20,7 @@ class UiBuilderInstancePathTest {
     assertTrue(child.isAuthored)
   }
 
-  @Test
-  fun `a copy is named by the repeated node and its index`() {
+  test("a copy is named by the repeated node and its index") {
     val copy = UiBuilderInstancePath.of("cell").occurrence(3)
 
     assertEquals("cell#3", copy.value)
@@ -30,8 +28,7 @@ class UiBuilderInstancePathTest {
     assertFalse(copy.isAuthored)
   }
 
-  @Test
-  fun `below a copy a descendant keeps the copy it is in`() {
+  test("below a copy a descendant keeps the copy it is in") {
     val label = UiBuilderInstancePath.of("cell").occurrence(3).child("label")
 
     assertEquals("cell#3/label", label.value)
@@ -43,8 +40,7 @@ class UiBuilderInstancePathTest {
    * Two copies of the same subtree are two paths, which is the whole reason the type exists: keyed
    * by node id they were one box, and the second measurement overwrote the first.
    */
-  @Test
-  fun `the same node in two copies is two paths`() {
+  test("the same node in two copies is two paths") {
     val first = UiBuilderInstancePath.of("cell").occurrence(0).child("label")
     val second = UiBuilderInstancePath.of("cell").occurrence(1).child("label")
 
@@ -56,8 +52,7 @@ class UiBuilderInstancePathTest {
    * A repeat inside a repeat carries both copies; the way down to the outermost repeat is never
    * carried.
    */
-  @Test
-  fun `a nested repeat carries every copy above it, and nothing above those`() {
+  test("a nested repeat carries every copy above it, and nothing above those") {
     val inner =
       UiBuilderInstancePath.of("screen")
         .child("list")
@@ -75,8 +70,7 @@ class UiBuilderInstancePathTest {
    * A node id may contain the punctuation a path renders with, so ids must round-trip through the
    * segments, not a joined string.
    */
-  @Test
-  fun `an id carrying path punctuation survives, and is still one box`() {
+  test("an id carrying path punctuation survives, and is still one box") {
     val slashed = UiBuilderInstancePath.of("section/title")
     val hashed = UiBuilderInstancePath.of("foo#bar")
     val insideACopy = UiBuilderInstancePath.of("row").occurrence(1).child("section/title")
@@ -91,8 +85,7 @@ class UiBuilderInstancePathTest {
    * The spelling is a rendering, and identity is the segments: a path that happens to print like
    * another is not that other one.
    */
-  @Test
-  fun `two paths that print alike are still two paths`() {
+  test("two paths that print alike are still two paths") {
     val copy = UiBuilderInstancePath.of("cell").occurrence(3)
     val punctuatedId = UiBuilderInstancePath.of("cell#3")
 
@@ -106,8 +99,7 @@ class UiBuilderInstancePathTest {
    * A component body is drawn once per placement, so its nodes stop identifying themselves the
    * moment the placing node opens a scope — with no copy index, because there is nothing to count.
    */
-  @Test
-  fun `a component body is named by the node that places it`() {
+  test("a component body is named by the node that places it") {
     val first = UiBuilderInstancePath.of("cell-a").placement().child("body")
     val second = UiBuilderInstancePath.of("cell-b").placement().child("body")
 
@@ -118,8 +110,7 @@ class UiBuilderInstancePathTest {
   }
 
   /** A placement inside a copy carries both, for the same reason a nested repeat does. */
-  @Test
-  fun `a placement inside a copy keeps the copy`() {
+  test("a placement inside a copy keeps the copy") {
     val deep =
       UiBuilderInstancePath.of("row").occurrence(2).child("cell").placement().child("label")
 

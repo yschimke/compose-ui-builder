@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.ExportFormatV1
 import ee.schimke.composeai.uibuilder.protocol.SvgCapabilityStatusV1
 import ee.schimke.composeai.uibuilder.protocol.SvgFallbackV1
 import ee.schimke.composeai.uibuilder.protocol.WasmAdapterStatusV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -22,102 +22,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * `docs/design/UI_BUILDER_CATALOG_CONTRACT.md`. Kept trivial: real catalogs are checked by
  * `.github/scripts/ui-builder-equivalence.sh`.
  */
-class PublishedUiBuilderCatalogTest {
-
-  private val exports =
-    ExportCapabilitiesV1.Builder()
-      .also {
-        it.composeCode = true
-        it.svg = false
-        it.png = false
-      }
-      .build()
-
-  private val record = Json {
-    ignoreUnknownKeys = true
-  }
-    .decodeFromString<ComponentRecordFile>(
-      """
-      {
-        "schemaVersion": 1,
-        "module": ":test-catalog",
-        "variant": "debug",
-        "components": [
-          {
-            "canonicalId": ":test-catalog/com.example.TestKt.Widget",
-            "componentIds": ["Widgets/Widget"],
-            "symbol": {
-              "name": "Widget",
-              "callable": "com.example.Widget",
-              "jvmOwner": "com.example.TestKt",
-              "origin": "PROJECT"
-            },
-            "parameters": [
-              { "name": "label", "type": "String", "typeFqn": "kotlin.String", "hasDefault": false },
-              { "name": "count", "type": "Int", "typeFqn": "kotlin.Int", "hasDefault": true }
-            ],
-            "slots": [],
-            "code": { "imports": ["com.example.Widget"] }
-          },
-          {
-            "canonicalId": ":test-catalog/com.example.TestKt.Unlabelled",
-            "componentIds": [],
-            "symbol": {
-              "name": "RTLText",
-              "callable": "com.example.RTLText",
-              "jvmOwner": "com.example.TestKt",
-              "origin": "PROJECT"
-            },
-            "parameters": [],
-            "slots": [],
-            "code": { "imports": ["com.example.RTLText"] }
-          }
-        ]
-      }
-      """
-        .trimIndent(),
-    )
-
-  private fun published(
-    prefix: String = "test-catalog/",
-    schema: String = "compose-ui-builder-catalog/v1",
-    extra: String = "",
-  ) =
-    """
-    {
-      "schema": "$schema",
-      "catalog": { "id": "test-catalog", "title": "Test catalog" },
-      "record": { "file": "components.json", "schemaVersion": 1, "components": 2 },
-      "statusSemantics": {
-        "platform": "test",
-        "platformLabel": "Test",
-        "componentIdPrefix": "$prefix",
-        "browserPreview": { "renderer": "remote-compose-document", "format": "rc" },
-        "frame": { "adapter": "frame/rect" },
-        "componentMenu": { "groupOrder": ["Widgets"] },
-        "builtins": {
-          "test-catalog/screen": { "role": "screen-root", "slots": { "content": {} } }
-        },
-        "components": {
-          "test-catalog/widget": {
-            "record": ":test-catalog/com.example.TestKt.Widget",
-            "displayName": "The Widget",
-            "canvas": "box",
-            "canvasMapping": {
-              "properties": { "targetLabel": "label" },
-              "slots": { "content": "children" },
-              "defaults": { "variant": { "type": "enum", "value": "filled" } }
-            },
-            "traits": ["scrollable"]
-          }
-        }$extra
-      }
-    }
-    """
-      .trimIndent()
-
-  @Test
-  fun `a catalog the server has never heard of composes from its published files`() {
+val PublishedUiBuilderCatalogTest by testSuite {
+  test("a catalog the server has never heard of composes from its published files") {
     val result = PublishedUiBuilderCatalog.compose(published(), record, exports)
     val composed =
       assertTrue(result is PublishedUiBuilderCatalog.Result.Composed).let {
@@ -172,8 +78,7 @@ class PublishedUiBuilderCatalogTest {
     assertTrue(composed.note.startsWith("test-catalog — published ui-builder.json"))
   }
 
-  @Test
-  fun `a record component states its shelf role, and an unknown word keeps the derivation`() {
+  test("a record component states its shelf role, and an unknown word keeps the derivation") {
     fun widgetRole(shelfRole: String?): String {
       val json =
         published().let {
@@ -200,8 +105,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals("Leaf", widgetRole("Pane"))
   }
 
-  @Test
-  fun `a published catalog carries its Compose source adapter onto its capability`() {
+  test("a published catalog carries its Compose source adapter onto its capability") {
     val result =
       PublishedUiBuilderCatalog.compose(
         published(
@@ -220,8 +124,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(1, catalog.composeSourceExport?.version)
   }
 
-  @Test
-  fun `authored exceptions augment rather than replace record-derived properties`() {
+  test("authored exceptions augment rather than replace record-derived properties") {
     val document =
       published(
         extra =
@@ -247,8 +150,7 @@ class PublishedUiBuilderCatalogTest {
     assertTrue(properties.single { it.name == "label" }.notes!!.contains("overrides"))
   }
 
-  @Test
-  fun `an unannotated component gets the derived id a saved design would store`() {
+  test("an unannotated component gets the derived id a saved design would store") {
     // A run of capitals is one word. The reader and generator must agree on this derivation, so it
     // is pinned here and by the equivalence gate.
     assertEquals("rtl-text", PublishedUiBuilderCatalog.slug("RTLText"))
@@ -270,8 +172,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals("\u02B0-a", PublishedUiBuilderCatalog.slug("\u02B0A"))
   }
 
-  @Test
-  fun `a catalog that cannot be composed says why instead of throwing`() {
+  test("a catalog that cannot be composed says why instead of throwing") {
     // Each of these leaves the catalog to whatever the server can synthesise; none is fatal. A host
     // that died over another repository's bad publish would be down until that repo's CI ran again.
     val futureMajor =
@@ -290,8 +191,7 @@ class PublishedUiBuilderCatalogTest {
     assertTrue(notJson is PublishedUiBuilderCatalog.Result.Unusable)
   }
 
-  @Test
-  fun `a file that expects a record is refused when none arrived`() {
+  test("a file that expects a record is refused when none arrived") {
     // Composing against no inventory would succeed with builtins alone and silently shrink the
     // shelf; the file's stated record count makes it detectable, so it is refused.
     val result = PublishedUiBuilderCatalog.compose(published(), record = null, exports)
@@ -307,8 +207,7 @@ class PublishedUiBuilderCatalogTest {
    * (with `required`, `max` and `acceptedTraits`) and `traits`. Asserted against wire names so the
    * fixture is a document a catalog could actually publish.
    */
-  @Test
-  fun `a builtin's declared vocabulary reaches the shelf`() {
+  test("a builtin's declared vocabulary reaches the shelf") {
     val document =
       published(
         extra =
@@ -386,8 +285,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(null, host.slots.single { it.name == "background" }.cardinality.max)
   }
 
-  @Test
-  fun `a builtin states its shelf role, its lanes, its call and its slot order`() {
+  test("a builtin states its shelf role, its lanes, its call and its slot order") {
     // Values the derivation gets wrong for the donor catalog (`compose-foundation`); a stated value
     // must win over the derivation.
     val document =
@@ -450,8 +348,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(true, stack.slots.single { it.name == "children" }.ordered)
   }
 
-  @Test
-  fun `the editing canvas's mock reaches the wire for a component and a builtin`() {
+  test("the editing canvas's mock reaches the wire for a component and a builtin") {
     // The editing-canvas layout for a container: stated beside `canvas` in the policy, nested under
     // `wasm` on the wire.
     val document =
@@ -505,8 +402,7 @@ class PublishedUiBuilderCatalogTest {
     assertNull(screen.wasm.unrolled)
   }
 
-  @Test
-  fun `a word this build cannot decode costs its field, never the catalog`() {
+  test("a word this build cannot decode costs its field, never the catalog") {
     // Closed wire enums: an undecodable word would fail the whole capability document, so a typo or
     // a newer word costs only that field.
     val document =
@@ -544,8 +440,7 @@ class PublishedUiBuilderCatalogTest {
     assertNull(box.svg)
   }
 
-  @Test
-  fun `a builtin may ship its wrapper implementation without making the server know its id`() {
+  test("a builtin may ship its wrapper implementation without making the server know its id") {
     val document =
       published(
         extra =
@@ -572,8 +467,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(WasmAdapterStatusV1.UNSUPPORTED, host.wasm?.adapterStatus)
   }
 
-  @Test
-  fun `a catalog of builtins alone needs no component record`() {
+  test("a catalog of builtins alone needs no component record") {
     // Policy without inventory is the simplest thing the contract can express, and refusing it here
     // would be refusing a catalog whose components all lack call sites.
     val result =
@@ -589,8 +483,7 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(listOf("test-catalog/screen"), composed.catalog.components.map { it.componentId })
   }
 
-  @Test
-  fun `a builtin draws on the canvas as the adapter it names, in its own vocabulary`() {
+  test("a builtin draws on the canvas as the adapter it names, in its own vocabulary") {
     // A catalog whose components have no Kotlin call site (all builtins) teaches the canvas in its
     // data: an adapter, and how that adapter reads the builtin's properties and slots.
     val document =
@@ -632,3 +525,95 @@ class PublishedUiBuilderCatalogTest {
     assertEquals(mapOf("children" to "content"), assertNotNull(screen.wasm.canvasMapping).slots)
   }
 }
+
+private val exports =
+  ExportCapabilitiesV1.Builder()
+    .also {
+      it.composeCode = true
+      it.svg = false
+      it.png = false
+    }
+    .build()
+
+private val record = Json {
+  ignoreUnknownKeys = true
+}
+  .decodeFromString<ComponentRecordFile>(
+    """
+    {
+      "schemaVersion": 1,
+      "module": ":test-catalog",
+      "variant": "debug",
+      "components": [
+        {
+          "canonicalId": ":test-catalog/com.example.TestKt.Widget",
+          "componentIds": ["Widgets/Widget"],
+          "symbol": {
+            "name": "Widget",
+            "callable": "com.example.Widget",
+            "jvmOwner": "com.example.TestKt",
+            "origin": "PROJECT"
+          },
+          "parameters": [
+            { "name": "label", "type": "String", "typeFqn": "kotlin.String", "hasDefault": false },
+            { "name": "count", "type": "Int", "typeFqn": "kotlin.Int", "hasDefault": true }
+          ],
+          "slots": [],
+          "code": { "imports": ["com.example.Widget"] }
+        },
+        {
+          "canonicalId": ":test-catalog/com.example.TestKt.Unlabelled",
+          "componentIds": [],
+          "symbol": {
+            "name": "RTLText",
+            "callable": "com.example.RTLText",
+            "jvmOwner": "com.example.TestKt",
+            "origin": "PROJECT"
+          },
+          "parameters": [],
+          "slots": [],
+          "code": { "imports": ["com.example.RTLText"] }
+        }
+      ]
+    }
+    """
+      .trimIndent(),
+  )
+
+private fun published(
+  prefix: String = "test-catalog/",
+  schema: String = "compose-ui-builder-catalog/v1",
+  extra: String = "",
+) =
+  """
+    {
+      "schema": "$schema",
+      "catalog": { "id": "test-catalog", "title": "Test catalog" },
+      "record": { "file": "components.json", "schemaVersion": 1, "components": 2 },
+      "statusSemantics": {
+        "platform": "test",
+        "platformLabel": "Test",
+        "componentIdPrefix": "$prefix",
+        "browserPreview": { "renderer": "remote-compose-document", "format": "rc" },
+        "frame": { "adapter": "frame/rect" },
+        "componentMenu": { "groupOrder": ["Widgets"] },
+        "builtins": {
+          "test-catalog/screen": { "role": "screen-root", "slots": { "content": {} } }
+        },
+        "components": {
+          "test-catalog/widget": {
+            "record": ":test-catalog/com.example.TestKt.Widget",
+            "displayName": "The Widget",
+            "canvas": "box",
+            "canvasMapping": {
+              "properties": { "targetLabel": "label" },
+              "slots": { "content": "children" },
+              "defaults": { "variant": { "type": "enum", "value": "filled" } }
+            },
+            "traits": ["scrollable"]
+          }
+        }$extra
+      }
+    }
+    """
+    .trimIndent()

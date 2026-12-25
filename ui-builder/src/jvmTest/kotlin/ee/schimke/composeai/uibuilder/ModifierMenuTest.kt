@@ -1,40 +1,33 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.*
 import kotlin.test.*
 
-class ModifierMenuTest {
-  private fun toggles(count: Int) =
-    (1..count).map { EditorModifierToggle("future$it", "Future $it", it % 2 == 0) }
-
-  private fun leaves(actions: List<UiBuilderMenuEntry.Action>): List<UiBuilderMenuEntry.Action> =
-    actions.flatMap {
-      if (it.children.isEmpty()) listOf(it) else leaves(it.children)
-    }
-
-  @Test
-  fun `inline and submenu thresholds include their upper boundary`() {
+val ModifierMenuTest by testSuite {
+  testSuite("inline and submenu thresholds include their upper boundary") {
     for (count in listOf(0, 1, 4, 5, 12, 13, 24, 25, 100)) {
-      val offered = toggles(count)
-      val entries = modifierMenuEntries(offered, {}, {})
-      assertEquals(offered.map { it.label }, leaves(entries).map { it.label })
-      when {
-        count <= 4 -> assertTrue(entries.all { it.children.isEmpty() })
-        count <= 12 -> {
-          assertEquals("Modifiers", entries.single().label)
-          assertEquals(count, entries.single().children.size)
-        }
-        else -> {
-          assertTrue(entries.all { it.label.startsWith("Behavior") })
-          assertTrue(entries.all { it.children.size in 1..12 })
-          assertEquals(entries.size, entries.map { it.label }.distinct().size)
+      test("$count modifiers") {
+        val offered = toggles(count)
+        val entries = modifierMenuEntries(offered, {}, {})
+        assertEquals(offered.map { it.label }, leaves(entries).map { it.label })
+        when {
+          count <= 4 -> assertTrue(entries.all { it.children.isEmpty() })
+          count <= 12 -> {
+            assertEquals("Modifiers", entries.single().label)
+            assertEquals(count, entries.single().children.size)
+          }
+          else -> {
+            assertTrue(entries.all { it.label.startsWith("Behavior") })
+            assertTrue(entries.all { it.children.size in 1..12 })
+            assertEquals(entries.size, entries.map { it.label }.distinct().size)
+          }
         }
       }
     }
   }
 
-  @Test
-  fun `real registry groups preserve states and dispatch the exact key after dismissing`() {
+  test("real registry groups preserve states and dispatch the exact key after dismissing") {
     val offered = MENU_MODIFIERS.mapIndexed { i, modifier ->
       EditorModifierToggle(modifier.key, modifier.label, i % 2 == 0)
     }
@@ -64,8 +57,7 @@ class ModifierMenuTest {
     assertEquals("Behavior", groupOf("Remote: semantics"))
   }
 
-  @Test
-  fun `selection actions stay at the root with shortcuts availability and dispatch intact`() {
+  test("selection actions stay at the root with shortcuts availability and dispatch intact") {
     val events = mutableListOf<UiBuilderEditorEvent>()
     val calls = mutableListOf<String>()
     fun entries(toggles: List<EditorModifierToggle>) =
@@ -111,3 +103,11 @@ class ModifierMenuTest {
     )
   }
 }
+
+private fun toggles(count: Int) =
+  (1..count).map { EditorModifierToggle("future$it", "Future $it", it % 2 == 0) }
+
+private fun leaves(actions: List<UiBuilderMenuEntry.Action>): List<UiBuilderMenuEntry.Action> =
+  actions.flatMap {
+    if (it.children.isEmpty()) listOf(it) else leaves(it.children)
+  }

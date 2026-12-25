@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -16,22 +16,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * call, and its geometry and paint in the player's terms: pixels from dp, theme colours read above
  * the draw lambda, computed values as live expressions.
  */
-class RemoteDrawingExportTest {
-  private val document: UiBuilderDocument =
-    Json.decodeFromJsonElement(Json.parseToJsonElement(GAUGE) as JsonObject)
-
-  private fun exported(): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-      )
-      .source
-      .also { source ->
-        // Kept for compiling against the released libraries; see RemoteDrawingCompileProof.
-        File("build/draw-proof").apply { mkdirs() }.resolve("GaugeWidget.kt").writeText(source)
-      }
-
-  @Test
-  fun `a canvas is a RemoteCanvas with its operations in order`() {
+val RemoteDrawingExportTest by testSuite {
+  test("a canvas is a RemoteCanvas with its operations in order") {
     val source = exported()
 
     // The frame-filling root keeps the `fillMaxSize` every widget body starts with.
@@ -43,8 +29,7 @@ class RemoteDrawingExportTest {
     assertContains(source, "import androidx.compose.remote.creation.compose.layout.RemoteCanvas")
   }
 
-  @Test
-  fun `a stroked arc with a defaulted box is inset by half its stroke`() {
+  test("a stroked arc with a defaulted box is inset by half its stroke") {
     val source = exported()
 
     assertContains(source, "style = RemotePaintingStyle.Stroke")
@@ -55,16 +40,14 @@ class RemoteDrawingExportTest {
     assertTrue("import androidx.compose.remote.creation.compose.state.ri\n" !in source, source)
   }
 
-  @Test
-  fun `a theme colour is read above the canvas, where composition is`() {
+  test("a theme colour is read above the canvas, where composition is") {
     val source = exported()
 
     val read = source.indexOf("= RemoteMaterialTheme.colorScheme.outlineVariant")
     assertTrue(read in 0 until source.indexOf("RemoteCanvas("), source)
   }
 
-  @Test
-  fun `a computed sweep and a clock-driven hand are live expressions`() {
+  test("a computed sweep and a clock-driven hand are live expressions") {
     val source = exported()
 
     assertContains(source, "(progress * 360.rf)")
@@ -75,8 +58,7 @@ class RemoteDrawingExportTest {
     assertContains(source, "val progress = remember { MutableRemoteFloat(0.65f) }")
   }
 
-  @Test
-  fun `text sizes are sp and transparent is a literal`() {
+  test("text sizes are sp and transparent is a literal") {
     fun text(id: String, properties: String) =
       Json.decodeFromString<UiBuilderNode>(
         """{"id":"$id","componentId":"draw/text","properties":$properties}""",
@@ -124,17 +106,7 @@ class RemoteDrawingExportTest {
     assertTrue("colorScheme.transparent" !in source, source)
   }
 
-  private fun withViewport(vararg properties: Pair<String, String>): UiBuilderDocument {
-    val canvas = document.nodes.getValue("canvas")
-    val viewport =
-      Json.parseToJsonElement(
-        properties.joinToString(",", "{", "}") { (name, value) -> "\"$name\":$value" },
-      ) as JsonObject
-    return document.copy(nodes = document.nodes + ("canvas" to canvas.copy(properties = viewport)))
-  }
-
-  @Test
-  fun `a viewport scales its units evenly onto the canvas, centred`() {
+  test("a viewport scales its units evenly onto the canvas, centred") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -167,8 +139,7 @@ class RemoteDrawingExportTest {
     )
   }
 
-  @Test
-  fun `a stretched viewport scales each way and a filled one clips its overflow`() {
+  test("a stretched viewport scales each way and a filled one clips its overflow") {
     fun source(mode: String) =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -194,8 +165,7 @@ class RemoteDrawingExportTest {
     )
   }
 
-  @Test
-  fun `a viewport with one side, or a computed one, is refused`() {
+  test("a viewport with one side, or a computed one, is refused") {
     for (properties in
       listOf(
         arrayOf("viewportWidth" to """{"type":"float","value":200}"""),
@@ -215,8 +185,7 @@ class RemoteDrawingExportTest {
     }
   }
 
-  @Test
-  fun `a text's vertical alignment is the player's panY, its sign the reverse of panX`() {
+  test("a text's vertical alignment is the player's panY, its sign the reverse of panX") {
     fun panY(verticalAlign: String?): String {
       val alignment =
         verticalAlign?.let { ""","verticalAlign":{"type":"enum","value":"$it"}""" }.orEmpty()
@@ -247,38 +216,7 @@ class RemoteDrawingExportTest {
     assertEquals("0", panY(null))
   }
 
-  /** [GAUGE] with the sweep's paint given [extra] properties. */
-  private fun sweepWith(vararg extra: Pair<String, String>): UiBuilderDocument {
-    val sweep = document.nodes.getValue("sweep")
-    val properties =
-      sweep.properties + extra.associate { (name, value) -> name to Json.parseToJsonElement(value) }
-    return document.copy(
-      nodes = document.nodes + ("sweep" to sweep.copy(properties = JsonObject(properties))),
-    )
-  }
-
-  /** The needle reaching to [endX], a formula over the canvas's size, on [canvas]'s modifiers. */
-  private fun needleTo(endX: String, canvasModifiers: String? = null): UiBuilderDocument {
-    val needle = document.nodes.getValue("needle")
-    val canvas = document.nodes.getValue("canvas")
-    val properties =
-      needle.properties + ("endXDp" to UiExpressions.parseFormula(endX, setOf("progress")))
-    return document.copy(
-      nodes =
-        document.nodes +
-          ("needle" to needle.copy(properties = JsonObject(properties))) +
-          ("canvas" to
-            canvas.copy(
-              modifiers =
-                canvasModifiers?.let {
-                  Json.parseToJsonElement(it) as kotlinx.serialization.json.JsonArray
-                } ?: canvas.modifiers,
-            )),
-    )
-  }
-
-  @Test
-  fun `the canvas's size reads its stated dp, or its measured size over the density`() {
+  test("the canvas's size reads its stated dp, or its measured size over the density") {
     fun emitted(document: UiBuilderDocument, file: String) =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
@@ -297,8 +235,7 @@ class RemoteDrawingExportTest {
     assertContains(measured, "RemoteDp(((size.height / 1.rdp.toPx()) - 4.rf)).toPx()")
   }
 
-  @Test
-  fun `a group scales across and down apart, each falling back to scale`() {
+  test("a group scales across and down apart, each falling back to scale") {
     val hand = document.nodes.getValue("hand")
     val scaled =
       document.copy(
@@ -326,8 +263,7 @@ class RemoteDrawingExportTest {
     )
   }
 
-  @Test
-  fun `a paint's join, blend mode and listed gradient colours are written onto it`() {
+  test("a paint's join, blend mode and listed gradient colours are written onto it") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -364,8 +300,7 @@ class RemoteDrawingExportTest {
     )
   }
 
-  @Test
-  fun `an unknown join, blend mode or gradient colour is refused by name`() {
+  test("an unknown join, blend mode or gradient colour is refused by name") {
     for ((property, value) in
       listOf(
         "strokeJoin" to """{"type":"enum","value":"pointy"}""",
@@ -385,8 +320,7 @@ class RemoteDrawingExportTest {
     }
   }
 
-  @Test
-  fun `an operation outside a canvas is refused by name`() {
+  test("an operation outside a canvas is refused by name") {
     val stray =
       document.copy(
         nodes =
@@ -403,46 +337,96 @@ class RemoteDrawingExportTest {
       refused.reasons.toString(),
     )
   }
+}
 
-  companion object {
-    /** A progress ring and a seconds hand over a 96dp canvas. */
-    val GAUGE =
-      """
-      {"schema":"ui-builder-design-v1","id":"gauge","title":"Gauge","revision":1,
-       "catalogPin":{},"environment":{},
-       "stateVariables":{"progress":{"type":"value","valueType":"float","initialValue":0.65,
-         "nullable":false,"persistence":"session"}},
-       "roots":["host"],
-       "nodes":{
-        "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-          "slots":{"content":["canvas"]}},
-        "canvas":{"id":"canvas","componentId":"draw/canvas",
-          "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
-          "slots":{"ops":["track","sweep","hand"]}},
-        "track":{"id":"track","componentId":"draw/arc","properties":{
-          "style":{"type":"enum","value":"stroke"},
-          "strokeWidthDp":{"type":"float","value":8},
-          "color":{"type":"colorToken","value":"outlineVariant"}}},
-        "sweep":{"id":"sweep","componentId":"draw/arc","properties":{
-          "style":{"type":"enum","value":"stroke"},
-          "strokeWidthDp":{"type":"float","value":8},
-          "strokeCap":{"type":"enum","value":"round"},
-          "startAngle":{"type":"float","value":-90},
-          "sweepAngle":{"type":"expr","op":"mul","args":[
-            {"type":"state","variable":"progress"},{"type":"int","value":360}]},
-          "color":{"type":"color","value":"#FF6750A4"}}},
-        "hand":{"id":"hand","componentId":"draw/group","properties":{
-          "rotate":{"type":"expr","op":"mul","args":[
-            {"type":"expr","op":"mod","args":[
-              {"type":"system","value":"time.secondOfHour"},{"type":"int","value":60}]},
-            {"type":"int","value":6}]}},
-          "slots":{"ops":["needle"]}},
-        "needle":{"id":"needle","componentId":"draw/line","properties":{
-          "startXDp":{"type":"float","value":48},"startYDp":{"type":"float","value":48},
-          "endXDp":{"type":"float","value":48},"endYDp":{"type":"float","value":12},
-          "strokeWidthDp":{"type":"float","value":2},
-          "color":{"type":"color","value":"#FFFFFFFF"}}}}}
-      """
-        .trimIndent()
-  }
+/** A progress ring and a seconds hand over a 96dp canvas. */
+internal val GAUGE =
+  """
+  {"schema":"ui-builder-design-v1","id":"gauge","title":"Gauge","revision":1,
+   "catalogPin":{},"environment":{},
+   "stateVariables":{"progress":{"type":"value","valueType":"float","initialValue":0.65,
+     "nullable":false,"persistence":"session"}},
+   "roots":["host"],
+   "nodes":{
+    "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+      "slots":{"content":["canvas"]}},
+    "canvas":{"id":"canvas","componentId":"draw/canvas",
+      "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
+      "slots":{"ops":["track","sweep","hand"]}},
+    "track":{"id":"track","componentId":"draw/arc","properties":{
+      "style":{"type":"enum","value":"stroke"},
+      "strokeWidthDp":{"type":"float","value":8},
+      "color":{"type":"colorToken","value":"outlineVariant"}}},
+    "sweep":{"id":"sweep","componentId":"draw/arc","properties":{
+      "style":{"type":"enum","value":"stroke"},
+      "strokeWidthDp":{"type":"float","value":8},
+      "strokeCap":{"type":"enum","value":"round"},
+      "startAngle":{"type":"float","value":-90},
+      "sweepAngle":{"type":"expr","op":"mul","args":[
+        {"type":"state","variable":"progress"},{"type":"int","value":360}]},
+      "color":{"type":"color","value":"#FF6750A4"}}},
+    "hand":{"id":"hand","componentId":"draw/group","properties":{
+      "rotate":{"type":"expr","op":"mul","args":[
+        {"type":"expr","op":"mod","args":[
+          {"type":"system","value":"time.secondOfHour"},{"type":"int","value":60}]},
+        {"type":"int","value":6}]}},
+      "slots":{"ops":["needle"]}},
+    "needle":{"id":"needle","componentId":"draw/line","properties":{
+      "startXDp":{"type":"float","value":48},"startYDp":{"type":"float","value":48},
+      "endXDp":{"type":"float","value":48},"endYDp":{"type":"float","value":12},
+      "strokeWidthDp":{"type":"float","value":2},
+      "color":{"type":"color","value":"#FFFFFFFF"}}}}}
+  """
+    .trimIndent()
+
+private val document: UiBuilderDocument =
+  Json.decodeFromJsonElement(Json.parseToJsonElement(GAUGE) as JsonObject)
+
+private fun exported(): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
+    )
+    .source
+    .also { source ->
+      // Kept for compiling against the released libraries; see RemoteDrawingCompileProof.
+      File("build/draw-proof").apply { mkdirs() }.resolve("GaugeWidget.kt").writeText(source)
+    }
+
+private fun withViewport(vararg properties: Pair<String, String>): UiBuilderDocument {
+  val canvas = document.nodes.getValue("canvas")
+  val viewport =
+    Json.parseToJsonElement(
+      properties.joinToString(",", "{", "}") { (name, value) -> "\"$name\":$value" },
+    ) as JsonObject
+  return document.copy(nodes = document.nodes + ("canvas" to canvas.copy(properties = viewport)))
+}
+
+/** [GAUGE] with the sweep's paint given [extra] properties. */
+private fun sweepWith(vararg extra: Pair<String, String>): UiBuilderDocument {
+  val sweep = document.nodes.getValue("sweep")
+  val properties =
+    sweep.properties + extra.associate { (name, value) -> name to Json.parseToJsonElement(value) }
+  return document.copy(
+    nodes = document.nodes + ("sweep" to sweep.copy(properties = JsonObject(properties))),
+  )
+}
+
+/** The needle reaching to [endX], a formula over the canvas's size, on [canvas]'s modifiers. */
+private fun needleTo(endX: String, canvasModifiers: String? = null): UiBuilderDocument {
+  val needle = document.nodes.getValue("needle")
+  val canvas = document.nodes.getValue("canvas")
+  val properties =
+    needle.properties + ("endXDp" to UiExpressions.parseFormula(endX, setOf("progress")))
+  return document.copy(
+    nodes =
+      document.nodes +
+        ("needle" to needle.copy(properties = JsonObject(properties))) +
+        ("canvas" to
+          canvas.copy(
+            modifiers =
+              canvasModifiers?.let {
+                Json.parseToJsonElement(it) as kotlinx.serialization.json.JsonArray
+              } ?: canvas.modifiers,
+          )),
+  )
 }

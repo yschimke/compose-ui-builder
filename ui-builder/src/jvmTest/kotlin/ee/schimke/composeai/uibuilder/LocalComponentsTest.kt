@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CodeCapability
 import ee.schimke.composeai.uibuilder.capability.PropertyCapability
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -28,12 +28,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * with different content, find it in the palette and the code, then swap it for the app's own
  * `InboxEmail` once shipped.
  */
-class LocalComponentsTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  @Test
-  fun `making a component leaves the screen drawing what it drew`() {
+val LocalComponentsTest by testSuite {
+  test("making a component leaves the screen drawing what it drew") {
     val made = reducer.reduce(reducer.initial(inbox(), "email-1"), MAKE)
 
     assertIs<CommandOutcome.Accepted>(made.lastOutcome, "${made.lastOutcome}")
@@ -54,8 +50,7 @@ class LocalComponentsTest {
     assertEquals(literal("Subject"), arguments?.get("subject"))
   }
 
-  @Test
-  fun `one undo takes the component back out`() {
+  test("one undo takes the component back out") {
     val start = reducer.initial(inbox(), "email-1")
     val undone = reducer.reduce(reducer.reduce(start, MAKE), UiBuilderEditorEvent.Undo)
 
@@ -65,8 +60,7 @@ class LocalComponentsTest {
     assertEquals(start.document.components, undone.document.components)
   }
 
-  @Test
-  fun `the palette lists it and a second placement says something else`() {
+  test("the palette lists it and a second placement says something else") {
     val made = reducer.reduce(reducer.initial(inbox(), "email-1"), MAKE)
     val first = made.selection.single()
 
@@ -119,8 +113,7 @@ class LocalComponentsTest {
     assertEquals("Grace Hopper", reducer.propertyFields(edited).first().value)
   }
 
-  @Test
-  fun `the body's own text is the parameter, not an editable literal`() {
+  test("the body's own text is the parameter, not an editable literal") {
     val made = reducer.reduce(reducer.initial(inbox(), "email-1"), MAKE)
     val bodyText = made.copy(selection = listOf("email-1-sender"))
 
@@ -131,8 +124,7 @@ class LocalComponentsTest {
     assertIs<CommandOutcome.Rejected>(refused.lastOutcome)
   }
 
-  @Test
-  fun `the export writes the component as its own composable`() {
+  test("the export writes the component as its own composable") {
     val made = reducer.reduce(reducer.initial(inbox(), "email-1"), MAKE)
     val target = assertNotNull(reducer.localComponentTarget(made, "inbox-email"))
     val placed =
@@ -148,8 +140,7 @@ class LocalComponentsTest {
     assertEquals(2, Regex("InboxEmail\\(").findAll(kotlin).count() - 1, kotlin)
   }
 
-  @Test
-  fun `a renamed component exports under its new name`() {
+  test("a renamed component exports under its new name") {
     val made = reducer.reduce(reducer.initial(inbox(), "email-1"), MAKE)
 
     val renamed =
@@ -162,8 +153,7 @@ class LocalComponentsTest {
     assertIs<CommandOutcome.Rejected>(refused.lastOutcome)
   }
 
-  @Test
-  fun `a body that handles an event is refused before anything changes`() {
+  test("a body that handles an event is refused before anything changes") {
     val clickable =
       inbox().let { base ->
         base.copy(
@@ -186,8 +176,7 @@ class LocalComponentsTest {
     assertEquals(clickable.nodes, refused.document.nodes)
   }
 
-  @Test
-  fun `the root cannot be a component, and nothing selected names why`() {
+  test("the root cannot be a component, and nothing selected names why") {
     assertNotNull(reducer.makeComponentRefusal(reducer.initial(inbox(), "inbox")))
     assertNotNull(reducer.makeComponentRefusal(reducer.initial(inbox())))
     assertNull(reducer.makeComponentRefusal(reducer.initial(inbox(), "email-2")))
@@ -197,8 +186,7 @@ class LocalComponentsTest {
    * The graduation step: the app's catalog now ships `InboxEmail`, so every placement becomes a
    * call to it and the design's own copy goes.
    */
-  @Test
-  fun `a component the catalog now ships replaces every placement`() {
+  test("a component the catalog now ships replaces every placement") {
     val shipped =
       catalog.components
         .first { it.componentId == "m3/card" }
@@ -245,75 +233,78 @@ class LocalComponentsTest {
     assertIs<CommandOutcome.Accepted>(undone.lastOutcome, "${undone.lastOutcome}")
     assertEquals(made.document.components, undone.document.components)
   }
+}
 
-  private fun inbox(): UiBuilderDocument {
-    fun text(id: String, value: String) =
-      UiBuilderNode(
-        id = id,
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal(value))),
-      )
-    fun row(id: String) =
-      UiBuilderNode(
-        id = id,
-        componentId = "layout/row",
-        slots = mapOf("children" to listOf("$id-sender", "$id-subject")),
-      )
-    val nodes =
-      listOf(
-          UiBuilderNode(
-            id = "inbox",
-            componentId = "layout/column",
-            slots = mapOf("children" to listOf("email-1", "email-2")),
-          ),
-          row("email-1"),
-          text("email-1-sender", "Sender"),
-          text("email-1-subject", "Subject"),
-          row("email-2"),
-          text("email-2-sender", "Ada Lovelace"),
-          text("email-2-subject", "Notes on the engine"),
-        )
-        .associateBy { it.id }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "inbox",
-      title = "Inbox",
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
+private val MAKE = UiBuilderEditorEvent.MakeComponent("Inbox email")
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private fun inbox(): UiBuilderDocument {
+  fun text(id: String, value: String) =
+    UiBuilderNode(
+      id = id,
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal(value))),
+    )
+  fun row(id: String) =
+    UiBuilderNode(
+      id = id,
+      componentId = "layout/row",
+      slots = mapOf("children" to listOf("$id-sender", "$id-subject")),
+    )
+  val nodes =
+    listOf(
+        UiBuilderNode(
+          id = "inbox",
+          componentId = "layout/column",
+          slots = mapOf("children" to listOf("email-1", "email-2")),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+        row("email-1"),
+        text("email-1-sender", "Sender"),
+        text("email-1-subject", "Subject"),
+        row("email-2"),
+        text("email-2-sender", "Ada Lovelace"),
+        text("email-2-subject", "Notes on the engine"),
+      )
+      .associateBy { it.id }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "inbox",
+    title = "Inbox",
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes = nodes,
-    )
-  }
-
-  private fun literal(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  private fun binding(key: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private companion object {
-    val MAKE = UiBuilderEditorEvent.MakeComponent("Inbox email")
-  }
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes = nodes,
+  )
 }
+
+private fun literal(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+private fun binding(key: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

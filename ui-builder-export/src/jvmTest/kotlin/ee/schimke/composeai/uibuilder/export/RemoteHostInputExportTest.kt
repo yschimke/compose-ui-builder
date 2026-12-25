@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -14,21 +14,70 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * the running document, so the export names it — verbatim, in the User domain — instead of
  * remembering an anonymous mutable the host could never reach (compose-ui-builder#750).
  */
-class RemoteHostInputExportTest {
-  private fun export(
-    clickActions: String = "[]",
-    nameVariable: String = "light.s0.name",
-  ): WearWidgetCodeExporter.Result {
-    // The name text reads [nameVariable]; anything but the host input is a design-local string.
-    val extraState =
-      if (nameVariable == "light.s0.name") ""
-      else
-        """"$nameVariable":{"type":"text","valueType":"string","initialValue":"Kitchen",
+val RemoteHostInputExportTest by testSuite {
+  test("a host input is a named User-domain value under its declared name") {
+    val result = export()
+    val source = assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString()).source
+
+    assertContains(
+      source,
+      "val light_s0_name = RemoteString.createNamedRemoteString(\"light.s0.name\", \"Kitchen\", " +
+        "RemoteValue.Domain.User)",
+    )
+    assertContains(
+      source,
+      "val light_s0_is_on = RemoteBoolean.createNamedRemoteBoolean(\"light.s0.is_on\", true, " +
+        "RemoteValue.Domain.User)",
+    )
+    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteValue")
+    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteString")
+    assertFalse("MutableRemoteString" in source, source)
+  }
+
+  test("a control bound to a host input reads it and writes nothing back") {
+    val result = export()
+    val source = assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString()).source
+
+    assertFalse("valueChangeAction(light_s0_is_on" in source, source)
+  }
+
+  test("a local cannot shadow the types a host input is declared through") {
+    val refused =
+      assertIs<WearWidgetCodeExporter.Result.Refused>(export(nameVariable = "RemoteValue"))
+
+    assertTrue(
+      refused.reasons.any { "`RemoteValue` conflicts with a generated Kotlin identifier" in it },
+      refused.reasons.toString(),
+    )
+  }
+
+  test("writing a host input is refused where it is") {
+    val refused =
+      assertIs<WearWidgetCodeExporter.Result.Refused>(
+        export("""[{"type":"setText","variable":"light.s0.name","value":"Hall"}]"""),
+      )
+
+    assertTrue(
+      refused.reasons.any { "writes host input `light.s0.name`" in it },
+      refused.reasons.toString(),
+    )
+  }
+}
+
+private fun export(
+  clickActions: String = "[]",
+  nameVariable: String = "light.s0.name",
+): WearWidgetCodeExporter.Result {
+  // The name text reads [nameVariable]; anything but the host input is a design-local string.
+  val extraState =
+    if (nameVariable == "light.s0.name") ""
+    else
+      """"$nameVariable":{"type":"text","valueType":"string","initialValue":"Kitchen",
            "nullable":false,"persistence":"session"},"""
-    return WearWidgetCodeExporter.export(
-      Json.decodeFromJsonElement<UiBuilderDocument>(
-        Json.parseToJsonElement(
-          """
+  return WearWidgetCodeExporter.export(
+    Json.decodeFromJsonElement<UiBuilderDocument>(
+      Json.parseToJsonElement(
+        """
           {"schema":"ui-builder-design-v1","id":"tile","title":"Tile","revision":1,
            "catalogPin":{},"environment":{},
            "stateVariables":{
@@ -52,61 +101,8 @@ class RemoteHostInputExportTest {
               "properties":{"checked":{"type":"state","variable":"light.s0.is_on"}},
               "slots":{"label":[]}}}}
           """,
-        ) as JsonObject,
-      ),
-      components = RemoteMaterial3.records,
-    )
-  }
-
-  @Test
-  fun `a host input is a named User-domain value under its declared name`() {
-    val result = export()
-    val source = assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString()).source
-
-    assertContains(
-      source,
-      "val light_s0_name = RemoteString.createNamedRemoteString(\"light.s0.name\", \"Kitchen\", " +
-        "RemoteValue.Domain.User)",
-    )
-    assertContains(
-      source,
-      "val light_s0_is_on = RemoteBoolean.createNamedRemoteBoolean(\"light.s0.is_on\", true, " +
-        "RemoteValue.Domain.User)",
-    )
-    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteValue")
-    assertContains(source, "import androidx.compose.remote.creation.compose.state.RemoteString")
-    assertFalse("MutableRemoteString" in source, source)
-  }
-
-  @Test
-  fun `a control bound to a host input reads it and writes nothing back`() {
-    val result = export()
-    val source = assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString()).source
-
-    assertFalse("valueChangeAction(light_s0_is_on" in source, source)
-  }
-
-  @Test
-  fun `a local cannot shadow the types a host input is declared through`() {
-    val refused =
-      assertIs<WearWidgetCodeExporter.Result.Refused>(export(nameVariable = "RemoteValue"))
-
-    assertTrue(
-      refused.reasons.any { "`RemoteValue` conflicts with a generated Kotlin identifier" in it },
-      refused.reasons.toString(),
-    )
-  }
-
-  @Test
-  fun `writing a host input is refused where it is`() {
-    val refused =
-      assertIs<WearWidgetCodeExporter.Result.Refused>(
-        export("""[{"type":"setText","variable":"light.s0.name","value":"Hall"}]"""),
-      )
-
-    assertTrue(
-      refused.reasons.any { "writes host input `light.s0.name`" in it },
-      refused.reasons.toString(),
-    )
-  }
+      ) as JsonObject,
+    ),
+    components = RemoteMaterial3.records,
+  )
 }

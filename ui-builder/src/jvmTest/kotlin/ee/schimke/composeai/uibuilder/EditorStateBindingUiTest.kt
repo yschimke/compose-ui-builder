@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPropertyControl
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -20,28 +20,13 @@ import kotlinx.serialization.json.jsonPrimitive
  * What the inspector may offer for a state binding: a bound property shows its binding and unbind,
  * an unbound one offers to bind.
  */
-class EditorStateBindingUiTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun state(nodeId: String) = reducer.initial(document, selectedNodeId = nodeId)
-
-  private fun field(nodeId: String, name: String) =
-    reducer.propertyFields(state(nodeId)).firstOrNull { it.name == name }
-
-  @Test
-  fun `a bound property reports the variable it is bound to`() {
+val EditorStateBindingUiTest by testSuite {
+  test("a bound property reports the variable it is bound to") {
     // The fixture binds this to `stateEquals(selectedCategory, "Crime")`.
     assertEquals("selectedCategory", assertNotNull(field("chip-crime", "selected")).boundVariable)
   }
 
-  @Test
-  fun `a menu is only offered where the reducer would accept the binding`() {
+  test("a menu is only offered where the reducer would accept the binding") {
     // Answered by putting the value a bind would write through the validator, rather than by
     // reasoning about catalog types a second time and getting a different answer.
     assertTrue(reducer.canBindToState(state("chip-crime"), "chip-crime", "selected"))
@@ -52,8 +37,7 @@ class EditorStateBindingUiTest {
     assertTrue(reducer.canBindToState(state("chip-crime"), "chip-crime", "enabled"))
   }
 
-  @Test
-  fun `nothing is bindable in a design that declares no state`() {
+  test("nothing is bindable in a design that declares no state") {
     val stateless =
       reducer.initial(document.copy(stateVariables = JsonObject(emptyMap())), "chip-crime")
 
@@ -61,8 +45,7 @@ class EditorStateBindingUiTest {
     assertFalse(reducer.canBindToState(stateless, "chip-crime", "selected"))
   }
 
-  @Test
-  fun `unbind leaves a literal the inspector can then edit`() {
+  test("unbind leaves a literal the inspector can then edit") {
     val unbound =
       reducer.reduce(
         state("chip-crime"),
@@ -85,8 +68,7 @@ class EditorStateBindingUiTest {
     )
   }
 
-  @Test
-  fun `binding back is a comparison where the catalog needs one`() {
+  test("binding back is a comparison where the catalog needs one") {
     // A boolean property cannot take a string variable's value, so the shape that will be accepted
     // is `stateEquals` — which is what the panel asks for a comparison value before offering.
     assertTrue(reducer.bindingNeedsComparison(state("chip-crime"), "chip-crime", "selected"))
@@ -113,6 +95,22 @@ class EditorStateBindingUiTest {
         .boundVariable,
     )
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun state(nodeId: String) = reducer.initial(document, selectedNodeId = nodeId)
+
+private fun field(nodeId: String, name: String) =
+  reducer.propertyFields(state(nodeId)).firstOrNull { it.name == name }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

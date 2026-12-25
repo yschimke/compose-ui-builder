@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -7,11 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.editor.renameRefusal
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -21,16 +23,8 @@ import kotlinx.serialization.json.jsonObject
  * Renaming a design from the editor (yschimke/compose-ui-builder#67): the title changes where the
  * person reads it, the id does not, and a refusal is shown in the dialog rather than lost.
  */
-@OptIn(ExperimentalTestApi::class)
-class RenameDesignTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val document = UiBuilderReducer.replay(fixture).document
-
-  @Test
-  fun `the toolbar title opens the rename dialog, and a stored rename retitles the editor`() =
+val RenameDesignTest by testSuite {
+  test("the toolbar title opens the rename dialog, and a stored rename retitles the editor") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val requested = mutableListOf<String>()
       setContent {
@@ -63,9 +57,9 @@ class RenameDesignTest {
       onNodeWithText("Rename design").assertDoesNotExist()
       onNodeWithText("Discover, renamed").assertExists()
     }
+  }
 
-  @Test
-  fun `the overflow menu offers Rename only where the host can rename`() =
+  test("the overflow menu offers Rename only where the host can rename") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       setContent { MaterialTheme { UiBuilderEditor(document = document, catalog = catalog) } }
       waitForIdle()
@@ -73,9 +67,9 @@ class RenameDesignTest {
       waitForIdle()
       onNodeWithText("Rename design…").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a host fetch answer becomes the sentence the dialog shows`() {
+  test("a host fetch answer becomes the sentence the dialog shows") {
     assertNull(renameRefusal("""{"status":200,"body":"{}"}"""))
     assertEquals(
       "design title is blank",
@@ -91,15 +85,20 @@ class RenameDesignTest {
     )
     assertEquals("the server answered something unreadable", renameRefusal("not json"))
   }
-
-  private companion object {
-    private val fixture =
-      Json.parseToJsonElement(
-          checkNotNull(
-              RenameDesignTest::class.java.getResource("/jetcaster-discover-operations-v1.json"),
-            )
-            .readText(),
-        )
-        .jsonObject
-  }
 }
+
+private val fixture =
+  Json.parseToJsonElement(
+      checkNotNull(
+          object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"),
+        )
+        .readText(),
+    )
+    .jsonObject
+
+private val catalog =
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+
+private val document = UiBuilderReducer.replay(fixture).document

@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -15,86 +15,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-class A2uiComposeExporterTest {
-
-  private fun wrapped(type: String, value: String) = buildJsonObject {
-    put("type", type)
-    put("value", value)
-  }
-
-  private fun document(
-    nodes: List<UiBuilderNode>,
-    state: JsonObject = JsonObject(emptyMap()),
-    title: String = "Booking",
-  ) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "booking",
-      title = title,
-      revision = 1,
-      catalogPin =
-        buildJsonObject {
-          put("systemId", A2uiDocumentExporter.CATALOG_SYSTEM_ID)
-          put("catalogRevision", "test")
-          put("capabilityDigest", "test")
-          put("nativeRuntimeId", "test")
-        },
-      environment =
-        buildJsonObject {
-          put("widthDp", 412)
-          put("heightDp", 915)
-          put("density", 2.625)
-          put("theme", "light")
-          put("locale", "en-US")
-          put("fontScale", 1.0)
-          put("layoutDirection", "ltr")
-        },
-      stateVariables = state,
-      roots = listOf(nodes.first().id),
-      nodes = nodes.associateBy { it.id },
-    )
-
-  private val booking =
-    listOf(
-      UiBuilderNode("column", "a2ui/Column", slots = mapOf("children" to listOf("title", "book"))),
-      UiBuilderNode(
-        "title",
-        "a2ui/Text",
-        properties =
-          buildJsonObject {
-            put("text", wrapped("string", "Weekend in Lisbon"))
-            put("variant", wrapped("enum", "h3"))
-          },
-      ),
-      UiBuilderNode(
-        "book",
-        "a2ui/Button",
-        properties =
-          buildJsonObject {
-            put(
-              "action",
-              buildJsonObject {
-                put("type", "object")
-                putJsonObject("fields") {
-                  putJsonObject("event") {
-                    put("type", "object")
-                    putJsonObject("fields") { put("name", wrapped("string", "book")) }
-                  }
-                }
-              },
-            )
-          },
-        slots = mapOf("child" to listOf("label")),
-      ),
-      UiBuilderNode(
-        "label",
-        "a2ui/Text",
-        properties = buildJsonObject { put("text", wrapped("string", "Book")) },
-      ),
-    )
-
-  @Test
-  fun `a design becomes a composable that sends its own payload to the processor`() {
+val A2uiComposeExporterTest by testSuite {
+  test("a design becomes a composable that sends its own payload to the processor") {
     val result =
       assertIs<A2uiComposeExporter.Result.Emitted>(
         A2uiComposeExporter.export(document(booking), packageName = "com.example.a2ui"),
@@ -146,8 +68,7 @@ class A2uiComposeExporterTest {
     assertTrue("\"child\" to \"label\"" in source, source)
   }
 
-  @Test
-  fun `declared state becomes the surface's data model and a reference becomes a path`() {
+  test("declared state becomes the surface's data model and a reference becomes a path") {
     val state = buildJsonObject {
       putJsonObject("fullName") {
         put("type", "string")
@@ -188,8 +109,7 @@ class A2uiComposeExporterTest {
     assertTrue(!source.contains("\npackage "), source)
   }
 
-  @Test
-  fun `a design the JSON export refuses is refused here for the same reasons`() {
+  test("a design the JSON export refuses is refused here for the same reasons") {
     val nodes =
       listOf(
         UiBuilderNode(
@@ -208,8 +128,7 @@ class A2uiComposeExporterTest {
     assertTrue(compose.reasons.any { "`layout/box` is not an A2UI component" in it })
   }
 
-  @Test
-  fun `strings are escaped so the literal is the value`() {
+  test("strings are escaped so the literal is the value") {
     val nasty = "Say \"hi\" to \$name\\\n\ttab\r\u0001"
     assertEquals(
       "\"Say \\\"hi\\\" to \\\$name\\\\\\n\\ttab\\r\\u0001\"",
@@ -222,8 +141,7 @@ class A2uiComposeExporterTest {
     )
   }
 
-  @Test
-  fun `values are written as the Kotlin the decoder would have produced`() {
+  test("values are written as the Kotlin the decoder would have produced") {
     assertEquals("null", A2uiComposeExporter.literal(JsonNull))
     assertEquals("true", A2uiComposeExporter.literal(JsonPrimitive(true)))
     assertEquals("12", A2uiComposeExporter.literal(JsonPrimitive(12)))
@@ -258,8 +176,7 @@ class A2uiComposeExporterTest {
     )
   }
 
-  @Test
-  fun `the record-free lane answers an A2UI catalog with this Kotlin`() {
+  test("the record-free lane answers an A2UI catalog with this Kotlin") {
     val doc = document(booking)
     val generated =
       assertIs<RecordFreeExport.Generated.Emitted>(
@@ -279,8 +196,7 @@ class A2uiComposeExporterTest {
     assertEquals(null, RecordFreeExport.generate(doc, UiBuilderCatalogPlatform.MOBILE))
   }
 
-  @Test
-  fun `the A2UI seed validates as a design and exports both ways`() {
+  test("the A2UI seed validates as a design and exports both ways") {
     val seed =
       a2uiUiBuilderDocument(
         designId = "seed",
@@ -293,6 +209,82 @@ class A2uiComposeExporterTest {
     assertIs<A2uiComposeExporter.Result.Emitted>(A2uiComposeExporter.export(seed))
   }
 }
+
+private fun wrapped(type: String, value: String) = buildJsonObject {
+  put("type", type)
+  put("value", value)
+}
+
+private fun document(
+  nodes: List<UiBuilderNode>,
+  state: JsonObject = JsonObject(emptyMap()),
+  title: String = "Booking",
+) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "booking",
+    title = title,
+    revision = 1,
+    catalogPin =
+      buildJsonObject {
+        put("systemId", A2uiDocumentExporter.CATALOG_SYSTEM_ID)
+        put("catalogRevision", "test")
+        put("capabilityDigest", "test")
+        put("nativeRuntimeId", "test")
+      },
+    environment =
+      buildJsonObject {
+        put("widthDp", 412)
+        put("heightDp", 915)
+        put("density", 2.625)
+        put("theme", "light")
+        put("locale", "en-US")
+        put("fontScale", 1.0)
+        put("layoutDirection", "ltr")
+      },
+    stateVariables = state,
+    roots = listOf(nodes.first().id),
+    nodes = nodes.associateBy { it.id },
+  )
+
+private val booking =
+  listOf(
+    UiBuilderNode("column", "a2ui/Column", slots = mapOf("children" to listOf("title", "book"))),
+    UiBuilderNode(
+      "title",
+      "a2ui/Text",
+      properties =
+        buildJsonObject {
+          put("text", wrapped("string", "Weekend in Lisbon"))
+          put("variant", wrapped("enum", "h3"))
+        },
+    ),
+    UiBuilderNode(
+      "book",
+      "a2ui/Button",
+      properties =
+        buildJsonObject {
+          put(
+            "action",
+            buildJsonObject {
+              put("type", "object")
+              putJsonObject("fields") {
+                putJsonObject("event") {
+                  put("type", "object")
+                  putJsonObject("fields") { put("name", wrapped("string", "book")) }
+                }
+              }
+            },
+          )
+        },
+      slots = mapOf("child" to listOf("label")),
+    ),
+    UiBuilderNode(
+      "label",
+      "a2ui/Text",
+      properties = buildJsonObject { put("text", wrapped("string", "Book")) },
+    ),
+  )
 
 /**
  * A new A2UI design: an `a2ui/Column` root with one `a2ui/Text` headline. The smallest surface that

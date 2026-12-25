@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -12,63 +12,33 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 
-class UiExpressionsTest {
-  private val scope =
-    UiExpressions.Scope(
-      mapOf(
-        "count" to UiValueKind.INT,
-        "progress" to UiValueKind.FLOAT,
-        "on" to UiValueKind.BOOL,
-        "name" to UiValueKind.STRING,
-      ),
-    )
-  private val states = scope.stateKinds.keys
-
-  private fun parse(text: String): JsonObject = UiExpressions.parseFormula(text, states)
-
-  private fun typed(text: String): UiExpressions.Expr =
-    assertIs<UiExpressions.Checked.Ok>(UiExpressions.check(parse(text), scope)).expr
-
-  private fun issue(text: String): String =
-    assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text).message
-
-  private fun evaluate(
-    text: String,
-    state: Map<String, String?> = emptyMap(),
-    clock: UiExpressions.Clock = UiExpressions.Clock.DEFAULT,
-  ): Any = UiExpressions.evaluate(typed(text), UiExpressions.Environment(state, clock = clock))
-
-  @Test
-  fun `infix operators follow C precedence`() {
+val UiExpressionsTest by testSuite {
+  test("infix operators follow C precedence") {
     assertEquals(7, evaluate("1 + 2 * 3"))
     assertEquals(9, evaluate("(1 + 2) * 3"))
     assertEquals(true, evaluate("1 + 1 == 2 && !false"))
     assertEquals(-4, evaluate("-4"))
   }
 
-  @Test
-  fun `integer arithmetic stays integral and mixing promotes to float`() {
+  test("integer arithmetic stays integral and mixing promotes to float") {
     assertEquals(UiValueKind.INT, typed("count + 1").kind)
     assertEquals(UiValueKind.FLOAT, typed("count + 0.5").kind)
     assertEquals(3, evaluate("7 / 2"))
     assertEquals(3.5, evaluate("7 / 2.0"))
   }
 
-  @Test
-  fun `state reads evaluate at the preview state`() {
+  test("state reads evaluate at the preview state") {
     assertEquals(6, evaluate("count + 1", mapOf("count" to "5")))
     assertEquals("Hi Ada", evaluate("concat(\"Hi \", name)", mapOf("name" to "Ada")))
     assertEquals("On", evaluate("select(on, \"On\", \"Off\")", mapOf("on" to "true")))
   }
 
-  @Test
-  fun `text concatenation prints whole numbers without a fraction`() {
+  test("text concatenation prints whole numbers without a fraction") {
     assertEquals("3 items", evaluate("concat(count, \" items\")", mapOf("count" to "3")))
     assertEquals("50%", evaluate("concat(progress * 100, \"%\")", mapOf("progress" to "0.5")))
   }
 
-  @Test
-  fun `the clock follows the player's fields at the fixed time`() {
+  test("the clock follows the player's fields at the fixed time") {
     val clock = UiExpressions.Clock.of("2024-05-16T12:34:56Z")
     assertEquals(12.0, evaluate("time.hour", clock = clock))
     assertEquals(754.0, evaluate("time.minuteOfDay", clock = clock))
@@ -78,22 +48,19 @@ class UiExpressionsTest {
     assertEquals(UiExpressions.Clock.DEFAULT, UiExpressions.Clock.of(null))
   }
 
-  @Test
-  fun `continuous seconds carry the fraction the whole-second values drop`() {
+  test("continuous seconds carry the fraction the whole-second values drop") {
     val clock = UiExpressions.Clock.of("2024-05-16T12:34:56.250Z")
     assertEquals(2096.0, evaluate("time.secondOfHour", clock = clock))
     assertEquals(2096.25, evaluate("time.continuousSecond", clock = clock))
   }
 
-  @Test
-  fun `animation time is zero at a fixed time and what a live clock says otherwise`() {
+  test("animation time is zero at a fixed time and what a live clock says otherwise") {
     assertEquals(0.0, evaluate("time.animation"))
     val running = UiExpressions.Clock.DEFAULT.copy(animationSeconds = 2.5)
     assertEquals(225.0, evaluate("time.animation * 90", clock = running))
   }
 
-  @Test
-  fun `an animated value previews where it settles`() {
+  test("an animated value previews where it settles") {
     assertEquals(160.0, evaluate("tween(select(on, 160, 40), 300)", mapOf("on" to "true")))
     assertEquals(40.0, evaluate("spring(select(on, 160, 40))", mapOf("on" to "false")))
     assertEquals(
@@ -103,8 +70,7 @@ class UiExpressionsTest {
     assertEquals(UiValueKind.FLOAT, typed("spring(count, 200, 0.5)").kind)
   }
 
-  @Test
-  fun `an animation's spec is literal and in range`() {
+  test("an animation's spec is literal and in range") {
     fun issue(text: String) =
       assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text).message
     assertTrue("literal" in issue("tween(progress, count)"))
@@ -118,8 +84,7 @@ class UiExpressionsTest {
     assertTrue("tween" in issue("tween(name, 300)"))
   }
 
-  @Test
-  fun `two colours mix by a fraction, theme roles resolved where the theme is known`() {
+  test("two colours mix by a fraction, theme roles resolved where the theme is known") {
     assertEquals(UiValueKind.COLOR, typed("lerp(theme.primary, #FF000000, progress)").kind)
     val roles = mapOf("primary" to "#FFFFFFFF")
     fun mix(text: String, progress: String) =
@@ -140,8 +105,7 @@ class UiExpressionsTest {
     assertEquals(UiExpressions.COLOR_TOKEN, wrapped["type"]?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `transparent is a colour token but no theme role`() {
+  test("transparent is a colour token but no theme role") {
     val clear =
       parse("lerp(theme.primary, #FFFFFFFF, progress)")
         .toString()
@@ -158,8 +122,7 @@ class UiExpressionsTest {
     assertEquals(false, UiExpressions.isThemeRole("transparent"))
   }
 
-  @Test
-  fun `a theme role round-trips through formula text`() {
+  test("a theme role round-trips through formula text") {
     val text = "lerp(theme.primary, theme.primaryDim, progress)"
     assertEquals(text, UiExpressions.format(parse(text)))
     assertIs<UiExpressions.Checked.Issue>(
@@ -167,14 +130,12 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `an animated value round-trips through formula text`() {
+  test("an animated value round-trips through formula text") {
     val text = "tween(select(on, 1.0, 0.5), 300, \"overshoot\")"
     assertEquals(text, UiExpressions.format(parse(text)))
   }
 
-  @Test
-  fun `a live clock is the local time at an instant`() {
+  test("a live clock is the local time at an instant") {
     // 2024-05-16T12:34:56.789Z, read two hours ahead of UTC.
     val clock = UiExpressions.Clock.at(1_715_862_896_789L, utcOffsetSeconds = 7200)
     assertEquals(14.0, evaluate("time.hour", clock = clock))
@@ -199,8 +160,7 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `a tree that does not type is refused with the operand it is about`() {
+  test("a tree that does not type is refused with the operand it is about") {
     val issue =
       assertIs<UiExpressions.Checked.Issue>(
         UiExpressions.check(parse("name * 2"), scope, "nodes.label.text"),
@@ -215,8 +175,7 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `formula text round-trips through the tree`() {
+  testSuite("formula text round-trips through the tree") {
     for (text in
       listOf(
         "time.secondOfHour / 60 * 6",
@@ -238,12 +197,13 @@ class UiExpressionsTest {
         "substring(uppercase(name), 0, count)",
         "hsv(fract(time.dayOfYear / 365.0), 0.5, 1.0)",
       )) {
-      assertEquals(text, UiExpressions.format(parse(text)), text)
+      test(text) {
+        assertEquals(text, UiExpressions.format(parse(text)), text)
+      }
     }
   }
 
-  @Test
-  fun `powers bind like maths`() {
+  test("powers bind like maths") {
     assertEquals(-4.0, evaluate("-2 ^ 2"))
     assertEquals(4.0, evaluate("(-2) ^ 2"))
     assertEquals(512.0, evaluate("2 ^ 3 ^ 2"))
@@ -251,15 +211,13 @@ class UiExpressionsTest {
     assertEquals("pow", parse("count ^ 2")["op"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `unknown names and functions are formula errors`() {
+  test("unknown names and functions are formula errors") {
     assertFailsWith<UiExpressions.FormulaError> { parse("missing + 1") }
     assertFailsWith<UiExpressions.FormulaError> { parse("frobnicate(1)") }
     assertFailsWith<UiExpressions.FormulaError> { parse("1 +") }
   }
 
-  @Test
-  fun `the shape check runs without the document`() {
+  test("the shape check runs without the document") {
     assertNull(UiExpressions.shapeIssue(parse("count + 1")))
     assertNotNull(
       UiExpressions.shapeIssue(
@@ -275,8 +233,7 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `a computed value matches the catalog by the kind it produces`() {
+  test("a computed value matches the catalog by the kind it produces") {
     val declarations =
       mapOf(
         "count" to
@@ -307,14 +264,12 @@ class UiExpressionsTest {
     assertEquals(42, evaluated["value"]!!.jsonPrimitive.content.toInt())
   }
 
-  @Test
-  fun `the preview computes in Float, as the player does`() {
+  test("the preview computes in Float, as the player does") {
     assertEquals(true, evaluate("16777216.0 + 1.0 == 16777216.0"))
     assertEquals(true, evaluate("1.0 / 10.0 == 0.1"))
   }
 
-  @Test
-  fun `shaping functions follow their GLSL meaning`() {
+  test("shaping functions follow their GLSL meaning") {
     assertEquals(0.75, evaluate("fract(1.75)"))
     // Not a truncation: the fraction of a negative number still runs 0 up to 1.
     assertEquals(0.75, evaluate("fract(-0.25)"))
@@ -334,8 +289,7 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `format prints fixed decimals and a zero-padded whole part`() {
+  test("format prints fixed decimals and a zero-padded whole part") {
     assertEquals("3.14", evaluate("format(3.14159, 2)"))
     assertEquals("07.5", evaluate("format(7.5, 1, 2)"))
     assertEquals("42", evaluate("format(41.6, 0)"))
@@ -352,8 +306,7 @@ class UiExpressionsTest {
     assertEquals(UiValueKind.STRING, typed("format(progress, 1)").kind)
   }
 
-  @Test
-  fun `a format's spec is a whole literal in range`() {
+  testSuite("a format's spec is a whole literal in range") {
     for (text in
       listOf(
         "format(1.0, count)",
@@ -363,12 +316,13 @@ class UiExpressionsTest {
         "format(1.0, 1, 10)",
         "format(name, 1)",
       )) {
-      assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      test(text) {
+        assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      }
     }
   }
 
-  @Test
-  fun `the date reads the fixed time's year, month and day of year`() {
+  test("the date reads the fixed time's year, month and day of year") {
     val clock = UiExpressions.Clock.of("2024-05-16T12:00:00Z")
     assertEquals(2024.0, evaluate("time.year", clock = clock))
     assertEquals(5.0, evaluate("time.month", clock = clock))
@@ -377,8 +331,7 @@ class UiExpressionsTest {
     assertEquals(0.0, evaluate("time.animationDelta", clock = clock))
   }
 
-  @Test
-  fun `device values read the document's environment`() {
+  test("device values read the document's environment") {
     val device =
       UiExpressions.Device.of(
         kotlinx.serialization.json.Json.parseToJsonElement(
@@ -394,8 +347,7 @@ class UiExpressionsTest {
     assertEquals(UiExpressions.Device.DEFAULT, UiExpressions.Device.of(JsonObject(emptyMap())))
   }
 
-  @Test
-  fun `the canvas's size reads the canvas being drawn, and touch and sensors preview as 0`() {
+  test("the canvas's size reads the canvas being drawn, and touch and sensors preview as 0") {
     val inside =
       UiExpressions.Environment(canvas = UiExpressions.CanvasSize(width = 120.0, height = 80.0))
     assertEquals(60.0, UiExpressions.evaluate(typed("canvas.width / 2"), inside))
@@ -410,8 +362,7 @@ class UiExpressionsTest {
     }
   }
 
-  @Test
-  fun `a spline runs through its control points as the player's monotonic spline does`() {
+  test("a spline runs through its control points as the player's monotonic spline does") {
     assertEquals(0.5, evaluate("spline(0.5, 0, 1)"))
     assertEquals(1.0, evaluate("spline(0.5, 0, 1, 0)"))
     assertEquals(0.625, evaluate("spline(0.25, 0, 1, 0)"))
@@ -424,8 +375,7 @@ class UiExpressionsTest {
     assertNotNull(issue("spline(0.5, count, 1)"))
   }
 
-  @Test
-  fun `cube roots, copied signs and countdowns to an instant`() {
+  test("cube roots, copied signs and countdowns to an instant") {
     assertEquals(3.0, evaluate("cbrt(27)"))
     assertEquals(-3.0, evaluate("copySign(3, -1)"))
     // The default preview clock is 2024-05-16 at 10:10:30 UTC.
@@ -442,8 +392,7 @@ class UiExpressionsTest {
     assertTrue(UiExpressions.Clock.instantMillis("2028-02-29T00:00:00Z") != null)
   }
 
-  @Test
-  fun `random draws preview as their middle and ping-pong folds as the player's`() {
+  test("random draws preview as their middle and ping-pong folds as the player's") {
     assertEquals(0.5, evaluate("rand()"))
     assertEquals(15.0, evaluate("randRange(10, 20)"))
     assertEquals(3.0, evaluate("pingPong(3, 4)"))
@@ -455,8 +404,7 @@ class UiExpressionsTest {
     assertTrue(UiExpressions.isDynamic(typed("randRange(1, 2)")))
   }
 
-  @Test
-  fun `colours build from their components`() {
+  test("colours build from their components") {
     assertEquals("#FFFF0000", evaluate("hsv(0, 1, 1)"))
     assertEquals("#FF00FF00", evaluate("hsv(1.0 / 3.0, 1, 1)"))
     assertEquals("#FFFF0000", evaluate("hsv(1, 1, 1)"))
@@ -465,8 +413,7 @@ class UiExpressionsTest {
     assertEquals(UiValueKind.COLOR, typed("hsv(progress, 1, 1)").kind)
   }
 
-  @Test
-  fun `text transforms change case, trim and cut`() {
+  test("text transforms change case, trim and cut") {
     assertEquals("ADA", evaluate("uppercase(name)", mapOf("name" to "Ada")))
     assertEquals("ada", evaluate("lowercase(name)", mapOf("name" to "Ada")))
     assertEquals("x", evaluate("trim(\"  x \")"))
@@ -476,8 +423,7 @@ class UiExpressionsTest {
     assertEquals("", evaluate("substring(\"hi\", 5)"))
   }
 
-  @Test
-  fun `the new functions refuse operands of the wrong kind`() {
+  testSuite("the new functions refuse operands of the wrong kind") {
     for (text in
       listOf(
         "hsv(name, 1, 1)",
@@ -488,12 +434,13 @@ class UiExpressionsTest {
         "rand(1)",
         "pingPong(name, 1)",
       )) {
-      assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      test(text) {
+        assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      }
     }
   }
 
-  @Test
-  fun `inverse trig, angles and logarithms evaluate in Float`() {
+  test("inverse trig, angles and logarithms evaluate in Float") {
     fun close(expected: Double, text: String) {
       val actual = evaluate(text) as Double
       assertTrue(kotlin.math.abs(expected - actual) < 1e-5, "$text = $actual, not $expected")
@@ -511,21 +458,20 @@ class UiExpressionsTest {
     assertEquals(UiValueKind.FLOAT, typed("sign(count)").kind)
   }
 
-  @Test
-  fun `the new functions take numbers only`() {
+  testSuite("the new functions take numbers only") {
     for (text in listOf("fract(on)", "step(name, 1)", "smoothstep(0, 1, on)", "atan2(1)")) {
-      assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      test(text) {
+        assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text)
+      }
     }
   }
 
-  @Test
-  fun `a fixed time that names no instant draws at the default`() {
+  test("a fixed time that names no instant draws at the default") {
     assertEquals(UiExpressions.Clock.DEFAULT, UiExpressions.Clock.of("2024-13-16T12:00:00Z"))
     assertEquals(UiExpressions.Clock.DEFAULT, UiExpressions.Clock.of("2024-05-16T25:00:00Z"))
   }
 
-  @Test
-  fun `nullable or uninitialised state is not an operand`() {
+  test("nullable or uninitialised state is not an operand") {
     fun kind(vararg fields: Pair<String, kotlinx.serialization.json.JsonElement>) =
       UiExpressions.Scope.stateKind(JsonObject(mapOf(*fields)))
     assertEquals(
@@ -547,8 +493,7 @@ class UiExpressionsTest {
     )
   }
 
-  @Test
-  fun `an object type does not stand in for the kind a formula produces`() {
+  test("an object type does not stand in for the kind a formula produces") {
     val declarations =
       mapOf(
         "on" to
@@ -576,3 +521,29 @@ class UiExpressionsTest {
     )
   }
 }
+
+private val scope =
+  UiExpressions.Scope(
+    mapOf(
+      "count" to UiValueKind.INT,
+      "progress" to UiValueKind.FLOAT,
+      "on" to UiValueKind.BOOL,
+      "name" to UiValueKind.STRING,
+    ),
+  )
+
+private val states = scope.stateKinds.keys
+
+private fun parse(text: String): JsonObject = UiExpressions.parseFormula(text, states)
+
+private fun typed(text: String): UiExpressions.Expr =
+  assertIs<UiExpressions.Checked.Ok>(UiExpressions.check(parse(text), scope)).expr
+
+private fun issue(text: String): String =
+  assertIs<UiExpressions.Checked.Issue>(UiExpressions.check(parse(text), scope), text).message
+
+private fun evaluate(
+  text: String,
+  state: Map<String, String?> = emptyMap(),
+  clock: UiExpressions.Clock = UiExpressions.Clock.DEFAULT,
+): Any = UiExpressions.evaluate(typed(text), UiExpressions.Environment(state, clock = clock))

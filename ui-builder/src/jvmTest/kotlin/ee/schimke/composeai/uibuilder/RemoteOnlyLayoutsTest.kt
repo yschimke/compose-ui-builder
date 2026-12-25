@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,9 +13,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.CollapsibleLinearLayout
 import ee.schimke.composeai.uibuilder.canvas.FitBoxLayout
-import kotlin.test.Test
 import kotlin.test.assertFalse
 
 /**
@@ -22,36 +24,34 @@ import kotlin.test.assertFalse
  * child that fits unsqueezed; a collapsible hides the lowest priority first, a tie the later child,
  * and never a child with no priority while one with a priority remains.
  */
-@OptIn(ExperimentalTestApi::class)
-class RemoteOnlyLayoutsTest {
-
-  @Test
-  fun `a collapsible column hides the lowest priority first`() = runDesktopComposeUiTest {
-    setContent {
-      Box(Modifier.size(100.dp, 50.dp)) {
-        CollapsibleLinearLayout(
-          vertical = true,
-          // 20 + 20 + 20 does not fit 50: exactly one goes, and it is the priority-1 child even
-          // though a priority-2 child comes after it.
-          priorities = listOf(null, 1f, 2f),
-          weights = listOf(null, null, null),
-          horizontalArrangement = Arrangement.Start,
-          verticalArrangement = Arrangement.Top,
-          horizontalAlignment = Alignment.Start,
-          verticalAlignment = Alignment.Top,
-        ) {
-          listOf("keep", "low", "high").forEach { Box(Modifier.size(20.dp).testTag(it)) }
+val RemoteOnlyLayoutsTest by testSuite {
+  test("a collapsible column hides the lowest priority first") {
+    runDesktopComposeUiTest {
+      setContent {
+        Box(Modifier.size(100.dp, 50.dp)) {
+          CollapsibleLinearLayout(
+            vertical = true,
+            // 20 + 20 + 20 does not fit 50: exactly one goes, and it is the priority-1 child even
+            // though a priority-2 child comes after it.
+            priorities = listOf(null, 1f, 2f),
+            weights = listOf(null, null, null),
+            horizontalArrangement = Arrangement.Start,
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.Start,
+            verticalAlignment = Alignment.Top,
+          ) {
+            listOf("keep", "low", "high").forEach { Box(Modifier.size(20.dp).testTag(it)) }
+          }
         }
       }
-    }
 
-    onNodeWithTag("keep").assertExists()
-    onNodeWithTag("high").assertExists()
-    onNodeWithTag("low").assertNotPlaced()
+      onNodeWithTag("keep").assertExists()
+      onNodeWithTag("high").assertExists()
+      onNodeWithTag("low").assertNotPlaced()
+    }
   }
 
-  @Test
-  fun `a collapsible row breaks a priority tie by hiding the later child`() =
+  test("a collapsible row breaks a priority tie by hiding the later child") {
     runDesktopComposeUiTest {
       setContent {
         Box(Modifier.size(50.dp, 20.dp)) {
@@ -73,27 +73,29 @@ class RemoteOnlyLayoutsTest {
       onNodeWithTag("unranked").assertExists()
       onNodeWithTag("second").assertNotPlaced()
     }
+  }
 
-  @Test
-  fun `a fit box shows the first child that fits`() = runDesktopComposeUiTest {
-    setContent {
-      Box(Modifier.size(60.dp, 30.dp)) {
-        FitBoxLayout(alignment = Alignment.Center) {
-          Box(Modifier.size(120.dp, 20.dp).testTag("wide"))
-          Box(Modifier.size(50.dp, 20.dp).testTag("medium"))
-          Box(Modifier.size(10.dp, 10.dp).testTag("small"))
+  test("a fit box shows the first child that fits") {
+    runDesktopComposeUiTest {
+      setContent {
+        Box(Modifier.size(60.dp, 30.dp)) {
+          FitBoxLayout(alignment = Alignment.Center) {
+            Box(Modifier.size(120.dp, 20.dp).testTag("wide"))
+            Box(Modifier.size(50.dp, 20.dp).testTag("medium"))
+            Box(Modifier.size(10.dp, 10.dp).testTag("small"))
+          }
         }
       }
+
+      onNodeWithTag("medium").assertExists()
+      onNodeWithTag("wide").assertNotPlaced()
+      onNodeWithTag("small").assertNotPlaced()
     }
-
-    onNodeWithTag("medium").assertExists()
-    onNodeWithTag("wide").assertNotPlaced()
-    onNodeWithTag("small").assertNotPlaced()
   }
+}
 
-  /** Unplaced, or never composed into the tree at all: either way nothing is drawn. */
-  private fun SemanticsNodeInteraction.assertNotPlaced() {
-    val placed = runCatching { fetchSemanticsNode().layoutInfo.isPlaced }.getOrDefault(false)
-    assertFalse(placed, "expected the node not to be placed")
-  }
+/** Unplaced, or never composed into the tree at all: either way nothing is drawn. */
+private fun SemanticsNodeInteraction.assertNotPlaced() {
+  val placed = runCatching { fetchSemanticsNode().layoutInfo.isPlaced }.getOrDefault(false)
+  assertFalse(placed, "expected the node not to be placed")
 }

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import java.awt.image.BufferedImage
@@ -17,9 +18,8 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /** Cross-check the isolated export prototype against the editor's unchanged canvas. */
 @OptIn(ExperimentalComposeUiApi::class)
-class RemoteRepetitionCanvasProofTest {
-  @Test
-  fun `authored repeated component and expanded layouts draw identically`() {
+val RemoteRepetitionCanvasProofTest by testSuite {
+  test("authored repeated component and expanded layouts draw identically") {
     assumeTrue(System.getenv("VERIFY_REMOTE_REPETITION") == "true")
     val project = File(System.getProperty("uiBuilderProjectDir")).parentFile
     val input = File(project, "ui-builder-export/build/remote-json-repetition")

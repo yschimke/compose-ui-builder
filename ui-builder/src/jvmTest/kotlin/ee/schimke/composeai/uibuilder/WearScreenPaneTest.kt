@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorInspectorMode
 import ee.schimke.composeai.uibuilder.editor.EditorPane
 import ee.schimke.composeai.uibuilder.editor.SQUARE_WATCH_CORNER_FRACTION
@@ -32,7 +35,6 @@ import ee.schimke.composeai.uibuilder.export.hostSpec
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.weatherWidgetUiBuilderDocument
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -48,37 +50,8 @@ import org.jetbrains.skia.Image
  * The opt-in "Wear panes": a library design on an approximate round and square watch, in the Small
  * and the Large Wear widget container.
  */
-class WearScreenPaneTest {
-  private val catalog = publishedTestCatalog("remote-m3")
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val reference =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  /** The weather widget's own container, gone: its content as a card from a library. */
-  private val weather =
-    weatherWidgetUiBuilderDocument("weather", reference.catalogPin, reference.environment)
-
-  private val card: UiBuilderDocument =
-    weather.copy(
-      id = "weather-card",
-      title = "Weather card",
-      roots = listOf("weather-content"),
-      nodes = weather.nodes - weather.roots.single(),
-      environment =
-        JsonObject(
-          weather.environment +
-            mapOf("widthDp" to JsonPrimitive(200), "heightDp" to JsonPrimitive(108)),
-        ),
-    )
-
-  private val captions =
-    listOf("Round · Small", "Round · Large", "Square · Small", "Square · Large")
-
-  @Test
-  fun `a card gets a round and a square watch at both container sizes`() {
+val WearScreenPaneTest by testSuite {
+  test("a card gets a round and a square watch at both container sizes") {
     val panes = card.wearScreenPanes()
 
     assertEquals(captions, panes.map { it.label })
@@ -120,8 +93,7 @@ class WearScreenPaneTest {
     assertEquals(0.2f, SQUARE_WATCH_CORNER_FRACTION)
   }
 
-  @Test
-  fun `a Wear widget brings its own container, at its own size`() {
+  test("a Wear widget brings its own container, at its own size") {
     val panes = weather.wearScreenPanes()
 
     assertEquals(listOf("Round · Large", "Square · Large"), panes.map { it.label })
@@ -132,14 +104,12 @@ class WearScreenPaneTest {
     }
   }
 
-  @Test
-  fun `a Wear screen is already a watch, so it has no Wear panes`() {
+  test("a Wear screen is already a watch, so it has no Wear panes") {
     val screen = wearScreenUiBuilderDocument("screen", reference.catalogPin, JsonObject(emptyMap()))
     assertEquals(emptyList(), screen.wearScreenPanes())
   }
 
-  @Test
-  fun `the toggle is off by default, flips, and leaves the document alone`() {
+  test("the toggle is off by default, flips, and leaves the document alone") {
     val initial = reducer.initial(card, selectedNodeId = null)
     assertFalse(initial.wearScreenPanes)
 
@@ -152,8 +122,7 @@ class WearScreenPaneTest {
   }
 
   /** Every edit and collaborator delta rebuilds the editor, so the choice must ride along. */
-  @Test
-  fun `the toggle survives a document arriving`() {
+  test("the toggle survives a document arriving") {
     val on =
       reducer.reduce(
         reducer.initial(card, selectedNodeId = null),
@@ -164,9 +133,7 @@ class WearScreenPaneTest {
     assertFalse(reducer.reconciled(on.copy(wearScreenPanes = false), card).wearScreenPanes)
   }
 
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `with the toggle off the preview draws no watches`() =
+  test("with the toggle off the preview draws no watches") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -185,10 +152,9 @@ class WearScreenPaneTest {
           .isEmpty(),
       )
     }
+  }
 
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `with the toggle on the preview draws a card on four watches`() =
+  test("with the toggle on the preview draws a card on four watches") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -210,10 +176,9 @@ class WearScreenPaneTest {
       )
       capture("card")
     }
+  }
 
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `a Wear widget joins its host panes on the watches`() =
+  test("a Wear widget joins its host panes on the watches") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -233,11 +198,10 @@ class WearScreenPaneTest {
       onNodeWithText("Square · Large").assertExists()
       capture("widget")
     }
+  }
 
   /** The "Also compare" chip is the switch, and what it says is what a host persists. */
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `the Also compare chip switches the watches on`() =
+  test("the Also compare chip switches the watches on") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -261,11 +225,10 @@ class WearScreenPaneTest {
       runOnIdle { assertTrue(checkNotNull(latest).wearScreenPanes) }
       captions.forEach { onNodeWithText(it).assertExists() }
     }
+  }
 
   /** The tile pane is a chip of its own beside "Wear panes", drawn next to the host panes. */
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `the Pixel Watch tile chip adds the tile beside a widget's host panes`() =
+  test("the Pixel Watch tile chip adds the tile beside a widget's host panes") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -292,22 +255,53 @@ class WearScreenPaneTest {
       onNodeWithContentDescription("App icon").assertExists()
       capture("widget-tile")
     }
-
-  /** Written only when `WEAR_PANES_EVIDENCE` names a directory; see `docs/evidence/wear-panes`. */
-  @OptIn(ExperimentalTestApi::class)
-  private fun ComposeUiTest.capture(name: String) {
-    val dir = System.getenv("WEAR_PANES_EVIDENCE")?.takeIf { it.isNotBlank() } ?: return
-    val screenshot = onAllNodes(isRoot()).onFirst().captureToImage()
-    File(dir, "$name.png").apply {
-      parentFile.mkdirs()
-      writeBytes(
-        checkNotNull(
-            Image.makeFromBitmap(screenshot.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
-          )
-          .bytes,
-      )
-    }
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = publishedTestCatalog("remote-m3")
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val reference =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+/** The weather widget's own container, gone: its content as a card from a library. */
+private val weather =
+  weatherWidgetUiBuilderDocument("weather", reference.catalogPin, reference.environment)
+
+private val card: UiBuilderDocument =
+  weather.copy(
+    id = "weather-card",
+    title = "Weather card",
+    roots = listOf("weather-content"),
+    nodes = weather.nodes - weather.roots.single(),
+    environment =
+      JsonObject(
+        weather.environment +
+          mapOf("widthDp" to JsonPrimitive(200), "heightDp" to JsonPrimitive(108)),
+      ),
+  )
+
+private val captions = listOf("Round · Small", "Round · Large", "Square · Small", "Square · Large")
+
+/** Written only when `WEAR_PANES_EVIDENCE` names a directory; see `docs/evidence/wear-panes`. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.capture(name: String) {
+  val dir = System.getenv("WEAR_PANES_EVIDENCE")?.takeIf { it.isNotBlank() } ?: return
+  val screenshot = onAllNodes(isRoot()).onFirst().captureToImage()
+  File(dir, "$name.png").apply {
+    parentFile.mkdirs()
+    writeBytes(
+      checkNotNull(
+          Image.makeFromBitmap(screenshot.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
+        )
+        .bytes,
+    )
+  }
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

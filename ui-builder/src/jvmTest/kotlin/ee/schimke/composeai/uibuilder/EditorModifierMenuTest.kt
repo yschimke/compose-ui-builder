@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPropertyControl
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -18,17 +18,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Layout, from the menu that opens on the thing being laid out. Rows come from the catalog: a
  * component that doesn't declare `fillMaxSize` isn't offered it, since the reducer would refuse it.
  */
-class EditorModifierMenuTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `only the modifiers the component declares are offered`() {
+val EditorModifierMenuTest by testSuite {
+  test("only the modifiers the component declares are offered") {
     val box = reducer.modifierToggles(reducer.initial(document, selectedNodeId = "main-background"))
     assertEquals(
       listOf(
@@ -56,8 +47,7 @@ class EditorModifierMenuTest {
     )
   }
 
-  @Test
-  fun `the scoped modifiers are the parent's answer, not the child's`() {
+  test("the scoped modifiers are the parent's answer, not the child's") {
     // `Modifier.align` and `Modifier.weight` are parent-scoped: declared everywhere, but offered by
     // what the node is a child of.
     fun scoped(nodeId: String) =
@@ -75,8 +65,7 @@ class EditorModifierMenuTest {
     assertEquals(listOf("alignHorizontal", "weight"), scoped("detail-podcast-title"))
   }
 
-  @Test
-  fun `a scoped modifier is refused where nothing supplies the scope`() {
+  test("a scoped modifier is refused where nothing supplies the scope") {
     // The catalog declares `weight` on a box, because a box in a row can carry one. This box is a
     // root, and a chain the renderer has no receiver for is code the exporter could not emit.
     val state = reducer.initial(document, selectedNodeId = "main-background")
@@ -90,8 +79,7 @@ class EditorModifierMenuTest {
     assertEquals(document, refused.document)
   }
 
-  @Test
-  fun `an alignment is chosen from the values its scope defines`() {
+  test("an alignment is chosen from the values its scope defines") {
     val state = reducer.initial(document, selectedNodeId = "detail-podcast-title")
     val aligned =
       reducer.reduce(
@@ -136,8 +124,7 @@ class EditorModifierMenuTest {
     assertEquals(moved.document, refused.document)
   }
 
-  @Test
-  fun `a background's colour and corners are edited as a colour and a shape`() {
+  test("a background's colour and corners are edited as a colour and a shape") {
     val state = reducer.initial(document, selectedNodeId = "main-background")
     val filled =
       reducer.reduce(state, UiBuilderEditorEvent.ToggleModifier("main-background", "background"))
@@ -192,8 +179,7 @@ class EditorModifierMenuTest {
     }
   }
 
-  @Test
-  fun `a border and a clip are added with defaults the renderer applies`() {
+  test("a border and a clip are added with defaults the renderer applies") {
     val state = reducer.initial(document, selectedNodeId = "main-background")
     for (type in listOf("border", "clip")) {
       val added =
@@ -205,8 +191,7 @@ class EditorModifierMenuTest {
     }
   }
 
-  @Test
-  fun `a weight is a number the menu starts at one and the field then moves`() {
+  test("a weight is a number the menu starts at one and the field then moves") {
     val state = reducer.initial(document, selectedNodeId = "detail-podcast-title")
     val weighted =
       reducer.reduce(state, UiBuilderEditorEvent.ToggleModifier("detail-podcast-title", "weight"))
@@ -223,8 +208,7 @@ class EditorModifierMenuTest {
     assertEquals("2", reducer.modifierFields(heavier).single { it.type == "weight" }.value)
   }
 
-  @Test
-  fun `a toggle says what the node already carries`() {
+  test("a toggle says what the node already carries") {
     val state = reducer.initial(document, selectedNodeId = "main-background")
     val before = reducer.modifierToggles(state).single { it.type == "fillMaxSize" }
     assertTrue(before.applied, "the fixture's background fills its parent")
@@ -239,8 +223,7 @@ class EditorModifierMenuTest {
     assertFalse(reducer.modifierToggles(cleared).single { it.type == "fillMaxSize" }.applied)
   }
 
-  @Test
-  fun `a modifier the node lacks is appended, and appears in the chain once`() {
+  test("a modifier the node lacks is appended, and appears in the chain once") {
     val state = reducer.initial(document, selectedNodeId = "main-background")
     val padded =
       reducer.reduce(state, UiBuilderEditorEvent.ToggleModifier("main-background", "padding"))
@@ -261,8 +244,7 @@ class EditorModifierMenuTest {
     )
   }
 
-  @Test
-  fun `a modifier the catalog does not declare is refused with a located diagnostic`() {
+  test("a modifier the catalog does not declare is refused with a located diagnostic") {
     val state = reducer.initial(document, selectedNodeId = "detail-podcast-title")
     val refused =
       reducer.reduce(
@@ -278,8 +260,7 @@ class EditorModifierMenuTest {
     assertEquals(document, refused.document)
   }
 
-  @Test
-  fun `the numbers inside a chain are listed and edited one at a time`() {
+  test("the numbers inside a chain are listed and edited one at a time") {
     val padded =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "main-background"),
@@ -308,8 +289,7 @@ class EditorModifierMenuTest {
     )
   }
 
-  @Test
-  fun `repeated modifiers are edited at their exact chain position`() {
+  test("repeated modifiers are edited at their exact chain position") {
     val padded =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "main-background"),
@@ -350,8 +330,7 @@ class EditorModifierMenuTest {
     }
   }
 
-  @Test
-  fun `a draft that is not a number is refused rather than written`() {
+  test("a draft that is not a number is refused rather than written") {
     val padded =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "main-background"),
@@ -368,6 +347,17 @@ class EditorModifierMenuTest {
     assertEquals("modifiers", outcome.field)
     assertEquals(padded.document, refused.document)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

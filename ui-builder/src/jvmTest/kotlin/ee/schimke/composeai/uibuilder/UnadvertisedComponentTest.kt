@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -25,26 +25,13 @@ import kotlinx.serialization.json.jsonPrimitive
  * `shape/colour-dot`), so they were unoffered, uninspectable, and `UNKNOWN_COMPONENT` to the
  * validator. The checked-in Confetti design uses them.
  */
-class UnadvertisedComponentTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val jetcaster =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val confetti =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/confetti-schedule-operations-v1.json")).jsonObject,
-      )
-      .document
+val UnadvertisedComponentTest by testSuite {
 
   /**
    * The Confetti design pins `m3-catalog` and uses these five. Scoped to the five;
    * `ConfettiFixtureValidatesTest` asserts the whole document validates.
    */
-  @Test
-  fun `the Confetti design's use of the five now checks out against the catalog it pins`() {
+  test("the Confetti design's use of the five now checks out against the catalog it pins") {
     assertEquals("m3-catalog", confetti.catalogPin.getValue("systemId").jsonPrimitive.content)
 
     val coverage = CapabilityValidator(catalog).coverage(confetti)
@@ -61,27 +48,30 @@ class UnadvertisedComponentTest {
     )
   }
 
-  @Test
-  fun `each of the five is offered by the palette`() {
+  testSuite("each of the five is offered by the palette") {
     val offered = reducer.catalogItems("").map { it.componentId }.toSet()
 
-    UNADVERTISED.forEach { assertTrue(it in offered, "$it is still not in the palette") }
-  }
-
-  @Test
-  fun `each of the five inserts into a valid document`() {
-    UNADVERTISED.forEach { componentId ->
-      val inserted = insert(componentId)
-      assertEquals(
-        emptyList(),
-        CapabilityValidator(catalog).validate(inserted.first.document).issues,
-        componentId,
-      )
+    for (componentId in UNADVERTISED) {
+      test(componentId) {
+        assertTrue(componentId in offered, "$componentId is still not in the palette")
+      }
     }
   }
 
-  @Test
-  fun `a top app bar arrives titled and drops into a scaffold's top bar`() {
+  testSuite("each of the five inserts into a valid document") {
+    for (componentId in UNADVERTISED) {
+      test(componentId) {
+        val inserted = insert(componentId)
+        assertEquals(
+          emptyList(),
+          CapabilityValidator(catalog).validate(inserted.first.document).issues,
+          componentId,
+        )
+      }
+    }
+  }
+
+  test("a top app bar arrives titled and drops into a scaffold's top bar") {
     val inserted = insert("m3/center-aligned-top-app-bar")
     val bar = inserted.first.document.nodes.getValue(inserted.second)
 
@@ -90,8 +80,7 @@ class UnadvertisedComponentTest {
     assertTrue("TopBar" in catalog.componentsById.getValue("m3/center-aligned-top-app-bar").traits)
   }
 
-  @Test
-  fun `a tab row arrives with three tabs and the first one selected`() {
+  test("a tab row arrives with three tabs and the first one selected") {
     val inserted = insert("m3/primary-tab-row")
     val row = inserted.first.document.nodes.getValue(inserted.second)
     val tabs = row.slots.getValue("tabs")
@@ -111,8 +100,7 @@ class UnadvertisedComponentTest {
   }
 
   /** A dot with the catalog's neutral defaults is transparent and zero across. */
-  @Test
-  fun `a colour dot arrives visible`() {
+  test("a colour dot arrives visible") {
     val inserted = insert("shape/colour-dot")
     val dot = inserted.first.document.nodes.getValue(inserted.second)
 
@@ -120,8 +108,7 @@ class UnadvertisedComponentTest {
     assertEquals("8", dot.stringProperty("diameterDp"))
   }
 
-  @Test
-  fun `a list item arrives with a headline over supporting text`() {
+  test("a list item arrives with a headline over supporting text") {
     val inserted = insert("m3/list-item")
     val item = inserted.first.document.nodes.getValue(inserted.second)
 
@@ -133,8 +120,7 @@ class UnadvertisedComponentTest {
    * The three values the canvas drew and the export dropped; advertised properties must be
    * exported.
    */
-  @Test
-  fun `the export now carries the colours, the accent bar and the selected tab`() {
+  test("the export now carries the colours, the accent bar and the selected tab") {
     val source =
       CapabilityComposeCodeExporter.export(showcase(selectedTabIndex = 1), catalog).requireSource()
 
@@ -149,65 +135,79 @@ class UnadvertisedComponentTest {
     // second tab selected is the case that was not.
     assertTrue("selectedTabIndex = 1" in source, source)
   }
-
-  /**
-   * A column holding one of each of the five, built by the reducer and edited as an operator would
-   * (a second tab, an accent colour, a scrolled app bar's colours), since the Confetti fixture only
-   * carries defaults.
-   */
-  private fun showcase(selectedTabIndex: Int): UiBuilderDocument {
-    var state = reducer.initial(jetcaster, selectedNodeId = "main-background")
-    val edits =
-      listOf(
-        "m3/center-aligned-top-app-bar" to
-          listOf(
-            "containerColor" to "surfaceContainer",
-            "scrolledContainerColor" to "surfaceContainerHigh",
-            "scrollBehavior" to "enterAlways",
-          ),
-        "m3/list-item" to listOf("startAccentColor" to "#FF00C853"),
-        "m3/primary-tab-row" to listOf("selectedIndex" to selectedTabIndex.toString()),
-        "shape/colour-dot" to emptyList(),
-      )
-    edits.forEach { (componentId, properties) ->
-      val selected = reducer.reduce(state, UiBuilderEditorEvent.SelectNode("main-background"))
-      val target = requireNotNull(reducer.dropTarget(selected, componentId)) { componentId }
-      val inserted =
-        reducer.reduce(selected, UiBuilderEditorEvent.InsertComponent(componentId, target))
-      val nodeId = assertNotNull(inserted.selectedNodeId)
-      state =
-        properties.fold(inserted) { edited, (name, value) ->
-          reducer.reduce(edited, UiBuilderEditorEvent.CommitProperty(nodeId, name, value))
-        }
-    }
-    return state.document
-  }
-
-  private fun Pair<UiBuilderEditorState, String>.text(nodeId: String): String =
-    first.document.nodes.getValue(nodeId).stringProperty("text")
-
-  private fun insert(componentId: String): Pair<UiBuilderEditorState, String> {
-    val initial = reducer.initial(jetcaster, selectedNodeId = "main-background")
-    val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
-    assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, "$componentId: ${inserted.lastOutcome}")
-    return inserted to assertNotNull(inserted.selectedNodeId)
-  }
-
-  private fun UiBuilderNode.stringProperty(name: String): String =
-    (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private companion object {
-    val UNADVERTISED =
-      listOf(
-        "m3/center-aligned-top-app-bar",
-        "m3/list-item",
-        "m3/primary-tab-row",
-        "m3/tab",
-        "shape/colour-dot",
-      )
-  }
 }
+
+private val UNADVERTISED =
+  listOf(
+    "m3/center-aligned-top-app-bar",
+    "m3/list-item",
+    "m3/primary-tab-row",
+    "m3/tab",
+    "shape/colour-dot",
+  )
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val jetcaster =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val confetti =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/confetti-schedule-operations-v1.json")).jsonObject,
+    )
+    .document
+
+/**
+ * A column holding one of each of the five, built by the reducer and edited as an operator would (a
+ * second tab, an accent colour, a scrolled app bar's colours), since the Confetti fixture only
+ * carries defaults.
+ */
+private fun showcase(selectedTabIndex: Int): UiBuilderDocument {
+  var state = reducer.initial(jetcaster, selectedNodeId = "main-background")
+  val edits =
+    listOf(
+      "m3/center-aligned-top-app-bar" to
+        listOf(
+          "containerColor" to "surfaceContainer",
+          "scrolledContainerColor" to "surfaceContainerHigh",
+          "scrollBehavior" to "enterAlways",
+        ),
+      "m3/list-item" to listOf("startAccentColor" to "#FF00C853"),
+      "m3/primary-tab-row" to listOf("selectedIndex" to selectedTabIndex.toString()),
+      "shape/colour-dot" to emptyList(),
+    )
+  edits.forEach { (componentId, properties) ->
+    val selected = reducer.reduce(state, UiBuilderEditorEvent.SelectNode("main-background"))
+    val target = requireNotNull(reducer.dropTarget(selected, componentId)) { componentId }
+    val inserted =
+      reducer.reduce(selected, UiBuilderEditorEvent.InsertComponent(componentId, target))
+    val nodeId = assertNotNull(inserted.selectedNodeId)
+    state =
+      properties.fold(inserted) { edited, (name, value) ->
+        reducer.reduce(edited, UiBuilderEditorEvent.CommitProperty(nodeId, name, value))
+      }
+  }
+  return state.document
+}
+
+private fun Pair<UiBuilderEditorState, String>.text(nodeId: String): String =
+  first.document.nodes.getValue(nodeId).stringProperty("text")
+
+private fun insert(componentId: String): Pair<UiBuilderEditorState, String> {
+  val initial = reducer.initial(jetcaster, selectedNodeId = "main-background")
+  val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
+  assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, "$componentId: ${inserted.lastOutcome}")
+  return inserted to assertNotNull(inserted.selectedNodeId)
+}
+
+private fun UiBuilderNode.stringProperty(name: String): String =
+  (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

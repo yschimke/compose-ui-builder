@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorLayerRow
 import ee.schimke.composeai.uibuilder.editor.EditorMoveDirection
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -21,26 +21,8 @@ import kotlinx.serialization.json.jsonObject
  * siblings. Without slot rows, a Scaffold's `topBar` and `content` children looked like siblings,
  * and dragging between them silently did nothing.
  */
-class EditorLayerDragTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val state = reducer.initial(document, selectedNodeId = "root-surface")
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private fun slotsOf(rows: List<EditorLayerRow>, nodeId: String) =
-    rows.filterIsInstance<EditorLayerRow.Slot>().filter { it.parent.nodeId == nodeId }
-
-  private fun nodeRow(rows: List<EditorLayerRow>, nodeId: String) =
-    rows.filterIsInstance<EditorLayerRow.Node>().single { it.nodeId == nodeId }
-
-  @Test
-  fun `a multi-slot parent names each of its slots, in the catalog's order`() {
+val EditorLayerDragTest by testSuite {
+  test("a multi-slot parent names each of its slots, in the catalog's order") {
     val rows = reducer.layerRows(state)
 
     assertEquals(
@@ -70,8 +52,7 @@ class EditorLayerDragTest {
     )
   }
 
-  @Test
-  fun `a slot line carries what is in it and what it will take`() {
+  test("a slot line carries what is in it and what it will take") {
     val rows = reducer.layerRows(state)
     val topBar = slotsOf(rows, "main-scaffold").single { it.parent.slot == "topBar" }
 
@@ -80,8 +61,7 @@ class EditorLayerDragTest {
     assertTrue(topBar.full, "topBar holds one of one and did not say it was full")
   }
 
-  @Test
-  fun `one slot with something in it draws no line of its own`() {
+  test("one slot with something in it draws no line of its own") {
     // Indentation already says everything the slot name would, and a line per Column would double
     // the length of the panel for no information at all.
     val rows = reducer.layerRows(state)
@@ -93,8 +73,7 @@ class EditorLayerDragTest {
     )
   }
 
-  @Test
-  fun `an empty slot draws a line, because a drop has nothing else to aim at`() {
+  test("an empty slot draws a line, because a drop has nothing else to aim at") {
     val emptied =
       document.copy(
         nodes =
@@ -109,8 +88,7 @@ class EditorLayerDragTest {
     assertEquals(0, slot.childCount)
   }
 
-  @Test
-  fun `a node that is the only child of its slot has no step to take, and can still be moved`() {
+  test("a node that is the only child of its slot has no step to take, and can still be moved") {
     // `snackbar-host` is the only child of `main-scaffold.snackbarHost`, so there's no in-slot
     // step; the drag must use a cross-slot target.
     assertNull(reducer.moveTarget(state, "snackbar-host", EditorMoveDirection.Before))
@@ -132,8 +110,7 @@ class EditorLayerDragTest {
     )
   }
 
-  @Test
-  fun `a slot the document requires cannot be emptied by a drag`() {
+  test("a slot the document requires cannot be emptied by a drag") {
     // A Scaffold needs exactly one `content`, so the panel shows the drop as refused while
     // dragging.
     val refusal =
@@ -145,8 +122,7 @@ class EditorLayerDragTest {
     assertTrue("main-scaffold.content" in refusal.message, refusal.message)
   }
 
-  @Test
-  fun `a null afterNodeId lands first in the slot`() {
+  test("a null afterNodeId lands first in the slot") {
     val moved =
       reducer.reduce(
         state,
@@ -163,8 +139,7 @@ class EditorLayerDragTest {
     )
   }
 
-  @Test
-  fun `a slot that will not have the node says why, rather than swallowing the drag`() {
+  test("a slot that will not have the node says why, rather than swallowing the drag") {
     val target = ParentSlot("main-scaffold", "topBar")
     val refusal = assertNotNull(reducer.moveRefusal(state, "main-episode-column", target))
 
@@ -176,8 +151,7 @@ class EditorLayerDragTest {
     assertEquals(document, moved.document)
   }
 
-  @Test
-  fun `a node cannot be dropped into its own subtree`() {
+  test("a node cannot be dropped into its own subtree") {
     val target = ParentSlot("main-episode-copy", "children")
     val refusal = assertNotNull(reducer.moveRefusal(state, "main-episode-column", target))
 
@@ -187,16 +161,14 @@ class EditorLayerDragTest {
     assertIs<CommandOutcome.Rejected>(moved.lastOutcome)
   }
 
-  @Test
-  fun `a full slot counts the node itself out, so reordering inside it stays legal`() {
+  test("a full slot counts the node itself out, so reordering inside it stays legal") {
     // `detail-list.items` is unbounded; `main-scaffold.content` holds one of one. Moving the child
     // it already holds back into it is not "the slot is full".
     assertNull(reducer.moveRefusal(state, "main-content", ParentSlot("main-scaffold", "content")))
     assertNotNull(reducer.moveRefusal(state, "detail-list", ParentSlot("main-scaffold", "content")))
   }
 
-  @Test
-  fun `a drop that changes nothing costs nothing`() {
+  test("a drop that changes nothing costs nothing") {
     // A row picked up and released where it was must not spend an operation, an undo step and a
     // revision every collaborator has to take.
     val settled =
@@ -212,3 +184,24 @@ class EditorLayerDragTest {
     assertSame(state, settled)
   }
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val state = reducer.initial(document, selectedNodeId = "root-surface")
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+private fun slotsOf(rows: List<EditorLayerRow>, nodeId: String) =
+  rows.filterIsInstance<EditorLayerRow.Slot>().filter { it.parent.nodeId == nodeId }
+
+private fun nodeRow(rows: List<EditorLayerRow>, nodeId: String) =
+  rows.filterIsInstance<EditorLayerRow.Node>().single { it.nodeId == nodeId }

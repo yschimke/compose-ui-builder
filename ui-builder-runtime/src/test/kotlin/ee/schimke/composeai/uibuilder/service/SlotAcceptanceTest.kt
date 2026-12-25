@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.AdaptiveGridValueV1
 import ee.schimke.composeai.uibuilder.protocol.AnimationStateV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
@@ -12,7 +13,6 @@ import ee.schimke.composeai.uibuilder.protocol.StringValueV1
 import ee.schimke.composeai.uibuilder.protocol.ThemeV1
 import ee.schimke.composeai.uibuilder.protocol.WindowPostureV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -35,21 +35,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *   -PuiBuilderSlotAcceptanceUpdate=true --rerun
  * ```
  */
-class SlotAcceptanceTest {
-  private val catalogs =
-    PublishedCatalogFixtures.executor(
-        catalogSystemIds =
-          linkedSetOf(
-            CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
-            CurrentM3UiBuilderCatalogExecutor.REMOTE_M3_CATALOG_SYSTEM_ID,
-            CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
-            CurrentM3UiBuilderCatalogExecutor.A2UI_CATALOG_SYSTEM_ID,
-          ),
-      )
-      .listCatalogs()
-
-  @Test
-  fun `the acceptance table is the committed one for every enabled catalog`() {
+val SlotAcceptanceTest by testSuite {
+  test("the acceptance table is the committed one for every enabled catalog") {
     val actual = catalogs.associate { catalog ->
       catalog.benchmark.catalogSystemId to acceptanceTable(catalog)
     }
@@ -69,8 +56,7 @@ class SlotAcceptanceTest {
     assertEquals(committed, actual, "regenerate with -P$UPDATE_PROPERTY=true and read the diff")
   }
 
-  @Test
-  fun `every required slot accepts at least one component`() {
+  test("every required slot accepts at least one component") {
     catalogs.forEach { catalog ->
       val unfillable =
         catalog.components.flatMap { component ->
@@ -83,8 +69,7 @@ class SlotAcceptanceTest {
     }
   }
 
-  @Test
-  fun `every component closes with a finite subtree`() {
+  test("every component closes with a finite subtree") {
     catalogs.forEach { catalog ->
       val productive = mutableSetOf<String>()
       var changed = true
@@ -115,8 +100,7 @@ class SlotAcceptanceTest {
    * A slot naming a trait no component in its catalog carries can never be filled from the palette.
    * None remain; `shape/radial-gradient` stays out of Remote authoring.
    */
-  @Test
-  fun `every trait a slot names is carried by some component`() {
+  test("every trait a slot names is carried by some component") {
     val known = emptySet<String>()
     catalogs.forEach { catalog ->
       val carried = catalog.components.flatMap { it.traits }.toSet()
@@ -137,8 +121,7 @@ class SlotAcceptanceTest {
   /**
    * The document from `/ui-builder/m3-catalog/a`, refused where it is committed, not just drawn.
    */
-  @Test
-  fun `the server refuses a lazy grid in a scaffold's top bar`() {
+  test("the server refuses a lazy grid in a scaffold's top bar") {
     val executor = fixtureCatalogExecutor()
     val catalog = executor.listCatalogs().single()
     val document =
@@ -186,8 +169,7 @@ class SlotAcceptanceTest {
    * `remote-m3`'s widget background is `Leaf` + `DrawLayer`/`ImageContent`, so a text must not be
    * accepted as a background.
    */
-  @Test
-  fun `the server refuses a text as a widget background`() {
+  test("the server refuses a text as a widget background") {
     val executor =
       PublishedCatalogFixtures.executor(
         catalogSystemIds =
@@ -218,86 +200,97 @@ class SlotAcceptanceTest {
     val issue = executor.validate(document, catalog)
     assertEquals("INCOMPATIBLE_SLOT_CHILD" to "widget", issue?.code to issue?.nodeId)
   }
+}
 
-  private fun productionDocument(): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "slot-acceptance",
-      title = "Slot acceptance",
-      revision = 0,
-      catalogPin =
-        CatalogReferenceV1(
-          systemId = "m3-catalog",
-          catalogRevision = "candidate",
-          capabilityDigest = CurrentM3UiBuilderCatalogExecutor.CURRENT_CAPABILITY_DIGEST,
-          nativeRuntimeId = "candidate",
-        ),
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 400,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-US",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-          windowPosture = WindowPostureV1.FLAT,
-          animations = AnimationStateV1.SETTLED,
-          networkAccess = false,
-        ),
-      roots = listOf("text"),
-      nodes =
-        linkedMapOf(
-          "text" to
-            DesignNodeV1(
-              id = "text",
-              componentId = "m3/text",
-              properties = mapOf("text" to StringValueV1("Hello")),
-            ),
+private const val UPDATE_PROPERTY = "uiBuilderSlotAcceptanceUpdate"
+
+private val TABLE = File("../docs/design/fixtures/ui-builder/slot-acceptance-v1.json")
+
+private fun acceptanceTable(catalog: CatalogCapabilityV1): Map<String, List<String>> =
+  catalog.components
+    .flatMap { component ->
+      component.slots.map { slot ->
+        "${component.componentId}.${slot.name}" to
+          catalog.components.filter { slotAccepts(slot, it) }.map { it.componentId }.sorted()
+      }
+    }
+    .sortedBy { it.first }
+    .toMap()
+
+private fun render(table: Map<String, Map<String, List<String>>>): String {
+  val json = Json { prettyPrint = true }
+  val document =
+    JsonObject(
+      mapOf(
+        "schema" to JsonPrimitive("compose-ui-builder-slot-acceptance/v1"),
+        "\$comment" to
+          JsonPrimitive(
+            "Which components each slot of each enabled UI-builder catalog accepts, keyed " +
+              "component.slot. Generated by SlotAcceptanceTest in :ui-builder-runtime and " +
+              "checked by it and by CatalogGrammarTest in :ui-builder, so the server's and " +
+              "the editor's copies of the slot rule cannot drift. Regenerate with " +
+              "./gradlew :ui-builder-runtime:test --tests '*SlotAcceptanceTest*' " +
+              "-PuiBuilderSlotAcceptanceUpdate=true --rerun, then read the diff.",
+          ),
+        "catalogs" to
+          JsonObject(
+            table.toSortedMap().mapValues { (_, slots) ->
+              JsonObject(
+                slots.mapValues { (_, accepted) -> JsonArray(accepted.map(::JsonPrimitive)) },
+              )
+            },
+          ),
+      ),
+    )
+  return json.encodeToString(JsonObject.serializer(), document) + "\n"
+}
+
+private val catalogs =
+  PublishedCatalogFixtures.executor(
+      catalogSystemIds =
+        linkedSetOf(
+          CurrentM3UiBuilderCatalogExecutor.DEFAULT_CATALOG_SYSTEM_ID,
+          CurrentM3UiBuilderCatalogExecutor.REMOTE_M3_CATALOG_SYSTEM_ID,
+          CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID,
+          CurrentM3UiBuilderCatalogExecutor.A2UI_CATALOG_SYSTEM_ID,
         ),
     )
+    .listCatalogs()
 
-  private companion object {
-    const val UPDATE_PROPERTY = "uiBuilderSlotAcceptanceUpdate"
-    val TABLE = File("../docs/design/fixtures/ui-builder/slot-acceptance-v1.json")
-
-    fun acceptanceTable(catalog: CatalogCapabilityV1): Map<String, List<String>> =
-      catalog.components
-        .flatMap { component ->
-          component.slots.map { slot ->
-            "${component.componentId}.${slot.name}" to
-              catalog.components.filter { slotAccepts(slot, it) }.map { it.componentId }.sorted()
-          }
-        }
-        .sortedBy { it.first }
-        .toMap()
-
-    fun render(table: Map<String, Map<String, List<String>>>): String {
-      val json = Json { prettyPrint = true }
-      val document =
-        JsonObject(
-          mapOf(
-            "schema" to JsonPrimitive("compose-ui-builder-slot-acceptance/v1"),
-            "\$comment" to
-              JsonPrimitive(
-                "Which components each slot of each enabled UI-builder catalog accepts, keyed " +
-                  "component.slot. Generated by SlotAcceptanceTest in :ui-builder-runtime and " +
-                  "checked by it and by CatalogGrammarTest in :ui-builder, so the server's and " +
-                  "the editor's copies of the slot rule cannot drift. Regenerate with " +
-                  "./gradlew :ui-builder-runtime:test --tests '*SlotAcceptanceTest*' " +
-                  "-PuiBuilderSlotAcceptanceUpdate=true --rerun, then read the diff.",
-              ),
-            "catalogs" to
-              JsonObject(
-                table.toSortedMap().mapValues { (_, slots) ->
-                  JsonObject(
-                    slots.mapValues { (_, accepted) -> JsonArray(accepted.map(::JsonPrimitive)) },
-                  )
-                },
-              ),
+private fun productionDocument(): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "slot-acceptance",
+    title = "Slot acceptance",
+    revision = 0,
+    catalogPin =
+      CatalogReferenceV1(
+        systemId = "m3-catalog",
+        catalogRevision = "candidate",
+        capabilityDigest = CurrentM3UiBuilderCatalogExecutor.CURRENT_CAPABILITY_DIGEST,
+        nativeRuntimeId = "candidate",
+      ),
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 400,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-US",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+        windowPosture = WindowPostureV1.FLAT,
+        animations = AnimationStateV1.SETTLED,
+        networkAccess = false,
+      ),
+    roots = listOf("text"),
+    nodes =
+      linkedMapOf(
+        "text" to
+          DesignNodeV1(
+            id = "text",
+            componentId = "m3/text",
+            properties = mapOf("text" to StringValueV1("Hello")),
           ),
-        )
-      return json.encodeToString(JsonObject.serializer(), document) + "\n"
-    }
-  }
-}
+      ),
+  )

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -12,10 +14,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -25,15 +27,8 @@ import kotlinx.serialization.json.jsonObject
  * The placeholder, on the real canvas: an empty container invites a component while one is being
  * dragged, and is left alone otherwise — at rest an empty box is usually meant to be empty.
  */
-@OptIn(ExperimentalTestApi::class)
-class SlotPlaceholderUiTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `an empty container invites a drop only while a component is dragged`() =
+val SlotPlaceholderUiTest by testSuite {
+  test("an empty container invites a drop only while a component is dragged") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var frameBounds = Rect.Zero
       setContent {
@@ -79,9 +74,9 @@ class SlotPlaceholderUiTest {
       )
       onNodeWithContentDescription("Drop into children").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a container too small for the slot's name is invited without a clipped label`() =
+  test("a container too small for the slot's name is invited without a clipped label") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var frameBounds = Rect.Zero
       setContent {
@@ -121,115 +116,121 @@ class SlotPlaceholderUiTest {
       row.performMouseInput { release(MouseButton.Primary) }
       waitForIdle()
     }
-
-  private companion object {
-    private val FIXTURE =
-      Json.parseToJsonElement(
-          """
-          {
-            "documentSchema": "compose-ui-builder-document/v1-candidate",
-            "designId": "slot-placeholder-ui-fixture",
-            "operations": [
-              {
-                "operationId": "create",
-                "type": "createDesign",
-                "title": "Placeholder UI fixture",
-                "catalogPin": {
-                  "systemId": "m3-catalog",
-                  "catalogRevision": "candidate",
-                  "capabilityDigest": "candidate",
-                  "nativeRuntimeId": "candidate"
-                },
-                "environment": {
-                  "widthDp": 320, "heightDp": 640, "density": 1.0, "theme": "dark",
-                  "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
-                  "layoutDirection": "ltr", "windowPosture": "flat",
-                  "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
-                  "animations": "settled", "networkAccess": false
-                },
-                "stateVariables": {}
-              },
-              {
-                "operationId": "box",
-                "type": "insertNode",
-                "parent": null,
-                "node": {
-                  "id": "root-box",
-                  "componentId": "layout/box",
-                  "modifiers": [{"type": "fillMaxSize"}]
-                }
-              }
-            ]
-          }
-          """
-            .trimIndent(),
-        )
-        .jsonObject
-
-    private val SWATCH_FIXTURE =
-      Json.parseToJsonElement(
-          """
-          {
-            "documentSchema": "compose-ui-builder-document/v1-candidate",
-            "designId": "slot-placeholder-swatch-fixture",
-            "operations": [
-              {
-                "operationId": "create",
-                "type": "createDesign",
-                "title": "Placeholder UI fixture",
-                "catalogPin": {
-                  "systemId": "m3-catalog",
-                  "catalogRevision": "candidate",
-                  "capabilityDigest": "candidate",
-                  "nativeRuntimeId": "candidate"
-                },
-                "environment": {
-                  "widthDp": 320, "heightDp": 640, "density": 1.0, "theme": "dark",
-                  "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
-                  "layoutDirection": "ltr", "windowPosture": "flat",
-                  "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
-                  "animations": "settled", "networkAccess": false
-                },
-                "stateVariables": {}
-              },
-              {
-                "operationId": "column",
-                "type": "insertNode",
-                "parent": null,
-                "node": {
-                  "id": "root-column",
-                  "componentId": "layout/column",
-                  "modifiers": [{"type": "fillMaxSize"}]
-                }
-              },
-              {
-                "operationId": "cell",
-                "type": "insertNode",
-                "parent": {"nodeId": "root-column", "slot": "children"},
-                "node": {
-                  "id": "cell",
-                  "componentId": "layout/box",
-                  "modifiers": [
-                    {"type": "width", "widthDp": 7},
-                    {"type": "height", "heightDp": 14}
-                  ]
-                }
-              },
-              {
-                "operationId": "panel",
-                "type": "insertNode",
-                "parent": {"nodeId": "root-column", "slot": "children"},
-                "node": {
-                  "id": "panel",
-                  "componentId": "layout/box",
-                  "modifiers": [{"type": "fillMaxWidth"}, {"type": "height", "heightDp": 200}]
-                }
-              }
-            ]
-          }
-          """
-            .trimIndent(),
-        )
-        .jsonObject
   }
 }
+
+private val FIXTURE =
+  Json.parseToJsonElement(
+      """
+      {
+        "documentSchema": "compose-ui-builder-document/v1-candidate",
+        "designId": "slot-placeholder-ui-fixture",
+        "operations": [
+          {
+            "operationId": "create",
+            "type": "createDesign",
+            "title": "Placeholder UI fixture",
+            "catalogPin": {
+              "systemId": "m3-catalog",
+              "catalogRevision": "candidate",
+              "capabilityDigest": "candidate",
+              "nativeRuntimeId": "candidate"
+            },
+            "environment": {
+              "widthDp": 320, "heightDp": 640, "density": 1.0, "theme": "dark",
+              "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
+              "layoutDirection": "ltr", "windowPosture": "flat",
+              "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
+              "animations": "settled", "networkAccess": false
+            },
+            "stateVariables": {}
+          },
+          {
+            "operationId": "box",
+            "type": "insertNode",
+            "parent": null,
+            "node": {
+              "id": "root-box",
+              "componentId": "layout/box",
+              "modifiers": [{"type": "fillMaxSize"}]
+            }
+          }
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+
+private val SWATCH_FIXTURE =
+  Json.parseToJsonElement(
+      """
+      {
+        "documentSchema": "compose-ui-builder-document/v1-candidate",
+        "designId": "slot-placeholder-swatch-fixture",
+        "operations": [
+          {
+            "operationId": "create",
+            "type": "createDesign",
+            "title": "Placeholder UI fixture",
+            "catalogPin": {
+              "systemId": "m3-catalog",
+              "catalogRevision": "candidate",
+              "capabilityDigest": "candidate",
+              "nativeRuntimeId": "candidate"
+            },
+            "environment": {
+              "widthDp": 320, "heightDp": 640, "density": 1.0, "theme": "dark",
+              "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
+              "layoutDirection": "ltr", "windowPosture": "flat",
+              "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
+              "animations": "settled", "networkAccess": false
+            },
+            "stateVariables": {}
+          },
+          {
+            "operationId": "column",
+            "type": "insertNode",
+            "parent": null,
+            "node": {
+              "id": "root-column",
+              "componentId": "layout/column",
+              "modifiers": [{"type": "fillMaxSize"}]
+            }
+          },
+          {
+            "operationId": "cell",
+            "type": "insertNode",
+            "parent": {"nodeId": "root-column", "slot": "children"},
+            "node": {
+              "id": "cell",
+              "componentId": "layout/box",
+              "modifiers": [
+                {"type": "width", "widthDp": 7},
+                {"type": "height", "heightDp": 14}
+              ]
+            }
+          },
+          {
+            "operationId": "panel",
+            "type": "insertNode",
+            "parent": {"nodeId": "root-column", "slot": "children"},
+            "node": {
+              "id": "panel",
+              "componentId": "layout/box",
+              "modifiers": [{"type": "fillMaxWidth"}, {"type": "height", "heightDp": 200}]
+            }
+          }
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

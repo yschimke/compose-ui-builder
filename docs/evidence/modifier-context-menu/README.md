@@ -26,7 +26,7 @@ Regenerate the captures from the repository root:
 
 ```sh
 MODIFIER_MENU_EVIDENCE="$PWD/docs/evidence/modifier-context-menu" \
-  ./gradlew :ui-builder:jvmTest --rerun --tests '*ModifierMenuUiTest'
+  ./gradlew :ui-builder:jvmTest --rerun --tests '*ModifierMenuUiTest*'
 ```
 
 These are representative after screenshots for the oversized flat menu in the reported example.

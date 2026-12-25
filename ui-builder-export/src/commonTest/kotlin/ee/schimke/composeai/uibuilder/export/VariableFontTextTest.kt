@@ -1,25 +1,16 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.VariableFontText.Font
 import ee.schimke.composeai.uibuilder.export.VariableFontText.Spec
 import ee.schimke.composeai.uibuilder.export.VariableFontText.Target
 import ee.schimke.composeai.uibuilder.export.VariableFontText.of
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class VariableFontTextTest {
-  private fun spec(
-    text: String = "Flex",
-    font: Font = Font.RobotoFlex,
-    animated: List<String> = listOf("wght"),
-    location: Map<String, Float> = emptyMap(),
-    target: Target = Target.COMPOSE_UI,
-  ) = Spec(font, text, animated, location, target)
-
-  @Test
-  fun `a name reads the font, the text and the animated axes`() {
+val VariableFontTextTest by testSuite {
+  test("a name reads the font, the text and the animated axes") {
     val requests = VariableFontText.requests(listOf(spec(animated = listOf("wght", "wdth"))))
     assertEquals("VariableFontTextRobotoFlexFlexWghtWdth", requests.single().functionName)
     assertEquals(
@@ -32,8 +23,7 @@ class VariableFontTextTest {
     )
   }
 
-  @Test
-  fun `text that is no identifier is named Text, and long text is cut at a word`() {
+  test("text that is no identifier is named Text, and long text is cut at a word") {
     assertEquals(
       "VariableFontTextRobotoFlexTextWght",
       VariableFontText.requests(listOf(spec("→ ✓"))).single().functionName,
@@ -45,8 +35,7 @@ class VariableFontTextTest {
     assertEquals("VariableFontTextRobotoFlexSupercalifragilisticexpiWght", word.functionName)
   }
 
-  @Test
-  fun `identical specs share a request and colliding names are numbered`() {
+  test("identical specs share a request and colliding names are numbered") {
     val bold = spec(location = mapOf("wdth" to 75f))
     val wide = spec(location = mapOf("wdth" to 151f))
     val requests = VariableFontText.requests(listOf(bold, wide, bold))
@@ -55,8 +44,7 @@ class VariableFontTextTest {
     assertEquals("VariableFontTextRobotoFlexFlexWght_2", requests.of(wide).functionName)
   }
 
-  @Test
-  fun `an axis the font does not offer, an axis set twice and empty text are problems`() {
+  test("an axis the font does not offer, an axis set twice and empty text are problems") {
     assertEquals(emptyList(), VariableFontText.problems(spec(location = mapOf("slnt" to -5f))))
     assertEquals(
       listOf("Roboto Flex has no rond axis a design can set"),
@@ -69,8 +57,7 @@ class VariableFontTextTest {
     assertEquals(listOf("variable font text needs some text"), VariableFontText.problems(spec("")))
   }
 
-  @Test
-  fun `fonts are found by wire name and axes by property`() {
+  test("fonts are found by wire name and axes by property") {
     assertEquals(Font.GoogleSansFlex, Font.fromWire("googleSansFlex"))
     assertNull(Font.fromWire("Google Sans Flex"))
     assertEquals("ROND", Font.GoogleSansFlex.axis("rond")?.tag)
@@ -81,8 +68,7 @@ class VariableFontTextTest {
     )
   }
 
-  @Test
-  fun `join adds each generated declaration, notes a pending one, and refuses as a whole`() {
+  test("join adds each generated declaration, notes a pending one, and refuses as a whole") {
     val screen = "package p\n\n@Composable fun Screen() {}\n"
     val requests = VariableFontText.requests(listOf(spec(), spec("Other")))
     val generator = VariableFontSourceGenerator { request, packageName, _ ->
@@ -114,8 +100,7 @@ class VariableFontTextTest {
     assertEquals(VariableFontExport.Joined.Emitted(screen), refusing.join(screen, emptyList(), "p"))
   }
 
-  @Test
-  fun `joined files keep one package, every import once, and each file's declarations`() {
+  test("joined files keep one package, every import once, and each file's declarations") {
     val main =
       """
       |// Screen.kt
@@ -162,3 +147,11 @@ class VariableFontTextTest {
     assertTrue(joinKotlinFiles(main, emptyList()) == main)
   }
 }
+
+private fun spec(
+  text: String = "Flex",
+  font: Font = Font.RobotoFlex,
+  animated: List<String> = listOf("wght"),
+  location: Map<String, Float> = emptyMap(),
+  target: Target = Target.COMPOSE_UI,
+) = Spec(font, text, animated, location, target)

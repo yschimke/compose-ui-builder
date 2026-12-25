@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorCatalogRow
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -25,18 +25,8 @@ import kotlinx.serialization.json.put
  * by the code pane through the record projected back from its capabilities. Uses the packaged M3
  * catalog with a two-component `confetti-mobile` pack merged in as the runtime does.
  */
-class ComponentPackMenuTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(withConfettiPack(resource("/m3-catalog-capabilities-v1.json")))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `the catalog reads its platform and its packs off the declaration`() {
+val ComponentPackMenuTest by testSuite {
+  test("the catalog reads its platform and its packs off the declaration") {
     assertEquals(UiBuilderCatalogPlatform.MOBILE, catalog.platform)
     val pack = catalog.componentPacks.packs.single()
     assertEquals("confetti-mobile", pack.id)
@@ -47,8 +37,7 @@ class ComponentPackMenuTest {
     )
   }
 
-  @Test
-  fun `a pack's shelf is absent until it is switched on, and search does not find it either`() {
+  test("a pack's shelf is absent until it is switched on, and search does not find it either") {
     val off = reducer.initial(document)
     assertTrue(reducer.catalogRows(off).none { it.isPackRow() })
     assertTrue(
@@ -92,15 +81,13 @@ class ComponentPackMenuTest {
     )
   }
 
-  @Test
-  fun `the setting survives the document changing underneath it`() {
+  test("the setting survives the document changing underneath it") {
     val on =
       reducer.reduce(reducer.initial(document), UiBuilderEditorEvent.TogglePack("confetti-mobile"))
     assertEquals(setOf("confetti-mobile"), reducer.reconciled(on, document).enabledPacks)
   }
 
-  @Test
-  fun `the code pane prints a pack component's call site from the projected record`() {
+  test("the code pane prints a pack component's call site from the projected record") {
     val grid = document.nodes.getValue("discover-grid")
     val withPack =
       document.copy(
@@ -146,130 +133,139 @@ class ComponentPackMenuTest {
       refusals.toString(),
     )
   }
+}
 
-  private fun EditorCatalogRow.isPackRow(): Boolean =
-    when (this) {
-      is EditorCatalogRow.Group -> name == "Confetti Mobile"
-      is EditorCatalogRow.Component -> item.pack != null
-      is EditorCatalogRow.Variant -> false
-    }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  companion object {
-    /** The M3 catalog with a `confetti-mobile` pack merged in, the way the runtime writes one. */
-    fun withConfettiPack(source: String): String {
-      val root = Json.parseToJsonElement(source).jsonObject
-      val statusSemantics = root.getValue("statusSemantics").jsonObject
-      val menu = statusSemantics.getValue("componentMenu").jsonObject
-      fun component(id: String, name: String, callable: String, container: Boolean) =
-        buildJsonObject {
-          put("componentId", id)
-          put("displayName", name)
-          put("role", if (container) "Container" else "Leaf")
-          put("traits", buildJsonArray { add(JsonPrimitive("PackContent")) })
-          put(
-            "slots",
-            buildJsonArray {
-              if (container)
-                add(
-                  buildJsonObject {
-                    put("name", "content")
-                    put("cardinality", buildJsonObject { put("min", 0) })
-                    put("ordered", true)
-                  },
-                )
-            },
-          )
-          put(
-            "properties",
-            buildJsonArray {
-              add(
-                buildJsonObject {
-                  put("name", "title")
-                  put("jsonType", "string")
-                  put("required", true)
-                },
-              )
-            },
-          )
-          put("modifierCapabilities", buildJsonArray { add(JsonPrimitive("padding")) })
-          put(
-            "wasm",
+/** The M3 catalog with a `confetti-mobile` pack merged in, the way the runtime writes one. */
+private fun withConfettiPack(source: String): String {
+  val root = Json.parseToJsonElement(source).jsonObject
+  val statusSemantics = root.getValue("statusSemantics").jsonObject
+  val menu = statusSemantics.getValue("componentMenu").jsonObject
+  fun component(id: String, name: String, callable: String, container: Boolean) = buildJsonObject {
+    put("componentId", id)
+    put("displayName", name)
+    put("role", if (container) "Container" else "Leaf")
+    put("traits", buildJsonArray { add(JsonPrimitive("PackContent")) })
+    put(
+      "slots",
+      buildJsonArray {
+        if (container)
+          add(
             buildJsonObject {
-              put("platformSupported", false)
-              put("adapterStatus", "unsupported")
+              put("name", "content")
+              put("cardinality", buildJsonObject { put("min", 0) })
+              put("ordered", true)
             },
           )
-          put(
-            "code",
-            buildJsonObject {
-              put("symbol", callable)
-              put("imports", buildJsonArray { add(JsonPrimitive(callable)) })
-            },
-          )
-        }
-      val packComponents =
-        listOf(
-          component(
-            "confetti-mobile/session-card",
-            "Session Card",
-            "dev.confetti.ui.SessionCard",
-            true,
-          ),
-          component(
-            "confetti-mobile/speaker-row",
-            "Speaker Row",
-            "dev.confetti.ui.SpeakerRow",
-            false,
-          ),
-        )
-      val newMenu =
-        JsonObject(
-          menu +
-            ("groupOrder" to
-              buildJsonArray {
-                menu.getValue("groupOrder").jsonArray.forEach(::add)
-                add(JsonPrimitive("Confetti Mobile"))
-              }) +
-            ("components" to
-              JsonObject(
-                menu.getValue("components").jsonObject +
-                  packComponents.associate {
-                    it.getValue("componentId").let { id -> (id as JsonPrimitive).content } to
-                      buildJsonObject { put("group", "Confetti Mobile") }
-                  },
-              )),
-        )
-      val packs = buildJsonArray {
+      },
+    )
+    put(
+      "properties",
+      buildJsonArray {
         add(
           buildJsonObject {
-            put("id", "confetti-mobile")
-            put("label", "Confetti Mobile")
-            put("platform", "mobile")
-            put("nativeCatalog", "confetti-mobile")
-            put(
-              "components",
-              buildJsonArray { packComponents.forEach { add(it.getValue("componentId")) } },
-            )
+            put("name", "title")
+            put("jsonType", "string")
+            put("required", true)
           },
         )
-      }
-      return Json.encodeToString(
-        JsonObject.serializer(),
-        JsonObject(
-          root +
-            ("statusSemantics" to
-              JsonObject(
-                statusSemantics + ("componentMenu" to newMenu) + ("componentPacks" to packs),
-              )) +
-            ("components" to
-              buildJsonArray {
-                root.getValue("components").jsonArray.forEach(::add)
-                packComponents.forEach(::add)
-              }),
-        ),
-      )
-    }
+      },
+    )
+    put("modifierCapabilities", buildJsonArray { add(JsonPrimitive("padding")) })
+    put(
+      "wasm",
+      buildJsonObject {
+        put("platformSupported", false)
+        put("adapterStatus", "unsupported")
+      },
+    )
+    put(
+      "code",
+      buildJsonObject {
+        put("symbol", callable)
+        put("imports", buildJsonArray { add(JsonPrimitive(callable)) })
+      },
+    )
   }
+  val packComponents =
+    listOf(
+      component(
+        "confetti-mobile/session-card",
+        "Session Card",
+        "dev.confetti.ui.SessionCard",
+        true,
+      ),
+      component(
+        "confetti-mobile/speaker-row",
+        "Speaker Row",
+        "dev.confetti.ui.SpeakerRow",
+        false,
+      ),
+    )
+  val newMenu =
+    JsonObject(
+      menu +
+        ("groupOrder" to
+          buildJsonArray {
+            menu.getValue("groupOrder").jsonArray.forEach(::add)
+            add(JsonPrimitive("Confetti Mobile"))
+          }) +
+        ("components" to
+          JsonObject(
+            menu.getValue("components").jsonObject +
+              packComponents.associate {
+                it.getValue("componentId").let { id -> (id as JsonPrimitive).content } to
+                  buildJsonObject { put("group", "Confetti Mobile") }
+              },
+          )),
+    )
+  val packs = buildJsonArray {
+    add(
+      buildJsonObject {
+        put("id", "confetti-mobile")
+        put("label", "Confetti Mobile")
+        put("platform", "mobile")
+        put("nativeCatalog", "confetti-mobile")
+        put(
+          "components",
+          buildJsonArray { packComponents.forEach { add(it.getValue("componentId")) } },
+        )
+      },
+    )
+  }
+  return Json.encodeToString(
+    JsonObject.serializer(),
+    JsonObject(
+      root +
+        ("statusSemantics" to
+          JsonObject(
+            statusSemantics + ("componentMenu" to newMenu) + ("componentPacks" to packs),
+          )) +
+        ("components" to
+          buildJsonArray {
+            root.getValue("components").jsonArray.forEach(::add)
+            packComponents.forEach(::add)
+          }),
+    ),
+  )
 }
+
+private val catalog =
+  CapabilityCatalogParser.parse(withConfettiPack(resource("/m3-catalog-capabilities-v1.json")))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun EditorCatalogRow.isPackRow(): Boolean =
+  when (this) {
+    is EditorCatalogRow.Group -> name == "Confetti Mobile"
+    is EditorCatalogRow.Component -> item.pack != null
+    is EditorCatalogRow.Variant -> false
+  }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -12,30 +12,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
-class CatalogDocumentFormatsTest {
-  private val formats = BuiltInCatalogDocumentFormats.ALL
-
-  private fun semantics(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
-
-  private val document =
-    blankUiBuilderDocument(
-      "d",
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-    )
-
-  private val host =
-    ExportCapabilitiesV1.Builder()
-      .apply {
-        composeCode = true
-        remoteJson = true
-        remoteDocument = true
-      }
-      .build()
-      .let(formats::offerAll)
-
-  @Test
-  fun `a declaration selects the format and its policy block`() {
+val CatalogDocumentFormatsTest by testSuite {
+  test("a declaration selects the format and its policy block") {
     val resolved =
       assertIs<CatalogDocumentFormats.Resolution.Supported>(
         formats.resolve(
@@ -49,8 +27,7 @@ class CatalogDocumentFormatsTest {
     assertEquals(semantics("""{"clickable":["kobento/button"]}"""), resolved.policy)
   }
 
-  @Test
-  fun `a catalog published before the declaration is read by its policy block`() {
+  test("a catalog published before the declaration is read by its policy block") {
     val resolved =
       assertIs<CatalogDocumentFormats.Resolution.Supported>(
         formats.resolve(semantics("""{"kobento":{}}""")),
@@ -58,8 +35,7 @@ class CatalogDocumentFormatsTest {
     assertSame(KobentoDocumentFormat, resolved.format)
   }
 
-  @Test
-  fun `an unknown declaration is unsupported, never guessed`() {
+  test("an unknown declaration is unsupported, never guessed") {
     val unknown =
       semantics("""{"documentFormat":{"adapter":"kobento-component-json","version":9}}""")
     assertEquals(
@@ -76,8 +52,7 @@ class CatalogDocumentFormatsTest {
     assertFalse(capabilities.kobentoJson)
   }
 
-  @Test
-  fun `a declaring catalog exports as its format alone, where the host writes it`() {
+  test("a declaring catalog exports as its format alone, where the host writes it") {
     val kobento = semantics("""{"kobento":{}}""")
     val offered = formats.capabilities(host, kobento, host)
     assertTrue(offered.kobentoJson)
@@ -89,8 +64,7 @@ class CatalogDocumentFormatsTest {
     assertFalse(formats.capabilities(withoutWriter, kobento, withoutWriter).kobentoJson)
   }
 
-  @Test
-  fun `any other catalog never advertises a document format`() {
+  test("any other catalog never advertises a document format") {
     val compose = semantics("""{"platform":"mobile"}""")
     assertEquals(CatalogDocumentFormats.Resolution.NotDeclared, formats.resolve(compose))
     assertNull(formats.label(compose))
@@ -101,8 +75,7 @@ class CatalogDocumentFormatsTest {
     assertTrue(capabilities.composeCode)
   }
 
-  @Test
-  fun `a compiled document is offered only where the host compiles the format`() {
+  test("a compiled document is offered only where the host compiles the format") {
     val kobento = semantics("""{"kobento":{}}""")
     assertFalse(formats.capabilities(host, kobento, host).remoteDocument)
     assertTrue(
@@ -120,8 +93,7 @@ class CatalogDocumentFormatsTest {
     )
   }
 
-  @Test
-  fun `a declaring catalog's palette offers only what its format writes`() {
+  test("a declaring catalog's palette offers only what its format writes") {
     val kobento = semantics("""{"kobento":{}}""")
     assertTrue(formats.offersOnPalette(kobento, "kobento/button"))
     assertTrue(formats.offersOnPalette(kobento, "layout/column"))
@@ -134,3 +106,24 @@ class CatalogDocumentFormatsTest {
     assertTrue(formats.offersOnPalette(semantics("""{"platform":"mobile"}"""), "draw/rect"))
   }
 }
+
+private val formats = BuiltInCatalogDocumentFormats.ALL
+
+private fun semantics(json: String): JsonObject = Json.parseToJsonElement(json).jsonObject
+
+private val document =
+  blankUiBuilderDocument(
+    "d",
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+  )
+
+private val host =
+  ExportCapabilitiesV1.Builder()
+    .apply {
+      composeCode = true
+      remoteJson = true
+      remoteDocument = true
+    }
+    .build()
+    .let(formats::offerAll)

@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -23,21 +23,12 @@ import kotlinx.serialization.json.jsonObject
  * Editing the fixture moves its `expectedDocumentHash`, which both the Kotlin reducer and the JS
  * one in `scripts/ui-builder` recompute.
  */
-class ConfettiFixtureValidatesTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val confetti =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/confetti-schedule-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `the whole design validates against the catalog it pins`() {
+val ConfettiFixtureValidatesTest by testSuite {
+  test("the whole design validates against the catalog it pins") {
     assertEquals(emptyList(), CapabilityValidator(catalog).validate(confetti).issues)
   }
 
-  @Test
-  fun `and therefore exports as Compose`() {
+  test("and therefore exports as Compose") {
     val source = CapabilityComposeCodeExporter.export(confetti, catalog).requireSource()
 
     assertTrue("LazyColumn(" in source, source)
@@ -51,16 +42,16 @@ class ConfettiFixtureValidatesTest {
    * A `stateEquals` binding is admissible on every flag a state variable can drive, not just the
    * one the fixture uses.
    */
-  @Test
-  fun `every state-driven flag admits the binding shape`() {
-    listOf(
+  testSuite("every state-driven flag admits the binding shape") {
+    for ((componentId, property) in
+      listOf(
         "m3/button" to "selected",
         "m3/checkbox" to "checked",
         "m3/filter-chip" to "selected",
         "m3/radio-button" to "selected",
         "m3/switch" to "checked",
-      )
-      .forEach { (componentId, property) ->
+      )) {
+      test(componentId) {
         val declared =
           catalog.componentsById
             .getValue(componentId)
@@ -71,7 +62,17 @@ class ConfettiFixtureValidatesTest {
 
         assertTrue("object" in declared, "$componentId.$property: $declared")
       }
+    }
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val confetti =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/confetti-schedule-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

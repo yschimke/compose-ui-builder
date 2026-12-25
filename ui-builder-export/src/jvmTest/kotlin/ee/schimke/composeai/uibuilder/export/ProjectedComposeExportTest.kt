@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ChainLink
 import ee.schimke.composeai.discovery.ComponentCode
 import ee.schimke.composeai.discovery.ComponentOrigin
@@ -20,216 +21,8 @@ import kotlinx.serialization.json.*
  * `variant = filled-tonal` exports as `FilledTonalButton(colors = ButtonDefaults.…)`, from the
  * projection's JSON alone, with nothing in this module knowing what a Wear button is.
  */
-class ProjectedComposeExportTest {
-  private fun parameter(
-    name: String,
-    type: String,
-    typeFqn: String? = null,
-    default: Boolean = false,
-    slot: Boolean = false,
-    lambda: Boolean = false,
-    receiver: String? = null,
-  ) =
-    TargetParameter.Builder(name = name, type = type)
-      .also { b ->
-        b.typeFqn = typeFqn
-        b.composableSlotReceiver = receiver
-        b.hasDefault = default
-        b.composableSlot = slot
-        if (lambda) b.lambdaReturnTypeFqn = "kotlin.Unit"
-      }
-      .build()
-
-  private fun record(name: String, componentIds: List<String>, parameters: List<TargetParameter>) =
-    ComponentRecord.Builder(
-        canonicalId = "wear/androidx.wear.compose.material3.${name}Kt.$name",
-        symbol =
-          ComponentSymbol.Builder(
-              jvmOwner = "androidx.wear.compose.material3.${name}Kt",
-              callable = "androidx.wear.compose.material3.$name",
-              name = name,
-              origin = ComponentOrigin.LIBRARY,
-            )
-            .build(),
-      )
-      .also { b ->
-        b.componentIds = componentIds
-        b.signatureKnown = true
-        b.parameters = parameters
-        b.code =
-          ComponentCode.Builder()
-            .also { c ->
-              c.call = if (name.endsWith("Button")) "$name(onClick = {})" else "$name()"
-              c.imports = listOf("androidx.wear.compose.material3.$name")
-            }
-            .build()
-      }
-      .build()
-
-  private fun button(name: String, ids: List<String>) =
-    record(
-      name,
-      ids,
-      listOf(
-        parameter("onClick", "() -> Unit", "kotlin.Function0", lambda = true),
-        parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
-        parameter("enabled", "Boolean", "kotlin.Boolean", default = true),
-        parameter("colors", "ButtonColors", BUTTON_COLORS, default = true),
-        parameter(
-          "label",
-          "RowScope.() -> Unit",
-          slot = true,
-          receiver = "androidx.compose.foundation.layout.RowScope",
-        ),
-        parameter(
-          "secondaryLabel",
-          "RowScope.() -> Unit",
-          default = true,
-          slot = true,
-          receiver = "androidx.compose.foundation.layout.RowScope",
-        ),
-      ),
-    )
-
-  private val records =
-    ComponentRecordFile.Builder(
-        "wear",
-        "release",
-        listOf(
-          button("Button", listOf("wear-m3/button")),
-          button("FilledTonalButton", emptyList()),
-          record(
-            "ListHeader",
-            listOf("wear-m3/list-header"),
-            listOf(
-              parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
-              parameter(
-                "content",
-                "RowScope.() -> Unit",
-                slot = true,
-                receiver = "androidx.compose.foundation.layout.RowScope",
-              ),
-            ),
-          ),
-          record(
-            "Text",
-            listOf("wear-m3/text"),
-            listOf(
-              parameter("text", "String", "kotlin.String"),
-              parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
-            ),
-          ),
-        ),
-      )
-      .build()
-
-  /** As a catalog publishes it, on `statusSemantics.components["wear-m3/button"]`. */
-  private val buttonProjection =
-    Json.parseToJsonElement(
-      """
-      { "variantProperty": "variant",
-        "targets": [
-          { "record": "wear/androidx.wear.compose.material3.ButtonKt.Button",
-            "slots": { "content": "label" },
-            "parameters": {
-              "enabled": { "property": "enabled", "codec": "bool", "omitWhen": true },
-              "colors": { "call": "androidx.wear.compose.material3.ButtonDefaults.buttonColors",
-                          "type": "$BUTTON_COLORS",
-                          "arguments": { "containerColor": { "property": "containerColor",
-                            "codec": { "color": { "scheme": "androidx.wear.compose.material3.MaterialTheme" } } } } } } },
-          { "record": "wear/androidx.wear.compose.material3.FilledTonalButtonKt.FilledTonalButton",
-            "variants": ["filled-tonal"],
-            "slots": { "content": "label" },
-            "parameters": {
-              "enabled": { "property": "enabled", "codec": "bool", "omitWhen": true },
-              "colors": { "call": "androidx.wear.compose.material3.ButtonDefaults.filledTonalButtonColors",
-                          "type": "$BUTTON_COLORS",
-                          "arguments": { "containerColor": { "property": "containerColor",
-                            "codec": { "color": { "scheme": "androidx.wear.compose.material3.MaterialTheme" } } } } } } } ] }
-      """,
-    )
-
-  private val textProjection =
-    Json.parseToJsonElement(
-      """
-      { "targets": [ { "record": "wear/androidx.wear.compose.material3.TextKt.Text",
-          "parameters": { "text": { "property": "text", "codec": "text" } } } ] }
-      """,
-    )
-
-  /** The button again, recognising one or two lines as `label` and `secondaryLabel`. */
-  private val patternedButtonProjection =
-    Json.parseToJsonElement(
-      """
-      { "targets": [
-          { "record": "wear/androidx.wear.compose.material3.ButtonKt.Button",
-            "slotPatterns": { "content": {
-              "patterns": [ { "match": [
-                { "lines": { "text": "wear-m3/text", "min": 1, "max": 2 },
-                  "to": ["label", "secondaryLabel"] } ] } ] } } } ] }
-      """,
-    )
-
-  /** `ListHeader`'s header is its `text` property, written as the catalog's own `Text`. */
-  private val listHeaderProjection =
-    Json.parseToJsonElement(
-      """
-      { "targets": [
-          { "record": "wear/androidx.wear.compose.material3.ListHeaderKt.ListHeader",
-            "synthesize": { "content": { "component": "wear-m3/text",
-                                         "properties": { "text": "text" } } } } ] }
-      """,
-    )
-
-  private val projections: Map<String, ExportProjection> =
-    mapOf(
-      "wear-m3/button" to ExportProjectionJson.decode(buttonProjection).getOrThrow(),
-      "wear-m3/text" to ExportProjectionJson.decode(textProjection).getOrThrow(),
-    )
-
-  private val root =
-    generateSequence(File(".").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/evidence/ui-builder-repetition-export").isDirectory }
-
-  private fun document(
-    button: DesignNodeV1,
-    labelProperties: Map<String, UiValueV1> = emptyMap(),
-  ): DesignDocumentV1 {
-    val base =
-      Json.decodeFromString<DesignDocumentV1>(
-        File(root, "docs/design/evidence/ui-builder-repetition-export/repetition-initial.uid")
-          .readText(),
-      )
-    val label =
-      DesignNodeV1(
-        "label",
-        "wear-m3/text",
-        properties = mapOf("text" to StringValueV1("Go")) + labelProperties,
-      )
-    return base.copy(
-      title = "Projected",
-      stateVariables = emptyMap(),
-      components = emptyMap(),
-      roots = listOf(button.id),
-      nodes = mapOf(button.id to button, label.id to label),
-    )
-  }
-
-  private fun button(vararg properties: Pair<String, UiValueV1>) =
-    DesignNodeV1(
-      "go",
-      "wear-m3/button",
-      properties = properties.toMap(),
-      slots = mapOf("content" to listOf("label")),
-    )
-
-  private fun emitted(document: DesignDocumentV1): String {
-    val outcome = ScreenExportGate.export(document, records, projections)
-    return assertIs<ScreenExportGate.Outcome.Emitted>(outcome, outcome.toString()).source
-  }
-
-  @Test
-  fun `a button group's children share it out by weight, without the row's fill`() {
+val ProjectedComposeExportTest by testSuite {
+  test("a button group's children share it out by weight, without the row's fill") {
     val group =
       record(
         "ButtonGroup",
@@ -253,7 +46,7 @@ class ProjectedComposeExportTest {
         )
         .getOrThrow()
     fun export(fill: Boolean?, weight: Double = 0.7): ScreenExportGate.Outcome {
-      val base = document(button())
+      val base = document(buttonProjectedComposeExport())
       val weighted =
         base.nodes
           .getValue("go")
@@ -279,12 +72,11 @@ class ProjectedComposeExportTest {
     assertTrue(zero.reasons.any { "only a positive weight" in it }, zero.reasons.toString())
   }
 
-  @Test
-  fun `a variant exports as the real library composable with its factory colours`() {
+  test("a variant exports as the real library composable with its factory colours") {
     val source =
       emitted(
         document(
-          button(
+          buttonProjectedComposeExport(
             "variant" to EnumValueV1("filled-tonal"),
             "enabled" to BooleanValueV1(false),
             "containerColor" to ColorTokenValueV1("primary"),
@@ -301,20 +93,18 @@ class ProjectedComposeExportTest {
     assertContains(source, "import androidx.wear.compose.material3.FilledTonalButton")
   }
 
-  @Test
-  fun `an unstyled default keeps the library's own colours and defaults`() {
-    val source = emitted(document(button()))
+  test("an unstyled default keeps the library's own colours and defaults") {
+    val source = emitted(document(buttonProjectedComposeExport()))
     assertContains(source, "Button(")
     assertFalse("FilledTonalButton" in source, source)
     assertFalse("colors =" in source, source)
     assertFalse("enabled =" in source, source)
   }
 
-  @Test
-  fun `a property the projection does not write is refused rather than dropped`() {
+  test("a property the projection does not write is refused rather than dropped") {
     val outcome =
       ScreenExportGate.export(
-        document(button("shape" to StringValueV1("pill"))),
+        document(buttonProjectedComposeExport("shape" to StringValueV1("pill"))),
         records,
         projections,
       )
@@ -322,11 +112,10 @@ class ProjectedComposeExportTest {
     assertTrue(reasons.any { "`shape` is not written by" in it }, reasons.toString())
   }
 
-  @Test
-  fun `a malformed literal is refused with the parameter it was for`() {
+  test("a malformed literal is refused with the parameter it was for") {
     val outcome =
       ScreenExportGate.export(
-        document(button("containerColor" to ColorTokenValueV1("not a role"))),
+        document(buttonProjectedComposeExport("containerColor" to ColorTokenValueV1("not a role"))),
         records,
         projections,
       )
@@ -334,8 +123,7 @@ class ProjectedComposeExportTest {
     assertTrue(reasons.any { "containerColor" in it && "node `go`" in it }, reasons.toString())
   }
 
-  @Test
-  fun `the allowlist widens only to owners in the catalog's own packages`() {
+  test("the allowlist widens only to owners in the catalog's own packages") {
     val rogue =
       ExportProjection(
         listOf(
@@ -368,8 +156,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a top-level call in the catalog's own package is admitted, one elsewhere is not`() {
+  test("a top-level call in the catalog's own package is admitted, one elsewhere is not") {
     fun topLevel(callable: String) =
       ExportProjection(
         listOf(
@@ -406,15 +193,14 @@ class ProjectedComposeExportTest {
     assertFalse(owners.any { it.startsWith("java.") }, owners.toString())
   }
 
-  @Test
-  fun `a projected slot keeps the receiver its record declares`() {
+  test("a projected slot keeps the receiver its record declares") {
     // `weight` is `RowScope.weight`: legal only because `label` is a `RowScope` slot.
-    val source = emitted(document(button(), mapOf("weight" to DecimalValueV1(1.0))))
+    val source =
+      emitted(document(buttonProjectedComposeExport(), mapOf("weight" to DecimalValueV1(1.0))))
     assertContains(source, ".weight(")
   }
 
-  @Test
-  fun `projections are read from the published component policies`() {
+  test("projections are read from the published component policies") {
     val semantics = buildJsonObject {
       putJsonObject("components") {
         putJsonObject("wear-m3/button") { put("exportProjection", buttonProjection) }
@@ -428,8 +214,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a builtin exports through the projection of the record component implementing it`() {
+  test("a builtin exports through the projection of the record component implementing it") {
     val listRecord =
       "wear/androidx.wear.compose.foundation.lazy.TransformingLazyColumnKt.TransformingLazyColumn"
     val semantics = buildJsonObject {
@@ -462,8 +247,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a projected Material icon key is written from this build's icon table`() {
+  test("a projected Material icon key is written from this build's icon table") {
     val icon =
       record(
         "Icon",
@@ -493,7 +277,7 @@ class ProjectedComposeExportTest {
         ),
       )
     fun exported(key: String): ScreenExportGate.Outcome {
-      val base = document(button())
+      val base = document(buttonProjectedComposeExport())
       val node =
         DesignNodeV1(
           "glyph",
@@ -517,30 +301,17 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a catalog without projections exports exactly as before`() {
-    val document = document(button())
+  test("a catalog without projections exports exactly as before") {
+    val document = document(buttonProjectedComposeExport())
     assertEquals(
       ScreenExportGate.export(document, records),
       ScreenExportGate.export(document, records, emptyMap()),
     )
   }
 
-  private fun patterned(): Map<String, ExportProjection> =
-    projections +
-      ("wear-m3/button" to ExportProjectionJson.decode(patternedButtonProjection).getOrThrow())
-
-  /** A button whose content is [content], over [extra] nodes beside the `Go` label. */
-  private fun withContent(content: List<String>, vararg extra: DesignNodeV1): DesignDocumentV1 {
-    val base = document(button().copy(slots = mapOf("content" to content)))
-    return base.copy(nodes = base.nodes + extra.associateBy { it.id })
-  }
-
-  private fun text(id: String, text: String) =
-    DesignNodeV1(id, "wear-m3/text", properties = mapOf("text" to StringValueV1(text)))
-
-  @Test
-  fun `a column of two texts becomes the label and secondary label, and the column is not written`() {
+  test(
+    "a column of two texts becomes the label and secondary label, and the column is not written",
+  ) {
     val column =
       DesignNodeV1(
         "lines",
@@ -560,18 +331,16 @@ class ProjectedComposeExportTest {
     assertFalse("Column" in source, source)
   }
 
-  @Test
-  fun `a single text is the label alone`() {
+  test("a single text is the label alone") {
     val source =
-      ScreenExportGate.export(document(button()), records, patterned()).let {
+      ScreenExportGate.export(document(buttonProjectedComposeExport()), records, patterned()).let {
         assertIs<ScreenExportGate.Outcome.Emitted>(it, it.toString()).source
       }
     assertContains(source, "Text(text = \"Go\")")
     assertFalse("secondaryLabel" in source, source)
   }
 
-  @Test
-  fun `children no pattern matches are refused with the slot and what they were`() {
+  test("children no pattern matches are refused with the slot and what they were") {
     val arranged =
       DesignNodeV1(
         "lines",
@@ -588,8 +357,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a column whose arrangement is bound or unknown is not read as lines`() {
+  test("a column whose arrangement is bound or unknown is not read as lines") {
     for (arrangement in listOf<UiValueV1>(StateValueV1("arrangement"), EnumValueV1("sideways"))) {
       val column =
         DesignNodeV1(
@@ -605,8 +373,7 @@ class ProjectedComposeExportTest {
     }
   }
 
-  @Test
-  fun `a column stating its default arrangement and alignment is still read as lines`() {
+  test("a column stating its default arrangement and alignment is still read as lines") {
     val column =
       DesignNodeV1(
         "lines",
@@ -624,15 +391,14 @@ class ProjectedComposeExportTest {
     assertFalse("Column" in source, source)
   }
 
-  @Test
-  fun `a property written as a child exports through that child's own projection`() {
+  test("a property written as a child exports through that child's own projection") {
     val header =
       DesignNodeV1(
         "header",
         "wear-m3/list-header",
         properties = mapOf("text" to StringValueV1("Settings")),
       )
-    val base = document(button())
+    val base = document(buttonProjectedComposeExport())
     val outcome =
       ScreenExportGate.export(
         base.copy(roots = listOf("header"), nodes = mapOf("header" to header)),
@@ -645,8 +411,7 @@ class ProjectedComposeExportTest {
     assertContains(source, "Text(text = \"Settings\")")
   }
 
-  @Test
-  fun `a synthesized child of a component with no projection is refused by name`() {
+  test("a synthesized child of a component with no projection is refused by name") {
     val header =
       DesignNodeV1(
         "header",
@@ -655,7 +420,8 @@ class ProjectedComposeExportTest {
       )
     val outcome =
       ScreenExportGate.export(
-        document(button()).copy(roots = listOf("header"), nodes = mapOf("header" to header)),
+        document(buttonProjectedComposeExport())
+          .copy(roots = listOf("header"), nodes = mapOf("header" to header)),
         records,
         mapOf(
           "wear-m3/list-header" to ExportProjectionJson.decode(listHeaderProjection).getOrThrow(),
@@ -668,128 +434,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  private val itemScope = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope"
-  private val spec = "androidx.wear.compose.material3.lazy.TransformationSpec"
-  private val listState = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnState"
-
-  private val transformingList =
-    ComponentRecord.Builder(
-        canonicalId =
-          "wear/androidx.wear.compose.foundation.lazy.TransformingLazyColumnKt.TransformingLazyColumn",
-        symbol =
-          ComponentSymbol.Builder(
-              jvmOwner = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnKt",
-              callable = "androidx.wear.compose.foundation.lazy.TransformingLazyColumn",
-              name = "TransformingLazyColumn",
-              origin = ComponentOrigin.LIBRARY,
-            )
-            .build(),
-      )
-      .also { b ->
-        b.componentIds = listOf("wear-m3/list")
-        b.signatureKnown = true
-        b.parameters =
-          listOf(
-            parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
-            parameter("state", "TransformingLazyColumnState", listState, default = true),
-            TargetParameter.Builder(
-                name = "content",
-                type = "TransformingLazyColumnScope.() -> Unit",
-              )
-              .also {
-                it.scopeDslReceiver =
-                  "androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope"
-                it.lambdaReturnTypeFqn = "kotlin.Unit"
-              }
-              .build(),
-          )
-        b.code =
-          ComponentCode.Builder()
-            .also { c ->
-              c.call = "TransformingLazyColumn {}"
-              c.imports = listOf("androidx.wear.compose.foundation.lazy.TransformingLazyColumn")
-            }
-            .build()
-      }
-      .build()
-
-  private val listRecords =
-    ComponentRecordFile.Builder("wear", "release", records.components + transformingList).build()
-
-  /** The list writes its state from the frame's local and wraps each child in `item`. */
-  private val listProjection =
-    ExportProjection(
-      listOf(
-        ExportProjection.Target(
-          transformingList.canonicalId,
-          mapOf(
-            "state" to
-              ExportProjection.Value.Fixed(
-                ScreenValue.LocalRead.Builder("listState", listState).build(),
-              ),
-          ),
-          items = mapOf("content" to "item"),
-          itemRoles = mapOf("content" to "list-item"),
-        ),
-      ),
-    )
-
-  /** The button, adding `transformedHeight(this, spec)` when it is a list item. */
-  private val itemButtonProjection =
-    ExportProjectionJson.decode(buttonProjection).getOrThrow().let { projection ->
-      projection.copy(
-        targets =
-          projection.targets.map { target ->
-            target.copy(
-              contexts =
-                mapOf(
-                  "list-item" to
-                    ExportProjection.Context(
-                      modifier =
-                        listOf(
-                          ChainLink(
-                            "androidx.wear.compose.material3.lazy.transformedHeight",
-                            positional =
-                              listOf(
-                                ScreenValue.ScopeRead.Builder(itemScope).build(),
-                                ScreenValue.LocalRead.Builder("spec", spec).build(),
-                              ),
-                          ),
-                        ),
-                    ),
-                ),
-            )
-          },
-      )
-    }
-
-  private val wearStructure =
-    CatalogScreenStructure.from(
-      Json.parseToJsonElement(
-          """
-          { "code": {
-              "imports": [
-                "androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState",
-                "androidx.wear.compose.material3.ScreenScaffold",
-                "androidx.wear.compose.material3.lazy.rememberTransformationSpec" ],
-              "templates": { "screen-root":
-                "val listState = rememberTransformingLazyColumnState()\nval spec = rememberTransformationSpec()\nScreenScaffold(scrollState = listState) { contentPadding ->\n  ${'$'}{content}\n}" },
-              "locals": { "listState": "$listState", "spec": "$spec" },
-              "scopes": { "list-item": "$itemScope" } },
-            "builtins": { "wear-m3/screen-scaffold": { "role": "screen-root" } } }
-          """,
-        )
-        .jsonObject,
-    )
-
-  private fun listDocument(): DesignDocumentV1 {
-    val base = document(button())
-    val list = DesignNodeV1("list", "wear-m3/list", slots = mapOf("content" to listOf("go")))
-    return base.copy(roots = listOf("list"), nodes = base.nodes + ("list" to list))
-  }
-
-  @Test
-  fun `a projected list writes the frame around it, each child in an item with its role's links`() {
+  test("a projected list writes the frame around it, each child in an item with its role's links") {
     val outcome =
       ScreenExportGate.export(
         listDocument(),
@@ -807,8 +452,7 @@ class ProjectedComposeExportTest {
     assertContains(source, "import androidx.wear.compose.material3.ScreenScaffold")
   }
 
-  @Test
-  fun `a list whose item member opens no role wraps its rows without the role's links`() {
+  test("a list whose item member opens no role wraps its rows without the role's links") {
     val plainList =
       listProjection.copy(targets = listProjection.targets.map { it.copy(itemRoles = emptyMap()) })
     val outcome =
@@ -823,11 +467,10 @@ class ProjectedComposeExportTest {
     assertFalse("transformedHeight" in source, source)
   }
 
-  @Test
-  fun `a button outside a list writes no list-item links`() {
+  test("a button outside a list writes no list-item links") {
     val outcome =
       ScreenExportGate.export(
-        document(button()),
+        document(buttonProjectedComposeExport()),
         listRecords,
         projections + ("wear-m3/button" to itemButtonProjection),
         wearStructure,
@@ -836,8 +479,7 @@ class ProjectedComposeExportTest {
     assertFalse("transformedHeight" in source, source)
   }
 
-  @Test
-  fun `an item scope the catalog does not attest leaves the scope read refused`() {
+  test("an item scope the catalog does not attest leaves the scope read refused") {
     val outcome =
       ScreenExportGate.export(
         listDocument(),
@@ -850,37 +492,11 @@ class ProjectedComposeExportTest {
     assertTrue(reasons.any { itemScope in it }, reasons.toString())
   }
 
-  private fun scaffolded(
-    vararg properties: Pair<String, UiValueV1>,
-    slots: Map<String, List<String>> = mapOf("content" to listOf("list")),
-  ): DesignDocumentV1 {
-    val base = listDocument()
-    val scaffold =
-      DesignNodeV1(
-        "screen",
-        "wear-m3/screen-scaffold",
-        properties = properties.toMap(),
-        slots = slots,
-      )
-    return base.copy(roots = listOf("screen"), nodes = base.nodes + ("screen" to scaffold))
-  }
-
-  private fun exportList(document: DesignDocumentV1) =
-    ScreenExportGate.export(
-      document,
-      listRecords,
-      projections +
-        mapOf("wear-m3/list" to listProjection, "wear-m3/button" to itemButtonProjection),
-      wearStructure,
-    )
-
-  @Test
-  fun `the catalog's screen-root builtin is read from its builtins`() {
+  test("the catalog's screen-root builtin is read from its builtins") {
     assertEquals("wear-m3/screen-scaffold", wearStructure.rootComponent)
   }
 
-  @Test
-  fun `a design rooted on the screen-root builtin exports its content inside the frame`() {
+  test("a design rooted on the screen-root builtin exports its content inside the frame") {
     val outcome =
       exportList(
         scaffolded(
@@ -897,8 +513,7 @@ class ProjectedComposeExportTest {
     assertFalse("screen-scaffold" in source, source)
   }
 
-  @Test
-  fun `what the screen-root frame cannot write is refused by name`() {
+  test("what the screen-root frame cannot write is refused by name") {
     val reasons =
       assertIs<ScreenExportGate.Outcome.Refused>(
           exportList(
@@ -918,8 +533,7 @@ class ProjectedComposeExportTest {
     assertTrue(empty.reasons.any { "no content" in it }, empty.reasons.toString())
   }
 
-  @Test
-  fun `a filled root slot exports into the frame the catalog publishes for it`() {
+  test("a filled root slot exports into the frame the catalog publishes for it") {
     val edge =
       DesignNodeV1("edge", "wear-m3/text", properties = mapOf("text" to StringValueV1("Go")))
     val document =
@@ -964,8 +578,7 @@ class ProjectedComposeExportTest {
     )
   }
 
-  @Test
-  fun `a frame per filled slot set is read from its template key`() {
+  test("a frame per filled slot set is read from its template key") {
     val structure =
       CatalogScreenStructure.from(
         Json.parseToJsonElement(
@@ -980,16 +593,378 @@ class ProjectedComposeExportTest {
     assertEquals(null, structure.frameFor(setOf("overlays")))
   }
 
-  @Test
-  fun `without a frame the screen-root builtin is left to the record path`() {
+  test("without a frame the screen-root builtin is left to the record path") {
     val document = scaffolded()
     assertIs<ScreenRootFrame.Unwrapped.Document>(
         ScreenRootFrame.unwrap(document, wearStructure.copy(frame = null)),
       )
       .let { assertEquals(document, it.document) }
   }
-
-  private companion object {
-    const val BUTTON_COLORS = "androidx.wear.compose.material3.ButtonColors"
-  }
 }
+
+private const val BUTTON_COLORS = "androidx.wear.compose.material3.ButtonColors"
+
+private fun parameter(
+  name: String,
+  type: String,
+  typeFqn: String? = null,
+  default: Boolean = false,
+  slot: Boolean = false,
+  lambda: Boolean = false,
+  receiver: String? = null,
+) =
+  TargetParameter.Builder(name = name, type = type)
+    .also { b ->
+      b.typeFqn = typeFqn
+      b.composableSlotReceiver = receiver
+      b.hasDefault = default
+      b.composableSlot = slot
+      if (lambda) b.lambdaReturnTypeFqn = "kotlin.Unit"
+    }
+    .build()
+
+private fun record(name: String, componentIds: List<String>, parameters: List<TargetParameter>) =
+  ComponentRecord.Builder(
+      canonicalId = "wear/androidx.wear.compose.material3.${name}Kt.$name",
+      symbol =
+        ComponentSymbol.Builder(
+            jvmOwner = "androidx.wear.compose.material3.${name}Kt",
+            callable = "androidx.wear.compose.material3.$name",
+            name = name,
+            origin = ComponentOrigin.LIBRARY,
+          )
+          .build(),
+    )
+    .also { b ->
+      b.componentIds = componentIds
+      b.signatureKnown = true
+      b.parameters = parameters
+      b.code =
+        ComponentCode.Builder()
+          .also { c ->
+            c.call = if (name.endsWith("Button")) "$name(onClick = {})" else "$name()"
+            c.imports = listOf("androidx.wear.compose.material3.$name")
+          }
+          .build()
+    }
+    .build()
+
+private fun buttonProjectedComposeExport(name: String, ids: List<String>) =
+  record(
+    name,
+    ids,
+    listOf(
+      parameter("onClick", "() -> Unit", "kotlin.Function0", lambda = true),
+      parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
+      parameter("enabled", "Boolean", "kotlin.Boolean", default = true),
+      parameter("colors", "ButtonColors", BUTTON_COLORS, default = true),
+      parameter(
+        "label",
+        "RowScope.() -> Unit",
+        slot = true,
+        receiver = "androidx.compose.foundation.layout.RowScope",
+      ),
+      parameter(
+        "secondaryLabel",
+        "RowScope.() -> Unit",
+        default = true,
+        slot = true,
+        receiver = "androidx.compose.foundation.layout.RowScope",
+      ),
+    ),
+  )
+
+private val records =
+  ComponentRecordFile.Builder(
+      "wear",
+      "release",
+      listOf(
+        buttonProjectedComposeExport("Button", listOf("wear-m3/button")),
+        buttonProjectedComposeExport("FilledTonalButton", emptyList()),
+        record(
+          "ListHeader",
+          listOf("wear-m3/list-header"),
+          listOf(
+            parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
+            parameter(
+              "content",
+              "RowScope.() -> Unit",
+              slot = true,
+              receiver = "androidx.compose.foundation.layout.RowScope",
+            ),
+          ),
+        ),
+        record(
+          "Text",
+          listOf("wear-m3/text"),
+          listOf(
+            parameter("text", "String", "kotlin.String"),
+            parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
+          ),
+        ),
+      ),
+    )
+    .build()
+
+/** As a catalog publishes it, on `statusSemantics.components["wear-m3/button"]`. */
+private val buttonProjection =
+  Json.parseToJsonElement(
+    """
+      { "variantProperty": "variant",
+        "targets": [
+          { "record": "wear/androidx.wear.compose.material3.ButtonKt.Button",
+            "slots": { "content": "label" },
+            "parameters": {
+              "enabled": { "property": "enabled", "codec": "bool", "omitWhen": true },
+              "colors": { "call": "androidx.wear.compose.material3.ButtonDefaults.buttonColors",
+                          "type": "$BUTTON_COLORS",
+                          "arguments": { "containerColor": { "property": "containerColor",
+                            "codec": { "color": { "scheme": "androidx.wear.compose.material3.MaterialTheme" } } } } } } },
+          { "record": "wear/androidx.wear.compose.material3.FilledTonalButtonKt.FilledTonalButton",
+            "variants": ["filled-tonal"],
+            "slots": { "content": "label" },
+            "parameters": {
+              "enabled": { "property": "enabled", "codec": "bool", "omitWhen": true },
+              "colors": { "call": "androidx.wear.compose.material3.ButtonDefaults.filledTonalButtonColors",
+                          "type": "$BUTTON_COLORS",
+                          "arguments": { "containerColor": { "property": "containerColor",
+                            "codec": { "color": { "scheme": "androidx.wear.compose.material3.MaterialTheme" } } } } } } } ] }
+      """,
+  )
+
+private val textProjection =
+  Json.parseToJsonElement(
+    """
+      { "targets": [ { "record": "wear/androidx.wear.compose.material3.TextKt.Text",
+          "parameters": { "text": { "property": "text", "codec": "text" } } } ] }
+      """,
+  )
+
+/** The button again, recognising one or two lines as `label` and `secondaryLabel`. */
+private val patternedButtonProjection =
+  Json.parseToJsonElement(
+    """
+      { "targets": [
+          { "record": "wear/androidx.wear.compose.material3.ButtonKt.Button",
+            "slotPatterns": { "content": {
+              "patterns": [ { "match": [
+                { "lines": { "text": "wear-m3/text", "min": 1, "max": 2 },
+                  "to": ["label", "secondaryLabel"] } ] } ] } } } ] }
+      """,
+  )
+
+/** `ListHeader`'s header is its `text` property, written as the catalog's own `Text`. */
+private val listHeaderProjection =
+  Json.parseToJsonElement(
+    """
+      { "targets": [
+          { "record": "wear/androidx.wear.compose.material3.ListHeaderKt.ListHeader",
+            "synthesize": { "content": { "component": "wear-m3/text",
+                                         "properties": { "text": "text" } } } } ] }
+      """,
+  )
+
+private val projections: Map<String, ExportProjection> =
+  mapOf(
+    "wear-m3/button" to ExportProjectionJson.decode(buttonProjection).getOrThrow(),
+    "wear-m3/text" to ExportProjectionJson.decode(textProjection).getOrThrow(),
+  )
+
+private val root =
+  generateSequence(File(".").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/evidence/ui-builder-repetition-export").isDirectory }
+
+private fun document(
+  button: DesignNodeV1,
+  labelProperties: Map<String, UiValueV1> = emptyMap(),
+): DesignDocumentV1 {
+  val base =
+    Json.decodeFromString<DesignDocumentV1>(
+      File(root, "docs/design/evidence/ui-builder-repetition-export/repetition-initial.uid")
+        .readText(),
+    )
+  val label =
+    DesignNodeV1(
+      "label",
+      "wear-m3/text",
+      properties = mapOf("text" to StringValueV1("Go")) + labelProperties,
+    )
+  return base.copy(
+    title = "Projected",
+    stateVariables = emptyMap(),
+    components = emptyMap(),
+    roots = listOf(button.id),
+    nodes = mapOf(button.id to button, label.id to label),
+  )
+}
+
+private fun buttonProjectedComposeExport(vararg properties: Pair<String, UiValueV1>) =
+  DesignNodeV1(
+    "go",
+    "wear-m3/button",
+    properties = properties.toMap(),
+    slots = mapOf("content" to listOf("label")),
+  )
+
+private fun emitted(document: DesignDocumentV1): String {
+  val outcome = ScreenExportGate.export(document, records, projections)
+  return assertIs<ScreenExportGate.Outcome.Emitted>(outcome, outcome.toString()).source
+}
+
+private fun patterned(): Map<String, ExportProjection> =
+  projections +
+    ("wear-m3/button" to ExportProjectionJson.decode(patternedButtonProjection).getOrThrow())
+
+/** A button whose content is [content], over [extra] nodes beside the `Go` label. */
+private fun withContent(content: List<String>, vararg extra: DesignNodeV1): DesignDocumentV1 {
+  val base = document(buttonProjectedComposeExport().copy(slots = mapOf("content" to content)))
+  return base.copy(nodes = base.nodes + extra.associateBy { it.id })
+}
+
+private fun text(id: String, text: String) =
+  DesignNodeV1(id, "wear-m3/text", properties = mapOf("text" to StringValueV1(text)))
+
+private val itemScope = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope"
+
+private val spec = "androidx.wear.compose.material3.lazy.TransformationSpec"
+
+private val listState = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnState"
+
+private val transformingList =
+  ComponentRecord.Builder(
+      canonicalId =
+        "wear/androidx.wear.compose.foundation.lazy.TransformingLazyColumnKt.TransformingLazyColumn",
+      symbol =
+        ComponentSymbol.Builder(
+            jvmOwner = "androidx.wear.compose.foundation.lazy.TransformingLazyColumnKt",
+            callable = "androidx.wear.compose.foundation.lazy.TransformingLazyColumn",
+            name = "TransformingLazyColumn",
+            origin = ComponentOrigin.LIBRARY,
+          )
+          .build(),
+    )
+    .also { b ->
+      b.componentIds = listOf("wear-m3/list")
+      b.signatureKnown = true
+      b.parameters =
+        listOf(
+          parameter("modifier", "Modifier", "androidx.compose.ui.Modifier", default = true),
+          parameter("state", "TransformingLazyColumnState", listState, default = true),
+          TargetParameter.Builder(
+              name = "content",
+              type = "TransformingLazyColumnScope.() -> Unit",
+            )
+            .also {
+              it.scopeDslReceiver =
+                "androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope"
+              it.lambdaReturnTypeFqn = "kotlin.Unit"
+            }
+            .build(),
+        )
+      b.code =
+        ComponentCode.Builder()
+          .also { c ->
+            c.call = "TransformingLazyColumn {}"
+            c.imports = listOf("androidx.wear.compose.foundation.lazy.TransformingLazyColumn")
+          }
+          .build()
+    }
+    .build()
+
+private val listRecords =
+  ComponentRecordFile.Builder("wear", "release", records.components + transformingList).build()
+
+/** The list writes its state from the frame's local and wraps each child in `item`. */
+private val listProjection =
+  ExportProjection(
+    listOf(
+      ExportProjection.Target(
+        transformingList.canonicalId,
+        mapOf(
+          "state" to
+            ExportProjection.Value.Fixed(
+              ScreenValue.LocalRead.Builder("listState", listState).build(),
+            ),
+        ),
+        items = mapOf("content" to "item"),
+        itemRoles = mapOf("content" to "list-item"),
+      ),
+    ),
+  )
+
+/** The button, adding `transformedHeight(this, spec)` when it is a list item. */
+private val itemButtonProjection =
+  ExportProjectionJson.decode(buttonProjection).getOrThrow().let { projection ->
+    projection.copy(
+      targets =
+        projection.targets.map { target ->
+          target.copy(
+            contexts =
+              mapOf(
+                "list-item" to
+                  ExportProjection.Context(
+                    modifier =
+                      listOf(
+                        ChainLink(
+                          "androidx.wear.compose.material3.lazy.transformedHeight",
+                          positional =
+                            listOf(
+                              ScreenValue.ScopeRead.Builder(itemScope).build(),
+                              ScreenValue.LocalRead.Builder("spec", spec).build(),
+                            ),
+                        ),
+                      ),
+                  ),
+              ),
+          )
+        },
+    )
+  }
+
+private val wearStructure =
+  CatalogScreenStructure.from(
+    Json.parseToJsonElement(
+        """
+          { "code": {
+              "imports": [
+                "androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState",
+                "androidx.wear.compose.material3.ScreenScaffold",
+                "androidx.wear.compose.material3.lazy.rememberTransformationSpec" ],
+              "templates": { "screen-root":
+                "val listState = rememberTransformingLazyColumnState()\nval spec = rememberTransformationSpec()\nScreenScaffold(scrollState = listState) { contentPadding ->\n  ${'$'}{content}\n}" },
+              "locals": { "listState": "$listState", "spec": "$spec" },
+              "scopes": { "list-item": "$itemScope" } },
+            "builtins": { "wear-m3/screen-scaffold": { "role": "screen-root" } } }
+          """,
+      )
+      .jsonObject,
+  )
+
+private fun listDocument(): DesignDocumentV1 {
+  val base = document(buttonProjectedComposeExport())
+  val list = DesignNodeV1("list", "wear-m3/list", slots = mapOf("content" to listOf("go")))
+  return base.copy(roots = listOf("list"), nodes = base.nodes + ("list" to list))
+}
+
+private fun scaffolded(
+  vararg properties: Pair<String, UiValueV1>,
+  slots: Map<String, List<String>> = mapOf("content" to listOf("list")),
+): DesignDocumentV1 {
+  val base = listDocument()
+  val scaffold =
+    DesignNodeV1(
+      "screen",
+      "wear-m3/screen-scaffold",
+      properties = properties.toMap(),
+      slots = slots,
+    )
+  return base.copy(roots = listOf("screen"), nodes = base.nodes + ("screen" to scaffold))
+}
+
+private fun exportList(document: DesignDocumentV1) =
+  ScreenExportGate.export(
+    document,
+    listRecords,
+    projections + mapOf("wear-m3/list" to listProjection, "wear-m3/button" to itemButtonProjection),
+    wearStructure,
+  )

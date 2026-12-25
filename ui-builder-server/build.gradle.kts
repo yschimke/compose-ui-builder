@@ -14,6 +14,7 @@
 plugins {
   application
   alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ktfmt)
 }

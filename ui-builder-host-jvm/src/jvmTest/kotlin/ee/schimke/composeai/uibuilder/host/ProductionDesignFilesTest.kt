@@ -1,16 +1,13 @@
 package ee.schimke.composeai.uibuilder.host
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.production.ProductionUidFiles
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
 import java.nio.file.Files
 import kotlin.test.*
 
-class ProductionDesignFilesTest {
-  private val fixture =
-    checkNotNull(javaClass.classLoader.getResource("production-editor.uid")).readText()
-
-  @Test
-  fun `guarded native saves and save-as retain the complete production wrapper`() {
+val ProductionDesignFilesTest by testSuite {
+  test("guarded native saves and save-as retain the complete production wrapper") {
     val dir = Files.createTempDirectory("production-editor")
     try {
       val path = dir.resolve("Card.uid")
@@ -36,9 +33,11 @@ class ProductionDesignFilesTest {
     }
   }
 
-  @Test
-  fun `native writes cannot remove a production binding target`() {
+  test("native writes cannot remove a production binding target") {
     val original = DesignFiles.decode(fixture)
     assertFails { DesignFiles.encode(original.copy(nodes = emptyMap()), fixture) }
   }
 }
+
+private val fixture =
+  checkNotNull(object {}.javaClass.classLoader.getResource("production-editor.uid")).readText()

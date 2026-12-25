@@ -36,6 +36,16 @@ still answer for it.
 - Branch names use `agent/...`.
 - Commit subjects and PR titles use Conventional Commits. A `!` in one does **not** bump the major:
   every release here is a minor.
+- Write tests with TestBalloon, asserting with `kotlin.test`:
+  `val FooTest by testSuite { test("what it does") { … } }`, in a module that applies
+  `alias(libs.plugins.testballoon)`.
+  - Loop around `test`, not inside one, so each case is a test of its own.
+  - State a test changes goes in a fixture, new for each test:
+    `testFixture { object { … } }.closeWith { … }.asContextForEach { … }`. A file-level value is set up
+    while tests are discovered, where a failure stops the whole module.
+  - An opt-in test takes `testConfig = if (asked) TestConfig else TestConfig.disable()`, not an
+    `exclude` on the Gradle task, which TestBalloon ignores.
+  - Filters need a trailing wildcard: `--tests '*FooTest*'`.
 - Run `./gradlew ktfmtFormat` before committing Kotlin changes. `ktfmtFormat` is the only formatter
   that is correct by construction here: a standalone `ktfmt --google-style` preserves a hand-broken
   lambda that the Gradle plugin collapses, so it can produce files CI rejects, and the failure

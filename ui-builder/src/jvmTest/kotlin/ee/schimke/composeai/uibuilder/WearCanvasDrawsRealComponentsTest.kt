@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.runtime.getValue
@@ -10,13 +12,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.wearcmp.port.WearFonts
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -33,21 +35,8 @@ import kotlinx.serialization.json.jsonObject
  * Run on the JVM since the port publishes both variants from one source set and the routing is in
  * `commonMain` (the Wasm test runner needs a Node toolchain the sandbox may lack).
  */
-@OptIn(ExperimentalTestApi::class)
-class WearCanvasDrawsRealComponentsTest {
-  private fun wearDesign(): UiBuilderDocument {
-    val file =
-      File(
-          System.getProperty("uiBuilderDesignFixturesDir")
-            ?: "../docs/design/fixtures/ui-builder/designs",
-        )
-        .resolve("google-home-wear.json")
-    assertTrue(file.isFile, "missing the Wear design fixture at $file")
-    return UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
-  }
-
-  @Test
-  fun `a switch row is drawn by a component that publishes toggleable semantics`() =
+val WearCanvasDrawsRealComponentsTest by testSuite {
+  test("a switch row is drawn by a component that publishes toggleable semantics") {
     runDesktopComposeUiTest(width = 400, height = 1600) {
       setContent { WearCatalogAdapters { UiBuilderSurface(wearDesign(), unrolled = true) } }
 
@@ -71,9 +60,9 @@ class WearCanvasDrawsRealComponentsTest {
         "every toggle read Off; the authored `checked` is not reaching the component.",
       )
     }
+  }
 
-  @Test
-  fun `sub-header labels reach the composition`() =
+  test("sub-header labels reach the composition") {
     runDesktopComposeUiTest(width = 400, height = 1600) {
       setContent { WearCatalogAdapters { UiBuilderSurface(wearDesign(), unrolled = true) } }
 
@@ -86,9 +75,9 @@ class WearCanvasDrawsRealComponentsTest {
         "the sub-header's label is not in the composition",
       )
     }
+  }
 
-  @Test
-  fun `an empty button group draws nothing rather than taking the canvas down`() =
+  test("an empty button group draws nothing rather than taking the canvas down") {
     runDesktopComposeUiTest(width = 400, height = 1600) {
       // The catalog allows a group with no children, and the library's `ButtonGroup` throws
       // measuring one. Both the unrolled extent and a device frame compose it.
@@ -119,9 +108,9 @@ class WearCanvasDrawsRealComponentsTest {
         )
       }
     }
+  }
 
-  @Test
-  fun `a Wear surface sets Wear text in the face the type scale names`() =
+  test("a Wear surface sets Wear text in the face the type scale names") {
     runDesktopComposeUiTest(width = 400, height = 1600) {
       // The Wear type scale asks for `roboto-flex` by name. Unregistered, the port falls back to
       // the platform's sans, which is wider: the clock lost a digit and watch-width labels wrapped.
@@ -132,4 +121,16 @@ class WearCanvasDrawsRealComponentsTest {
         "Wear's `roboto-flex` was not registered with the port before the screen composed",
       )
     }
+  }
+}
+
+private fun wearDesign(): UiBuilderDocument {
+  val file =
+    File(
+        System.getProperty("uiBuilderDesignFixturesDir")
+          ?: "../docs/design/fixtures/ui-builder/designs",
+      )
+      .resolve("google-home-wear.json")
+  assertTrue(file.isFile, "missing the Wear design fixture at $file")
+  return UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
 }

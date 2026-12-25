@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.client.toProtocolDocument
 import ee.schimke.composeai.uibuilder.export.ScreenExportGate
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.preview.designFixtureDocument
 import ee.schimke.composeai.uibuilder.protocol.DecimalValueV1
 import ee.schimke.composeai.uibuilder.protocol.EnumValueV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -18,23 +18,8 @@ import kotlin.test.assertTrue
  * (`DesignFixturesTest` uses `CapabilityComposeCodeExporter`, which has an emitter for every
  * catalog id, so it can't stand in for this gate.)
  */
-class GoogleAppDesignExportTest {
-
-  private val sourceDirectory = File("build/google-app-sources")
-
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-
-  private fun export(designId: String): ScreenExportGate.Outcome =
-    ScreenExportGate.export(
-      designFixtureDocument(designId).toProtocolDocument(),
-      catalog.exportRecord(embeddedComponentRecord()),
-    )
-
-  @Test
-  fun `every Google app design exports as Kotlin`() {
+val GoogleAppDesignExportTest by testSuite {
+  test("every Google app design exports as Kotlin") {
     val failures = EXPORTABLE.mapNotNull { designId ->
       when (val outcome = export(designId)) {
         is ScreenExportGate.Outcome.Emitted -> {
@@ -57,8 +42,7 @@ class GoogleAppDesignExportTest {
    * `singlePane` and pane spacing adjust the computed directive as the canvas does: one `copy(…)`
    * held in a typed local, used as both the `directive` argument and the value's receiver.
    */
-  @Test
-  fun `singlePane and a pane spacing export through the directive's copy`() {
+  test("singlePane and a pane spacing export through the directive's copy") {
     val document = designFixtureDocument("google-gmail-tablet").toProtocolDocument()
     val scaffold =
       document.nodes.values.single { it.componentId == "layout/list-detail-pane-scaffold" }
@@ -90,16 +74,27 @@ class GoogleAppDesignExportTest {
     // One computation of the window's directive, however many places read it.
     assertEquals(1, source.split("calculatePaneScaffoldDirective(").size - 1, source)
   }
-
-  private companion object {
-    val EXPORTABLE =
-      listOf(
-        "google-gmail-tablet",
-        "google-calendar-tablet",
-        "google-docs-tablet",
-        "google-photos-tablet",
-        "google-keep-tablet",
-        "google-play-tablet",
-      )
-  }
 }
+
+private val EXPORTABLE =
+  listOf(
+    "google-gmail-tablet",
+    "google-calendar-tablet",
+    "google-docs-tablet",
+    "google-photos-tablet",
+    "google-keep-tablet",
+    "google-play-tablet",
+  )
+
+private val sourceDirectory = File("build/google-app-sources")
+
+private val catalog =
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+
+private fun export(designId: String): ScreenExportGate.Outcome =
+  ScreenExportGate.export(
+    designFixtureDocument(designId).toProtocolDocument(),
+    catalog.exportRecord(embeddedComponentRecord()),
+  )

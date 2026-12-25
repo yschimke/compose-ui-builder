@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorGeneratedCode
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -28,94 +28,8 @@ import kotlinx.serialization.json.jsonObject
  * layer, so what it copies is the part of the whole design's Kotlin that the layer wrote — not a
  * second generator's idea of it.
  */
-class EditorSubtreeCodeTest {
-
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val jetcaster =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun text(id: String, value: String) =
-    UiBuilderNode(
-      id = id,
-      componentId = "m3/text",
-      properties =
-        JsonObject(
-          mapOf(
-            "text" to
-              JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value))),
-          ),
-        ),
-    )
-
-  /** A new design whose content box holds a headline and a card of two lines. */
-  private fun design(): UiBuilderDocument {
-    val blank =
-      blankUiBuilderDocument(
-        designId = "subtree-code",
-        catalogPin = jetcaster.catalogPin,
-        environment = jetcaster.environment,
-      )
-    val box = blank.nodes.getValue("screen-content")
-    return blank.copy(
-      nodes =
-        blank.nodes +
-          mapOf(
-            box.id to box.copy(slots = mapOf("children" to listOf("headline", "episode"))),
-            "headline" to text("headline", "Discover"),
-            "episode" to
-              UiBuilderNode(
-                id = "episode",
-                componentId = "m3/card",
-                slots = mapOf("content" to listOf("episode-copy")),
-              ),
-            "episode-copy" to
-              UiBuilderNode(
-                id = "episode-copy",
-                componentId = "layout/column",
-                slots = mapOf("children" to listOf("episode-title", "episode-summary")),
-              ),
-            "episode-title" to text("episode-title", "Episode 140"),
-            "episode-summary" to text("episode-summary", "A summary"),
-          ),
-    )
-  }
-
-  /** The body of the screen function, dedented to column 0. */
-  private fun screenBody(kotlin: String): List<String> {
-    val lines = kotlin.lines()
-    val start = lines.indexOfFirst { it.startsWith("fun ") } + 1
-    val end = (start until lines.size).first { lines[it] == "}" }
-    return lines.subList(start, end).map { it.removePrefix("    ") }
-  }
-
-  /**
-   * Whether [part] appears in [whole] as a contiguous run of lines at some single extra indent: the
-   * layer's call where the full screen writes it.
-   */
-  private fun containsIndented(whole: String, part: List<String>): Boolean {
-    val lines = whole.lines()
-    return lines.indices.any { at ->
-      val indent = lines[at].removeSuffix(part.first())
-      indent != lines[at] &&
-        indent.isBlank() &&
-        at + part.size <= lines.size &&
-        part.indices.all { i ->
-          val line = lines[at + i]
-          if (part[i].isEmpty()) line.isBlank() else line == indent + part[i]
-        }
-    }
-  }
-
-  private fun source(code: EditorGeneratedCode?): String =
-    assertIs<EditorGeneratedCode.Source>(code, "$code").kotlin
-
-  @Test
-  fun `a layer copies exactly what the whole design's export writes for it`() {
+val EditorSubtreeCodeTest by testSuite {
+  test("a layer copies exactly what the whole design's export writes for it") {
     val document = design()
     val full = source(reducer.generatedCode(document))
     val layer = source(reducer.subtreeCode(document, "episode"))
@@ -131,8 +45,7 @@ class EditorSubtreeCodeTest {
     assertFalse("import androidx.compose.material3.Scaffold" in layer, layer)
   }
 
-  @Test
-  fun `the root layer copies the whole design's code`() {
+  test("the root layer copies the whole design's code") {
     val document = design()
     assertEquals(
       reducer.generatedCode(document),
@@ -140,8 +53,7 @@ class EditorSubtreeCodeTest {
     )
   }
 
-  @Test
-  fun `a layer placing a local component brings the component's function with it`() {
+  test("a layer placing a local component brings the component's function with it") {
     val made =
       reducer
         .reduce(
@@ -161,8 +73,7 @@ class EditorSubtreeCodeTest {
     assertTrue("""Text(text = "Discover")""" in headline, headline)
   }
 
-  @Test
-  fun `an unexportable layer is refused in the code pane's words, and nothing is copied`() {
+  test("an unexportable layer is refused in the code pane's words, and nothing is copied") {
     val refused =
       assertIs<EditorGeneratedCode.Refused>(reducer.subtreeCode(jetcaster, "category-row"))
     // Only the layer's own problems: the rest of Jetcaster refuses for reasons this layer has none
@@ -180,8 +91,7 @@ class EditorSubtreeCodeTest {
     )
   }
 
-  @Test
-  fun `a copy writes the source and says so, and a failed write is a sentence too`() {
+  test("a copy writes the source and says so, and a failed write is a sentence too") {
     var copied: String? = null
     val code = EditorGeneratedCode.Source("fun Screen() {}\n")
     assertEquals(
@@ -195,8 +105,7 @@ class EditorSubtreeCodeTest {
     )
   }
 
-  @Test
-  fun `the selection menu offers the copy beside Copy link only when given one`() {
+  test("the selection menu offers the copy beside Copy link only when given one") {
     fun labels(onCopyCode: (() -> Unit)?) =
       editorSelectionMenuEntries(
           modifierToggles = emptyList(),
@@ -222,8 +131,7 @@ class EditorSubtreeCodeTest {
     assertFalse("Copy as Compose code" in labels(null))
   }
 
-  @Test
-  fun `a weighted layer leaves its weight to the parent it is pasted into`() {
+  test("a weighted layer leaves its weight to the parent it is pasted into") {
     // Every message row's body takes the row's remaining width with `Modifier.weight(1f)`, which
     // only a `RowScope` supplies. Copied out of the row, it has none.
     val gmail = Json {
@@ -246,6 +154,92 @@ class EditorSubtreeCodeTest {
     // Everything under the layer's own call is the full export's, line for line.
     assertTrue(containsIndented(full, body.drop(1)), body.joinToString("\n"))
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val jetcaster =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private fun text(id: String, value: String) =
+  UiBuilderNode(
+    id = id,
+    componentId = "m3/text",
+    properties =
+      JsonObject(
+        mapOf(
+          "text" to
+            JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value))),
+        ),
+      ),
+  )
+
+/** A new design whose content box holds a headline and a card of two lines. */
+private fun design(): UiBuilderDocument {
+  val blank =
+    blankUiBuilderDocument(
+      designId = "subtree-code",
+      catalogPin = jetcaster.catalogPin,
+      environment = jetcaster.environment,
+    )
+  val box = blank.nodes.getValue("screen-content")
+  return blank.copy(
+    nodes =
+      blank.nodes +
+        mapOf(
+          box.id to box.copy(slots = mapOf("children" to listOf("headline", "episode"))),
+          "headline" to text("headline", "Discover"),
+          "episode" to
+            UiBuilderNode(
+              id = "episode",
+              componentId = "m3/card",
+              slots = mapOf("content" to listOf("episode-copy")),
+            ),
+          "episode-copy" to
+            UiBuilderNode(
+              id = "episode-copy",
+              componentId = "layout/column",
+              slots = mapOf("children" to listOf("episode-title", "episode-summary")),
+            ),
+          "episode-title" to text("episode-title", "Episode 140"),
+          "episode-summary" to text("episode-summary", "A summary"),
+        ),
+  )
+}
+
+/** The body of the screen function, dedented to column 0. */
+private fun screenBody(kotlin: String): List<String> {
+  val lines = kotlin.lines()
+  val start = lines.indexOfFirst { it.startsWith("fun ") } + 1
+  val end = (start until lines.size).first { lines[it] == "}" }
+  return lines.subList(start, end).map { it.removePrefix("    ") }
+}
+
+/**
+ * Whether [part] appears in [whole] as a contiguous run of lines at some single extra indent: the
+ * layer's call where the full screen writes it.
+ */
+private fun containsIndented(whole: String, part: List<String>): Boolean {
+  val lines = whole.lines()
+  return lines.indices.any { at ->
+    val indent = lines[at].removeSuffix(part.first())
+    indent != lines[at] &&
+      indent.isBlank() &&
+      at + part.size <= lines.size &&
+      part.indices.all { i ->
+        val line = lines[at + i]
+        if (part[i].isEmpty()) line.isBlank() else line == indent + part[i]
+      }
+  }
+}
+
+private fun source(code: EditorGeneratedCode?): String =
+  assertIs<EditorGeneratedCode.Source>(code, "$code").kotlin
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

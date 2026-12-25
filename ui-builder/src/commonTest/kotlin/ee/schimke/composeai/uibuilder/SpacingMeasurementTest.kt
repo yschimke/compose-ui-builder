@@ -2,17 +2,16 @@ package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.SpacingGuide
 import ee.schimke.composeai.uibuilder.editor.SpacingSegment
 import ee.schimke.composeai.uibuilder.editor.formatSpacingDp
 import ee.schimke.composeai.uibuilder.editor.spacingMeasurement
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class SpacingMeasurementTest {
-  @Test
-  fun `side by side measures the horizontal gap through the shared span`() {
+val SpacingMeasurementTest by testSuite {
+  test("side by side measures the horizontal gap through the shared span") {
     val m =
       spacingMeasurement(selected = Rect(0f, 0f, 40f, 40f), hovered = Rect(56f, 10f, 100f, 60f))
     // Shared rows 10..40, so the line runs at 25.
@@ -20,16 +19,14 @@ class SpacingMeasurementTest {
     assertTrue(m.guides.isEmpty())
   }
 
-  @Test
-  fun `stacked measures the vertical gap whichever is on top`() {
+  test("stacked measures the vertical gap whichever is on top") {
     val below = spacingMeasurement(Rect(0f, 0f, 100f, 20f), Rect(0f, 28f, 100f, 48f))
     assertEquals(listOf(SpacingSegment(Offset(50f, 20f), Offset(50f, 28f), 8f)), below.segments)
     val above = spacingMeasurement(Rect(0f, 28f, 100f, 48f), Rect(0f, 0f, 100f, 20f))
     assertEquals(listOf(SpacingSegment(Offset(50f, 20f), Offset(50f, 28f), 8f)), above.segments)
   }
 
-  @Test
-  fun `diagonal measures both gaps from the selection's centre with guides to the hovered node`() {
+  test("diagonal measures both gaps from the selection's centre with guides to the hovered node") {
     val m = spacingMeasurement(Rect(0f, 0f, 20f, 20f), Rect(30f, 50f, 60f, 80f))
     assertEquals(
       listOf(
@@ -49,8 +46,7 @@ class SpacingMeasurementTest {
     )
   }
 
-  @Test
-  fun `hovering the parent measures the four insets through the selection's centre`() {
+  test("hovering the parent measures the four insets through the selection's centre") {
     val m =
       spacingMeasurement(selected = Rect(16f, 8f, 84f, 32f), hovered = Rect(0f, 0f, 100f, 48f))
     assertEquals(
@@ -64,23 +60,20 @@ class SpacingMeasurementTest {
     )
   }
 
-  @Test
-  fun `hovering a child measures it inside the selection and skips shared edges`() {
+  test("hovering a child measures it inside the selection and skips shared edges") {
     // Flush to the left and top of the selection: only right and bottom remain.
     val m =
       spacingMeasurement(selected = Rect(0f, 0f, 100f, 100f), hovered = Rect(0f, 0f, 60f, 76f))
     assertEquals(listOf(24f, 40f), m.segments.map { it.dp }.sorted())
   }
 
-  @Test
-  fun `overlapping boxes measure their matching edges`() {
+  test("overlapping boxes measure their matching edges") {
     val m = spacingMeasurement(Rect(0f, 0f, 50f, 50f), Rect(20f, 10f, 70f, 50f))
     // Left edges 20 apart, right edges 20, top edges 10; the bottoms are shared.
     assertEquals(listOf(10f, 20f, 20f), m.segments.map { it.dp }.sorted())
   }
 
-  @Test
-  fun `the same box, or an empty one, measures nothing`() {
+  test("the same box, or an empty one, measures nothing") {
     val box = Rect(0f, 0f, 10f, 10f)
     assertTrue(spacingMeasurement(box, box).segments.isEmpty())
     assertTrue(spacingMeasurement(box, Rect(20f, 0f, 20f, 10f)).segments.isEmpty())
@@ -88,15 +81,13 @@ class SpacingMeasurementTest {
     assertTrue(spacingMeasurement(box, Rect(0.01f, 0f, 10f, 10.02f)).segments.isEmpty())
   }
 
-  @Test
-  fun `touching boxes have no gap to label`() {
+  test("touching boxes have no gap to label") {
     assertTrue(
       spacingMeasurement(Rect(0f, 0f, 10f, 10f), Rect(10f, 0f, 20f, 10f)).segments.isEmpty(),
     )
   }
 
-  @Test
-  fun `labels read to a tenth without a trailing zero`() {
+  test("labels read to a tenth without a trailing zero") {
     assertEquals("16", formatSpacingDp(16f))
     assertEquals("16", formatSpacingDp(15.999f))
     assertEquals("12.5", formatSpacingDp(12.5f))

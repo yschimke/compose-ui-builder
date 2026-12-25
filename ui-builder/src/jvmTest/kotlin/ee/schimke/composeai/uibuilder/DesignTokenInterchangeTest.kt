@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.DTCG_EXTENSION
 import ee.schimke.composeai.uibuilder.editor.DesignTokenValue
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.exportDesignTokens
 import ee.schimke.composeai.uibuilder.editor.importDesignTokens
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -21,56 +21,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * imported into a fresh design reads the same, and a foreign file applies what this design system
  * declares and reports what it didn't.
  */
-class DesignTokenInterchangeTest {
-  private val catalog = SyntheticCatalogs.wear
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val screen =
-    publishedTestSeed(
-        systemId = "wear-m3",
-        templateId = "wear-screen",
-        designId = "wear-token-exchange",
-        catalogRevision = "wear-screen-scaffold-v1",
-        nativeRuntimeId = "candidate",
-      )
-      .copy(
-        roots = listOf("screen"),
-        nodes =
-          mapOf(
-            "screen" to
-              UiBuilderNode(
-                id = "screen",
-                componentId = WearScreenCodeExporter.SCAFFOLD,
-                slots = mapOf("content" to listOf("list")),
-              ),
-            "list" to
-              UiBuilderNode(
-                id = "list",
-                componentId = "wear-m3/transforming-lazy-column",
-                slots = mapOf("items" to listOf("cell-0")),
-              ),
-          ) + button("cell-0"),
-      )
-
-  private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
-    events.fold(this, reducer::reduce)
-
-  private fun values(state: UiBuilderEditorState): Map<String, DesignTokenValue> =
-    reducer.designTokenRows(state).associate { it.token.id to it.value }
-
-  private val tokens = catalog.designTokens
-
-  private val styled =
-    reducer
-      .initial(screen)
-      .on(
-        UiBuilderEditorEvent.ApplyDesignToken("color.primary", "#FF8800"),
-        UiBuilderEditorEvent.ApplyDesignToken("color.buttonContainer", "primary"),
-        UiBuilderEditorEvent.ApplyDesignToken("space.list", "6"),
-      )
-
-  @Test
-  fun `the export is DTCG, with what the format has no field for under its extension`() {
+val DesignTokenInterchangeTest by testSuite {
+  test("the export is DTCG, with what the format has no field for under its extension") {
     val export = exportDesignTokens(reducer.designTokenRows(styled))
     assertEquals(listOf("color.primary", "space.list", "color.buttonContainer"), export.written)
     assertTrue("color.secondary" in export.skipped, "an unset token has no DTCG value to write")
@@ -98,8 +50,7 @@ class DesignTokenInterchangeTest {
     assertEquals(JsonPrimitive(24), extension["maximum"])
   }
 
-  @Test
-  fun `what goes out comes back`() {
+  test("what goes out comes back") {
     val text = exportDesignTokens(reducer.designTokenRows(styled)).text()
     val read = importDesignTokens(text, tokens).getOrThrow()
     assertEquals("DTCG", read.format)
@@ -115,8 +66,7 @@ class DesignTokenInterchangeTest {
     assertTrue(values(undone).values.all { it == DesignTokenValue.Unset }, "one undo")
   }
 
-  @Test
-  fun `a file another tool wrote applies what this design system declares`() {
+  test("a file another tool wrote applies what this design system declares") {
     val foreign =
       """
       {
@@ -148,8 +98,7 @@ class DesignTokenInterchangeTest {
     )
   }
 
-  @Test
-  fun `a Material Theme Builder export fills the theme colours from the scheme asked for`() {
+  test("a Material Theme Builder export fills the theme colours from the scheme asked for") {
     val export =
       """
       {
@@ -185,8 +134,7 @@ class DesignTokenInterchangeTest {
     assertEquals("#65558F", light.values["color.primary"])
   }
 
-  @Test
-  fun `an import with a value a token cannot take is refused whole`() {
+  test("an import with a value a token cannot take is refused whole") {
     val refused =
       reducer
         .initial(screen)
@@ -199,39 +147,87 @@ class DesignTokenInterchangeTest {
     assertEquals(screen, refused.document, "the half that came first was not applied")
   }
 
-  @Test
-  fun `what is not a token file says so`() {
+  test("what is not a token file says so") {
     assertTrue(importDesignTokens("[1, 2]", tokens).isFailure)
     assertTrue(importDesignTokens("""{"color": {}}""", tokens).isFailure)
     assertTrue(importDesignTokens("not json", tokens).isFailure)
   }
+}
 
-  private fun JsonObject.path(vararg keys: String): JsonObject =
-    keys.fold(this) { group, key -> group.getValue(key) as JsonObject }
+private val catalog = SyntheticCatalogs.wear
 
-  private fun button(id: String) =
-    mapOf(
-      id to
-        UiBuilderNode(
-          id = id,
-          componentId = "wear-m3/button",
-          slots = mapOf("content" to listOf("$id-label")),
-        ),
-      "$id-label" to
-        UiBuilderNode(
-          id = "$id-label",
-          componentId = "wear-m3/text",
-          properties =
-            JsonObject(
-              mapOf(
-                "text" to
-                  JsonObject(
-                    mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("Start")),
-                  ),
-              ),
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val screen =
+  publishedTestSeed(
+      systemId = "wear-m3",
+      templateId = "wear-screen",
+      designId = "wear-token-exchange",
+      catalogRevision = "wear-screen-scaffold-v1",
+      nativeRuntimeId = "candidate",
+    )
+    .copy(
+      roots = listOf("screen"),
+      nodes =
+        mapOf(
+          "screen" to
+            UiBuilderNode(
+              id = "screen",
+              componentId = WearScreenCodeExporter.SCAFFOLD,
+              slots = mapOf("content" to listOf("list")),
             ),
-        ),
+          "list" to
+            UiBuilderNode(
+              id = "list",
+              componentId = "wear-m3/transforming-lazy-column",
+              slots = mapOf("items" to listOf("cell-0")),
+            ),
+        ) + button("cell-0"),
     )
 
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-}
+private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
+  events.fold(this, reducer::reduce)
+
+private fun values(state: UiBuilderEditorState): Map<String, DesignTokenValue> =
+  reducer.designTokenRows(state).associate { it.token.id to it.value }
+
+private val tokens = catalog.designTokens
+
+private val styled =
+  reducer
+    .initial(screen)
+    .on(
+      UiBuilderEditorEvent.ApplyDesignToken("color.primary", "#FF8800"),
+      UiBuilderEditorEvent.ApplyDesignToken("color.buttonContainer", "primary"),
+      UiBuilderEditorEvent.ApplyDesignToken("space.list", "6"),
+    )
+
+private fun JsonObject.path(vararg keys: String): JsonObject =
+  keys.fold(this) { group, key -> group.getValue(key) as JsonObject }
+
+private fun button(id: String) =
+  mapOf(
+    id to
+      UiBuilderNode(
+        id = id,
+        componentId = "wear-m3/button",
+        slots = mapOf("content" to listOf("$id-label")),
+      ),
+    "$id-label" to
+      UiBuilderNode(
+        id = "$id-label",
+        componentId = "wear-m3/text",
+        properties =
+          JsonObject(
+            mapOf(
+              "text" to
+                JsonObject(
+                  mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("Start")),
+                ),
+            ),
+          ),
+      ),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

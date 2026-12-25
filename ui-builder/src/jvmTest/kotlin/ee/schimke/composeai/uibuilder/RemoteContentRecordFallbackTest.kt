@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentOrigin
 import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentSymbol
@@ -7,7 +8,6 @@ import ee.schimke.composeai.discovery.TargetParameter
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearWidgetCodeExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -27,133 +27,8 @@ import kotlinx.serialization.json.put
  * `RemoteValueVocabularyProbe` in wear-m3-catalog; this repository has no Remote Compose dependency
  * by design.
  */
-class RemoteContentRecordFallbackTest {
-
-  private fun parameter(
-    name: String,
-    typeFqn: String,
-    type: String = typeFqn.substringAfterLast('.'),
-    hasDefault: Boolean = false,
-    composableSlot: Boolean = false,
-  ) =
-    TargetParameter.Builder(name = name, type = type)
-      .also { b ->
-        b.typeFqn = typeFqn
-        b.hasDefault = hasDefault
-        b.composableSlot = composableSlot
-      }
-      .build()
-
-  private fun record(name: String, vararg parameters: TargetParameter) =
-    ComponentRecord.Builder(
-        canonicalId = "remote-catalog/androidx.wear.compose.remote.material3.${name}Kt.$name",
-        symbol =
-          ComponentSymbol.Builder(
-              jvmOwner = "androidx.wear.compose.remote.material3.${name}Kt",
-              callable = "androidx.wear.compose.remote.material3.$name",
-              name = name,
-              origin = ComponentOrigin.LIBRARY,
-            )
-            .build(),
-      )
-      .also { b ->
-        b.componentIds = emptyList()
-        b.parameters = parameters.toList()
-        b.slots = emptyList()
-        b.signatureKnown = true
-      }
-      .build()
-
-  private val remoteText =
-    record(
-      "RemoteText",
-      parameter("text", "androidx.compose.remote.creation.compose.state.RemoteString"),
-      parameter(
-        "modifier",
-        "androidx.compose.remote.creation.compose.modifier.RemoteModifier",
-        hasDefault = true,
-      ),
-      parameter(
-        "color",
-        "androidx.compose.remote.creation.compose.state.RemoteColor",
-        hasDefault = true,
-      ),
-    )
-
-  private val remoteButton =
-    record(
-      "RemoteButton",
-      parameter("onClick", "androidx.compose.remote.creation.compose.action.Action"),
-      parameter(
-        "enabled",
-        "androidx.compose.remote.creation.compose.state.RemoteBoolean",
-        hasDefault = true,
-      ),
-      parameter(
-        "content",
-        "kotlin.Function1",
-        type = "RemoteRowScope.() -> Unit",
-        composableSlot = true,
-      ),
-    )
-
-  private fun value(text: String) = buildJsonObject {
-    put("type", JsonPrimitive("string"))
-    put("value", JsonPrimitive(text))
-  }
-
-  private fun stateVariable(valueType: String, initial: JsonPrimitive) = buildJsonObject {
-    put("type", JsonPrimitive("value"))
-    put("valueType", JsonPrimitive(valueType))
-    put("nullable", JsonPrimitive(false))
-    put("initialValue", initial)
-    put("persistence", JsonPrimitive("preview"))
-  }
-
-  private fun action(type: String, variable: String, value: JsonPrimitive? = null) =
-    buildJsonObject {
-      put("type", JsonPrimitive(type))
-      put("variable", JsonPrimitive(variable))
-      if (value != null) put("value", value)
-    }
-
-  private fun document(
-    nodes: Map<String, UiBuilderNode>,
-    root: String,
-    state: JsonObject = JsonObject(emptyMap()),
-  ) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "record-fallback",
-      title = "Record fallback",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = state,
-      roots = listOf(root),
-      nodes = nodes,
-    )
-
-  private fun widget(
-    child: Map<String, UiBuilderNode>,
-    childId: String,
-    state: JsonObject = JsonObject(emptyMap()),
-  ) =
-    document(
-      mapOf(
-        "host" to
-          UiBuilderNode(
-            id = "host",
-            componentId = "remote-m3/widget-container-small",
-            slots = mapOf("content" to listOf(childId)),
-          ),
-      ) + child,
-      root = "host",
-      state = state,
-    )
-
-  @Test
-  fun `a component with no case is written from its record`() {
+val RemoteContentRecordFallbackTest by testSuite {
+  test("a component with no case is written from its record") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -186,8 +61,7 @@ class RemoteContentRecordFallbackTest {
    * `onClick` with nothing authored is `lambdaAction {}`: a design saying nothing about behaviour
    * means an action that does nothing.
    */
-  @Test
-  fun `a required action with nothing authored is a lambda that does nothing`() {
+  test("a required action with nothing authored is a lambda that does nothing") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -227,8 +101,7 @@ class RemoteContentRecordFallbackTest {
    * (every document action is a state write). Spellings compiled in wear-m3-catalog's
    * `RemoteActionVocabularyProbe`.
    */
-  @Test
-  fun `an authored action writes the design's state`() {
+  test("an authored action writes the design's state") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -275,49 +148,11 @@ class RemoteContentRecordFallbackTest {
     assertTrue("lambdaAction" !in source, source)
   }
 
-  private val remoteCheckboxButton =
-    record(
-      "RemoteCheckboxButton",
-      parameter("checked", "androidx.compose.remote.creation.compose.state.RemoteBoolean"),
-      parameter("onCheckedChange", "androidx.compose.remote.creation.compose.action.Action"),
-    )
-
-  private fun checkboxSource(eventBindings: JsonObject): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(
-          widget(
-            mapOf(
-              "box" to
-                UiBuilderNode(
-                  id = "box",
-                  componentId = "remote-m3/checkbox-button",
-                  properties =
-                    buildJsonObject {
-                      put(
-                        "checked",
-                        buildJsonObject {
-                          put("type", JsonPrimitive("state"))
-                          put("variable", JsonPrimitive("notify"))
-                        },
-                      )
-                    },
-                  eventBindings = eventBindings,
-                ),
-            ),
-            childId = "box",
-            state = buildJsonObject { put("notify", stateVariable("bool", JsonPrimitive(true))) },
-          ),
-          components = mapOf("remote-m3/checkbox-button" to remoteCheckboxButton),
-        ),
-      )
-      .source
-
   /**
    * `checked` read whole is two-way bound: its change negates the flag, the Remote spelling of
    * `onCheckedChange = { notify = it }`.
    */
-  @Test
-  fun `a checkbox bound to a flag writes it back on change`() {
+  test("a checkbox bound to a flag writes it back on change") {
     val source = checkboxSource(JsonObject(emptyMap()))
 
     assertTrue("val notify = remember { MutableRemoteBoolean(true) }" in source, source)
@@ -327,8 +162,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** An authored write of the bound flag stands alone; the write back does not double it. */
-  @Test
-  fun `an authored toggle of the bound flag is written once`() {
+  test("an authored toggle of the bound flag is written once") {
     val source =
       checkboxSource(
         buildJsonObject { put("checkedChange", JsonArray(listOf(action("toggle", "notify")))) },
@@ -338,8 +172,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** `increment` adds in the player: `count + 1` is `RemoteInt.plus`, not a baked-in literal. */
-  @Test
-  fun `an increment counts in the player`() {
+  test("an increment counts in the player") {
     fun sourceFor(valueType: String, initial: JsonPrimitive, amount: JsonPrimitive?) =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -392,8 +225,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** An assignment carries the design's value as a Remote value of the declared type. */
-  @Test
-  fun `a set action assigns the value the design carries`() {
+  test("a set action assigns the value the design carries") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -435,8 +267,7 @@ class RemoteContentRecordFallbackTest {
     assertTrue("RemoteButton(onClick = valueChangeAction(page, 2.ri)) {" in source, source)
   }
 
-  @Test
-  fun `an ordered event exports every action through combinedAction`() {
+  test("an ordered event exports every action through combinedAction") {
     val result =
       WearWidgetCodeExporter.export(
         widget(
@@ -492,8 +323,7 @@ class RemoteContentRecordFallbackTest {
    * `selectOrClear` assigns null, which a Remote value can't be; refused by name rather than given
    * a sentinel.
    */
-  @Test
-  fun `clearing a selection is refused by name`() {
+  test("clearing a selection is refused by name") {
     val result =
       WearWidgetCodeExporter.export(
         widget(
@@ -535,8 +365,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** A write to a variable the design never declared would compile into a write to nothing. */
-  @Test
-  fun `an action naming an undeclared variable is refused`() {
+  test("an action naming an undeclared variable is refused") {
     val result =
       WearWidgetCodeExporter.export(
         widget(
@@ -571,14 +400,8 @@ class RemoteContentRecordFallbackTest {
     )
   }
 
-  private fun binding(key: String) = buildJsonObject {
-    put("type", JsonPrimitive("binding"))
-    put("value", JsonPrimitive(key))
-  }
-
   /** Reusable Remote composables take explicit typed arguments at each placement. */
-  @Test
-  fun `a placed design component is exported as a function with arguments`() {
+  test("a placed design component is exported as a function with arguments") {
     val document =
       widget(
           mapOf(
@@ -629,8 +452,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** A body reading a key the placement does not supply is a component placed wrongly. */
-  @Test
-  fun `a binding the placement does not supply is refused`() {
+  test("a binding the placement does not supply is refused") {
     val document =
       widget(
           mapOf(
@@ -680,8 +502,7 @@ class RemoteContentRecordFallbackTest {
   }
 
   /** A placement naming a component the design does not define refuses by name. */
-  @Test
-  fun `a placement of an undefined component is refused`() {
+  test("a placement of an undefined component is refused") {
     val refused =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(
@@ -708,8 +529,7 @@ class RemoteContentRecordFallbackTest {
    * Without a case and without a record the refusal is unchanged. Uses a nonexistent id so future
    * coverage can't stop exercising this fallback.
    */
-  @Test
-  fun `a component with no case and no record is refused by name`() {
+  test("a component with no case and no record is refused by name") {
     val result =
       WearWidgetCodeExporter.export(
         widget(
@@ -728,8 +548,7 @@ class RemoteContentRecordFallbackTest {
    * A required parameter the design can't fill is refused by name rather than emitting uncompilable
    * code.
    */
-  @Test
-  fun `a required parameter the design cannot fill refuses by name`() {
+  test("a required parameter the design cannot fill refuses by name") {
     val slider =
       record(
         "RemoteSlider",
@@ -749,4 +568,168 @@ class RemoteContentRecordFallbackTest {
       refused.reasons.toString(),
     )
   }
+}
+
+private fun parameter(
+  name: String,
+  typeFqn: String,
+  type: String = typeFqn.substringAfterLast('.'),
+  hasDefault: Boolean = false,
+  composableSlot: Boolean = false,
+) =
+  TargetParameter.Builder(name = name, type = type)
+    .also { b ->
+      b.typeFqn = typeFqn
+      b.hasDefault = hasDefault
+      b.composableSlot = composableSlot
+    }
+    .build()
+
+private fun record(name: String, vararg parameters: TargetParameter) =
+  ComponentRecord.Builder(
+      canonicalId = "remote-catalog/androidx.wear.compose.remote.material3.${name}Kt.$name",
+      symbol =
+        ComponentSymbol.Builder(
+            jvmOwner = "androidx.wear.compose.remote.material3.${name}Kt",
+            callable = "androidx.wear.compose.remote.material3.$name",
+            name = name,
+            origin = ComponentOrigin.LIBRARY,
+          )
+          .build(),
+    )
+    .also { b ->
+      b.componentIds = emptyList()
+      b.parameters = parameters.toList()
+      b.slots = emptyList()
+      b.signatureKnown = true
+    }
+    .build()
+
+private val remoteText =
+  record(
+    "RemoteText",
+    parameter("text", "androidx.compose.remote.creation.compose.state.RemoteString"),
+    parameter(
+      "modifier",
+      "androidx.compose.remote.creation.compose.modifier.RemoteModifier",
+      hasDefault = true,
+    ),
+    parameter(
+      "color",
+      "androidx.compose.remote.creation.compose.state.RemoteColor",
+      hasDefault = true,
+    ),
+  )
+
+private val remoteButton =
+  record(
+    "RemoteButton",
+    parameter("onClick", "androidx.compose.remote.creation.compose.action.Action"),
+    parameter(
+      "enabled",
+      "androidx.compose.remote.creation.compose.state.RemoteBoolean",
+      hasDefault = true,
+    ),
+    parameter(
+      "content",
+      "kotlin.Function1",
+      type = "RemoteRowScope.() -> Unit",
+      composableSlot = true,
+    ),
+  )
+
+private fun value(text: String) = buildJsonObject {
+  put("type", JsonPrimitive("string"))
+  put("value", JsonPrimitive(text))
+}
+
+private fun stateVariable(valueType: String, initial: JsonPrimitive) = buildJsonObject {
+  put("type", JsonPrimitive("value"))
+  put("valueType", JsonPrimitive(valueType))
+  put("nullable", JsonPrimitive(false))
+  put("initialValue", initial)
+  put("persistence", JsonPrimitive("preview"))
+}
+
+private fun action(type: String, variable: String, value: JsonPrimitive? = null) = buildJsonObject {
+  put("type", JsonPrimitive(type))
+  put("variable", JsonPrimitive(variable))
+  if (value != null) put("value", value)
+}
+
+private fun document(
+  nodes: Map<String, UiBuilderNode>,
+  root: String,
+  state: JsonObject = JsonObject(emptyMap()),
+) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "record-fallback",
+    title = "Record fallback",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = state,
+    roots = listOf(root),
+    nodes = nodes,
+  )
+
+private fun widget(
+  child: Map<String, UiBuilderNode>,
+  childId: String,
+  state: JsonObject = JsonObject(emptyMap()),
+) =
+  document(
+    mapOf(
+      "host" to
+        UiBuilderNode(
+          id = "host",
+          componentId = "remote-m3/widget-container-small",
+          slots = mapOf("content" to listOf(childId)),
+        ),
+    ) + child,
+    root = "host",
+    state = state,
+  )
+
+private val remoteCheckboxButton =
+  record(
+    "RemoteCheckboxButton",
+    parameter("checked", "androidx.compose.remote.creation.compose.state.RemoteBoolean"),
+    parameter("onCheckedChange", "androidx.compose.remote.creation.compose.action.Action"),
+  )
+
+private fun checkboxSource(eventBindings: JsonObject): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(
+        widget(
+          mapOf(
+            "box" to
+              UiBuilderNode(
+                id = "box",
+                componentId = "remote-m3/checkbox-button",
+                properties =
+                  buildJsonObject {
+                    put(
+                      "checked",
+                      buildJsonObject {
+                        put("type", JsonPrimitive("state"))
+                        put("variable", JsonPrimitive("notify"))
+                      },
+                    )
+                  },
+                eventBindings = eventBindings,
+              ),
+          ),
+          childId = "box",
+          state = buildJsonObject { put("notify", stateVariable("bool", JsonPrimitive(true))) },
+        ),
+        components = mapOf("remote-m3/checkbox-button" to remoteCheckboxButton),
+      ),
+    )
+    .source
+
+private fun binding(key: String) = buildJsonObject {
+  put("type", JsonPrimitive("binding"))
+  put("value", JsonPrimitive(key))
 }

@@ -1,22 +1,20 @@
 package ee.schimke.composeai.uibuilder
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class UiBuilderBrandTest {
-  @Test
-  fun noMetasIsNoBrand() {
+val UiBuilderBrandTest by testSuite {
+  test("no metas is no brand") {
     assertNull(UiBuilderBrand.parse(null, null, null, null))
     assertNull(UiBuilderBrand.parse("", " ", "", ""))
     // Values that are all refused are as good as absent.
     assertNull(UiBuilderBrand.parse(null, "blue", "javascript:alert(1)", ",,"))
   }
 
-  @Test
-  fun aWhiteLabelledHostReadsInFull() {
+  test("a white labelled host reads in full") {
     val brand =
       UiBuilderBrand.parse(
         name = " Home Assistant card designer ",
@@ -39,8 +37,7 @@ class UiBuilderBrandTest {
     assertEquals("Home Assistant card designer", brand.nameOr("UI Builder"))
   }
 
-  @Test
-  fun eachFieldIsCheckedOnItsOwn() {
+  test("each field is checked on its own") {
     val brand = UiBuilderBrand.parse("Card designer", "not-a-colour", "//evil.example/", null)!!
     assertEquals("Card designer", brand.name)
     assertNull(brand.accentArgb)
@@ -51,8 +48,7 @@ class UiBuilderBrandTest {
     assertEquals("UI Builder", UiBuilderBrand(accentArgb = 0xFF000000).nameOr("UI Builder"))
   }
 
-  @Test
-  fun aNameMustBeANameAndAnAccentAColour() {
+  test("a name must be a name and an accent a colour") {
     assertNull(UiBuilderBrand.parseName("x".repeat(UiBuilderBrand.NAME_MAX + 1)))
     assertNull(UiBuilderBrand.parseName("two\nlines"))
     assertEquals(0xFF000000, UiBuilderBrand.parseAccent("#000000"))
@@ -62,8 +58,7 @@ class UiBuilderBrandTest {
     assertNull(UiBuilderBrand.parseAccent("#03a9f4ff"))
   }
 
-  @Test
-  fun homeIsASameOriginPathOrAnHttpsUrl() {
+  test("home is a same origin path or an https url") {
     assertEquals("/", UiBuilderBrand.parseHome("/"))
     assertEquals("/ui-builder/?x=1", UiBuilderBrand.parseHome("/ui-builder/?x=1"))
     assertEquals("https://ha.coo.ee/cards", UiBuilderBrand.parseHome("https://ha.coo.ee/cards"))
@@ -77,8 +72,7 @@ class UiBuilderBrandTest {
     assertNull(UiBuilderBrand.parseHome("ha.coo.ee"))
   }
 
-  @Test
-  fun catalogsAreIdsInTheHostsOrder() {
+  test("catalogs are ids in the hosts order") {
     assertEquals(
       listOf("remote-m3", "wear-m3"),
       UiBuilderBrand.parseCatalogs(" remote-m3 ,wear-m3,remote-m3,,bad id,-bad"),

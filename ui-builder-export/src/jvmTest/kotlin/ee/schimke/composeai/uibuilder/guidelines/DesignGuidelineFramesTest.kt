@@ -1,19 +1,18 @@
 package ee.schimke.composeai.uibuilder.guidelines
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.hostSpec
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-class DesignGuidelineFramesTest {
-  @Test
-  fun `a widget is drawn in the Samsung and Pixel Watch containers`() {
+val DesignGuidelineFramesTest by testSuite {
+  test("a widget is drawn in the Samsung and Pixel Watch containers") {
     val frames =
       DesignGuidelineFrames.plan(
         document("remote-m3", WearWidgetScaffoldSize.Large.componentId),
@@ -41,8 +40,7 @@ class DesignGuidelineFramesTest {
     frames.forEach { assertTrue(" is cut by" !in it.describe(1), it.describe(1)) }
   }
 
-  @Test
-  fun `a phone design is drawn at a phone and a tablet size, whatever it was authored at`() {
+  test("a phone design is drawn at a phone and a tablet size, whatever it was authored at") {
     val frames = DesignGuidelineFrames.plan(document("m3", "m3/scaffold", 360, 640), "mobile")
     assertEquals(
       listOf(DesignGuidelinePicture.PHONE, DesignGuidelinePicture.TABLET),
@@ -52,8 +50,7 @@ class DesignGuidelineFramesTest {
     assertTrue("compared" in frames[1].describe(2) || "comparing" in frames[1].describe(2))
   }
 
-  @Test
-  fun `a scrolling Wear screen adds the unrolled picture`() {
+  test("a scrolling Wear screen adds the unrolled picture") {
     val screen = document("wear-m3", "wear-m3/screen-scaffold", 192, 192)
     assertEquals(
       listOf(DesignGuidelinePicture.DEVICE),
@@ -68,8 +65,7 @@ class DesignGuidelineFramesTest {
     assertTrue(frames[0].environment.isEmpty(), "the device picture is the design as authored")
   }
 
-  @Test
-  fun `a request carries every planned picture, described in order`() {
+  test("a request carries every planned picture, described in order") {
     val document = document("m3", "m3/scaffold", 360, 640)
     val pictures =
       DesignGuidelineFrames.plan(document, "mobile").mapIndexed { index, frame ->
@@ -90,8 +86,7 @@ class DesignGuidelineFramesTest {
     assertTrue(request.provenance.any { "tablet picture" in it })
   }
 
-  @Test
-  fun `a widget is asked only the rules for widgets, and a screen only those for screens`() {
+  test("a widget is asked only the rules for widgets, and a screen only those for screens") {
     fun asked(root: String) =
       DesignGuidelinePrompt.prepare(
           DesignGuidelineRuleSet.Bundled,
@@ -116,16 +111,17 @@ class DesignGuidelineFramesTest {
       "widget ${widget.size}, screen ${screen.size} of $wear",
     )
   }
+}
 
-  private fun document(
-    systemId: String,
-    root: String,
-    widthDp: Int = 216,
-    heightDp: Int = 124,
-  ): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      """
+private fun document(
+  systemId: String,
+  root: String,
+  widthDp: Int = 216,
+  heightDp: Int = 124,
+): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    """
       {
         "schema": "compose-ui-builder-document/v1-candidate",
         "id": "d", "title": "D", "revision": 1,
@@ -136,5 +132,4 @@ class DesignGuidelineFramesTest {
         "nodes": {"root": {"id": "root", "componentId": "$root"}}
       }
       """,
-    )
-}
+  )

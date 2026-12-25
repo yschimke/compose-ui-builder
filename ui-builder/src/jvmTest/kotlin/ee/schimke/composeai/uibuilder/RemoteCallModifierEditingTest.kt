@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -15,20 +15,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * added with a starting value for each argument it requires, and its numeric arguments edit in
  * place.
  */
-class RemoteCallModifierEditingTest {
-  private val catalog = SyntheticCatalogs.remote
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document = decodeProductionRendererDocument(DOCUMENT)
-
-  private fun visibility(state: ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState) =
-    state.document.nodes
-      .getValue("label")
-      .modifiers
-      .map { it.jsonObject }
-      .single { it["name"]?.jsonPrimitive?.content == "visibility" }
-
-  @Test
-  fun `a Remote call is offered, added, edited and removed`() {
+val RemoteCallModifierEditingTest by testSuite {
+  test("a Remote call is offered, added, edited and removed") {
     val initial = reducer.initial(document, selectedNodeId = "label")
 
     val offered = reducer.modifierToggles(initial).single { it.type == "remoteCall:visibility" }
@@ -74,26 +62,37 @@ class RemoteCallModifierEditingTest {
       reducer.reduce(edited, UiBuilderEditorEvent.ToggleModifier("label", "remoteCall:visibility"))
     assertTrue(removed.document.nodes.getValue("label").modifiers.isEmpty())
   }
-
-  private companion object {
-    val DOCUMENT =
-      """
-      {"schema":"compose-ui-builder-document/v1-candidate","id":"calls","title":"Calls",
-       "revision":1,
-       "catalogPin":{"systemId":"remote-m3","catalogRevision":"candidate",
-         "capabilityDigest":"candidate","nativeRuntimeId":"candidate"},
-       "environment":{"widthDp":216,"heightDp":124,"density":2.0,"theme":"dark",
-         "locale":"en-US","fontScale":1.0,"layoutDirection":"ltr"},
-       "stateVariables":{},
-       "roots":["widget"],
-       "nodes":{
-        "widget":{"id":"widget","componentId":"remote-m3/widget-container-large",
-          "properties":{},"modifiers":[],
-          "slots":{"background":[],"content":["label"]},"eventBindings":{}},
-        "label":{"id":"label","componentId":"remote-m3/remote-text",
-          "properties":{"text":{"type":"string","value":"Hi"}},
-          "modifiers":[],"slots":{},"eventBindings":{}}}}
-      """
-        .trimIndent()
-  }
 }
+
+private val DOCUMENT =
+  """
+  {"schema":"compose-ui-builder-document/v1-candidate","id":"calls","title":"Calls",
+   "revision":1,
+   "catalogPin":{"systemId":"remote-m3","catalogRevision":"candidate",
+     "capabilityDigest":"candidate","nativeRuntimeId":"candidate"},
+   "environment":{"widthDp":216,"heightDp":124,"density":2.0,"theme":"dark",
+     "locale":"en-US","fontScale":1.0,"layoutDirection":"ltr"},
+   "stateVariables":{},
+   "roots":["widget"],
+   "nodes":{
+    "widget":{"id":"widget","componentId":"remote-m3/widget-container-large",
+      "properties":{},"modifiers":[],
+      "slots":{"background":[],"content":["label"]},"eventBindings":{}},
+    "label":{"id":"label","componentId":"remote-m3/remote-text",
+      "properties":{"text":{"type":"string","value":"Hi"}},
+      "modifiers":[],"slots":{},"eventBindings":{}}}}
+  """
+    .trimIndent()
+
+private val catalog = SyntheticCatalogs.remote
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document = decodeProductionRendererDocument(DOCUMENT)
+
+private fun visibility(state: ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState) =
+  state.document.nodes
+    .getValue("label")
+    .modifiers
+    .map { it.jsonObject }
+    .single { it["name"]?.jsonPrimitive?.content == "visibility" }

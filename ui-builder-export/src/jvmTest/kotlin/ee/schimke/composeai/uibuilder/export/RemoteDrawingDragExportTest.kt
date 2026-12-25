@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,40 +14,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * `dragX` / `dragY` are the player's touch expression, written inside the canvas whose area takes
  * the touch.
  */
-class RemoteDrawingDragExportTest {
-  private fun formula(text: String) = UiExpressions.parseFormula(text, emptySet()).toString()
-
-  private fun document(centerX: String, label: String? = null): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"sliders","title":"Sliders","revision":1,
-         "catalogPin":{},"environment":{},"stateVariables":{},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-            "slots":{"content":["column"]}},
-          "column":{"id":"column","componentId":"layout/column",
-            "slots":{"children":["canvas"${if (label != null) ",\"label\"" else ""}]}},
-          "canvas":{"id":"canvas","componentId":"draw/canvas",
-            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
-            "slots":{"ops":["knob","track"]}},
-          "knob":{"id":"knob","componentId":"draw/circle","properties":{
-            "centerXDp":$centerX,
-            "radiusDp":{"type":"float","value":8},
-            "color":{"type":"color","value":"#FF6750A4"}}},
-          "track":{"id":"track","componentId":"draw/line","properties":{
-            "startXDp":{"type":"float","value":0},
-            "endXDp":$centerX,
-            "startYDp":{"type":"float","value":48},
-            "endYDp":{"type":"float","value":48}}}
-          ${if (label != null) ",\"label\":{\"id\":\"label\",\"componentId\":\"$REMOTE_TEXT_COMPONENT_ID\",\"properties\":{\"text\":$label}}" else ""}}}
-        """,
-      ) as JsonObject,
-    )
-
-  @Test
-  fun `a drag is one touch expression in the canvas, read by every operation that uses it`() {
+val RemoteDrawingDragExportTest by testSuite {
+  test("a drag is one touch expression in the canvas, read by every operation that uses it") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(
@@ -84,8 +52,7 @@ class RemoteDrawingDragExportTest {
     assertTrue(source.indexOf("val drag0") < source.indexOf("drawCircle"), source)
   }
 
-  @Test
-  fun `a drag is refused outside a canvas and with computed or reversed bounds`() {
+  test("a drag is refused outside a canvas and with computed or reversed bounds") {
     val outside =
       assertIs<WearWidgetCodeExporter.Result.Refused>(
         WearWidgetCodeExporter.export(
@@ -113,8 +80,7 @@ class RemoteDrawingDragExportTest {
     }
   }
 
-  @Test
-  fun `the preview shows a drag where the player starts it`() {
+  test("the preview shows a drag where the player starts it") {
     val checked =
       assertIs<UiExpressions.Checked.Ok>(
         UiExpressions.check(
@@ -133,3 +99,34 @@ class RemoteDrawingDragExportTest {
     assertContains(source, "creationState.writer.addTouch(88f, 8f, 88f, 0,")
   }
 }
+
+private fun formula(text: String) = UiExpressions.parseFormula(text, emptySet()).toString()
+
+private fun document(centerX: String, label: String? = null): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"sliders","title":"Sliders","revision":1,
+         "catalogPin":{},"environment":{},"stateVariables":{},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+            "slots":{"content":["column"]}},
+          "column":{"id":"column","componentId":"layout/column",
+            "slots":{"children":["canvas"${if (label != null) ",\"label\"" else ""}]}},
+          "canvas":{"id":"canvas","componentId":"draw/canvas",
+            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
+            "slots":{"ops":["knob","track"]}},
+          "knob":{"id":"knob","componentId":"draw/circle","properties":{
+            "centerXDp":$centerX,
+            "radiusDp":{"type":"float","value":8},
+            "color":{"type":"color","value":"#FF6750A4"}}},
+          "track":{"id":"track","componentId":"draw/line","properties":{
+            "startXDp":{"type":"float","value":0},
+            "endXDp":$centerX,
+            "startYDp":{"type":"float","value":48},
+            "endYDp":{"type":"float","value":48}}}
+          ${if (label != null) ",\"label\":{\"id\":\"label\",\"componentId\":\"$REMOTE_TEXT_COMPONENT_ID\",\"properties\":{\"text\":$label}}" else ""}}}
+        """,
+    ) as JsonObject,
+  )

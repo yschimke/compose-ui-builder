@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.client.toProtocolSubmission
 import ee.schimke.composeai.uibuilder.editor.EditorStateAction
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.protocol.DesignCommandV1
 import ee.schimke.composeai.uibuilder.protocol.HostActionV1
 import ee.schimke.composeai.uibuilder.protocol.SetEventBindingMutationV1
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -20,24 +20,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /** The behaviour inspector authors a host action, and the edit reaches the protocol as one. */
-class HostActionEditorTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val nodeId = "chip-comedy"
-
-  private fun append(action: EditorStateAction) =
-    reducer.reduce(
-      reducer.initial(document, selectedNodeId = nodeId),
-      UiBuilderEditorEvent.AppendAction(nodeId, "click", action, null),
-    )
-
-  @Test
-  fun `a host action needs no state and keeps its value's type`() {
+val HostActionEditorTest by testSuite {
+  test("a host action needs no state and keeps its value's type") {
     val state = append(EditorStateAction.HostAction("calc.key", "7"))
 
     assertIs<CommandOutcome.Accepted>(state.lastOutcome)
@@ -61,16 +45,14 @@ class HostActionEditorTest {
     )
   }
 
-  @Test
-  fun `a host action an export could not send is refused where it is authored`() {
+  test("a host action an export could not send is refused where it is authored") {
     val state = append(EditorStateAction.HostAction(" ", "7"))
 
     val rejected = assertIs<CommandOutcome.Rejected>(state.lastOutcome)
     assertContains(rejected.message, "needs a name")
   }
 
-  @Test
-  fun `the edit reaches the protocol as a host action`() {
+  test("the edit reaches the protocol as a host action") {
     val operation =
       DesignOperation.SetEventBinding(
         nodeId,
@@ -91,6 +73,25 @@ class HostActionEditorTest {
       mutation.actions,
     )
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val nodeId = "chip-comedy"
+
+private fun append(action: EditorStateAction) =
+  reducer.reduce(
+    reducer.initial(document, selectedNodeId = nodeId),
+    UiBuilderEditorEvent.AppendAction(nodeId, "click", action, null),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorCatalogItem
 import ee.schimke.composeai.uibuilder.editor.EditorComponentKind
@@ -26,7 +29,6 @@ import ee.schimke.composeai.uibuilder.editor.quickWrapChoices
 import ee.schimke.composeai.uibuilder.editor.wrapChooserKey
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -40,23 +42,8 @@ import org.jetbrains.skia.Image
  * The wrap chord's chooser: it offers only the quick containers the reducer would accept, its keys
  * pick by highlight or by digit, and the wrap it dispatches is one undo step.
  */
-@OptIn(ExperimentalTestApi::class)
-class WrapChooserTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val title = "Episode 140: Lorem ipsum dolor"
-  private val wrapped = "main-episode-title"
-
-  private fun item(id: String, name: String) =
-    EditorCatalogItem(id, name, EditorComponentKind.Container, group = "Layout")
-
-  @Test
-  fun `only the quick containers the wrap check accepts are offered, each keeping its digit`() {
+val WrapChooserTest by testSuite {
+  test("only the quick containers the wrap check accepts are offered, each keeping its digit") {
     // A selection a Column cannot hold still keeps Row on 2, so the sequence a hand learns holds.
     val choices =
       quickWrapChoices(
@@ -68,8 +55,7 @@ class WrapChooserTest {
     )
   }
 
-  @Test
-  fun `the chooser draws from the same candidates the node menu's Wrap in uses`() {
+  test("the chooser draws from the same candidates the node menu's Wrap in uses") {
     val single = reducer.initial(document, selectedNodeId = wrapped)
     val candidates = reducer.wrapCandidates(single).map { it.componentId }
     val offered = quickWrapChoices(reducer.wrapCandidates(single))
@@ -79,8 +65,7 @@ class WrapChooserTest {
     assertEquals(emptyList(), quickWrapChoices(reducer.wrapCandidates(reducer.initial(document))))
   }
 
-  @Test
-  fun `the roles are read from the catalog, so A2UI's own Column and Row are offered`() {
+  test("the roles are read from the catalog, so A2UI's own Column and Row are offered") {
     // A2UI has no `layout/*` floor and no Box: its containers are `a2ui/Column` and `a2ui/Row`, and
     // the chooser must find them without the builder knowing either id.
     val a2ui = SyntheticCatalogs.a2ui
@@ -104,8 +89,7 @@ class WrapChooserTest {
     assertEquals(listOf(text), wrapped.document.nodes.getValue(container).slots.values.flatten())
   }
 
-  @Test
-  fun `arrows move the highlight, Enter and digits pick, Esc closes`() {
+  test("arrows move the highlight, Enter and digits pick, Esc closes") {
     val choices =
       listOf(
         QuickWrapChoice(1, item("layout/column", "Column")),
@@ -122,8 +106,7 @@ class WrapChooserTest {
     assertEquals(WrapChooserKeyResult.Dismiss, wrapChooserKey(Key.Escape, choices, 0))
   }
 
-  @Test
-  fun `the chord, a digit, and one undo`() =
+  test("the chord, a digit, and one undo") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var state: UiBuilderEditorState? = null
       setContent {
@@ -174,9 +157,9 @@ class WrapChooserTest {
       waitForIdle()
       assertEquals(before.nodes, state!!.document.nodes)
     }
+  }
 
-  @Test
-  fun `undoing a chooser wrap from the reducer restores the document`() {
+  test("undoing a chooser wrap from the reducer restores the document") {
     val single = reducer.initial(document, selectedNodeId = wrapped)
     val choice = quickWrapChoices(reducer.wrapCandidates(single)).first()
     val applied =
@@ -185,19 +168,36 @@ class WrapChooserTest {
     val undone = reducer.reduce(applied, UiBuilderEditorEvent.Undo)
     assertEquals(single.document.nodes, undone.document.nodes)
   }
-
-  private fun DesktopComposeUiTest.capture(name: String) {
-    // The whole scene, not `onRoot()`: the chooser is a dialog in a layer of its own, and the
-    // editor's root alone would leave it out.
-    val bitmap = captureToImage().asSkiaBitmap()
-    File(System.getProperty("uiBuilderProjectDir"), "build/wrap-shortcut-evidence/$name.png")
-      .apply {
-        parentFile.mkdirs()
-        writeBytes(
-          requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
-        )
-      }
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+
+private val title = "Episode 140: Lorem ipsum dolor"
+
+private val wrapped = "main-episode-title"
+
+private fun item(id: String, name: String) =
+  EditorCatalogItem(id, name, EditorComponentKind.Container, group = "Layout")
+
+private fun DesktopComposeUiTest.capture(name: String) {
+  // The whole scene, not `onRoot()`: the chooser is a dialog in a layer of its own, and the
+  // editor's root alone would leave it out.
+  val bitmap = captureToImage().asSkiaBitmap()
+  File(System.getProperty("uiBuilderProjectDir"), "build/wrap-shortcut-evidence/$name.png").apply {
+    parentFile.mkdirs()
+    writeBytes(
+      requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
+    )
+  }
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

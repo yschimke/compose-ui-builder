@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.edit.RcTargetProfiles
 import ee.schimke.composeai.rcplayer.edit.validateFor
 import ee.schimke.composeai.rcplayer.protocol.RcBitmapFontData
@@ -26,7 +27,6 @@ import ee.schimke.composeai.uibuilder.canvas.hostTypefaces
 import ee.schimke.composeai.uibuilder.editor.BitmapFontWidgetHost
 import ee.schimke.composeai.uibuilder.editor.WidgetBitmapFonts
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -37,59 +37,8 @@ import kotlin.test.assertTrue
  * texts must come out drawn from embedded glyphs, the host's own faces must be left alone, and the
  * result must still be something the host's player decodes.
  */
-class WidgetBitmapFontsTest {
-  private val end: RcOperation = RcNoArg(RcOpcodes.CONTAINER_END)
-
-  private fun text(textId: Int, componentId: Int, family: Int) =
-    listOf(
-      RcCoreText(
-        textId,
-        listOf(
-          IntValue(1, componentId),
-          FloatValue(5, RcFloatWord.literal(24f)),
-          IntValue(8, family),
-        ),
-      ),
-      RcLayoutContent(componentId - 100),
-      end,
-      end,
-    )
-
-  /** A widget: a fixed heading and a bound reading in Orbitron, and a label in `sans-serif`. */
-  private val widget: ByteArray =
-    RcDocumentCodec.encode(
-      RcDocument(
-        RcHeader(RcVersion(1, 1, 0)),
-        listOf(
-          RcTextData(50, "google:Orbitron"),
-          RcTextData(51, "sans-serif"),
-          RcTextData(42, "Kitchen"),
-          RcTextData(43, "21.5°C"),
-          RcNamedVariable(43, RcNamedVariable.STRING_TYPE, "USER:temperature"),
-          RcTextData(44, "Inside"),
-          RcRootLayout(-1),
-          RcLayoutContent(-2),
-          *text(42, -7, 50).toTypedArray(),
-          *text(43, -8, 50).toTypedArray(),
-          *text(44, -9, 51).toTypedArray(),
-          end,
-          end,
-        ),
-      ),
-    )
-
-  private val orbitron =
-    hostTypefaces(
-      mapOf(
-        "google:Orbitron" to
-          FontFamily(
-            Font("orbitron", File("../assets/rc-fonts/orbitron-variable.ttf").readBytes()),
-          ),
-      ),
-    )
-
-  @Test
-  fun aNamedFaceIsDrawnFromGlyphsAndTheHostsOwnLeftAsText() {
+val WidgetBitmapFontsTest by testSuite {
+  test("a named face is drawn from glyphs and the hosts own left as text") {
     assertEquals(setOf("google:Orbitron"), WidgetBitmapFonts.namedFamilies(widget))
     val converted =
       assertNotNull(WidgetBitmapFonts.convert(widget, BitmapFontWidgetHost.Wear, orbitron))
@@ -116,8 +65,7 @@ class WidgetBitmapFontsTest {
     )
   }
 
-  @Test
-  fun aBoundTextTooLargeForAFullSlotIsSizedToWhatItShows() {
+  test("a bound text too large for a full slot is sized to what it shows") {
     // A 40 px reading in a column: twelve of its widest glyph are wider than its place.
     val reading =
       RcDocumentCodec.encode(
@@ -156,8 +104,7 @@ class WidgetBitmapFontsTest {
     assertEquals(1, fonts.size, "no glyphs left behind from the slot that didn't fit")
   }
 
-  @Test
-  fun aFaceTheEditorHasNotLoadedStaysText() {
+  test("a face the editor has not loaded stays text") {
     val converted =
       assertNotNull(
         WidgetBitmapFonts.convert(
@@ -170,8 +117,7 @@ class WidgetBitmapFontsTest {
     assertEquals(2, converted.skipped)
   }
 
-  @Test
-  fun aDocumentWithNoNamedFaceIsUnchangedAndNotADocumentIsRefused() {
+  test("a document with no named face is unchanged and not a document is refused") {
     val plain =
       RcDocumentCodec.encode(
         RcDocument(
@@ -193,3 +139,53 @@ class WidgetBitmapFontsTest {
     assertNull(WidgetBitmapFonts.convert(byteArrayOf(1, 2, 3), BitmapFontWidgetHost.Wear, orbitron))
   }
 }
+
+private val end: RcOperation = RcNoArg(RcOpcodes.CONTAINER_END)
+
+private fun text(textId: Int, componentId: Int, family: Int) =
+  listOf(
+    RcCoreText(
+      textId,
+      listOf(
+        IntValue(1, componentId),
+        FloatValue(5, RcFloatWord.literal(24f)),
+        IntValue(8, family),
+      ),
+    ),
+    RcLayoutContent(componentId - 100),
+    end,
+    end,
+  )
+
+/** A widget: a fixed heading and a bound reading in Orbitron, and a label in `sans-serif`. */
+private val widget: ByteArray =
+  RcDocumentCodec.encode(
+    RcDocument(
+      RcHeader(RcVersion(1, 1, 0)),
+      listOf(
+        RcTextData(50, "google:Orbitron"),
+        RcTextData(51, "sans-serif"),
+        RcTextData(42, "Kitchen"),
+        RcTextData(43, "21.5°C"),
+        RcNamedVariable(43, RcNamedVariable.STRING_TYPE, "USER:temperature"),
+        RcTextData(44, "Inside"),
+        RcRootLayout(-1),
+        RcLayoutContent(-2),
+        *text(42, -7, 50).toTypedArray(),
+        *text(43, -8, 50).toTypedArray(),
+        *text(44, -9, 51).toTypedArray(),
+        end,
+        end,
+      ),
+    ),
+  )
+
+private val orbitron =
+  hostTypefaces(
+    mapOf(
+      "google:Orbitron" to
+        FontFamily(
+          Font("orbitron", File("../assets/rc-fonts/orbitron-variable.ttf").readBytes()),
+        ),
+    ),
+  )

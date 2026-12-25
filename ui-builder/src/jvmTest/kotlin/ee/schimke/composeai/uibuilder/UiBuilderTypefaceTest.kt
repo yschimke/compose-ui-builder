@@ -2,14 +2,12 @@ package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.font.FontFamily
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import org.junit.jupiter.api.Test
 
-class UiBuilderTypefaceTest {
-
-  @Test
-  fun `every role takes the family, not just the ones a design happens to use`() {
+val UiBuilderTypefaceTest by testSuite {
+  test("every role takes the family, not just the ones a design happens to use") {
     // Exported code references roles by name, so every one of the fifteen roles must change; a spot
     // check could miss one.
     val base = Typography()
@@ -40,8 +38,7 @@ class UiBuilderTypefaceTest {
     }
   }
 
-  @Test
-  fun `applying a family changes nothing else about the scale`() {
+  test("applying a family changes nothing else about the scale") {
     // Size, weight and line height are the type scale; the family is the only thing this replaces.
     val base = Typography()
     val applied = base.withFontFamily(FontFamily.Monospace)

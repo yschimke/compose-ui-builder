@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityIssueCode
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -34,45 +34,8 @@ import kotlinx.serialization.json.jsonObject
  * the inspector into one row per field and item, and edited path by path and row by row through the
  * reducer, each edit one undoable write of the whole property.
  */
-class TypedListObjectPropertyTest {
-  private val catalog = CapabilityCatalogParser.parse(CATALOG)
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun json(source: String): JsonElement = Json.parseToJsonElement(source)
-
-  private fun document(vararg properties: Pair<String, String>) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "inbox",
-      title = "Inbox",
-      revision = 1,
-      catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("acme"))),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes =
-        mapOf(
-          "inbox" to
-            UiBuilderNode(
-              id = "inbox",
-              componentId = "acme/inbox",
-              properties =
-                JsonObject(properties.associate { (name, value) -> name to json(value) }),
-            ),
-        ),
-    )
-
-  private fun state(vararg properties: Pair<String, String>): UiBuilderEditorState =
-    reducer.initial(document(*properties), selectedNodeId = "inbox")
-
-  private fun UiBuilderEditorState.contacts(): JsonObject =
-    assertNotNull(document.nodes.getValue("inbox").properties["contacts"]).jsonObject
-
-  private fun issues(vararg properties: Pair<String, String>) =
-    CapabilityValidator(catalog).validate(document(*properties)).issues
-
-  @Test
-  fun `the published editor parses into a recursive shape`() {
+val TypedListObjectPropertyTest by testSuite {
+  test("the published editor parses into a recursive shape") {
     val contacts =
       catalog.componentsById.getValue("acme/inbox").propertiesByName.getValue("contacts")
     val editor = assertNotNull(contacts.editor)
@@ -88,8 +51,7 @@ class TypedListObjectPropertyTest {
     assertEquals(PropertyEditorControl.OBJECT, pinned.editor?.control)
   }
 
-  @Test
-  fun `a path is spelled and read back`() {
+  test("a path is spelled and read back") {
     val path = listOf(Index(0), Field("tags"), Index(2))
     assertEquals("contacts[0].tags[2]", PropertyValueShapes.spell("contacts", path))
     assertEquals("contacts" to path, PropertyValueShapes.parse("contacts[0].tags[2]"))
@@ -100,14 +62,12 @@ class TypedListObjectPropertyTest {
     )
   }
 
-  @Test
-  fun `a well formed nested value validates`() {
+  test("a well formed nested value validates") {
     assertEquals(emptyList(), issues("contacts" to TWO_CONTACTS, "pinned" to ADA))
     assertEquals(emptyList(), issues("contacts" to """{"type": "list", "values": []}"""))
   }
 
-  @Test
-  fun `a malformed nested value is refused with where it is`() {
+  test("a malformed nested value is refused with where it is") {
     val cases =
       mapOf(
         // An unknown field.
@@ -149,8 +109,7 @@ class TypedListObjectPropertyTest {
     )
   }
 
-  @Test
-  fun `the wire accepts a list wrapper on set and checks what it nests`() {
+  test("the wire accepts a list wrapper on set and checks what it nests") {
     assertNull(propertyWrapperIssue("list", json(TWO_CONTACTS).jsonObject))
     assertEquals(
       "list wrapper must contain exactly type and a values array",
@@ -162,8 +121,7 @@ class TypedListObjectPropertyTest {
     )
   }
 
-  @Test
-  fun `the inspector expands a list of objects into one row per item and field`() {
+  test("the inspector expands a list of objects into one row per item and field") {
     val fields = reducer.propertyFields(state("contacts" to TWO_CONTACTS))
     val contacts = fields.filter { it.structure?.property == "contacts" }
     assertEquals(
@@ -212,8 +170,7 @@ class TypedListObjectPropertyTest {
     assertEquals("member", pinned.first { it.name == "pinned.role" }.value)
   }
 
-  @Test
-  fun `editing a nested field writes the whole property and undoes as one edit`() {
+  test("editing a nested field writes the whole property and undoes as one edit") {
     val initial = state("contacts" to TWO_CONTACTS)
     val edited =
       reducer.reduce(
@@ -260,8 +217,7 @@ class TypedListObjectPropertyTest {
     assertEquals(json(TWO_CONTACTS), undoneAgain.contacts())
   }
 
-  @Test
-  fun `a draft the nested control would not accept is refused, keyed to the property`() {
+  test("a draft the nested control would not accept is refused, keyed to the property") {
     val refused =
       reducer.reduce(
         state("contacts" to TWO_CONTACTS),
@@ -285,8 +241,7 @@ class TypedListObjectPropertyTest {
     assertIs<CommandOutcome.Rejected>(notAScalar.lastOutcome)
   }
 
-  @Test
-  fun `rows are added from the element shape, removed and moved, each undoable`() {
+  test("rows are added from the element shape, removed and moved, each undoable") {
     val initial = state("contacts" to TWO_CONTACTS)
     fun edit(state: UiBuilderEditorState, change: EditorListEdit) =
       reducer.reduce(
@@ -334,8 +289,7 @@ class TypedListObjectPropertyTest {
     assertEquals(json(TWO_CONTACTS), reducer.reduce(undone, UiBuilderEditorEvent.Undo).contacts())
   }
 
-  @Test
-  fun `a list inside an object inside a list is edited the same way`() {
+  test("a list inside an object inside a list is edited the same way") {
     val tagged =
       reducer.reduce(
         state("contacts" to TWO_CONTACTS),
@@ -367,8 +321,7 @@ class TypedListObjectPropertyTest {
     assertEquals(emptyList(), CapabilityValidator(catalog).validate(named.document).issues)
   }
 
-  @Test
-  fun `an unset object property is written whole by its first field edit`() {
+  test("an unset object property is written whole by its first field edit") {
     val edited =
       reducer.reduce(
         state(),
@@ -387,8 +340,7 @@ class TypedListObjectPropertyTest {
     )
   }
 
-  @Test
-  fun `a structured row edits the anchor alone, so it never claims the whole selection`() {
+  test("a structured row edits the anchor alone, so it never claims the whole selection") {
     val single = document("contacts" to TWO_CONTACTS)
     val both =
       single.copy(
@@ -403,8 +355,7 @@ class TypedListObjectPropertyTest {
     assertEquals(listOf("inbox"), rows.map { it.nodeId }.distinct())
   }
 
-  @Test
-  fun `a list or object editor that does not parse leaves the property uneditable`() {
+  test("a list or object editor that does not parse leaves the property uneditable") {
     val broken =
       catalog.componentsById.getValue("acme/inbox").propertiesByName.getValue("broken").editor
     assertEquals(PropertyEditorControl.LIST, broken?.control)
@@ -418,33 +369,23 @@ class TypedListObjectPropertyTest {
     assertIs<CommandOutcome.Rejected>(refused.lastOutcome)
     assertNull(refused.document.nodes.getValue("inbox").properties["broken"])
   }
+}
 
-  private fun shape(property: String) =
-    assertNotNull(
-      catalog.componentsById
-        .getValue("acme/inbox")
-        .propertiesByName
-        .getValue(property)
-        .editor
-        ?.valueShape,
-    )
-
-  private companion object {
-    const val ADA =
-      """{"type": "object", "fields": {
+private const val ADA =
+  """{"type": "object", "fields": {
         "name": {"type": "string", "value": "Ada"},
         "tags": {"type": "list", "values": [{"type": "string", "value": "vip"}]}}}"""
 
-    const val TWO_CONTACTS =
-      """{"type": "list", "values": [
+private const val TWO_CONTACTS =
+  """{"type": "list", "values": [
         $ADA,
         {"type": "object", "fields": {
           "name": {"type": "string", "value": "Grace"},
           "unread": {"type": "int", "value": 2}}}]}"""
 
-    /** `Contact`'s editor, as `AdapterObjectCodec.editor` publishes it. */
-    const val CONTACT_EDITOR =
-      """{"control": "object", "objectType": "com.example.Contact", "fields": [
+/** `Contact`'s editor, as `AdapterObjectCodec.editor` publishes it. */
+private const val CONTACT_EDITOR =
+  """{"control": "object", "objectType": "com.example.Contact", "fields": [
           {"name": "name", "required": true, "jsonType": "string", "literalType": "string"},
           {"name": "unread", "required": false, "default": {"type": "int", "value": 0},
            "jsonType": "integer", "literalType": "int"},
@@ -454,12 +395,12 @@ class TypedListObjectPropertyTest {
            "jsonType": "array", "literalType": "list",
            "editor": {"control": "list", "element": {"jsonType": "string", "literalType": "string"}}}]}"""
 
-    /** One `Contact` as a list element, as `AdapterObjectCodec.shape()` publishes it. */
-    const val CONTACT_SHAPE =
-      """{"jsonType": "object", "literalType": "object", "editor": $CONTACT_EDITOR}"""
+/** One `Contact` as a list element, as `AdapterObjectCodec.shape()` publishes it. */
+private const val CONTACT_SHAPE =
+  """{"jsonType": "object", "literalType": "object", "editor": $CONTACT_EDITOR}"""
 
-    const val CATALOG =
-      """{"schema": "compose-ui-builder-capability/v1",
+private const val CATALOG =
+  """{"schema": "compose-ui-builder-capability/v1",
         "benchmark": {"id": "acme", "sourceRevision": "source", "catalogSystemId": "acme",
           "catalogRevision": "revision", "nativeRuntimeId": "runtime"},
         "components": [{"componentId": "acme/inbox", "displayName": "Inbox", "role": "Leaf",
@@ -471,5 +412,49 @@ class TypedListObjectPropertyTest {
             {"name": "broken", "jsonType": "string", "required": false,
              "editor": {"control": "list"}}],
           "wasm": {"platformSupported": true, "adapterStatus": "supported"}}]}"""
-  }
-}
+
+private val catalog = CapabilityCatalogParser.parse(CATALOG)
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private fun json(source: String): JsonElement = Json.parseToJsonElement(source)
+
+private fun document(vararg properties: Pair<String, String>) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "inbox",
+    title = "Inbox",
+    revision = 1,
+    catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("acme"))),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes =
+      mapOf(
+        "inbox" to
+          UiBuilderNode(
+            id = "inbox",
+            componentId = "acme/inbox",
+            properties = JsonObject(properties.associate { (name, value) -> name to json(value) }),
+          ),
+      ),
+  )
+
+private fun state(vararg properties: Pair<String, String>): UiBuilderEditorState =
+  reducer.initial(document(*properties), selectedNodeId = "inbox")
+
+private fun UiBuilderEditorState.contacts(): JsonObject =
+  assertNotNull(document.nodes.getValue("inbox").properties["contacts"]).jsonObject
+
+private fun issues(vararg properties: Pair<String, String>) =
+  CapabilityValidator(catalog).validate(document(*properties)).issues
+
+private fun shape(property: String) =
+  assertNotNull(
+    catalog.componentsById
+      .getValue("acme/inbox")
+      .propertiesByName
+      .getValue(property)
+      .editor
+      ?.valueShape,
+  )

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -18,7 +21,6 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -29,46 +31,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * layer, so its children's measured bounds must be mapped through that rotation: the selection
  * overlay and hit testing read them.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class WatchFaceSelectionBoundsTest {
-  private val designs: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
-      .first { it.isDirectory }
-
-  private fun snapshotOf(name: String, side: Int): UiBuilderInspectionSnapshot {
-    // Frozen at the template's preview time: with no `fixedTime` a face follows the real clock.
-    val document =
-      Json.decodeFromString(UiBuilderDocument.serializer(), File(designs, "$name.json").readText())
-        .let {
-          it.copy(
-            environment =
-              JsonObject(it.environment + ("fixedTime" to JsonPrimitive("2024-05-16T10:08:32Z"))),
-          )
-        }
-    var snapshot: UiBuilderInspectionSnapshot? = null
-    val px = side * 2
-    val scene =
-      ImageComposeScene(px, px, Density(2f)) {
-        MaterialTheme(darkColorScheme()) {
-          CompositionLocalProvider(LocalUiBuilderCatalogPlatform provides "watchface") {
-            Box(Modifier.size(side.dp)) {
-              UiBuilderSurface(document, onInspectionSnapshot = { snapshot = it })
-            }
-          }
-        }
-      }
-    try {
-      scene.render(0L)
-      scene.render(16_000_000L)
-    } finally {
-      scene.close()
-    }
-    return checkNotNull(snapshot)
-  }
-
-  @Test
-  fun `the minute hand's box wraps the hand as it is turned`() {
+val WatchFaceSelectionBoundsTest by testSuite {
+  test("the minute hand's box wraps the hand as it is turned") {
     val side = 225 // dp; at 2 px per dp the 450-wide face is 450 px, one px per WFF pixel
     val snapshot = snapshotOf("analog-watch-face", side)
     val bounds = checkNotNull(snapshot.nodes.first { it.nodeId == "minute-hand-body" }.bounds)
@@ -97,4 +61,40 @@ class WatchFaceSelectionBoundsTest {
       "expected ~($left, $top, $right, $bottom) but the hand reported $bounds",
     )
   }
+}
+
+private val designs: File =
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
+    .first { it.isDirectory }
+
+private fun snapshotOf(name: String, side: Int): UiBuilderInspectionSnapshot {
+  // Frozen at the template's preview time: with no `fixedTime` a face follows the real clock.
+  val document =
+    Json.decodeFromString(UiBuilderDocument.serializer(), File(designs, "$name.json").readText())
+      .let {
+        it.copy(
+          environment =
+            JsonObject(it.environment + ("fixedTime" to JsonPrimitive("2024-05-16T10:08:32Z"))),
+        )
+      }
+  var snapshot: UiBuilderInspectionSnapshot? = null
+  val px = side * 2
+  val scene =
+    ImageComposeScene(px, px, Density(2f)) {
+      MaterialTheme(darkColorScheme()) {
+        CompositionLocalProvider(LocalUiBuilderCatalogPlatform provides "watchface") {
+          Box(Modifier.size(side.dp)) {
+            UiBuilderSurface(document, onInspectionSnapshot = { snapshot = it })
+          }
+        }
+      }
+    }
+  try {
+    scene.render(0L)
+    scene.render(16_000_000L)
+  } finally {
+    scene.close()
+  }
+  return checkNotNull(snapshot)
 }

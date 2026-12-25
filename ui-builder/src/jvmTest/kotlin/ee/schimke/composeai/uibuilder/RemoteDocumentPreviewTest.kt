@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.compose.composeSupportReport
 import ee.schimke.composeai.uibuilder.canvas.decodeRemoteComposeDocument
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
@@ -32,116 +35,20 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-@OptIn(ExperimentalTestApi::class)
-class RemoteDocumentPreviewTest {
-  private val json = Json { ignoreUnknownKeys = true }
-  private val directory =
-    File(
-      System.getProperty("uiBuilderProjectDir"),
-      "../docs/design/evidence/ui-builder-live-document-preview",
-    )
-
-  private fun document(stem: String = "sample") =
-    json.decodeFromString<UiBuilderDocument>(File(directory, "$stem.uid").readText())
-
-  private fun ready(revision: Int = 0, stem: String = "sample") =
-    UiBuilderDocumentPreview.Ready(
-      revision,
-      Base64.encode(File(directory, "$stem.rc").readBytes()),
-    )
-
-  @Test
-  fun `Preview in the existing editor plays exported state and click actions`() {
+val RemoteDocumentPreviewTest by testSuite {
+  test("Preview in the existing editor plays exported state and click actions") {
     assertPlayback("sample")
   }
 
-  @Test
-  fun `a density-2 export keeps its displayed size and click coordinates`() {
+  test("a density-2 export keeps its displayed size and click coordinates") {
     assertPlayback("sample-density-2")
   }
 
-  @Test
-  fun `unsaved current content plays without claiming a saved revision`() {
+  test("unsaved current content plays without claiming a saved revision") {
     assertPlayback("sample", saved = false)
   }
 
-  private fun assertPlayback(stem: String, saved: Boolean = true) {
-    // The interactive document pane is mounted only when `UiBuilderBuildFeatures.remoteCompose` is
-    // set, so skip in builds without it rather than failing on a missing node.
-    org.junit.jupiter.api.Assumptions.assumeTrue(
-      UiBuilderBuildFeatures.remoteCompose,
-      "Enable with -PuiBuilderRemoteCompose=true",
-    )
-    val report =
-      decodeRemoteComposeDocument(ready(stem = stem).documentBase64)
-        .getOrThrow()
-        .composeSupportReport()
-    val legacyEmptyBox =
-      report.issues.any { it.detail.contains("RcBoxLayout requires LayoutComponentContent") }
-    if (System.getenv("VERIFY_REMOTE_DOCUMENT_PREVIEW") == "true") {
-      assertTrue(report.fullyRenderable, report.issues.toString())
-    }
-    org.junit.jupiter.api.Assumptions.assumeFalse(
-      legacyEmptyBox,
-      "Stage rc-players#92 to play the legal empty-Box fixture",
-    )
-    assertTrue(report.fullyRenderable, report.issues.toString())
-    runDesktopComposeUiTest(width = 1200, height = 1000) {
-      var requested: UiBuilderDocument? = null
-      val source = document(stem)
-      val pane =
-        UiBuilderVariantPane(
-          id = "fixture",
-          label = "Fixture",
-          widthDp = 360f,
-          heightDp = 360f,
-          document = source,
-        )
-      setContent {
-        MaterialTheme {
-          RemoteDocumentDesignPreviewPane(
-            document = source,
-            variants = listOf(pane),
-            authoritativeGeneration = 0,
-            request = {
-              requested = it
-              ready(it.revision, stem).copy(saved = saved)
-            },
-            modifier = Modifier.fillMaxSize(),
-          )
-        }
-      }
-      mainClock.advanceTimeBy(300)
-      waitForIdle()
-      val target = onNodeWithContentDescription("Remote document preview · Fixture")
-      target.assertExists()
-      assertEquals(360f, target.fetchSemanticsNode().boundsInRoot.width)
-      assertEquals(360f, target.fetchSemanticsNode().boundsInRoot.height)
-      fun color(expected: Color) {
-        mainClock.advanceTimeBy(1000)
-        waitForIdle()
-        val pixels = target.captureToImage().toPixelMap()
-        val actual = pixels[pixels.width / 2, pixels.height / 2]
-        assertTrue(
-          abs(actual.red - expected.red) < .06f &&
-            abs(actual.green - expected.green) < .06f &&
-            abs(actual.blue - expected.blue) < .06f,
-          "expected $expected, got $actual",
-        )
-      }
-      color(Color(0xff6750a4))
-      target.performTouchInput { click() }
-      color(Color(0xff008577))
-      target.performTouchInput { click() }
-      color(Color(0xff3949ab))
-      target.performTouchInput { click() }
-      color(Color(0xff6750a4))
-      assertEquals(document(stem), requested)
-    }
-  }
-
-  @Test
-  fun `the previous document stays visible while its replacement is captured`() =
+  test("the previous document stays visible while its replacement is captured") {
     runDesktopComposeUiTest(width = 1000, height = 800) {
       val replacement = CompletableDeferred<UiBuilderDocumentPreview>()
       var current by mutableStateOf(document())
@@ -179,47 +86,48 @@ class RemoteDocumentPreviewTest {
       runOnIdle { replacement.complete(ready(1)) }
       waitUntil { onAllNodesWithText("Updating Remote preview…").fetchSemanticsNodes().isEmpty() }
     }
-
-  @Test
-  fun `all widget hosts share one captured content document`() = runDesktopComposeUiTest {
-    val source = document()
-    val widget =
-      source.copy(
-        roots = listOf("widget-root"),
-        nodes =
-          mapOf(
-            "widget-root" to
-              UiBuilderNode(
-                id = "widget-root",
-                componentId = "remote-m3/widget-container-small",
-              ),
-          ),
-      )
-    var calls = 0
-    setContent {
-      MaterialTheme {
-        RemoteDocumentDesignPreviewPane(
-          document = widget,
-          variants = emptyList(),
-          authoritativeGeneration = 0,
-          request = {
-            calls++
-            UiBuilderDocumentPreview.Failed("Captured once")
-          },
-          modifier = Modifier.fillMaxSize(),
-        )
-      }
-    }
-    mainClock.advanceTimeBy(300)
-    waitForIdle()
-    onNodeWithText("Pixel Watch").assertExists()
-    onNodeWithText("Samsung").assertExists()
-    onNodeWithText("Rectangular").assertExists()
-    runOnIdle { assertEquals(1, calls) }
   }
 
-  @Test
-  fun `a pending save retries when the authoritative generation advances`() =
+  test("all widget hosts share one captured content document") {
+    runDesktopComposeUiTest {
+      val source = document()
+      val widget =
+        source.copy(
+          roots = listOf("widget-root"),
+          nodes =
+            mapOf(
+              "widget-root" to
+                UiBuilderNode(
+                  id = "widget-root",
+                  componentId = "remote-m3/widget-container-small",
+                ),
+            ),
+        )
+      var calls = 0
+      setContent {
+        MaterialTheme {
+          RemoteDocumentDesignPreviewPane(
+            document = widget,
+            variants = emptyList(),
+            authoritativeGeneration = 0,
+            request = {
+              calls++
+              UiBuilderDocumentPreview.Failed("Captured once")
+            },
+            modifier = Modifier.fillMaxSize(),
+          )
+        }
+      }
+      mainClock.advanceTimeBy(300)
+      waitForIdle()
+      onNodeWithText("Pixel Watch").assertExists()
+      onNodeWithText("Samsung").assertExists()
+      onNodeWithText("Rectangular").assertExists()
+      runOnIdle { assertEquals(1, calls) }
+    }
+  }
+
+  test("a pending save retries when the authoritative generation advances") {
     runDesktopComposeUiTest {
       var generation by mutableIntStateOf(0)
       var calls = 0
@@ -242,13 +150,14 @@ class RemoteDocumentPreviewTest {
       onNodeWithText("Located export diagnostic").assertExists()
       assertEquals(2, calls)
     }
+  }
 
-  @Test
-  fun `the catalog routes Browser Preview to document playback and leaves Native explicit`() =
+  test("the catalog routes Browser Preview to document playback and leaves Native explicit") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val base =
         CapabilityCatalogParser.parse(
-          checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+          checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+            .readText(),
         )
       val catalog =
         base.copy(
@@ -285,13 +194,14 @@ class RemoteDocumentPreviewTest {
         assertEquals(0, nativeRequests)
       }
     }
+  }
 
-  @Test
-  fun `opening Native requests only the authoritative compile lane`() =
+  test("opening Native requests only the authoritative compile lane") {
     runDesktopComposeUiTest(width = 1200, height = 900) {
       val base =
         CapabilityCatalogParser.parse(
-          checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+          checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+            .readText(),
         )
       val catalog =
         base.copy(
@@ -326,36 +236,131 @@ class RemoteDocumentPreviewTest {
         assertEquals(1, nativeRequests)
       }
     }
+  }
 
-  @Test
-  fun `a late response cannot replace a newer revision`() = runDesktopComposeUiTest {
-    val late = CompletableDeferred<UiBuilderDocumentPreview>()
-    var current by mutableStateOf(document())
+  test("a late response cannot replace a newer revision") {
+    runDesktopComposeUiTest {
+      val late = CompletableDeferred<UiBuilderDocumentPreview>()
+      var current by mutableStateOf(document())
+      setContent {
+        MaterialTheme {
+          RemoteDocumentPreviewPane(
+            current,
+            0,
+            { requested ->
+              if (requested.revision == 0) withContext(NonCancellable) { late.await() }
+              else UiBuilderDocumentPreview.Failed("Current revision diagnostic")
+            },
+            Modifier.fillMaxSize(),
+          )
+        }
+      }
+      onNodeWithText("Preparing preview…").assertExists()
+      runOnIdle { current = current.copy(revision = 1) }
+      onNodeWithText("Current revision diagnostic").assertExists()
+      runOnIdle { late.complete(UiBuilderDocumentPreview.Failed("Stale diagnostic")) }
+      onNodeWithText("Current revision diagnostic").assertExists()
+      onNodeWithText("Stale diagnostic").assertDoesNotExist()
+    }
+  }
+
+  test("a response with the wrong revision is refused") {
+    runDesktopComposeUiTest {
+      setContent { RemoteDocumentPreviewPane(document(), 0, { ready(2) }, Modifier.fillMaxSize()) }
+      onNodeWithText("Preview returned a different revision").assertExists()
+      onNodeWithContentDescription("Interactive document preview").assertDoesNotExist()
+    }
+  }
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private val directory =
+  File(
+    System.getProperty("uiBuilderProjectDir"),
+    "../docs/design/evidence/ui-builder-live-document-preview",
+  )
+
+private fun document(stem: String = "sample") =
+  json.decodeFromString<UiBuilderDocument>(File(directory, "$stem.uid").readText())
+
+private fun ready(revision: Int = 0, stem: String = "sample") =
+  UiBuilderDocumentPreview.Ready(
+    revision,
+    Base64.encode(File(directory, "$stem.rc").readBytes()),
+  )
+
+private fun assertPlayback(stem: String, saved: Boolean = true) {
+  // The interactive document pane is mounted only when `UiBuilderBuildFeatures.remoteCompose` is
+  // set, so skip in builds without it rather than failing on a missing node.
+  org.junit.jupiter.api.Assumptions.assumeTrue(
+    UiBuilderBuildFeatures.remoteCompose,
+    "Enable with -PuiBuilderRemoteCompose=true",
+  )
+  val report =
+    decodeRemoteComposeDocument(ready(stem = stem).documentBase64)
+      .getOrThrow()
+      .composeSupportReport()
+  val legacyEmptyBox =
+    report.issues.any { it.detail.contains("RcBoxLayout requires LayoutComponentContent") }
+  if (System.getenv("VERIFY_REMOTE_DOCUMENT_PREVIEW") == "true") {
+    assertTrue(report.fullyRenderable, report.issues.toString())
+  }
+  org.junit.jupiter.api.Assumptions.assumeFalse(
+    legacyEmptyBox,
+    "Stage rc-players#92 to play the legal empty-Box fixture",
+  )
+  assertTrue(report.fullyRenderable, report.issues.toString())
+  runDesktopComposeUiTest(width = 1200, height = 1000) {
+    var requested: UiBuilderDocument? = null
+    val source = document(stem)
+    val pane =
+      UiBuilderVariantPane(
+        id = "fixture",
+        label = "Fixture",
+        widthDp = 360f,
+        heightDp = 360f,
+        document = source,
+      )
     setContent {
       MaterialTheme {
-        RemoteDocumentPreviewPane(
-          current,
-          0,
-          { requested ->
-            if (requested.revision == 0) withContext(NonCancellable) { late.await() }
-            else UiBuilderDocumentPreview.Failed("Current revision diagnostic")
+        RemoteDocumentDesignPreviewPane(
+          document = source,
+          variants = listOf(pane),
+          authoritativeGeneration = 0,
+          request = {
+            requested = it
+            ready(it.revision, stem).copy(saved = saved)
           },
-          Modifier.fillMaxSize(),
+          modifier = Modifier.fillMaxSize(),
         )
       }
     }
-    onNodeWithText("Preparing preview…").assertExists()
-    runOnIdle { current = current.copy(revision = 1) }
-    onNodeWithText("Current revision diagnostic").assertExists()
-    runOnIdle { late.complete(UiBuilderDocumentPreview.Failed("Stale diagnostic")) }
-    onNodeWithText("Current revision diagnostic").assertExists()
-    onNodeWithText("Stale diagnostic").assertDoesNotExist()
-  }
-
-  @Test
-  fun `a response with the wrong revision is refused`() = runDesktopComposeUiTest {
-    setContent { RemoteDocumentPreviewPane(document(), 0, { ready(2) }, Modifier.fillMaxSize()) }
-    onNodeWithText("Preview returned a different revision").assertExists()
-    onNodeWithContentDescription("Interactive document preview").assertDoesNotExist()
+    mainClock.advanceTimeBy(300)
+    waitForIdle()
+    val target = onNodeWithContentDescription("Remote document preview · Fixture")
+    target.assertExists()
+    assertEquals(360f, target.fetchSemanticsNode().boundsInRoot.width)
+    assertEquals(360f, target.fetchSemanticsNode().boundsInRoot.height)
+    fun color(expected: Color) {
+      mainClock.advanceTimeBy(1000)
+      waitForIdle()
+      val pixels = target.captureToImage().toPixelMap()
+      val actual = pixels[pixels.width / 2, pixels.height / 2]
+      assertTrue(
+        abs(actual.red - expected.red) < .06f &&
+          abs(actual.green - expected.green) < .06f &&
+          abs(actual.blue - expected.blue) < .06f,
+        "expected $expected, got $actual",
+      )
+    }
+    color(Color(0xff6750a4))
+    target.performTouchInput { click() }
+    color(Color(0xff008577))
+    target.performTouchInput { click() }
+    color(Color(0xff3949ab))
+    target.performTouchInput { click() }
+    color(Color(0xff6750a4))
+    assertEquals(document(stem), requested)
   }
 }

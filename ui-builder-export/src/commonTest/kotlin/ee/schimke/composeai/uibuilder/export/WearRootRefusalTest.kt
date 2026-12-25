@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -13,14 +13,8 @@ import kotlinx.serialization.json.put
  * A Wear design whose root is neither the screen scaffold nor a widget container gets one refusal
  * naming the root, not a "no component" refusal per node.
  */
-class WearRootRefusalTest {
-  private val expected =
-    "the root is `wear-m3/button`, but a Wear design exports only as a Wear screen or a Wear " +
-      "widget: put its content inside a `wear-m3/screen-scaffold` (or start from the " +
-      "\"wear-screen\" template), or make the root a Wear widget container"
-
-  @Test
-  fun `a bare wear button at the root is refused with what to do, once`() {
+val WearRootRefusalTest by testSuite {
+  test("a bare wear button at the root is refused with what to do, once") {
     val bare = document(listOf("cell-0"), button("cell-0"))
 
     val refused =
@@ -31,8 +25,7 @@ class WearRootRefusalTest {
     assertEquals(listOf(expected), refused.reasons)
   }
 
-  @Test
-  fun `the saved document takes the same road, so the served export says the same thing`() {
+  test("the saved document takes the same road, so the served export says the same thing") {
     val saved = document(listOf("cell-0"), button("cell-0")).toDesignDocumentV1()
 
     assertTrue(RecordFreeExport.applies(saved, UiBuilderCatalogPlatform.WEAR))
@@ -43,8 +36,7 @@ class WearRootRefusalTest {
     assertEquals(listOf(expected), refused.reasons)
   }
 
-  @Test
-  fun `the tagged overloads give the same sentence when handed the platform`() {
+  test("the tagged overloads give the same sentence when handed the platform") {
     // The server's native preview lane needs `tagNodes`, which only the platform-less overloads
     // take. Handed the platform, they refuse exactly as the export does; without it, nothing moves.
     val bare = document(listOf("cell-0"), button("cell-0"))
@@ -80,8 +72,7 @@ class WearRootRefusalTest {
     )
   }
 
-  @Test
-  fun `several roots are named as several roots`() {
+  test("several roots are named as several roots") {
     val two = document(listOf("cell-0", "cell-1"), button("cell-0") + button("cell-1"))
 
     val refused =
@@ -99,8 +90,7 @@ class WearRootRefusalTest {
     )
   }
 
-  @Test
-  fun `a wear screen holding the same button still generates`() {
+  test("a wear screen holding the same button still generates") {
     val screen =
       document(
         listOf("screen"),
@@ -125,8 +115,7 @@ class WearRootRefusalTest {
     )
   }
 
-  @Test
-  fun `only a wear catalog's own components are claimed`() {
+  test("only a wear catalog's own components are claimed") {
     // Nothing here is a `wear-m3` or `remote-m3` component, so no Wear emitter is the one that
     // would have written it and the record-driven generator still owns the question.
     val plain = document(listOf("col"), mapOf("col" to UiBuilderNode("col", "layout/column")))
@@ -137,52 +126,57 @@ class WearRootRefusalTest {
     val bare = document(listOf("cell-0"), button("cell-0"))
     assertNull(RecordFreeExport.generate(bare, UiBuilderCatalogPlatform.MOBILE))
   }
-
-  private fun button(id: String) =
-    mapOf(
-      id to UiBuilderNode(id, "wear-m3/button", slots = mapOf("content" to listOf("$id-label"))),
-      "$id-label" to
-        UiBuilderNode(
-          "$id-label",
-          "wear-m3/text",
-          properties =
-            buildJsonObject {
-              put(
-                "text",
-                buildJsonObject {
-                  put("type", "string")
-                  put("value", "Start")
-                },
-              )
-            },
-        ),
-    )
-
-  private fun document(roots: List<String>, nodes: Map<String, UiBuilderNode>) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "wear-root",
-      title = "Wear root",
-      revision = 1,
-      catalogPin =
-        buildJsonObject {
-          put("systemId", "wear-m3")
-          put("catalogRevision", "wear-screen-scaffold-v1")
-          put("capabilityDigest", "candidate")
-          put("nativeRuntimeId", "candidate")
-        },
-      environment =
-        buildJsonObject {
-          put("widthDp", 192)
-          put("heightDp", 192)
-          put("density", 2.0)
-          put("theme", "dark")
-          put("locale", "en-US")
-          put("fontScale", 1.0)
-          put("layoutDirection", "ltr")
-        },
-      stateVariables = JsonObject(emptyMap()),
-      roots = roots,
-      nodes = nodes,
-    )
 }
+
+private val expected =
+  "the root is `wear-m3/button`, but a Wear design exports only as a Wear screen or a Wear " +
+    "widget: put its content inside a `wear-m3/screen-scaffold` (or start from the " +
+    "\"wear-screen\" template), or make the root a Wear widget container"
+
+private fun button(id: String) =
+  mapOf(
+    id to UiBuilderNode(id, "wear-m3/button", slots = mapOf("content" to listOf("$id-label"))),
+    "$id-label" to
+      UiBuilderNode(
+        "$id-label",
+        "wear-m3/text",
+        properties =
+          buildJsonObject {
+            put(
+              "text",
+              buildJsonObject {
+                put("type", "string")
+                put("value", "Start")
+              },
+            )
+          },
+      ),
+  )
+
+private fun document(roots: List<String>, nodes: Map<String, UiBuilderNode>) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "wear-root",
+    title = "Wear root",
+    revision = 1,
+    catalogPin =
+      buildJsonObject {
+        put("systemId", "wear-m3")
+        put("catalogRevision", "wear-screen-scaffold-v1")
+        put("capabilityDigest", "candidate")
+        put("nativeRuntimeId", "candidate")
+      },
+    environment =
+      buildJsonObject {
+        put("widthDp", 192)
+        put("heightDp", 192)
+        put("density", 2.0)
+        put("theme", "dark")
+        put("locale", "en-US")
+        put("fontScale", 1.0)
+        put("layoutDirection", "ltr")
+      },
+    stateVariables = JsonObject(emptyMap()),
+    roots = roots,
+    nodes = nodes,
+  )
