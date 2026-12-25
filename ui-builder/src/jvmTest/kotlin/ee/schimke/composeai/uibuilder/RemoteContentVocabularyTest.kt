@@ -161,7 +161,7 @@ val RemoteContentVocabularyTest by testSuite {
       emitted(
         widgetWithRemoteContentVocabulary(
           image("album-art"),
-          image("album-art"),
+          image("album-art", id = "art-album-art-again"),
           image("logo"),
         ),
       )
@@ -486,13 +486,10 @@ private fun node(
     slots = if (children.isEmpty()) emptyMap() else mapOf("children" to children),
   )
 
-/** Gives each image node an id of its own. */
-private var imageIds = 0
-
 private fun image(
   assetKey: String,
   description: String? = null,
-  id: String = "art-${assetKey.ifEmpty { "none" }}-${imageIds++}",
+  id: String = "art-${assetKey.ifEmpty { "none" }}",
 ): UiBuilderNode =
   UiBuilderNode(
     id = id,

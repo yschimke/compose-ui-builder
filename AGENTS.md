@@ -39,10 +39,13 @@ still answer for it.
 - Write tests with TestBalloon, asserting with `kotlin.test`:
   `val FooTest by testSuite { test("what it does") { … } }`, in a module that applies
   `alias(libs.plugins.testballoon)`.
-  - Loop around `test`, not inside one, so each case is a test of its own.
+  - Loop around `test`, not inside one, so each case is a test of its own. A loop over a whole
+    catalog or a range of numbers, or one after setup its cases share, may stay in one test if its
+    messages name the case.
   - State a test changes goes in a fixture, new for each test:
-    `testFixture { object { … } }.closeWith { … }.asContextForEach { … }`. A file-level value is set up
-    while tests are discovered, where a failure stops the whole module.
+    `testFixture { object { … } }.closeWith { … }.asContextForEach { … }`. A file-level value is
+    shared by the whole suite and set up while tests are discovered, where a failure stops the whole
+    module.
   - An opt-in test takes `testConfig = if (asked) TestConfig else TestConfig.disable()`, not an
     `exclude` on the Gradle task, which TestBalloon ignores.
   - Filters need a trailing wildcard: `--tests '*FooTest*'`.

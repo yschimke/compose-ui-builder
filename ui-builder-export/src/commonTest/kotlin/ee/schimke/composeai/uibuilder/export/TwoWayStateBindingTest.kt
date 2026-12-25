@@ -25,15 +25,13 @@ val TwoWayStateBindingTest by testSuite {
     assertNull(TwoWayStateBinding.writeBackVariable(null, null))
   }
 
-  test("an authored write of the same variable wins") {
-    val property = json("""{"type":"state","variable":"notify"}""")
-    for (kind in listOf("toggle", "set", "select", "setText", "selectOrClear", "increment")) {
+  for (kind in listOf("toggle", "set", "select", "setText", "selectOrClear", "increment")) {
+    test("an authored write of the same variable wins: $kind") {
       assertNull(
         TwoWayStateBinding.writeBackVariable(
-          property,
+          json("""{"type":"state","variable":"notify"}"""),
           json("""[{"type":"$kind","variable":"notify","value":true}]"""),
         ),
-        kind,
       )
     }
   }
