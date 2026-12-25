@@ -87,7 +87,7 @@ val RenameDesignTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(
       checkNotNull(
           object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"),
@@ -95,10 +95,14 @@ private val fixture =
         .readText(),
     )
     .jsonObject
+}
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
-private val document = UiBuilderReducer.replay(fixture).document
+private val document by lazy {
+  UiBuilderReducer.replay(fixture).document
+}

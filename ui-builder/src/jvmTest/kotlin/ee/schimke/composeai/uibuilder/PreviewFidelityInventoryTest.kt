@@ -57,7 +57,9 @@ val PreviewFidelityInventoryTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()

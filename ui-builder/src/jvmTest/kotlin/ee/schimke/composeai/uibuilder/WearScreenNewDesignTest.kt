@@ -92,8 +92,9 @@ val WearScreenNewDesignTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
+}
 
 private fun seed(templateId: String) =
   publishedTestSeed(

@@ -34,10 +34,11 @@ val TimelineWindowCommitTest by testSuite {
   }
 }
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { it.isDirectory }
+}
 
 private val reducer by lazy {
   val composed =
@@ -60,11 +61,12 @@ private val reducer by lazy {
   UiBuilderEditorReducer(CapabilityCatalogParser.parse(Json.encodeToString(served)))
 }
 
-private val template =
+private val template by lazy {
   Json.decodeFromString(
     UiBuilderDocument.serializer(),
     File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
   )
+}
 
 private fun UiBuilderDocument.value(id: String, name: String) =
   ((nodes.getValue(id).properties[name] as JsonObject)["value"])!!.jsonPrimitive.content.toFloat()

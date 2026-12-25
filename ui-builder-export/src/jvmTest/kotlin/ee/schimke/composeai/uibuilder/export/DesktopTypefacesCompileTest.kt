@@ -129,21 +129,24 @@ val DesktopTypefacesCompileTest by testSuite {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
+}
 
 private fun fixture(name: String) = File(root, "docs/design/fixtures/ui-builder/$name").readText()
 
-private val record: ComponentRecordFile = run {
-  fun read(name: String) = json.decodeFromString<ComponentRecordFile>(fixture(name))
-  val m3 = read("m3-catalog-components-v1.json")
-  m3
-    .newBuilder()
-    .also { b ->
-      b.components = m3.components + read("compose-foundation-components-v1.json").components
-    }
-    .build()
+private val record: ComponentRecordFile by lazy {
+  run {
+    fun read(name: String) = json.decodeFromString<ComponentRecordFile>(fixture(name))
+    val m3 = read("m3-catalog-components-v1.json")
+    m3
+      .newBuilder()
+      .also { b ->
+        b.components = m3.components + read("compose-foundation-components-v1.json").components
+      }
+      .build()
+  }
 }
 
 private val document =
@@ -187,7 +190,8 @@ private fun source(typefaces: TypefaceTarget? = null): String =
 /** The standard library, and CMP desktop's Material 3 with everything it brings. */
 private val stdlib = File(Unit::class.java.protectionDomain.codeSource.location.toURI()).path
 
-private val desktopCompose =
+private val desktopCompose by lazy {
   checkNotNull(System.getProperty("desktopCompose.classpath")) {
     "the build passes CMP desktop's classpath as -DdesktopCompose.classpath"
   }
+}

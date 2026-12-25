@@ -146,21 +146,27 @@ private val UNADVERTISED =
     "shape/colour-dot",
   )
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val jetcaster =
+private val jetcaster by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
-private val confetti =
+private val confetti by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/confetti-schedule-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 /**
  * A column holding one of each of the five, built by the reducer and edited as an operator would (a

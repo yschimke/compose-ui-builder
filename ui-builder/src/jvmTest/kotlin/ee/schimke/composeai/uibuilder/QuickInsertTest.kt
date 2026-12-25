@@ -243,18 +243,25 @@ val QuickInsertTest by testSuite {
 /** A point on the Jetcaster design as a 1600 × 1050 window draws it. */
 private val DESIGN = Offset(420f, 600f)
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 /** A grid that takes any composable, so every component has somewhere to land. */
-private val grid = reducer.initial(document, selectedNodeId = "discover-grid")
+private val grid by lazy {
+  reducer.initial(document, selectedNodeId = "discover-grid")
+}
 
 private fun ids(state: UiBuilderEditorState, query: String) =
   reducer.quickInsertItems(state, query).map { it.componentId }

@@ -74,14 +74,18 @@ val McpAppDesignCollectionTest by testSuite {
   }
 }
 
-private val home =
+private val home by lazy {
   UidDesignFiles.decode(
     checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText(),
   )
+}
 
-private val detail = home.copy(id = "detail", title = "Detail")
+private val detail by lazy {
+  home.copy(id = "detail", title = "Detail")
+}
 
-private val text =
+private val text by lazy {
   UidDesignFiles.encodeCollection(UidDesignCollection(home.id, listOf(home, detail)))
+}
 
 private val uri = "host-resource://screens"

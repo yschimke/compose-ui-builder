@@ -95,12 +95,18 @@ val UidDesignCollectionTest by testSuite {
   }
 }
 
-private val fixture: String =
+private val fixture: String by lazy {
   checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText()
+}
 
-private val home: UiBuilderDocument = UidDesignFiles.decode(fixture)
+private val home: UiBuilderDocument by lazy {
+  UidDesignFiles.decode(fixture)
+}
 
-private val detail: UiBuilderDocument = home.copy(id = "detail", title = "Detail")
+private val detail: UiBuilderDocument by lazy {
+  home.copy(id = "detail", title = "Detail")
+}
 
-private val text =
+private val text by lazy {
   UidDesignFiles.encodeCollection(UidDesignCollection("detail", listOf(home, detail)))
+}

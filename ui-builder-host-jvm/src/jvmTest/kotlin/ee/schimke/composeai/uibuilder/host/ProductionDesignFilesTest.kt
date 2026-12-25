@@ -39,5 +39,6 @@ val ProductionDesignFilesTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   checkNotNull(object {}.javaClass.classLoader.getResource("production-editor.uid")).readText()
+}

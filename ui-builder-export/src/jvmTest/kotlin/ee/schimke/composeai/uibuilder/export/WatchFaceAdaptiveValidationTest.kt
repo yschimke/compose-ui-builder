@@ -603,10 +603,11 @@ val WatchFaceAdaptiveValidationTest by testSuite {
   }
 }
 
-private val fixtures =
+private val fixtures by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { it.isDirectory }
+}
 
 private fun design(catalog: String, name: String): UiBuilderDocument =
   Json.decodeFromString(
@@ -614,7 +615,9 @@ private fun design(catalog: String, name: String): UiBuilderDocument =
     File(fixtures, "$catalog/designs/$name.json").readText(),
   )
 
-private val template = design("rc-watchface", "adaptive-watch-face")
+private val template by lazy {
+  design("rc-watchface", "adaptive-watch-face")
+}
 
 private fun value(v: Any): JsonObject =
   JsonObject(

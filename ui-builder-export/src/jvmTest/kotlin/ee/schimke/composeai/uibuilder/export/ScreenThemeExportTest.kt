@@ -160,23 +160,26 @@ val ScreenThemeExportTest by testSuite {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
+}
 
 /** The m3 record plus the foundation one, for the board's `Column`; the two claim no id twice. */
-private val record: ComponentRecordFile = run {
-  fun read(name: String) =
-    json.decodeFromString<ComponentRecordFile>(
-      File(root, "docs/design/fixtures/ui-builder/$name").readText(),
-    )
-  val m3 = read("m3-catalog-components-v1.json")
-  m3
-    .newBuilder()
-    .also { b ->
-      b.components = m3.components + read("compose-foundation-components-v1.json").components
-    }
-    .build()
+private val record: ComponentRecordFile by lazy {
+  run {
+    fun read(name: String) =
+      json.decodeFromString<ComponentRecordFile>(
+        File(root, "docs/design/fixtures/ui-builder/$name").readText(),
+      )
+    val m3 = read("m3-catalog-components-v1.json")
+    m3
+      .newBuilder()
+      .also { b ->
+        b.components = m3.components + read("compose-foundation-components-v1.json").components
+      }
+      .build()
+  }
 }
 
 private fun document(theme: String = "light", surface: String, text: String = "") =

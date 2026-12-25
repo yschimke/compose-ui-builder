@@ -35,8 +35,8 @@ import org.jetbrains.skia.EncodedImageFormat
  * `build/wear-sample-canvas/` for `docs/design/UI_BUILDER_WEAR_SAMPLES.md`.
  */
 val WearSampleDesignCanvasTest by testSuite {
-  test("every sample's labels reach the canvas, with nothing unsupported") {
-    for (design in samples) {
+  for (design in samples) {
+    test("every sample's labels reach the canvas, with nothing unsupported: $design") {
       val document = document(design)
       runDesktopComposeUiTest(width = 400, height = 1600) {
         setContent { WearCatalogAdapters { UiBuilderSurface(document, unrolled = true) } }

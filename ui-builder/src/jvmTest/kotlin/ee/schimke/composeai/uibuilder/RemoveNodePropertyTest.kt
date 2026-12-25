@@ -107,9 +107,13 @@ val RemoveNodePropertyTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val validator = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+private val validator by lazy {
+  CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+}
 
 private fun CollaborationState.nodeProperty(nodeId: String, property: String) =
   document.nodes.getValue(nodeId).properties[property]

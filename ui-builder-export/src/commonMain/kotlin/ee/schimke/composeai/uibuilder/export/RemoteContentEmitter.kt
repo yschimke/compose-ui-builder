@@ -3080,8 +3080,8 @@ internal class RemoteContentEmitter(
           "${UiDrawing.GRADIENT_TILE_MODES} on a horizontal, vertical or radial gradient"
       return null
     }
-    usedComponentImports += "androidx.compose.ui.graphics.TileMode"
-    arguments += "tileMode = TileMode.${tileMode.replaceFirstChar(Char::uppercaseChar)}"
+    usedComponentImports += "androidx.compose.remote.creation.compose.state.RemoteTileMode"
+    arguments += "tileMode = RemoteTileMode.${tileMode.replaceFirstChar(Char::uppercaseChar)}"
     return arguments
   }
 

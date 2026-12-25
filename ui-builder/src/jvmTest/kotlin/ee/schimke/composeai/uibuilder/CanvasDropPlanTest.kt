@@ -150,7 +150,7 @@ val CanvasDropPlanTest by testSuite {
   }
 }
 
-private val FIXTURE =
+private val FIXTURE by lazy {
   Json.parseToJsonElement(
       """
       {
@@ -232,17 +232,26 @@ private val FIXTURE =
         .trimIndent(),
     )
     .jsonObject
+}
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+private val document by lazy {
+  UiBuilderReducer.replay(FIXTURE.jsonObject).document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()
 
-private val state = reducer.initial(document, selectedNodeId = "plan-a")
+private val state by lazy {
+  reducer.initial(document, selectedNodeId = "plan-a")
+}
 
 /** A slot's union, as the renderer would report it. */
 private fun slot(parent: String, name: String, bounds: Rect) =
@@ -277,7 +286,7 @@ private val nodeBounds =
     "plan-c" to Rect(10f, 200f, 150f, 280f),
   )
 
-private val slots =
+private val slots by lazy {
   listOf(
     slot("plan-scaffold", "topBar", Rect(0f, 0f, 300f, 20f)),
     slot("plan-scaffold", "content", Rect(0f, 20f, 300f, 300f)),
@@ -285,6 +294,7 @@ private val slots =
     slot("plan-column", "children", Rect(10f, 20f, 290f, 280f)),
     slot("plan-box", "children", Rect(20f, 110f, 280f, 190f)),
   )
+}
 
 private fun dropPlan(x: Float, y: Float) =
   reducer.catalogDropPlan(state, "m3/text", slots, nodeBounds, x, y)

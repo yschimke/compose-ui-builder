@@ -55,7 +55,7 @@ val SelectionBreadcrumbTest by testSuite {
   }
 }
 
-private val FIXTURE =
+private val FIXTURE by lazy {
   Json.parseToJsonElement(
       """
       {
@@ -137,12 +137,19 @@ private val FIXTURE =
         .trimIndent(),
     )
     .jsonObject
+}
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+private val document by lazy {
+  UiBuilderReducer.replay(FIXTURE.jsonObject).document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()

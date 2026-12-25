@@ -209,7 +209,7 @@ val MobileViewTabsTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(
       checkNotNull(
           object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"),
@@ -217,10 +217,15 @@ private val fixture =
         .readText(),
     )
     .jsonObject
+}
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 private val phone = UiBuilderDevicePreset("id:pixel_7", "Pixel 7", "Phones", 411, 914, 2.625)
 
@@ -228,7 +233,7 @@ private val tablet =
   UiBuilderDevicePreset("id:pixel_tablet", "Pixel Tablet", "Tablets", 1280, 800, 2.0)
 
 /** The fixture, targeting both devices. */
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(fixture).document.let { base ->
     val initial = reducer.initial(base, selectedNodeId = null)
     val settings = initial.document.screenEnvironmentSettings()
@@ -241,6 +246,7 @@ private val document =
       )
       .document
   }
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -64,11 +64,15 @@ val PaletteExportStatusTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val state =
+private val state by lazy {
   reducer.initial(
     UiBuilderReducer.replay(
         Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
@@ -76,13 +80,14 @@ private val state =
       .document,
     selectedNodeId = "discover-grid",
   )
+}
 
 /**
  * The capability ids the embedded record can print a call site for, from BOTH files: the builder's
  * `layout/`, `shape/` and `asset/` record and the m3 one, merged by
  * `:ui-builder:embedComponentRecord`.
  */
-private val covered: Set<String> =
+private val covered: Set<String> by lazy {
   listOf("m3-catalog-components-v1.json", "compose-foundation-components-v1.json")
     .flatMap { name ->
       Json.parseToJsonElement(resource("/$name"))
@@ -95,6 +100,7 @@ private val covered: Set<String> =
         .map { it.jsonPrimitive.content }
     }
     .toSet()
+}
 
 private fun items() =
   reducer

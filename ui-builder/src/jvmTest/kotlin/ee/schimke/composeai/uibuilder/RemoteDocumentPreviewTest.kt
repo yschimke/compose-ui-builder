@@ -275,11 +275,12 @@ val RemoteDocumentPreviewTest by testSuite {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val directory =
+private val directory by lazy {
   File(
     System.getProperty("uiBuilderProjectDir"),
     "../docs/design/evidence/ui-builder-live-document-preview",
   )
+}
 
 private fun document(stem: String = "sample") =
   json.decodeFromString<UiBuilderDocument>(File(directory, "$stem.uid").readText())

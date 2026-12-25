@@ -175,15 +175,20 @@ val RecentComponentsTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()
@@ -200,7 +205,9 @@ private fun recentShelf(state: UiBuilderEditorState): List<String> =
     .map { it.item.componentId }
 
 /** A grid that takes any composable, so every insert below has somewhere to land. */
-private val base = reducer.initial(document, selectedNodeId = "discover-grid")
+private val base by lazy {
+  reducer.initial(document, selectedNodeId = "discover-grid")
+}
 
 /**
  * [componentId] inserted into the grid. The target is asked of [base] rather than [state]: an

@@ -140,7 +140,9 @@ val InlineRemoteContentTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
 private fun screenWithRemoteContent(): UiBuilderDocument =
   document(

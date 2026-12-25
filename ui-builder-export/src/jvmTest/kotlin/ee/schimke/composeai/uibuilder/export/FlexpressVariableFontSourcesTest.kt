@@ -194,13 +194,16 @@ val FlexpressVariableFontSourcesTest by testSuite {
 
 private const val PACKAGE = "generated.uibuilder"
 
-private val fonts =
+private val fonts by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .map { File(it, "assets/rc-fonts") }
     .first { File(it, "fonts.json").isFile }
+}
 
-private val sources = FlexpressVariableFontSources {
-  File(fonts, it).takeIf(File::isFile)?.readBytes()
+private val sources by lazy {
+  FlexpressVariableFontSources {
+    File(fonts, it).takeIf(File::isFile)?.readBytes()
+  }
 }
 
 private fun request(
@@ -219,12 +222,14 @@ private fun generated(
 
 private val stdlib = File(Unit::class.java.protectionDomain.codeSource.location.toURI()).path
 
-private val desktopCompose =
+private val desktopCompose by lazy {
   checkNotNull(System.getProperty("desktopCompose.classpath")) {
     "the build passes CMP desktop's classpath as -DdesktopCompose.classpath"
   }
+}
 
-private val composePlugin =
+private val composePlugin by lazy {
   checkNotNull(System.getProperty("composeCompiler.plugin")) {
     "the build passes the Compose compiler plugin as -DcomposeCompiler.plugin"
   }
+}

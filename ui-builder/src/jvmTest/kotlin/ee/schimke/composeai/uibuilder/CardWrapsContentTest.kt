@@ -105,7 +105,7 @@ private const val HEIGHT = 915
 
 private const val DOT = 8
 
-private val reference =
+private val reference by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(
           checkNotNull(object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"))
@@ -114,6 +114,7 @@ private val reference =
         .jsonObject,
     )
     .document
+}
 
 private fun measure(document: UiBuilderDocument): Map<String, UiBuilderPixelBounds> {
   var snapshot: UiBuilderInspectionSnapshot? = null

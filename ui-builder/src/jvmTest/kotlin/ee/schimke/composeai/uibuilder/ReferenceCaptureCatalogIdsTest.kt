@@ -115,10 +115,11 @@ private fun withExtraComponent(source: String, componentId: String, displayName:
 }
 
 /** The packaged catalog with one more component on it, the way a published catalog adds them. */
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     withExtraComponent(resource("/m3-catalog-capabilities-v1.json"), UNDRAWN, DISPLAY_NAME),
   )
+}
 
 private fun blankDocument() =
   UiBuilderDocument(

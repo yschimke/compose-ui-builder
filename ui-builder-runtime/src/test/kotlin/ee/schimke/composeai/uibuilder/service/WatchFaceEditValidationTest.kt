@@ -438,9 +438,10 @@ val WatchFaceEditValidationTest by testSuite {
     }
 }
 
-private val repo: File =
+private val repo: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+}
 
 private val owner = AuthenticatedUiBuilderActor("owner")
 

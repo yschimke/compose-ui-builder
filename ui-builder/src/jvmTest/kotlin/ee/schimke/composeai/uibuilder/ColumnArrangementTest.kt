@@ -108,7 +108,7 @@ private const val SIZE = 64
 /** The marker diameter, so a probe can name a dot's centre rather than a magic offset. */
 private const val DOT = 8
 
-private val reference =
+private val reference by lazy {
   UiBuilderReducer.replay(
       kotlinx.serialization.json.Json.parseToJsonElement(
           checkNotNull(object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"))
@@ -117,6 +117,7 @@ private val reference =
         .let { it as JsonObject },
     )
     .document
+}
 
 private fun document(
   componentId: String,

@@ -39,5 +39,6 @@ val McpAppUidRoundTripTest by testSuite {
   }
 }
 
-private val fixture: String =
+private val fixture: String by lazy {
   checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText()
+}

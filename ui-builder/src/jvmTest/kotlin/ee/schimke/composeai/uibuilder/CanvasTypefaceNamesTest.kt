@@ -108,13 +108,15 @@ val CanvasTypefaceNamesTest by testSuite {
   }
 }
 
-private val fontsDir: File =
+private val fontsDir: File by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .map { File(it, "assets/rc-fonts") }
     .first { File(it, "fonts.json").isFile }
+}
 
-private val orbitron =
+private val orbitron by lazy {
   FontFamily(Font("test:orbitron", File(fontsDir, "orbitron-variable.ttf").readBytes()))
+}
 
 private val end: RcOperation = RcNoArg(RcOpcodes.CONTAINER_END)
 

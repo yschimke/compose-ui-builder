@@ -105,9 +105,10 @@ private val SPECIFIC =
     KOBENTO,
   )
 
-private val root: File =
+private val root: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "settings.gradle.kts").isFile && File(it, "ui-builder-export").isDirectory }
+}
 
 private fun sources(dir: File): List<File> =
   dir.walkTopDown().filter { it.isFile && it.extension == "kt" && !isFormatFile(it) }.toList()

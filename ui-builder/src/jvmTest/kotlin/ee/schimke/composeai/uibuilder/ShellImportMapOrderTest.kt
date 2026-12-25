@@ -27,10 +27,11 @@ val ShellImportMapOrderTest by testSuite {
   }
 }
 
-private val shell =
+private val shell by lazy {
   File("src/wasmJsMain/resources/index.html")
     .let { relative ->
       // Run from the module directory under Gradle; fall back for a repository-root runner.
       if (relative.isFile) relative else File("ui-builder/${relative.path}")
     }
     .readText()
+}

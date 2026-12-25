@@ -67,11 +67,12 @@ private val wear =
     it.benchmark.catalogSystemId == CurrentM3UiBuilderCatalogExecutor.WEAR_M3_CATALOG_SYSTEM_ID
   }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(
       File("../docs/design/fixtures/ui-builder/jetcaster-discover-operations-v1.json").readText(),
     )
     .jsonObject
+}
 
 private fun seed(templateId: String) =
   publishedTestSeed(

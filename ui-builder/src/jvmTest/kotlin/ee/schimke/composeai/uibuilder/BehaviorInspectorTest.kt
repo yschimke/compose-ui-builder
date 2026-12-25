@@ -170,12 +170,15 @@ val BehaviorInspectorTest by testSuite {
   }
 }
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 private fun document() =
   blankUiBuilderDocument("behavior-test", JsonObject(emptyMap()), JsonObject(emptyMap()))

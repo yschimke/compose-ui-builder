@@ -78,7 +78,9 @@ val DocumentFormatPaletteTest by testSuite {
   }
 }
 
-private val template = SyntheticCatalogs.remote.components.first()
+private val template by lazy {
+  SyntheticCatalogs.remote.components.first()
+}
 
 private fun catalog(statusSemantics: String) =
   SyntheticCatalogs.remote.copy(

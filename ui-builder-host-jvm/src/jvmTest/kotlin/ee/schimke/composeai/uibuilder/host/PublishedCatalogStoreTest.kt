@@ -381,9 +381,12 @@ val PublishedCatalogStoreTest by
     }
   }
 
-private val captures: Path =
+private val captures: Path by lazy {
   Path.of(checkNotNull(System.getProperty(PublishedCatalogStore.CATALOG_DIR_PROPERTY)))
+}
 
-private val fromCaptures = CatalogFileFetcher.directory(captures)
+private val fromCaptures by lazy {
+  CatalogFileFetcher.directory(captures)
+}
 
 private val offline = CatalogFileFetcher { throw IOException("no route to host") }

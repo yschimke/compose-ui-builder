@@ -165,15 +165,17 @@ val RemoteDrawingExportTest by testSuite {
     )
   }
 
-  test("a viewport with one side, or a computed one, is refused") {
-    for (properties in
-      listOf(
-        arrayOf("viewportWidth" to """{"type":"float","value":200}"""),
-        arrayOf(
-          "viewportWidth" to """{"type":"float","value":200}""",
-          "viewportHeight" to """{"type":"state","variable":"progress"}""",
-        ),
-      )) {
+  for (properties in
+    listOf(
+      arrayOf("viewportWidth" to """{"type":"float","value":200}"""),
+      arrayOf(
+        "viewportWidth" to """{"type":"float","value":200}""",
+        "viewportHeight" to """{"type":"state","variable":"progress"}""",
+      ),
+    )) {
+    test(
+      "a viewport with one side, or a computed one, is refused: ${properties.joinToString { it.first }}",
+    ) {
       val refused =
         assertIs<WearWidgetCodeExporter.Result.Refused>(
           WearWidgetCodeExporter.export(withViewport(*properties)),
@@ -300,15 +302,15 @@ val RemoteDrawingExportTest by testSuite {
     )
   }
 
-  test("an unknown join, blend mode or gradient colour is refused by name") {
-    for ((property, value) in
-      listOf(
-        "strokeJoin" to """{"type":"enum","value":"pointy"}""",
-        "blendMode" to """{"type":"enum","value":"hardLight"}""",
-        "gradientColors" to """{"type":"string","value":"#FF0000, not a colour"}""",
-        // Shaped like a role, but not one the theme has: the export would not compile.
-        "gradientColors" to """{"type":"string","value":"#FF0000, banana"}""",
-      )) {
+  for ((property, value) in
+    listOf(
+      "strokeJoin" to """{"type":"enum","value":"pointy"}""",
+      "blendMode" to """{"type":"enum","value":"hardLight"}""",
+      "gradientColors" to """{"type":"string","value":"#FF0000, not a colour"}""",
+      // Shaped like a role, but not one the theme has: the export would not compile.
+      "gradientColors" to """{"type":"string","value":"#FF0000, banana"}""",
+    )) {
+    test("an unknown join, blend mode or gradient colour is refused by name: $property $value") {
       val document =
         sweepWith("gradient" to """{"type":"enum","value":"vertical"}""", property to value)
       val refused =

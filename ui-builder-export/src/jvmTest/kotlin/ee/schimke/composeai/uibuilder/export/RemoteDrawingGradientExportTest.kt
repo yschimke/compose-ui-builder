@@ -33,7 +33,8 @@ val RemoteDrawingGradientExportTest by testSuite {
   }
 
   test("alpha fades both ends, and an absent end colour is transparent") {
-    val faded = exported("sweep", extra = ""","alpha":{"type":"float","value":0.5}""")
+    val faded =
+      exported("sweep", name = "Faded", extra = ""","alpha":{"type":"float","value":0.5}""")
     assertContains(
       faded,
       "listOf(drawColor.let { it.copy(alpha = it.alpha * 0.5f.rf) }, " +
@@ -60,6 +61,7 @@ val RemoteDrawingGradientExportTest by testSuite {
     val horizontal =
       exported(
         "horizontal",
+        name = "Tiled",
         extra =
           ""","gradientStartDp":{"type":"float","value":8},
             "gradientEndDp":{"type":"float","value":40},
@@ -68,13 +70,17 @@ val RemoteDrawingGradientExportTest by testSuite {
     assertContains(
       horizontal,
       "RemoteBrush.horizontalGradient(listOf(drawColor, Color(0xFF00FF00).rc), " +
-        "startX = 8.rdp.toPx(), endX = 40.rdp.toPx(), tileMode = TileMode.Mirror)",
+        "startX = 8.rdp.toPx(), endX = 40.rdp.toPx(), tileMode = RemoteTileMode.Mirror)",
     )
-    assertTrue("import androidx.compose.ui.graphics.TileMode" in horizontal.lines(), horizontal)
+    assertContains(
+      horizontal,
+      "import androidx.compose.remote.creation.compose.state.RemoteTileMode",
+    )
 
     val radial =
       exported(
         "radial",
+        name = "Centred",
         extra =
           ""","gradientCenterXDp":{"type":"float","value":20},
             "gradientRadiusDp":{"type":"float","value":30}""",
@@ -90,6 +96,7 @@ val RemoteDrawingGradientExportTest by testSuite {
     val source =
       exported(
         "vertical",
+        name = "Stops",
         extra =
           ""","gradientColors":{"type":"string","value":"#FF0000, #00FF00, #0000FF"},
             "gradientStops":{"type":"string","value":"0, 0.2, 1"}""",
@@ -149,7 +156,15 @@ val RemoteDrawingGradientExportTest by testSuite {
   }
 }
 
-private fun exported(gradient: String, extra: String = ""): String {
+/**
+ * [name] is the file's own, so experiments/remote-export-compile compiles every case and not only
+ * the last one written.
+ */
+private fun exported(
+  gradient: String,
+  extra: String = "",
+  name: String = gradient.replaceFirstChar(Char::uppercaseChar),
+): String {
   val gauge =
     GAUGE.replace(
       """"color":{"type":"colorToken","value":"outlineVariant"}}}""",
@@ -170,7 +185,7 @@ private fun exported(gradient: String, extra: String = ""): String {
     .also { source ->
       File("build/draw-proof")
         .apply { mkdirs() }
-        .resolve("Gradient${gradient.replaceFirstChar(Char::uppercaseChar)}Widget.kt")
-        .writeText(source.replace("GaugeWidget", "Gradient${gradient}Widget"))
+        .resolve("Gradient${name}Widget.kt")
+        .writeText(source.replace("GaugeWidget", "Gradient${name}Widget"))
     }
 }

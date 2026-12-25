@@ -227,9 +227,13 @@ private const val CELL = "catalog-thumbnail-cell"
 
 private val semantics = UiBuilderSemanticsInspection(role = "box", actions = emptyList())
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 private fun bounds(x: Float, y: Float, width: Float, height: Float) =
   UiBuilderPixelBounds(x = x, y = y, width = width, height = height)

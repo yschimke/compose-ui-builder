@@ -344,15 +344,17 @@ val WatchFaceXmlExporterTest by testSuite {
   }
 }
 
-private val root: File =
+private val root: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
     .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
+}
 
-private val published =
+private val published by lazy {
   Json.parseToJsonElement(
     File(root.parentFile, "wff-watchface-published-v1.json").readText(),
   ) as JsonObject
+}
 
 private fun statusSemantics() = published.getValue("statusSemantics") as JsonObject
 

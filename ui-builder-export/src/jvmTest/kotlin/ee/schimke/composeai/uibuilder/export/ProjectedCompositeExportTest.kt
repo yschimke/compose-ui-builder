@@ -147,9 +147,10 @@ private val projection: ExportProjection =
 
 private val projections = mapOf("acme/inbox" to projection)
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/evidence/ui-builder-repetition-export").isDirectory }
+}
 
 private fun document(vararg properties: Pair<String, UiValueV1>): DesignDocumentV1 {
   val base =

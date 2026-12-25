@@ -63,10 +63,11 @@ val WatchFaceSelectionBoundsTest by testSuite {
   }
 }
 
-private val designs: File =
+private val designs: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
     .first { it.isDirectory }
+}
 
 private fun snapshotOf(name: String, side: Int): UiBuilderInspectionSnapshot {
   // Frozen at the template's preview time: with no `fixedTime` a face follows the real clock.

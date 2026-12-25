@@ -78,8 +78,8 @@ val WffConfigurationLaneTest by testSuite {
    * Evidence for the review: the canvas's bottom edge over the face, as it was (the picker floated
    * 36dp up, centred, under nothing) and as it is now, written to `build/wff-configuration-lane`.
    */
-  test("renders the before and after evidence") {
-    for ((name, document) in listOf("sectored" to sectored, "analog" to analog)) {
+  for ((name, document) in listOf("sectored" to sectored, "analog" to analog)) {
+    test("renders the before and after evidence: $name") {
       for ((label, width) in listOf("narrow" to 360, "wide" to 900)) {
         render(document, width, before = true, "$name-$label-before")
         render(document, width, before = false, "$name-$label-after")
@@ -88,10 +88,11 @@ val WffConfigurationLaneTest by testSuite {
   }
 }
 
-private val designs: File =
+private val designs: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
     .first { it.isDirectory }
+}
 
 /** Six configurations, the shape of a sectored face: a layout, four sector styles, a theme. */
 private val sectored: UiBuilderDocument = run {
@@ -134,11 +135,12 @@ private val sectored: UiBuilderDocument = run {
     .document
 }
 
-private val analog: UiBuilderDocument =
+private val analog: UiBuilderDocument by lazy {
   Json.decodeFromString(
     UiBuilderDocument.serializer(),
     File(designs, "analog-watch-face.json").readText(),
   )
+}
 
 /** The canvas's bottom edge as the editor composes it, over a stand-in workspace. */
 @Composable

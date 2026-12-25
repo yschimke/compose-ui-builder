@@ -262,17 +262,19 @@ private val catalog = publishedTestCatalog("remote-m3")
 
 private val reducer = UiBuilderEditorReducer(catalog)
 
-private val reference =
+private val reference by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 /** The weather widget's own container, gone: its content as a card from a library. */
-private val weather =
+private val weather by lazy {
   weatherWidgetUiBuilderDocument("weather", reference.catalogPin, reference.environment)
+}
 
-private val card: UiBuilderDocument =
+private val card: UiBuilderDocument by lazy {
   weather.copy(
     id = "weather-card",
     title = "Weather card",
@@ -284,6 +286,7 @@ private val card: UiBuilderDocument =
           mapOf("widthDp" to JsonPrimitive(200), "heightDp" to JsonPrimitive(108)),
       ),
   )
+}
 
 private val captions = listOf("Round · Small", "Round · Large", "Square · Small", "Square · Large")
 

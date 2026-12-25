@@ -102,10 +102,11 @@ val ProductionUiBuilderFontsTest by testSuite {
   }
 }
 
-private val vendored: File =
+private val vendored: File by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .map { File(it, "assets/rc-fonts") }
     .first { File(it, "fonts.json").isFile }
+}
 
 /** A Google Fonts cache holding [families], each as Lobster Two so it is unmistakable. */
 private fun cache(vararg families: String): File =

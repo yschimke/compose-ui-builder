@@ -247,21 +247,26 @@ val ThemeSchemesTest by testSuite {
   }
 }
 
-private val m3Catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val m3Catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val m3 = UiBuilderEditorReducer(m3Catalog)
+private val m3 by lazy {
+  UiBuilderEditorReducer(m3Catalog)
+}
 
-private val m3Document =
+private val m3Document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private val wearCatalog = SyntheticCatalogs.wear
 
 private val wear = UiBuilderEditorReducer(wearCatalog)
 
-private val wearScreen =
+private val wearScreen by lazy {
   publishedTestSeed(
       systemId = "wear-m3",
       templateId = "wear-screen",
@@ -282,6 +287,7 @@ private val wearScreen =
           "list" to UiBuilderNode(id = "list", componentId = "wear-m3/transforming-lazy-column"),
         ),
     )
+}
 
 private val export =
   """

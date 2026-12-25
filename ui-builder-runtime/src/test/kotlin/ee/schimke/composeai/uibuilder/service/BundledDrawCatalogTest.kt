@@ -55,7 +55,8 @@ private val json = Json {
   encodeDefaults = true
 }
 
-private val bundled: CatalogCapabilityV1 =
+private val bundled: CatalogCapabilityV1 by lazy {
   json.decodeFromString(
     File("../docs/design/fixtures/ui-builder/remote-m3-capabilities-v1.json").readText(),
   )
+}

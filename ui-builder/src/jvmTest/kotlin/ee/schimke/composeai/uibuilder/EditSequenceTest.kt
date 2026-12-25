@@ -111,21 +111,32 @@ private val DRAFTS =
 /** A mix a component may and may not declare, for the same reason. */
 private val MODIFIERS = listOf("fillMaxSize", "fillMaxWidth", "clip", "weight", "zIndex", "testTag")
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val validator = CapabilityValidator(catalog)
+private val validator by lazy {
+  CapabilityValidator(catalog)
+}
 
-private val generator = UiBuilderTreeGenerator(catalog, reducer)
+private val generator by lazy {
+  UiBuilderTreeGenerator(catalog, reducer)
+}
 
-private val jetcaster =
+private val jetcaster by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
-private val blank = blankUiBuilderDocument("edited", jetcaster.catalogPin, jetcaster.environment)
+private val blank by lazy {
+  blankUiBuilderDocument("edited", jetcaster.catalogPin, jetcaster.environment)
+}
 
 /** One event, drawn from what a person can actually do to the current selection. */
 private fun randomEvent(state: UiBuilderEditorState, random: Random): UiBuilderEditorEvent? {

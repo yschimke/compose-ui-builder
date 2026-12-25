@@ -112,7 +112,8 @@ val ProductionUidRoundTripTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   checkNotNull(object {}.javaClass.classLoader.getResource("production-editor.uid")).readText()
+}
 
 private val file = McpAppFile("EpisodeCard.uid", "host-resource://production")

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import de.infix.testBalloon.framework.core.TestConfig
 import de.infix.testBalloon.framework.core.disable
+import de.infix.testBalloon.framework.core.testScope
 import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
@@ -19,6 +20,7 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -42,7 +44,9 @@ import kotlinx.serialization.json.putJsonObject
 val CanvasFrameTimeBenchmark by
   testSuite(
     testConfig =
-      if (System.getProperty(ENABLED_PROPERTY) == "true") TestConfig else TestConfig.disable(),
+      if (System.getProperty(ENABLED_PROPERTY) == "true")
+        TestConfig.testScope(isEnabled = true, timeout = 10.minutes)
+      else TestConfig.disable(),
   ) {
     test("scripted edits reach the canvas") {
       runDesktopComposeUiTest(width = 1200, height = 900) {
@@ -91,15 +95,20 @@ private const val WARMUP_PASSES = 3
 
 private const val MEASURED_PASSES = 10
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 /**
  * One pass of the edit sequence, as named steps: twenty commits of one text property (as a slider

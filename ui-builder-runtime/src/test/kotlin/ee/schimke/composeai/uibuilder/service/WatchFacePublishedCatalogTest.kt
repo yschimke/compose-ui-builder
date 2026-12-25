@@ -41,11 +41,12 @@ val WatchFacePublishedCatalogTest by testSuite {
   }
 }
 
-private val published: String =
+private val published: String by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
     .first { it.isFile }
     .readText()
+}
 
 private fun composed() =
   assertIs<PublishedUiBuilderCatalog.Result.Composed>(

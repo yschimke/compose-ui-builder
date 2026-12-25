@@ -121,9 +121,13 @@ val ValueKindWriteRulesTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val validator = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+private val validator by lazy {
+  CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+}
 
 private fun set(nodeId: String, property: String, value: JsonObject) =
   DesignOperation.SetProperty(nodeId, property, value)

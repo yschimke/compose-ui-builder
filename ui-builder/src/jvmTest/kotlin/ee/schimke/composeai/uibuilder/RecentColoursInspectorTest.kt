@@ -95,12 +95,13 @@ val RecentColoursInspectorTest by testSuite {
   }
 }
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(
           checkNotNull(object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"))
@@ -109,6 +110,7 @@ private val document =
         .jsonObject,
     )
     .document
+}
 
 private fun ComposeUiTest.addColorProperty() {
   onNodeWithContentDescription("Property search").performTextReplacement("color")

@@ -496,16 +496,21 @@ val ProductionComposeGeneratorTest by testSuite {
   }
 }
 
-private val consumer = Path.of(System.getProperty("consumerProject"))
+private val consumer by lazy {
+  Path.of(System.getProperty("consumerProject"))
+}
 
-private val records =
+private val records by lazy {
   listOf("compose-foundation-components-v1.json", "m3-catalog-components-v1.json").map {
     Path.of(System.getProperty("fixtureRecords")).resolve(it)
   }
+}
 
-private val digest = ProductionGenerationCli.recordDigest(records)
+private val digest by lazy {
+  ProductionGenerationCli.recordDigest(records)
+}
 
-private val inputs =
+private val inputs by lazy {
   listOf("Library.uid", "Queue.uid", "components/EpisodeCard.uid", "models/LibraryModels.uid")
     .map { name ->
       val relative = "src/main/ui/$name"
@@ -514,20 +519,23 @@ private val inputs =
         ProductionUidFiles.decode(Files.readString(consumer.resolve(relative))),
       )
     }
-
-private val record = Json {
-  ignoreUnknownKeys = true
 }
-  .let { json ->
-    val decoded = records.map {
-      json.decodeFromString(ComponentRecordFile.serializer(), Files.readString(it))
-    }
-    decoded
-      .first()
-      .newBuilder()
-      .also { b -> b.components = decoded.flatMap { it.components } }
-      .build()
+
+private val record by lazy {
+  Json {
+    ignoreUnknownKeys = true
   }
+    .let { json ->
+      val decoded = records.map {
+        json.decodeFromString(ComponentRecordFile.serializer(), Files.readString(it))
+      }
+      decoded
+        .first()
+        .newBuilder()
+        .also { b -> b.components = decoded.flatMap { it.components } }
+        .build()
+    }
+}
 
 private fun generate(from: List<ProductionInput> = inputs, catalogDigest: String = digest) =
   ProductionComposeGenerator.generate(

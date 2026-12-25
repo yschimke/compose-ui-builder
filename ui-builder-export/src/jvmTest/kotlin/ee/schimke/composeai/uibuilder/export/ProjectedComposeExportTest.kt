@@ -357,8 +357,8 @@ val ProjectedComposeExportTest by testSuite {
     )
   }
 
-  test("a column whose arrangement is bound or unknown is not read as lines") {
-    for (arrangement in listOf<UiValueV1>(StateValueV1("arrangement"), EnumValueV1("sideways"))) {
+  for (arrangement in listOf<UiValueV1>(StateValueV1("arrangement"), EnumValueV1("sideways"))) {
+    test("a column whose arrangement is bound or unknown is not read as lines: $arrangement") {
       val column =
         DesignNodeV1(
           "lines",
@@ -770,9 +770,10 @@ private val projections: Map<String, ExportProjection> =
     "wear-m3/text" to ExportProjectionJson.decode(textProjection).getOrThrow(),
   )
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/evidence/ui-builder-repetition-export").isDirectory }
+}
 
 private fun document(
   button: DesignNodeV1,
@@ -921,7 +922,7 @@ private val itemButtonProjection =
     )
   }
 
-private val wearStructure =
+private val wearStructure by lazy {
   CatalogScreenStructure.from(
     Json.parseToJsonElement(
         """
@@ -939,6 +940,7 @@ private val wearStructure =
       )
       .jsonObject,
   )
+}
 
 private fun listDocument(): DesignDocumentV1 {
   val base = document(buttonProjectedComposeExport())

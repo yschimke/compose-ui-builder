@@ -329,22 +329,33 @@ val CatalogMenuTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val menu = catalog.componentMenu
+private val menu by lazy {
+  catalog.componentMenu
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
-private val state = reducer.initial(document, selectedNodeId = "discover-grid")
+private val state by lazy {
+  reducer.initial(document, selectedNodeId = "discover-grid")
+}
 
 /** [state] with nothing in its design yet — the one place a root-only component can go. */
-private val emptyDesign = reducer.initial(document.copy(roots = emptyList(), nodes = emptyMap()))
+private val emptyDesign by lazy {
+  reducer.initial(document.copy(roots = emptyList(), nodes = emptyMap()))
+}
 
 private fun inserted(state: UiBuilderEditorState) =
   state.document.nodes.getValue(assertNotNull(state.selectedNodeId))

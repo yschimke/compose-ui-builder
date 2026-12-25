@@ -59,10 +59,11 @@ val HostLogicParityTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(
       File("../docs/design/fixtures/ui-builder/host-logic-parity-v1.json").readText(),
     )
     .jsonObject
+}
 
 private fun JsonObject.string(key: String) = getValue(key).jsonPrimitive.content

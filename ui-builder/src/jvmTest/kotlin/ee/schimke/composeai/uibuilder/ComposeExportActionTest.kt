@@ -542,13 +542,16 @@ val ComposeExportActionTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val fixture =
+private val fixture by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private fun literal(type: String, value: JsonPrimitive) =
   JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))

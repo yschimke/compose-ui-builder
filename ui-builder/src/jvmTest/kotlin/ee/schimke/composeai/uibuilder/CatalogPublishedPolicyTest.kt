@@ -213,16 +213,20 @@ val CatalogPublishedPolicyTest by testSuite {
   }
 }
 
-private val base: JsonObject =
+private val base: JsonObject by lazy {
   Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
+}
 
-private val catalog = CapabilityCatalogParser.parse(base)
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(base)
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private fun CapabilityCatalog.editorOf(componentId: String, property: String) =
   assertNotNull(

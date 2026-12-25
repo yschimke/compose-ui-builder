@@ -50,11 +50,13 @@ private fun resource(path: String) = checkNotNull(object {}.javaClass.getResourc
 
 private val remote = SyntheticCatalogs.remote
 
-private val m3 = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val m3 by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
 private val reducer = UiBuilderEditorReducer(remote)
 
-private val widget =
+private val widget by lazy {
   publishedTestSeed(
     systemId = "remote-m3",
     templateId = "wear-widget-small",
@@ -62,6 +64,7 @@ private val widget =
     catalogRevision = "test",
     nativeRuntimeId = "test",
   )
+}
 
 /** A Column (remote-m3 has one) holding a Button (it does not), as copied out of an m3 screen. */
 private val m3Clipboard =

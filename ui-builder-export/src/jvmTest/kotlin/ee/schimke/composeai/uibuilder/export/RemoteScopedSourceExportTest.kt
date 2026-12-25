@@ -255,14 +255,14 @@ val RemoteScopedSourceExportTest by testSuite {
         )
       }
 
-      test("invalid rows and mismatched values refuse without dropping data") {
-        for ((data, reason) in
-          listOf(
-            """{"type":"state","variable":"rows"}""" to "authored row list",
-            """{"type":"list","values":[{"type":"object","fields":{}}]}""" to "missing row field",
-            """{"type":"list","values":[{"type":"object","fields":{"gap":{"type":"string","value":"wide"}}}]}""" to
-              "expected kotlin.Float",
-          )) {
+      for ((data, reason) in
+        listOf(
+          """{"type":"state","variable":"rows"}""" to "authored row list",
+          """{"type":"list","values":[{"type":"object","fields":{}}]}""" to "missing row field",
+          """{"type":"list","values":[{"type":"object","fields":{"gap":{"type":"string","value":"wide"}}}]}""" to
+            "expected kotlin.Float",
+        )) {
+        test("invalid rows and mismatched values refuse without dropping data: $reason") {
           refused(
             edit(fixture(), "loop") {
               it.copy(
@@ -404,7 +404,7 @@ val RemoteScopedSourceExportTest by testSuite {
     }
 }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first {
       File(
@@ -413,6 +413,7 @@ private val root =
         )
         .isFile
     }
+}
 
 private fun fixture() = Json {
   ignoreUnknownKeys = true

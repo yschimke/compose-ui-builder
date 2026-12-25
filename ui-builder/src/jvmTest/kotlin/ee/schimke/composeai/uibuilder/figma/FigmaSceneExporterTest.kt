@@ -147,21 +147,30 @@ val FigmaSceneExporterTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+private val map by lazy {
+  FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+}
 
-private val importer = FigmaSnapshotImporter(catalog, map)
+private val importer by lazy {
+  FigmaSnapshotImporter(catalog, map)
+}
 
-private val exporter = FigmaSceneExporter(map)
+private val exporter by lazy {
+  FigmaSceneExporter(map)
+}
 
-private val checkout =
+private val checkout by lazy {
   UiBuilderReducer.replay(
       importer
         .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
         .operations,
     )
     .document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()

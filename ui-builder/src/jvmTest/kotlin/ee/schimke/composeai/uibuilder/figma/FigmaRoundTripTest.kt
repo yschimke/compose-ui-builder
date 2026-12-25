@@ -293,25 +293,38 @@ val FigmaRoundTripTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+private val map by lazy {
+  FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+}
 
-private val roundTrip = FigmaRoundTrip(catalog, map)
+private val roundTrip by lazy {
+  FigmaRoundTrip(catalog, map)
+}
 
-private val properties = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+private val properties by lazy {
+  CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+}
 
-private val documents = CapabilityDocumentWriteValidator(CapabilityValidator(catalog))
+private val documents by lazy {
+  CapabilityDocumentWriteValidator(CapabilityValidator(catalog))
+}
 
-private val base: UiBuilderDocument =
+private val base: UiBuilderDocument by lazy {
   UiBuilderReducer.replay(
       FigmaSnapshotImporter(catalog, map)
         .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
         .operations,
     )
     .document
+}
 
-private val scene = FigmaSceneExporter(map).export(base)
+private val scene by lazy {
+  FigmaSceneExporter(map).export(base)
+}
 
 private fun DesignOperation.describe(): String =
   when (this) {

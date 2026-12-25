@@ -274,9 +274,10 @@ private val scopedGeneratorAvailable = runCatching {
 }
   .isSuccess
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
+}
 
 private fun fixture() =
   Json.decodeFromString<DesignDocumentV1>(

@@ -237,9 +237,13 @@ val LocalComponentsTest by testSuite {
 
 private val MAKE = UiBuilderEditorEvent.MakeComponent("Inbox email")
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 private fun inbox(): UiBuilderDocument {
   fun text(id: String, value: String) =

@@ -108,10 +108,11 @@ val WatchFaceConfigurationRenderTest by testSuite {
   }
 }
 
-private val designs: File =
+private val designs: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
     .first { it.isDirectory }
+}
 
 private val face =
   """

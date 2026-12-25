@@ -87,16 +87,18 @@ val RemoteJsonRepetitionTest by testSuite {
     )
   }
 
-  test("malformed rows and dynamic data are located refusals") {
-    for (value in
-      listOf(
-        """{"type":"state","variable":"rows"}""",
-        """{"type":"list","values":{},"extra":1}""",
-        """{"type":"list","values":[{"type":"object","fields":[],"ignored":1}]}""",
-      )) refused(
-      rows(remoteJsonRepetitionFixture(1), objRemoteJsonRepetition(value)),
-      "nodes.loop.properties.data",
-    )
+  for (value in
+    listOf(
+      """{"type":"state","variable":"rows"}""",
+      """{"type":"list","values":{},"extra":1}""",
+      """{"type":"list","values":[{"type":"object","fields":[],"ignored":1}]}""",
+    )) {
+    test("malformed rows and dynamic data are located refusals: $value") {
+      refused(
+        rows(remoteJsonRepetitionFixture(1), objRemoteJsonRepetition(value)),
+        "nodes.loop.properties.data",
+      )
+    }
   }
 
   test("placements retain supported actions but refuse dropped fields") {

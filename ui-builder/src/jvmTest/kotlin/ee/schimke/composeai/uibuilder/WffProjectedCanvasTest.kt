@@ -120,13 +120,14 @@ val WffProjectedCanvasTest by testSuite {
   }
 }
 
-private val projection: XmlProjection =
+private val projection: XmlProjection by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
     .first { it.isFile }
     .readText()
     .let { (Json.parseToJsonElement(it) as JsonObject)["statusSemantics"] as JsonObject }
     .let { XmlProjection.from(it)!! }
+}
 
 private fun import(xml: String, projection: XmlProjection?): UiBuilderDocument =
   (WatchFaceXmlImporter.import(

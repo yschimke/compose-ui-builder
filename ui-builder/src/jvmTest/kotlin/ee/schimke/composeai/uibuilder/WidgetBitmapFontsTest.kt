@@ -180,7 +180,7 @@ private val widget: ByteArray =
     ),
   )
 
-private val orbitron =
+private val orbitron by lazy {
   hostTypefaces(
     mapOf(
       "google:Orbitron" to
@@ -189,3 +189,4 @@ private val orbitron =
         ),
     ),
   )
+}

@@ -217,34 +217,38 @@ private class Harness(val host: FakeMcpAppHost) {
   var editor: UiBuilderEditorState? = null
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
 private val file = McpAppFile("state-actions.uid", "host-resource://design")
 
-private val designText: String = run {
-  val design = UidDesignFiles.decode(resource("/state-actions.uid"))
-  val label = design.nodes.getValue("label")
-  UidDesignFiles.encode(
-    design.copy(
-      nodes =
-        design.nodes +
-          ("label" to
-            label.copy(
-              properties =
-                JsonObject(
-                  mapOf(
-                    "text" to
-                      JsonObject(
-                        mapOf(
-                          "type" to JsonPrimitive("string"),
-                          "value" to JsonPrimitive("Ready"),
+private val designText: String by lazy {
+  run {
+    val design = UidDesignFiles.decode(resource("/state-actions.uid"))
+    val label = design.nodes.getValue("label")
+    UidDesignFiles.encode(
+      design.copy(
+        nodes =
+          design.nodes +
+            ("label" to
+              label.copy(
+                properties =
+                  JsonObject(
+                    mapOf(
+                      "text" to
+                        JsonObject(
+                          mapOf(
+                            "type" to JsonPrimitive("string"),
+                            "value" to JsonPrimitive("Ready"),
+                          ),
                         ),
-                      ),
+                    ),
                   ),
-                ),
-            )),
-    ),
-  )
+              )),
+      ),
+    )
+  }
 }
 
 private fun ComposeUiTest.open(

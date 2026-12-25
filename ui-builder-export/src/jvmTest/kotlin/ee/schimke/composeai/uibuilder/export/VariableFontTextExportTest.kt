@@ -209,26 +209,31 @@ val VariableFontTextExportTest by testSuite {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
-
-private val fonts = FlexpressVariableFontSources {
-  File(root, "assets/rc-fonts/$it").takeIf(File::isFile)?.readBytes()
 }
 
-private val record: ComponentRecordFile = run {
-  fun read(name: String) =
-    json.decodeFromString<ComponentRecordFile>(
-      File(root, "docs/design/fixtures/ui-builder/$name").readText(),
-    )
-  val m3 = read("m3-catalog-components-v1.json")
-  m3
-    .newBuilder()
-    .also { b ->
-      b.components = m3.components + read("compose-foundation-components-v1.json").components
-    }
-    .build()
+private val fonts by lazy {
+  FlexpressVariableFontSources {
+    File(root, "assets/rc-fonts/$it").takeIf(File::isFile)?.readBytes()
+  }
+}
+
+private val record: ComponentRecordFile by lazy {
+  run {
+    fun read(name: String) =
+      json.decodeFromString<ComponentRecordFile>(
+        File(root, "docs/design/fixtures/ui-builder/$name").readText(),
+      )
+    val m3 = read("m3-catalog-components-v1.json")
+    m3
+      .newBuilder()
+      .also { b ->
+        b.components = m3.components + read("compose-foundation-components-v1.json").components
+      }
+      .build()
+  }
 }
 
 private fun m3Design(
@@ -307,6 +312,10 @@ private fun wearDesign(properties: String): UiBuilderDocument =
 
 private val stdlib = File(Unit::class.java.protectionDomain.codeSource.location.toURI()).path
 
-private val desktopCompose = checkNotNull(System.getProperty("desktopCompose.classpath"))
+private val desktopCompose by lazy {
+  checkNotNull(System.getProperty("desktopCompose.classpath"))
+}
 
-private val composePlugin = checkNotNull(System.getProperty("composeCompiler.plugin"))
+private val composePlugin by lazy {
+  checkNotNull(System.getProperty("composeCompiler.plugin"))
+}

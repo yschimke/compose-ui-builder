@@ -224,15 +224,25 @@ val FigmaSnapshotImporterTest by testSuite {
   }
 }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+private val map by lazy {
+  FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+}
 
-private val snapshot = FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json"))
+private val snapshot by lazy {
+  FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json"))
+}
 
-private val result = FigmaSnapshotImporter(catalog, map).import(snapshot, designId = "checkout")
+private val result by lazy {
+  FigmaSnapshotImporter(catalog, map).import(snapshot, designId = "checkout")
+}
 
-private val document: UiBuilderDocument = UiBuilderReducer.replay(result.operations).document
+private val document: UiBuilderDocument by lazy {
+  UiBuilderReducer.replay(result.operations).document
+}
 
 private fun node(id: String) = document.nodes.getValue(id)
 

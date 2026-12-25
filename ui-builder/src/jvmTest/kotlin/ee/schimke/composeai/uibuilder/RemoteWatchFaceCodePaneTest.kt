@@ -51,10 +51,11 @@ val RemoteWatchFaceCodePaneTest by testSuite {
   }
 }
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { it.isDirectory }
+}
 
 private val catalog: CapabilityCatalog by lazy {
   val composed =

@@ -139,19 +139,24 @@ private fun wffCatalog(): CapabilityCatalog {
   return CapabilityCatalogParser.parse(Json.encodeToString(served))
 }
 
-private val catalog: CapabilityCatalog = wffCatalog()
+private val catalog: CapabilityCatalog by lazy {
+  wffCatalog()
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 /**
  * The components this editor draws a sample for. A builtin the catalog declares only as data (its
  * `xmlProjection` element) has no sample here: the catalog's own renderer draws it, and the panel
  * shows its placeholder.
  */
-private val ids =
+private val ids by lazy {
   XmlProjection.from(catalog.statusSemantics).let { projection ->
     catalog.components.map { it.componentId }.filter { projection?.element(it) == null }
   }
+}
 
 /** The share of pixels that differ from the tile's background, its most common colour. */
 private fun inkFraction(image: java.awt.image.BufferedImage): Double {

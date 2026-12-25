@@ -193,8 +193,10 @@ val FileUiBuilderDesignStoreTest by testSuite {
     assertEquals(5L, backups.single().revision)
   }
 
-  test("a daily editor keeps the five most recent days and a weekly one five weeks") {
-    for (stride in listOf(1, 7)) {
+  for (stride in listOf(1, 7)) {
+    test(
+      "a daily editor keeps the five most recent days and a weekly one five weeks: every $stride days",
+    ) {
       val root = createTempDirectory("ui-builder-store")
       val store = FileUiBuilderDesignStore(root)
       var current = edited(design("checkout"), revision = 1, at = day(100))

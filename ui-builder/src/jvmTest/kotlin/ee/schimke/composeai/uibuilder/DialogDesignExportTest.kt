@@ -44,10 +44,11 @@ private val DIALOG_DESIGNS =
     "ui-builder-shortcuts-dialog",
   )
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
 private fun export(designId: String) =
   ScreenExportGate.export(

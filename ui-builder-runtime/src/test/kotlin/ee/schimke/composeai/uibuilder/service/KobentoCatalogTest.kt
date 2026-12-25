@@ -979,15 +979,17 @@ private val SAMPLE =
   """
     .trimIndent()
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { File(it, "kobento-published-v1.json").isFile }
+}
 
-private val published =
+private val published by lazy {
   Json.parseToJsonElement(File(fixtures, "kobento-published-v1.json").readText()).jsonObject
+}
 
-private val composed =
+private val composed by lazy {
   assertIs<PublishedUiBuilderCatalog.Result.Composed>(
       PublishedUiBuilderCatalog.compose(
         File(fixtures, "kobento-published-v1.json").readText(),
@@ -996,3 +998,4 @@ private val composed =
       ),
     )
     .catalog
+}

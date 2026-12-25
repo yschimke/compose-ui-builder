@@ -159,16 +159,20 @@ val PalettePinsTest by testSuite {
   }
 }
 
-private val baseCatalog =
+private val baseCatalog by lazy {
   CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(baseCatalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(baseCatalog)
+}
 
-private val document =
+private val document by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()

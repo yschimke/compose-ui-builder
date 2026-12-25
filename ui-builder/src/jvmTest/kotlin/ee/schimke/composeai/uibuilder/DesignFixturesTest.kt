@@ -152,11 +152,12 @@ val DesignFixturesTest by testSuite {
 
 private val json = Json { encodeDefaults = true }
 
-private val fixtures: List<File> =
+private val fixtures: List<File> by lazy {
   checkNotNull(designsDirectory().listFiles { file -> file.extension == "json" }) {
       "no designs directory at ${designsDirectory()}"
     }
     .sortedBy { it.name }
+}
 
 private fun previewSource(): String =
   File(

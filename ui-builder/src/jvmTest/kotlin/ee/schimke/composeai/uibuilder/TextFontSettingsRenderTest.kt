@@ -77,18 +77,20 @@ private const val WIDTH = 360
 
 private const val HEIGHT = 120
 
-private val vendored: File =
+private val vendored: File by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .map { File(it, "assets/rc-fonts") }
     .first { File(it, "fonts.json").isFile }
+}
 
-private val fonts =
+private val fonts by lazy {
   ProductionFontFamilies(
     readResource = { path ->
       File(vendored, path.removePrefix("/fonts/")).takeIf { it.isFile }?.readBytes()
     },
     googleFontsDirectory = null,
   )
+}
 
 private fun draw(
   family: String,

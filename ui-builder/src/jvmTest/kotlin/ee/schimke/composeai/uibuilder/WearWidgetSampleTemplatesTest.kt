@@ -111,11 +111,12 @@ val WearWidgetSampleTemplatesTest by testSuite {
 
 private val catalog = publishedTestCatalog("remote-m3")
 
-private val reference =
+private val reference by lazy {
   UiBuilderReducer.replay(
       Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
     )
     .document
+}
 
 private fun resource(path: String): String =
   checkNotNull(object {}.javaClass.getResource(path)).readText()

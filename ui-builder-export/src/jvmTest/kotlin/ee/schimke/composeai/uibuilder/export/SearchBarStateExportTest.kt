@@ -92,36 +92,39 @@ val SearchBarStateExportTest by testSuite {
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-record-v1.json").isFile }
+}
 
 private fun fixture(name: String) = File(root, "docs/design/fixtures/ui-builder/$name").readText()
 
 /** The record as the server serves it: each component under the builder ids that name it. */
-private val record: ComponentRecordFile = run {
-  val published = json.parseToJsonElement(fixture("m3-catalog-published-v1.json")).jsonObject
-  val builderIds =
-    published
-      .getValue("statusSemantics")
-      .jsonObject
-      .getValue("components")
-      .jsonObject
-      .entries
-      .mapNotNull { (id, entry) ->
-        ((entry as? JsonObject)?.get("record")?.jsonPrimitive?.content)?.let { it to id }
+private val record: ComponentRecordFile by lazy {
+  run {
+    val published = json.parseToJsonElement(fixture("m3-catalog-published-v1.json")).jsonObject
+    val builderIds =
+      published
+        .getValue("statusSemantics")
+        .jsonObject
+        .getValue("components")
+        .jsonObject
+        .entries
+        .mapNotNull { (id, entry) ->
+          ((entry as? JsonObject)?.get("record")?.jsonPrimitive?.content)?.let { it to id }
+        }
+        .groupBy({ it.first }, { it.second })
+    val m3 = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
+    val foundation =
+      json.decodeFromString<ComponentRecordFile>(fixture("compose-foundation-components-v1.json"))
+    val rekeyed =
+      m3.components.mapNotNull { component ->
+        builderIds[component.canonicalId]?.let { ids ->
+          component.newBuilder().also { it.componentIds = ids }.build()
+        }
       }
-      .groupBy({ it.first }, { it.second })
-  val m3 = json.decodeFromString<ComponentRecordFile>(fixture("m3-catalog-record-v1.json"))
-  val foundation =
-    json.decodeFromString<ComponentRecordFile>(fixture("compose-foundation-components-v1.json"))
-  val rekeyed =
-    m3.components.mapNotNull { component ->
-      builderIds[component.canonicalId]?.let { ids ->
-        component.newBuilder().also { it.componentIds = ids }.build()
-      }
-    }
-  m3.newBuilder().also { it.components = rekeyed + foundation.components }.build()
+    m3.newBuilder().also { it.components = rekeyed + foundation.components }.build()
+  }
 }
 
 /**

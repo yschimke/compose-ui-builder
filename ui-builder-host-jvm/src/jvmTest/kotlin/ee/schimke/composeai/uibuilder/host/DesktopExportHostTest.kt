@@ -72,14 +72,16 @@ private class RecordingClipboard : ExportClipboard {
 // The export mechanics, against the m3 golden this build still synthesises. A catalog read from
 // where it publishes declares no per-component SVG capability, so the in-process SVG export
 // refuses it — a gap to close before that golden is deleted (UI_BUILDER_CATALOG_CUTOVER.md).
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
-private val document =
+private val document by lazy {
   OfflineCatalog.M3.seed(
     designId = "export-test",
     catalogRevision = catalog.benchmark.catalogRevision,
     nativeRuntimeId = catalog.benchmark.nativeRuntimeId,
   )
+}

@@ -193,10 +193,11 @@ val RemoteWatchFacePreviewTest by testSuite {
   }
 }
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { it.isDirectory }
+}
 
 /** A catalog fixture's `statusSemantics`: a catalog file, or a published catalog envelope. */
 private fun statusSemantics(file: String): JsonObject =

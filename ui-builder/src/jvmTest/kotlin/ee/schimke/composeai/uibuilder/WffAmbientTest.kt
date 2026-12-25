@@ -285,10 +285,11 @@ val WffAmbientTest by testSuite {
   }
 }
 
-private val designs: File =
+private val designs: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
     .first { it.isDirectory }
+}
 
 private fun template(name: String): UiBuilderDocument =
   Json.decodeFromString(UiBuilderDocument.serializer(), File(designs, "$name.json").readText())
@@ -302,7 +303,9 @@ private fun UiBuilderDocument.fixedAt(time: String?): UiBuilderDocument =
       ),
   )
 
-private val analog = template("analog-watch-face")
+private val analog by lazy {
+  template("analog-watch-face")
+}
 
 private val context = WffPreviewContext.of("10:08:32", "2024-05-16T10:08:32Z")
 

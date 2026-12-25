@@ -35,10 +35,11 @@ val DevicePaneTypefaceTest by testSuite {
   }
 }
 
-private val fontsDir: File =
+private val fontsDir: File by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .map { File(it, "assets/rc-fonts") }
     .first { File(it, "fonts.json").isFile }
+}
 
 private val document =
   wearScreenUiBuilderDocument("typefaces", JsonObject(emptyMap()), JsonObject(emptyMap())).let {
@@ -64,10 +65,11 @@ private val document =
     base.copy(nodes = base.nodes + (root to scaffold.copy(properties = themed)))
   }
 
-private val lobster =
+private val lobster by lazy {
   FontFamily(
     Font("test:lobster", File(fontsDir, "LobsterTwo-Regular.ttf").readBytes(), FontWeight.Normal),
   )
+}
 
 private fun drawPane(
   families: Map<String, FontFamily>,

@@ -88,10 +88,11 @@ private val EXPORTABLE =
 
 private val sourceDirectory = File("build/google-app-sources")
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
 private fun export(designId: String): ScreenExportGate.Outcome =
   ScreenExportGate.export(

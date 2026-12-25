@@ -60,13 +60,16 @@ val RemoteComposeBuildFlagTest by testSuite {
   }
 }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "experiments/remote-state-selection/bound-actions.uid").isFile }
-
-private val document = Json {
-  ignoreUnknownKeys = true
 }
-  .decodeFromString<UiBuilderDocument>(
-    File(root, "experiments/remote-state-selection/bound-actions.uid").readText(),
-  )
+
+private val document by lazy {
+  Json {
+      ignoreUnknownKeys = true
+    }
+    .decodeFromString<UiBuilderDocument>(
+      File(root, "experiments/remote-state-selection/bound-actions.uid").readText(),
+    )
+}

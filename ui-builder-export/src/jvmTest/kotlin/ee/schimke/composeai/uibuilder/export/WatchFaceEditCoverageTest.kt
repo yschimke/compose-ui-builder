@@ -1,10 +1,13 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.TestConfig
+import de.infix.testBalloon.framework.core.testScope
 import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -17,64 +20,66 @@ import kotlinx.serialization.json.put
  * by name: never silently dropped. Runs every declared property of every builtin on every node of
  * that builtin in the shipped templates and the sample faces.
  */
-val WatchFaceEditCoverageTest by testSuite {
-  test("no declared property is silently dropped on an imported face") {
-    val offenders = sortedSetOf<String>()
-    var checked = 0
-    for ((face, document) in documents()) {
-      val before =
-        (WatchFaceXmlExporter.export(document, projected) as WatchFaceXmlExporter.Result.Emitted)
-      for ((component, properties) in builtins) {
-        val nodes = document.nodes.values.filter { it.componentId == component }.take(3)
-        for (node in nodes) {
-          for (property in properties) {
-            val name = (property["name"] as JsonPrimitive).content
-            if (name == WatchFaceXmlExporter.EXTRAS) continue
-            // Another shape's attribute is not written, by design: the shape it belongs to is
-            // not this node's.
-            if (
-              name in
-                WatchFaceXmlExporter.inapplicableProperties(node, document, publishedProjection)
-            )
-              continue
-            // One allowed value: there is no different valid value to try.
-            if ((property["allowedValues"] as? JsonArray)?.size == 1) continue
-            val current =
-              ((node.properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
-            val shown =
-              candidates(property, current, name).any { (value, text) ->
-                val edited =
-                  document.copy(
-                    nodes =
-                      document.nodes +
-                        (node.id to
-                          node.copy(properties = JsonObject(node.properties + (name to value)))),
-                  )
-                checked++
-                when (val result = WatchFaceXmlExporter.export(edited, projected)) {
-                  is WatchFaceXmlExporter.Result.Refused -> true
-                  is WatchFaceXmlExporter.Result.Emitted ->
-                    if (name == "wffVersion") result.wffVersion.toString() == text
-                    else
-                      result.xml != before.xml && (name in notWrittenAsText || text in result.xml)
+val WatchFaceEditCoverageTest by
+  testSuite(testConfig = TestConfig.testScope(isEnabled = true, timeout = 10.minutes)) {
+    test("no declared property is silently dropped on an imported face") {
+      val offenders = sortedSetOf<String>()
+      var checked = 0
+      for ((face, document) in documents()) {
+        val before =
+          (WatchFaceXmlExporter.export(document, projected) as WatchFaceXmlExporter.Result.Emitted)
+        for ((component, properties) in builtins) {
+          val nodes = document.nodes.values.filter { it.componentId == component }.take(3)
+          for (node in nodes) {
+            for (property in properties) {
+              val name = (property["name"] as JsonPrimitive).content
+              if (name == WatchFaceXmlExporter.EXTRAS) continue
+              // Another shape's attribute is not written, by design: the shape it belongs to is
+              // not this node's.
+              if (
+                name in
+                  WatchFaceXmlExporter.inapplicableProperties(node, document, publishedProjection)
+              )
+                continue
+              // One allowed value: there is no different valid value to try.
+              if ((property["allowedValues"] as? JsonArray)?.size == 1) continue
+              val current =
+                ((node.properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+              val shown =
+                candidates(property, current, name).any { (value, text) ->
+                  val edited =
+                    document.copy(
+                      nodes =
+                        document.nodes +
+                          (node.id to
+                            node.copy(properties = JsonObject(node.properties + (name to value)))),
+                    )
+                  checked++
+                  when (val result = WatchFaceXmlExporter.export(edited, projected)) {
+                    is WatchFaceXmlExporter.Result.Refused -> true
+                    is WatchFaceXmlExporter.Result.Emitted ->
+                      if (name == "wffVersion") result.wffVersion.toString() == text
+                      else
+                        result.xml != before.xml && (name in notWrittenAsText || text in result.xml)
+                  }
                 }
-              }
-            if (!shown) offenders += "$component.$name (face $face, node ${node.id})"
+              if (!shown) offenders += "$component.$name (face $face, node ${node.id})"
+            }
           }
         }
       }
+      assertTrue(checked > 100, "only $checked property edits were tried")
+      assertEquals(emptyList(), offenders.toList(), "silently dropped: ${offenders.joinToString()}")
     }
-    assertTrue(checked > 100, "only $checked property edits were tried")
-    assertEquals(emptyList(), offenders.toList(), "silently dropped: ${offenders.joinToString()}")
   }
-}
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
     .let { File(it, "docs/design/fixtures/ui-builder") }
+}
 
-private val builtins: Map<String, List<JsonObject>> =
+private val builtins: Map<String, List<JsonObject>> by lazy {
   ((Json.parseToJsonElement(File(fixtures, "wff-watchface-published-v1.json").readText())
       as JsonObject)["statusSemantics"]
       as JsonObject)
@@ -82,6 +87,7 @@ private val builtins: Map<String, List<JsonObject>> =
     .mapValues { (_, value) ->
       ((value as JsonObject)["properties"] as JsonArray).map { it as JsonObject }
     }
+}
 
 private fun documents(): Map<String, UiBuilderDocument> {
   val faces = linkedMapOf<String, String>()

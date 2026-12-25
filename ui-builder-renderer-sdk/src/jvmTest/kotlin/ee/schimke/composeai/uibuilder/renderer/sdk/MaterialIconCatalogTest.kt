@@ -73,7 +73,7 @@ val MaterialIconCatalogTest by testSuite {
   }
 }
 
-private val inventory: List<GoogleMaterialIcon> =
+private val inventory: List<GoogleMaterialIcon> by lazy {
   File(
       checkNotNull(System.getProperty("materialIconInventory")) { "materialIconInventory unset" },
     )
@@ -83,3 +83,4 @@ private val inventory: List<GoogleMaterialIcon> =
       val (key, label, expression, _, canonical) = line.split('\t')
       GoogleMaterialIcon(key, label, expression, canonical.toBooleanStrict())
     }
+}

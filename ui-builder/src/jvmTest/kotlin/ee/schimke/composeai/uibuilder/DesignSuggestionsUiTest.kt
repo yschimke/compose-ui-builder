@@ -212,10 +212,11 @@ val DesignSuggestionsUiTest by testSuite {
   }
 }
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
 private val design: UiBuilderDocument = run {
   val blank = blankUiBuilderDocument("design", JsonObject(emptyMap()), JsonObject(emptyMap()))

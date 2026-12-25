@@ -695,7 +695,7 @@ val EditorDesktopPointerInteractionTest by testSuite {
   }
 }
 
-private val fixture =
+private val fixture by lazy {
   Json.parseToJsonElement(
       checkNotNull(
           UiBuilderEditorReducer::class.java.getResource("/jetcaster-discover-operations-v1.json"),
@@ -703,12 +703,19 @@ private val fixture =
         .readText(),
     )
     .jsonObject
+}
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
-private val document = UiBuilderReducer.replay(fixture).document
+private val document by lazy {
+  UiBuilderReducer.replay(fixture).document
+}
 
 private fun quickEditFromCanvasMenu(zoom: Float?) =
   runDesktopComposeUiTest(width = 1400, height = 900) {

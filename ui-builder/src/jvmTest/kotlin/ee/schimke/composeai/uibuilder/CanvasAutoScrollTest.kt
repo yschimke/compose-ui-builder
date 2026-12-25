@@ -288,9 +288,13 @@ private val FIXTURE: kotlinx.serialization.json.JsonObject
       .jsonObject
   }
 
-private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-private val reducer = UiBuilderEditorReducer(catalog)
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
 
 private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
 

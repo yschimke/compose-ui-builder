@@ -157,11 +157,12 @@ val WatchFaceDesignCreationTest by testSuite {
   }
 }
 
-private val repo: File =
+private val repo: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+}
 
-private val composed =
+private val composed by lazy {
   assertIs<PublishedUiBuilderCatalog.Result.Composed>(
       PublishedUiBuilderCatalog.compose(
         File(repo, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json").readText(),
@@ -170,6 +171,7 @@ private val composed =
       ),
     )
     .catalog
+}
 
 private val owner = AuthenticatedUiBuilderActor("owner")
 

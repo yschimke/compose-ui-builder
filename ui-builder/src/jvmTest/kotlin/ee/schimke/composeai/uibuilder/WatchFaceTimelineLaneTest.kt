@@ -330,16 +330,18 @@ val WatchFaceTimelineLaneTest by testSuite {
   }
 }
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .map { File(it, "docs/design/fixtures/ui-builder") }
     .first { it.isDirectory }
+}
 
-private val template: UiBuilderDocument =
+private val template: UiBuilderDocument by lazy {
   Json.decodeFromString(
     UiBuilderDocument.serializer(),
     File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
   )
+}
 
 /** The template with the step count's slot (0) wrapped in an expandable slot. */
 private fun withExpandable(): UiBuilderDocument {

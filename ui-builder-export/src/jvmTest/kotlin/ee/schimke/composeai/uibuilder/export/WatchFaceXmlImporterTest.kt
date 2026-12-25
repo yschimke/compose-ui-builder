@@ -383,10 +383,11 @@ val WatchFaceXmlImporterTest by testSuite {
   }
 }
 
-private val fixtures: File =
+private val fixtures: File by lazy {
   generateSequence(File("").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
     .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
+}
 
 private val samples =
   listOf(

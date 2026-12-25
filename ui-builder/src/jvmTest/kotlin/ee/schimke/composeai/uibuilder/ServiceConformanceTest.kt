@@ -131,7 +131,7 @@ private const val CLIENT = "conformance-client"
 
 private val ACTOR = AuthenticatedUiBuilderActor("conformance-actor")
 
-private val executor =
+private val executor by lazy {
   CurrentM3UiBuilderCatalogExecutor.Builder()
     .also {
       it.published =
@@ -144,14 +144,17 @@ private val executor =
         )
     }
     .build()
+}
 
-private val catalogV1: CatalogCapabilityV1 =
+private val catalogV1: CatalogCapabilityV1 by lazy {
   executor.listCatalogs().single { it.benchmark.catalogSystemId == "m3-catalog" }
+}
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(Json.encodeToString(CatalogCapabilityV1.serializer(), catalogV1))
+}
 
-private val seed: DesignDocumentV1 =
+private val seed: DesignDocumentV1 by lazy {
   UiBuilderNewDesignSeed.fixtureDocument(
       DESIGN_ID,
       ee.schimke.composeai.uibuilder.protocol.CatalogReferenceV1(
@@ -168,6 +171,7 @@ private val seed: DesignDocumentV1 =
     )
     .toDesignDocumentV1()
     .let { it.copy(catalogPin = requireNotNull(executor.reference(catalogV1))) }
+}
 
 private fun services(): List<Pair<String, suspend (UiBuilderRequestV1) -> UiBuilderResponseV1>> {
   val local =

@@ -47,16 +47,20 @@ val ScreenExportGateOutcomeTest by testSuite {
   }
 }
 
-private val root =
+private val root by lazy {
   generateSequence(File(".").absoluteFile) { it.parentFile }
     .first { File(it, "docs/design/fixtures/ui-builder").isDirectory }
-
-private val record: ComponentRecordFile = Json {
-  ignoreUnknownKeys = true
 }
-  .decodeFromString(
-    File(root, "docs/design/fixtures/ui-builder/compose-foundation-components-v1.json").readText(),
-  )
+
+private val record: ComponentRecordFile by lazy {
+  Json {
+      ignoreUnknownKeys = true
+    }
+    .decodeFromString(
+      File(root, "docs/design/fixtures/ui-builder/compose-foundation-components-v1.json")
+        .readText(),
+    )
+}
 
 private fun image(assetKey: UiValueV1): DesignDocumentV1 {
   val base =

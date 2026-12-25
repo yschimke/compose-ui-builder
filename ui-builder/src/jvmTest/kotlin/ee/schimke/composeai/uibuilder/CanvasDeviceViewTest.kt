@@ -433,10 +433,11 @@ internal fun fixture(designId: String, operations: String): String =
       }
       """
 
-private val catalog =
+private val catalog by lazy {
   CapabilityCatalogParser.parse(
     checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
   )
+}
 
 private fun androidx.compose.ui.test.SemanticsNodeInteractionsProvider.popOutNode(text: String) =
   onNode(hasText(text) and hasAnyAncestor(hasContentDescription("Unrolled", substring = true)))
