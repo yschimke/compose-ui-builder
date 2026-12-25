@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,28 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * The `remote-widgets` hello template: a launcher widget a new design can start from, which exports
  * as a `RemoteComposeWidget` without a single edit.
  */
-class LauncherWidgetTemplatesTest {
-
-  private val pin =
-    JsonObject(
-      mapOf(
-        "systemId" to JsonPrimitive("remote-widgets"),
-        "catalogRevision" to JsonPrimitive("candidate"),
-        "capabilityDigest" to JsonPrimitive("candidate"),
-        "nativeRuntimeId" to JsonPrimitive("candidate"),
-      ),
-    )
-
-  private fun hello(): UiBuilderDocument =
-    LauncherWidgetTemplates.document(
-      templateId = LauncherWidgetTemplates.HELLO_TEMPLATE,
-      designId = "hello",
-      catalogPin = pin,
-      environment = JsonObject(mapOf("locale" to JsonPrimitive("en-US"))),
-    )
-
-  @Test
-  fun `it starts on the launcher widget root at a grid size`() {
+val LauncherWidgetTemplatesTest by testSuite {
+  test("it starts on the launcher widget root at a grid size") {
     val document = hello()
     assertEquals(
       LauncherWidgetCodeExporter.ROOT,
@@ -55,8 +35,7 @@ class LauncherWidgetTemplatesTest {
     assertEquals("en-US", document.environment.getValue("locale").jsonPrimitive.content)
   }
 
-  @Test
-  fun `it exports as a RemoteComposeWidget with no edit`() {
+  test("it exports as a RemoteComposeWidget with no edit") {
     val generated =
       RecordFreeExport.generate(
         hello(),
@@ -73,18 +52,36 @@ class LauncherWidgetTemplatesTest {
     assertContains(source, "import androidx.compose.remote.creation.compose.layout.RemoteText")
     assertFalse("RemoteMaterialTheme" in source, source)
   }
+}
 
-  /**
-   * The Jetcaster operations fixture every host seeds from, as `CatalogSeedTemplatesTest` reads it.
-   */
-  private val fixture: JsonObject by lazy {
-    val root =
-      generateSequence(File(".").absoluteFile) { it.parentFile }
-        .first { File(it, "docs/design/fixtures/ui-builder").isDirectory }
-    Json.parseToJsonElement(
-        File(root, "docs/design/fixtures/ui-builder/jetcaster-discover-operations-v1.json")
-          .readText(),
-      )
-      .jsonObject
-  }
+private val pin =
+  JsonObject(
+    mapOf(
+      "systemId" to JsonPrimitive("remote-widgets"),
+      "catalogRevision" to JsonPrimitive("candidate"),
+      "capabilityDigest" to JsonPrimitive("candidate"),
+      "nativeRuntimeId" to JsonPrimitive("candidate"),
+    ),
+  )
+
+private fun hello(): UiBuilderDocument =
+  LauncherWidgetTemplates.document(
+    templateId = LauncherWidgetTemplates.HELLO_TEMPLATE,
+    designId = "hello",
+    catalogPin = pin,
+    environment = JsonObject(mapOf("locale" to JsonPrimitive("en-US"))),
+  )
+
+/**
+ * The Jetcaster operations fixture every host seeds from, as `CatalogSeedTemplatesTest` reads it.
+ */
+private val fixture: JsonObject by lazy {
+  val root =
+    generateSequence(File(".").absoluteFile) { it.parentFile }
+      .first { File(it, "docs/design/fixtures/ui-builder").isDirectory }
+  Json.parseToJsonElement(
+      File(root, "docs/design/fixtures/ui-builder/jetcaster-discover-operations-v1.json")
+        .readText(),
+    )
+    .jsonObject
 }

@@ -1,23 +1,15 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiExpressions
 import ee.schimke.composeai.uibuilder.export.UiValueKind
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 
 /** A batch of actions computes each formula over the state the actions before it left. */
-class CanvasStateWritesTest {
-  private val actions =
-    Json.parseToJsonElement(
-      """[{"type":"set","variable":"x","value":{"type":"expr","op":"add","args":[
-           {"type":"state","variable":"x"},{"type":"int","value":40}]}},
-         {"type":"increment","variable":"x","amount":1}]""",
-    ) as JsonArray
-
-  @Test
-  fun `a formula in a batch is computed over the earlier writes`() {
+val CanvasStateWritesTest by testSuite {
+  test("a formula in a batch is computed over the earlier writes") {
     val writes =
       canvasStateWrites(
         actions,
@@ -30,16 +22,15 @@ class CanvasStateWritesTest {
   }
 }
 
-class ApplyHostValuesTest {
-  private val declarations =
-    kotlinx.serialization.json.Json.parseToJsonElement(
-        """{"calc.display":{"valueType":"string","initialValue":"0","persistence":"host"},
-            "pressed":{"valueType":"bool","initialValue":false,"persistence":"session"}}""",
-      )
-      .let { it as kotlinx.serialization.json.JsonObject }
+private val actions =
+  Json.parseToJsonElement(
+    """[{"type":"set","variable":"x","value":{"type":"expr","op":"add","args":[
+           {"type":"state","variable":"x"},{"type":"int","value":40}]}},
+         {"type":"increment","variable":"x","amount":1}]""",
+  ) as JsonArray
 
-  @Test
-  fun `host values are drawn, and an input a host stops pushing goes back to its initial value`() {
+val ApplyHostValuesTest by testSuite {
+  test("host values are drawn, and an input a host stops pushing goes back to its initial value") {
     val state = mutableMapOf<String, String?>("calc.display" to "0", "pressed" to "true")
     val applied = mutableMapOf<String, String?>()
 
@@ -56,3 +47,10 @@ class ApplyHostValuesTest {
     assertEquals(mapOf<String, String?>("calc.display" to "0", "pressed" to "true"), state)
   }
 }
+
+private val declarations =
+  kotlinx.serialization.json.Json.parseToJsonElement(
+      """{"calc.display":{"valueType":"string","initialValue":"0","persistence":"host"},
+            "pressed":{"valueType":"bool","initialValue":false,"persistence":"session"}}""",
+    )
+    .let { it as kotlinx.serialization.json.JsonObject }

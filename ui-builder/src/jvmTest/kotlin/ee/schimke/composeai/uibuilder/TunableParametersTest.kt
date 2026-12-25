@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.DesignTunable
 import ee.schimke.composeai.uibuilder.editor.EditorNumberBounds
@@ -15,7 +16,6 @@ import ee.schimke.composeai.uibuilder.editor.isTuned
 import ee.schimke.composeai.uibuilder.editor.suggestedTunableRange
 import ee.schimke.composeai.uibuilder.editor.tuned
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -33,25 +33,8 @@ import kotlinx.serialization.json.jsonObject
  * Dragging is only looking: document, revision and undo log stay put until Apply, which is one
  * edit.
  */
-class TunableParametersTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val spacing = TunableTarget.Property("main-episode-column", "verticalSpacingDp")
-  private val androidCardWidth =
-    TunableTarget.Modifier("podcast-card-android", 0, "size", "widthDp")
-  private val googleCardWidth = TunableTarget.Modifier("podcast-card-google", 0, "size", "widthDp")
-
-  private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
-    events.fold(this, reducer::reduce)
-
-  @Test
-  fun `tuning a property seeds a tunable from its value and a range around it`() {
+val TunableParametersTest by testSuite {
+  test("tuning a property seeds a tunable from its value and a range around it") {
     val state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing))
 
     val tunable = state.tunables.single()
@@ -62,8 +45,7 @@ class TunableParametersTest {
     assertSame(document, state.document, "making a tunable is not an edit")
   }
 
-  @Test
-  fun `dragging redraws the tuned document and leaves the stored one alone`() {
+  test("dragging redraws the tuned document and leaves the stored one alone") {
     val state =
       reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing)).let {
         it.on(UiBuilderEditorEvent.SetTunedValue(it.tunables.single().name, 20.0))
@@ -83,8 +65,7 @@ class TunableParametersTest {
     assertNull(reducer.acceptedSubmission(reducer.initial(document), state), "nothing to send")
   }
 
-  @Test
-  fun `one tunable drives several targets, including modifier fields`() {
+  test("one tunable drives several targets, including modifier fields") {
     var state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(androidCardWidth))
     val name = state.tunables.single().name
     state =
@@ -103,8 +84,7 @@ class TunableParametersTest {
     )
   }
 
-  @Test
-  fun `a slider is held inside its range`() {
+  test("a slider is held inside its range") {
     val state =
       reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing)).let {
         it.on(UiBuilderEditorEvent.SetTunedValue(it.tunables.single().name, 1e9))
@@ -113,8 +93,7 @@ class TunableParametersTest {
     assertEquals(state.tunables.single().maximum, state.tunedValues.values.single())
   }
 
-  @Test
-  fun `apply writes every tuned value, one lane per event, and makes it the default`() {
+  test("apply writes every tuned value, one lane per event, and makes it the default") {
     var state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing))
     val spacingName = state.tunables.single().name
     state = state.on(UiBuilderEditorEvent.TuneTarget(androidCardWidth))
@@ -152,8 +131,7 @@ class TunableParametersTest {
     assertEquals(128.0, undone.document.heldValue(googleCardWidth))
   }
 
-  @Test
-  fun `a whole-number target turns the tunable it joins to whole steps`() {
+  test("a whole-number target turns the tunable it joins to whole steps") {
     val maxLines = TunableTarget.Property("main-episode-title", "maxLines")
     var state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing))
     val name = state.tunables.single().name
@@ -172,8 +150,7 @@ class TunableParametersTest {
     assertEquals(6.0, drawn.heldValue(maxLines), "every target draws the value the slider shows")
   }
 
-  @Test
-  fun `applying only properties is a single undoable edit`() {
+  test("applying only properties is a single undoable edit") {
     val state =
       reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing)).let {
         it.on(
@@ -187,8 +164,7 @@ class TunableParametersTest {
     assertEquals(8.0, undone.document.heldValue(spacing))
   }
 
-  @Test
-  fun `a target follows one tunable at a time`() {
+  test("a target follows one tunable at a time") {
     var state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(androidCardWidth))
     state = state.on(UiBuilderEditorEvent.TuneTarget(googleCardWidth))
     val first = state.tunables.first().name
@@ -198,8 +174,7 @@ class TunableParametersTest {
     assertEquals(emptyList(), state.tunables.last().targets)
   }
 
-  @Test
-  fun `what is not a plain number is refused`() {
+  test("what is not a plain number is refused") {
     val bound =
       reducer
         .initial(document)
@@ -222,8 +197,7 @@ class TunableParametersTest {
     assertIs<CommandOutcome.Rejected>(moved.lastOutcome, "index 1 is the clip, not a size")
   }
 
-  @Test
-  fun `a design is offered a handful of tunables`() {
+  test("a design is offered a handful of tunables") {
     val fields =
       document.nodes.values
         .flatMap { node ->
@@ -240,8 +214,7 @@ class TunableParametersTest {
     assertIs<CommandOutcome.Rejected>(state.lastOutcome)
   }
 
-  @Test
-  fun `tunables survive a document arriving, minus targets it no longer holds`() {
+  test("tunables survive a document arriving, minus targets it no longer holds") {
     val state =
       reducer
         .initial(document)
@@ -265,8 +238,7 @@ class TunableParametersTest {
     assertEquals(emptyList(), elsewhere.tunables, "a node id in another design is another node")
   }
 
-  @Test
-  fun `editing a tunable renames its slider and keeps it in range`() {
+  test("editing a tunable renames its slider and keeps it in range") {
     var state = reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing))
     val tunable = state.tunables.single()
     state = state.on(UiBuilderEditorEvent.SetTunedValue(tunable.name, 20.0))
@@ -280,13 +252,11 @@ class TunableParametersTest {
     assertTrue(tunable.edited("Other", "0", "4", "2", listOf("Other")).isFailure, "unique names")
   }
 
-  @Test
-  fun `no tunables draws the very same document`() {
+  test("no tunables draws the very same document") {
     assertSame(document, document.tuned(emptyList(), emptyMap()))
   }
 
-  @Test
-  fun `a slider lands on a step that suits its range`() {
+  test("a slider lands on a step that suits its range") {
     val dp = DesignTunable("Width", minimum = 0.0, maximum = 384.0, default = 128.0)
     assertEquals(254.0, dp.coerce(254.11764526367188))
     val weight = DesignTunable("Weight", minimum = 0.0, maximum = 1.0, default = 0.5)
@@ -296,8 +266,7 @@ class TunableParametersTest {
     assertEquals(small.default, small.coerce(Double.NaN))
   }
 
-  @Test
-  fun `a float property is written as a float`() {
+  test("a float property is written as a float") {
     val state =
       reducer.initial(document).on(UiBuilderEditorEvent.TuneTarget(spacing)).let {
         it.on(
@@ -314,8 +283,7 @@ class TunableParametersTest {
     )
   }
 
-  @Test
-  fun `a suggested range has whole ends around the value, inside the catalog's bounds`() {
+  test("a suggested range has whole ends around the value, inside the catalog's bounds") {
     val bounds = EditorNumberBounds(minimum = 0.0, maximum = 4096.0, step = 1.0, integer = false)
     assertEquals(0.0 to 763.0, suggestedTunableRange(254.1, bounds))
     assertEquals(0.0 to 48.0, suggestedTunableRange(16.0, bounds))
@@ -324,12 +292,36 @@ class TunableParametersTest {
     assertEquals(0.0 to 1.0, suggestedTunableRange(0.15, tight))
   }
 
-  @Test
-  fun `values read as short labels`() {
+  test("values read as short labels") {
     assertEquals("16", formatTunableValue(16.0))
     assertEquals("0.5", formatTunableValue(0.5))
     assertEquals("-1.25", formatTunableValue(-1.25))
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val spacing = TunableTarget.Property("main-episode-column", "verticalSpacingDp")
+
+private val androidCardWidth = TunableTarget.Modifier("podcast-card-android", 0, "size", "widthDp")
+
+private val googleCardWidth = TunableTarget.Modifier("podcast-card-google", 0, "size", "widthDp")
+
+private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
+  events.fold(this, reducer::reduce)
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

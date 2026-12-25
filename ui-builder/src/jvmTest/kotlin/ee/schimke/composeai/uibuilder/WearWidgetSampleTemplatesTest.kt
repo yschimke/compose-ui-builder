@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.WearWidgetSample
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.helloWidgetUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.weatherWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -18,38 +18,33 @@ import kotlinx.serialization.json.jsonPrimitive
  * The two worked Wear widget designs, validated against the catalog they claim (templates are
  * documents nobody authored, so nothing else catches their mistakes).
  */
-class WearWidgetSampleTemplatesTest {
-  private val catalog = publishedTestCatalog("remote-m3")
-  private val reference =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
+val WearWidgetSampleTemplatesTest by testSuite {
 
   /**
    * Each sample, host scaffold and all, validates against `remote-m3`; its text is
    * `remote-m3/remote-text`, which the published catalog declares (not the borrowed `m3/text`).
    */
-  @Test
-  fun `both samples validate against the remote-m3 catalog`() {
-    WearWidgetSample.entries.forEach { sample ->
-      val document = sample.document(sample.templateId, reference.catalogPin, reference.environment)
+  testSuite("both samples validate against the remote-m3 catalog") {
+    for (sample in WearWidgetSample.entries) {
+      test(sample.templateId) {
+        val document =
+          sample.document(sample.templateId, reference.catalogPin, reference.environment)
 
-      val validation = CapabilityValidator(catalog).validate(document)
+        val validation = CapabilityValidator(catalog).validate(document)
 
-      assertTrue(
-        validation.structurallyValid,
-        "${sample.templateId}: ${validation.issues.joinToString { it.message }}",
-      )
-      assertTrue(
-        document.nodes.values.none { it.componentId == "m3/text" },
-        "${sample.templateId} borrows m3/text, which the published remote-m3 catalog does not have",
-      )
+        assertTrue(
+          validation.structurallyValid,
+          "${sample.templateId}: ${validation.issues.joinToString { it.message }}",
+        )
+        assertTrue(
+          document.nodes.values.none { it.componentId == "m3/text" },
+          "${sample.templateId} borrows m3/text, which the published remote-m3 catalog does not have",
+        )
+      }
     }
   }
 
-  @Test
-  fun `hello is the small host holding centred text on primary`() {
+  test("hello is the small host holding centred text on primary") {
     val hello = helloWidgetUiBuilderDocument("hello", reference.catalogPin, reference.environment)
 
     val root = hello.nodes.getValue(hello.roots.single())
@@ -71,8 +66,7 @@ class WearWidgetSampleTemplatesTest {
     )
   }
 
-  @Test
-  fun `weather is the large host holding the sample's sunny colours`() {
+  test("weather is the large host holding the sample's sunny colours") {
     val weather =
       weatherWidgetUiBuilderDocument("weather", reference.catalogPin, reference.environment)
 
@@ -93,8 +87,7 @@ class WearWidgetSampleTemplatesTest {
    * A blank widget declares no background, so the scaffold's default must be
    * `WearWidgetContainer`'s.
    */
-  @Test
-  fun `an empty widget template declares no container properties at all`() {
+  test("an empty widget template declares no container properties at all") {
     val small =
       wearWidgetUiBuilderDocument(
         "empty",
@@ -106,8 +99,7 @@ class WearWidgetSampleTemplatesTest {
     assertTrue(small.nodes.getValue(small.roots.single()).properties.isEmpty())
   }
 
-  @Test
-  fun `each sample is reachable by its template id and nothing else is`() {
+  test("each sample is reachable by its template id and nothing else is") {
     assertEquals(WearWidgetSample.Hello, WearWidgetSample.forTemplate("hello-widget"))
     assertEquals(WearWidgetSample.Weather, WearWidgetSample.forTemplate("weather-widget"))
     // The empty-scaffold templates keep their own path through the host; a sample must not claim
@@ -115,6 +107,16 @@ class WearWidgetSampleTemplatesTest {
     assertEquals(null, WearWidgetSample.forTemplate("wear-widget-small"))
     assertEquals(null, WearWidgetSample.forTemplate("blank"))
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = publishedTestCatalog("remote-m3")
+
+private val reference by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -14,45 +14,8 @@ import kotlinx.serialization.json.Json
  * calls itself (yschimke/remote-m3-catalog's shadow catalog): bindings are parameters, theme roles
  * are read from the caller's theme, and the placing root is not written.
  */
-class RemoteComponentExportTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private fun document(root: String = "place", key: String = "label") =
-    json
-      .decodeFromString<DesignDocumentV1>(
-        """
-      {
-        "schema": "compose-ui-builder-document/v1-candidate",
-        "id": "list-header", "title": "KitListHeaderRemote", "revision": 0,
-        "catalogPin": {"systemId": "remote-m3", "catalogRevision": "candidate",
-          "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
-        "environment": {"widthDp": 192, "heightDp": 192, "density": 2.0, "theme": "dark",
-          "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
-        "roots": ["$root"],
-        "components": {"list-header": {"name": "KitListHeaderRemote", "root": "frame"}},
-        "nodes": {
-          "place": {"id": "place", "componentId": "design/component-instance",
-            "component": {"componentKey": "list-header",
-              "arguments": {"$key": {"type": "string", "value": "Title"}}}},
-          "frame": {"id": "frame", "componentId": "layout/box",
-            "properties": {"contentAlignment": {"type": "enum", "value": "center"}},
-            "modifiers": [{"type": "width", "widthDp": 180},
-              {"type": "padding", "startDp": 14, "topDp": 16, "endDp": 14, "bottomDp": 12}],
-            "slots": {"children": ["title"]}},
-          "title": {"id": "title", "componentId": "remote-m3/remote-text",
-            "properties": {"text": {"type": "binding", "value": "$key"},
-              "style": {"type": "enum", "value": "titleMedium"},
-              "color": {"type": "enum", "value": "onBackground"},
-              "textAlign": {"type": "enum", "value": "center"}},
-            "modifiers": [{"type": "fillMaxWidth"}]}
-        }
-      }
-      """,
-      )
-      .toUiBuilderDocument()
-
-  @Test
-  fun `components export alone, internal, with bindings as parameters`() {
+val RemoteComponentExportTest by testSuite {
+  test("components export alone, internal, with bindings as parameters") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         document(),
@@ -74,23 +37,23 @@ class RemoteComponentExportTest {
     assertFalse("RemoteMaterialTheme {" in source, source)
   }
 
-  @Test
-  fun `a key spelled like a generated parameter keeps the generated spelling`() {
+  testSuite("a key spelled like a generated parameter keeps the generated spelling") {
     for (key in listOf("argument1", "capture0")) {
-      val result =
-        InlineRemoteContentExporter.exportComponents(
-          document(key = key),
-          components = RemoteMaterial3.records,
-        )
-      val source =
-        assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
-      assertTrue("argument0: " in source, source)
-      assertFalse("$key: " in source, source)
+      test(key) {
+        val result =
+          InlineRemoteContentExporter.exportComponents(
+            document(key = key),
+            components = RemoteMaterial3.records,
+          )
+        val source =
+          assertIs<InlineRemoteContentExporter.Result.Emitted>(result, result.toString()).source
+        assertTrue("argument0: " in source, source)
+        assertFalse("$key: " in source, source)
+      }
     }
   }
 
-  @Test
-  fun `an action-free click is an Action parameter the caller supplies`() {
+  test("an action-free click is an Action parameter the caller supplies") {
     val card =
       json
         .decodeFromString<DesignDocumentV1>(
@@ -130,32 +93,7 @@ class RemoteComponentExportTest {
     assertFalse("lambdaAction {}" in source, source)
   }
 
-  /** Under `build/remote-call-proof`, which experiments/remote-export-compile compiles. */
-  private fun proof(name: String, source: String) {
-    File("build/remote-call-proof").apply { mkdirs() }.resolve(name).writeText(source)
-  }
-
-  private fun remoteDocument(components: String, nodes: String) =
-    json
-      .decodeFromString<DesignDocumentV1>(
-        """
-        {
-          "schema": "compose-ui-builder-document/v1-candidate",
-          "id": "doc", "title": "Doc", "revision": 0,
-          "catalogPin": {"systemId": "remote-m3", "catalogRevision": "candidate",
-            "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
-          "environment": {"widthDp": 192, "heightDp": 192, "density": 2.0, "theme": "dark",
-            "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
-          "roots": ["place"],
-          "components": {$components},
-          "nodes": {$nodes}
-        }
-        """,
-      )
-      .toUiBuilderDocument()
-
-  @Test
-  fun `two nodes that spell the same intent do not share a parameter`() {
+  test("two nodes that spell the same intent do not share a parameter") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -179,8 +117,7 @@ class RemoteComponentExportTest {
     assertEquals(1, Regex("onClick = onCardOneClick").findAll(source).count(), source)
   }
 
-  @Test
-  fun `a placed component's intent is forwarded through the component that places it`() {
+  test("a placed component's intent is forwarded through the component that places it") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -208,8 +145,7 @@ class RemoteComponentExportTest {
     assertFalse("lambdaAction {}" in source, source)
   }
 
-  @Test
-  fun `an outlined card's border is a RemoteBorderStroke from its border colour and width`() {
+  test("an outlined card's border is a RemoteBorderStroke from its border colour and width") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -234,8 +170,7 @@ class RemoteComponentExportTest {
     assertTrue("import androidx.wear.compose.remote.material3.RemoteBorderStroke" in source, source)
   }
 
-  @Test
-  fun `a record's RemoteDp and RemoteColor parameters take numbers and theme roles`() {
+  test("a record's RemoteDp and RemoteColor parameters take numbers and theme roles") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -257,8 +192,7 @@ class RemoteComponentExportTest {
     assertTrue("borderColor = RemoteMaterialTheme.colorScheme.outline" in source, source)
   }
 
-  @Test
-  fun `a progress indicator binds its progress, enabled state and stroke width`() {
+  test("a progress indicator binds its progress, enabled state and stroke width") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -287,8 +221,7 @@ class RemoteComponentExportTest {
     assertTrue("progress = progress" in source, source)
   }
 
-  @Test
-  fun `an indeterminate progress indicator calls the overload without progress`() {
+  test("an indeterminate progress indicator calls the overload without progress") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -311,8 +244,7 @@ class RemoteComponentExportTest {
     assertFalse("enabled =" in source, source)
   }
 
-  @Test
-  fun `an indeterminate progress indicator refuses a progress value`() {
+  test("an indeterminate progress indicator refuses a progress value") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -330,8 +262,7 @@ class RemoteComponentExportTest {
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
 
-  @Test
-  fun `a button's colour roles fill the library's colours factory`() {
+  test("a button's colour roles fill the library's colours factory") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -362,8 +293,7 @@ class RemoteComponentExportTest {
     )
   }
 
-  @Test
-  fun `a colour role that is not a colour is refused`() {
+  test("a colour role that is not a colour is refused") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -381,8 +311,7 @@ class RemoteComponentExportTest {
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
 
-  @Test
-  fun `a bound colour takes a theme role from its placement`() {
+  test("a bound colour takes a theme role from its placement") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -406,8 +335,7 @@ class RemoteComponentExportTest {
     )
   }
 
-  @Test
-  fun `a page indicator writes its radius and padding in dp`() {
+  test("a page indicator writes its radius and padding in dp") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -429,8 +357,7 @@ class RemoteComponentExportTest {
     assertTrue("padding = 2.rdp" in source, source)
   }
 
-  @Test
-  fun `a colour tween across a component argument is the player's colour tween`() {
+  test("a colour tween across a component argument is the player's colour tween") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -463,8 +390,7 @@ class RemoteComponentExportTest {
     assertTrue("import androidx.compose.remote.creation.compose.state.lerp" in source, source)
   }
 
-  @Test
-  fun `a transparent colour token in an expression is the transparent literal`() {
+  test("a transparent colour token in an expression is the transparent literal") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         remoteDocument(
@@ -493,8 +419,7 @@ class RemoteComponentExportTest {
     assertFalse("colorScheme.transparent" in source, source)
   }
 
-  @Test
-  fun `a root that is not a placement is refused`() {
+  test("a root that is not a placement is refused") {
     val result =
       InlineRemoteContentExporter.exportComponents(
         document(root = "frame"),
@@ -503,3 +428,63 @@ class RemoteComponentExportTest {
     assertIs<InlineRemoteContentExporter.Result.Refused>(result, result.toString())
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun document(root: String = "place", key: String = "label") =
+  json
+    .decodeFromString<DesignDocumentV1>(
+      """
+      {
+        "schema": "compose-ui-builder-document/v1-candidate",
+        "id": "list-header", "title": "KitListHeaderRemote", "revision": 0,
+        "catalogPin": {"systemId": "remote-m3", "catalogRevision": "candidate",
+          "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
+        "environment": {"widthDp": 192, "heightDp": 192, "density": 2.0, "theme": "dark",
+          "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
+        "roots": ["$root"],
+        "components": {"list-header": {"name": "KitListHeaderRemote", "root": "frame"}},
+        "nodes": {
+          "place": {"id": "place", "componentId": "design/component-instance",
+            "component": {"componentKey": "list-header",
+              "arguments": {"$key": {"type": "string", "value": "Title"}}}},
+          "frame": {"id": "frame", "componentId": "layout/box",
+            "properties": {"contentAlignment": {"type": "enum", "value": "center"}},
+            "modifiers": [{"type": "width", "widthDp": 180},
+              {"type": "padding", "startDp": 14, "topDp": 16, "endDp": 14, "bottomDp": 12}],
+            "slots": {"children": ["title"]}},
+          "title": {"id": "title", "componentId": "remote-m3/remote-text",
+            "properties": {"text": {"type": "binding", "value": "$key"},
+              "style": {"type": "enum", "value": "titleMedium"},
+              "color": {"type": "enum", "value": "onBackground"},
+              "textAlign": {"type": "enum", "value": "center"}},
+            "modifiers": [{"type": "fillMaxWidth"}]}
+        }
+      }
+      """,
+    )
+    .toUiBuilderDocument()
+
+/** Under `build/remote-call-proof`, which experiments/remote-export-compile compiles. */
+private fun proof(name: String, source: String) {
+  File("build/remote-call-proof").apply { mkdirs() }.resolve(name).writeText(source)
+}
+
+private fun remoteDocument(components: String, nodes: String) =
+  json
+    .decodeFromString<DesignDocumentV1>(
+      """
+        {
+          "schema": "compose-ui-builder-document/v1-candidate",
+          "id": "doc", "title": "Doc", "revision": 0,
+          "catalogPin": {"systemId": "remote-m3", "catalogRevision": "candidate",
+            "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
+          "environment": {"widthDp": 192, "heightDp": 192, "density": 2.0, "theme": "dark",
+            "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
+          "roots": ["place"],
+          "components": {$components},
+          "nodes": {$nodes}
+        }
+        """,
+    )
+    .toUiBuilderDocument()

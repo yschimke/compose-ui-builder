@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorCatalogRow
 import ee.schimke.composeai.uibuilder.editor.RECENT_COMPONENT_LIMIT
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.catalogRowKey
 import ee.schimke.composeai.uibuilder.editor.withRecentComponent
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -24,46 +24,8 @@ import kotlinx.serialization.json.jsonObject
  * The palette's "Recently used" shelf: what was just placed, first, so the second Text of a screen
  * is one press away instead of a scroll back to the Text shelf.
  */
-class RecentComponentsTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private fun shelfNames(rows: List<EditorCatalogRow>): List<String> =
-    rows.filterIsInstance<EditorCatalogRow.Group>().map(EditorCatalogRow.Group::name)
-
-  /** The component ids under the "Recently used" heading, in the order the panel draws them. */
-  private fun recentShelf(state: UiBuilderEditorState): List<String> =
-    reducer
-      .catalogRows(state)
-      .filterIsInstance<EditorCatalogRow.Component>()
-      .filter { it.recent }
-      .map { it.item.componentId }
-
-  /** A grid that takes any composable, so every insert below has somewhere to land. */
-  private val base = reducer.initial(document, selectedNodeId = "discover-grid")
-
-  /**
-   * [componentId] inserted into the grid. The target is asked of [base] rather than [state]: an
-   * insert selects what it placed, and a Text holds nothing for the next insert to land in.
-   */
-  private fun inserted(
-    state: UiBuilderEditorState = base,
-    componentId: String,
-  ): UiBuilderEditorState {
-    val target =
-      checkNotNull(reducer.dropTarget(base, componentId)) { "no target for $componentId" }
-    return reducer.reduce(state, UiBuilderEditorEvent.InsertComponent(componentId, target))
-  }
-
-  @Test
-  fun `the list is most recent first, each component once, and bounded`() {
+val RecentComponentsTest by testSuite {
+  test("the list is most recent first, each component once, and bounded") {
     val list = emptyList<String>().withRecentComponent("a").withRecentComponent("b")
     assertEquals(listOf("b", "a"), list)
     // A repeat moves to the front rather than appearing twice.
@@ -78,16 +40,14 @@ class RecentComponentsTest {
     assertEquals(listOf("c2", "c3"), listOf("c3", "c2", "c1").withRecentComponent("c2", limit = 2))
   }
 
-  @Test
-  fun `a fresh editor has no recent shelf`() {
+  test("a fresh editor has no recent shelf") {
     val state = reducer.initial(document)
 
     assertTrue(state.recentComponents.isEmpty())
     assertTrue(RECENT_SHELF !in shelfNames(reducer.catalogRows(state)))
   }
 
-  @Test
-  fun `an accepted insert lands on the shelf, at the top of the panel`() {
+  test("an accepted insert lands on the shelf, at the top of the panel") {
     val afterText = inserted(componentId = "m3/text")
     val afterButton = inserted(afterText, "m3/button")
     val textAgain = inserted(afterButton, "m3/text")
@@ -108,8 +68,7 @@ class RecentComponentsTest {
     )
   }
 
-  @Test
-  fun `an insert beside counts too`() {
+  test("an insert beside counts too") {
     val state = reducer.initial(document)
     val beside =
       reducer.reduce(state, UiBuilderEditorEvent.InsertComponentBeside("m3/button", variant = null))
@@ -117,8 +76,7 @@ class RecentComponentsTest {
     assertEquals(listOf("m3/button"), beside.recentComponents)
   }
 
-  @Test
-  fun `a refused insert placed nothing, so it is not recorded`() {
+  test("a refused insert placed nothing, so it is not recorded") {
     val state = reducer.initial(document)
     val refused =
       reducer.reduce(
@@ -129,16 +87,14 @@ class RecentComponentsTest {
     assertTrue(refused.recentComponents.isEmpty())
   }
 
-  @Test
-  fun `searching hides the shelf, because the match already answers`() {
+  test("searching hides the shelf, because the match already answers") {
     val used = inserted(componentId = "m3/text")
     val searching = reducer.reduce(used, UiBuilderEditorEvent.SearchCatalog("te"))
 
     assertTrue(RECENT_SHELF !in shelfNames(reducer.catalogRows(searching)))
   }
 
-  @Test
-  fun `only components the catalog still offers are shown`() {
+  test("only components the catalog still offers are shown") {
     val state =
       reducer.initial(document).copy(recentComponents = listOf("not/a-component", "m3/text"))
 
@@ -149,15 +105,13 @@ class RecentComponentsTest {
     )
   }
 
-  @Test
-  fun `the shelf survives the authoritative document that answers the insert`() {
+  test("the shelf survives the authoritative document that answers the insert") {
     val used = inserted(componentId = "m3/text")
 
     assertEquals(listOf("m3/text"), reducer.reconciled(used, used.document).recentComponents)
   }
 
-  @Test
-  fun `the shelf collapses like any other`() {
+  test("the shelf collapses like any other") {
     val used = inserted(componentId = "m3/text")
     val collapsed = reducer.reduce(used, UiBuilderEditorEvent.ToggleCatalogGroup(RECENT_SHELF_ID))
 
@@ -166,8 +120,7 @@ class RecentComponentsTest {
     assertTrue(recentShelf(collapsed).isEmpty())
   }
 
-  @Test
-  fun `a catalog shelf called Recently used is a different shelf from the editor's`() {
+  test("a catalog shelf called Recently used is a different shelf from the editor's") {
     // The fixture catalog with one shelf of its own, labelled exactly as the editor's shelf is.
     val base = Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
     val menu =
@@ -220,4 +173,50 @@ class RecentComponentsTest {
         .map { it.expanded },
     )
   }
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+private fun shelfNames(rows: List<EditorCatalogRow>): List<String> =
+  rows.filterIsInstance<EditorCatalogRow.Group>().map(EditorCatalogRow.Group::name)
+
+/** The component ids under the "Recently used" heading, in the order the panel draws them. */
+private fun recentShelf(state: UiBuilderEditorState): List<String> =
+  reducer
+    .catalogRows(state)
+    .filterIsInstance<EditorCatalogRow.Component>()
+    .filter { it.recent }
+    .map { it.item.componentId }
+
+/** A grid that takes any composable, so every insert below has somewhere to land. */
+private val base by lazy {
+  reducer.initial(document, selectedNodeId = "discover-grid")
+}
+
+/**
+ * [componentId] inserted into the grid. The target is asked of [base] rather than [state]: an
+ * insert selects what it placed, and a Text holds nothing for the next insert to land in.
+ */
+private fun inserted(
+  state: UiBuilderEditorState = base,
+  componentId: String,
+): UiBuilderEditorState {
+  val target = checkNotNull(reducer.dropTarget(base, componentId)) { "no target for $componentId" }
+  return reducer.reduce(state, UiBuilderEditorEvent.InsertComponent(componentId, target))
 }

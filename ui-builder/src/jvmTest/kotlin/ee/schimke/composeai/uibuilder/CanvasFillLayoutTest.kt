@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.editor.PinnedDesignCanvas
 import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
@@ -30,7 +33,6 @@ import ee.schimke.composeai.uibuilder.reference.ReferenceOverlayState
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import java.io.File
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -38,22 +40,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalTestApi::class)
-class CanvasFillLayoutTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  @Test
-  fun `the saved export sample fills the frame inside its authored padding`() {
+val CanvasFillLayoutTest by testSuite {
+  test("the saved export sample fills the frame inside its authored padding") {
     assertSelectedChildSize(1f)
   }
 
-  @Test
-  fun `fill sizing uses the design density rather than the browser density`() {
+  test("fill sizing uses the design density rather than the browser density") {
     assertSelectedChildSize(2.625f)
   }
 
-  @Test
-  fun `preview clicks unroll a long list and restore the fill branch without editing the document`() =
+  test(
+    "preview clicks unroll a long list and restore the fill branch without editing the document",
+  ) {
     runDesktopComposeUiTest(width = 1200, height = 1200) {
       org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
@@ -112,9 +110,9 @@ class CanvasFillLayoutTest {
       assertChildSize(inspection)
       assertTrue(inspection?.documentRevision == 0)
     }
+  }
 
-  @Test
-  fun `selecting a shorter branch shrinks the extent back to the frame`() =
+  test("selecting a shorter branch shrinks the extent back to the frame") {
     runDesktopComposeUiTest(width = 1200, height = 1200) {
       org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
@@ -160,9 +158,9 @@ class CanvasFillLayoutTest {
       assertTrue(canvasHeight == 360, "short branch extent: $canvasHeight")
       assertChildSize(inspection)
     }
+  }
 
-  @Test
-  fun `a watch face keeps its frame however far its content reaches`() =
+  test("a watch face keeps its frame however far its content reaches") {
     runDesktopComposeUiTest(width = 1200, height = 1200) {
       org.junit.jupiter.api.Assumptions.assumeTrue(
         UiBuilderBuildFeatures.remoteCompose,
@@ -206,9 +204,9 @@ class CanvasFillLayoutTest {
       waitForIdle()
       assertTrue(canvasHeight == 360, "a watch face's extent: $canvasHeight")
     }
+  }
 
-  @Test
-  fun `a lane stacked above the zoom bar is kept clear of the fitted frame`() =
+  test("a lane stacked above the zoom bar is kept clear of the fitted frame") {
     runDesktopComposeUiTest(width = 412, height = 450) {
       // Too wide to sit beside the zoom bar at a phone's width, so it takes a row above it: Fit
       // keeps the frame above that row, not under it. Short enough that Fit is height-bound.
@@ -248,62 +246,65 @@ class CanvasFillLayoutTest {
       assertTrue(frame.height > 0f, "the frame was drawn: $frame")
       assertTrue(frame.bottom <= lane.top + 0.5f, "the frame ($frame) ends above the lane ($lane)")
     }
+  }
+}
 
-  private fun sample(designDensity: Float): UiBuilderDocument {
-    val sample =
-      File(
-        System.getProperty("uiBuilderProjectDir"),
-        "../docs/design/evidence/ui-builder-document-exports/sample.uid",
-      )
-    val saved = json.decodeFromString<UiBuilderDocument>(sample.readText())
-    return saved.copy(
-      environment = JsonObject(saved.environment + ("density" to JsonPrimitive(designDensity))),
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun sample(designDensity: Float): UiBuilderDocument {
+  val sample =
+    File(
+      System.getProperty("uiBuilderProjectDir"),
+      "../docs/design/evidence/ui-builder-document-exports/sample.uid",
     )
-  }
+  val saved = json.decodeFromString<UiBuilderDocument>(sample.readText())
+  return saved.copy(
+    environment = JsonObject(saved.environment + ("density" to JsonPrimitive(designDensity))),
+  )
+}
 
-  private fun assertSelectedChildSize(designDensity: Float) {
-    var inspection: UiBuilderInspectionSnapshot? = null
-    renderComposeScene(1200, 1200, Density(1f)) {
-      Canvas(sample(designDensity), { inspection = it })
-    }
-    assertChildSize(inspection)
+private fun assertSelectedChildSize(designDensity: Float) {
+  var inspection: UiBuilderInspectionSnapshot? = null
+  renderComposeScene(1200, 1200, Density(1f)) {
+    Canvas(sample(designDensity), { inspection = it })
   }
+  assertChildSize(inspection)
+}
 
-  private fun assertChildSize(inspection: UiBuilderInspectionSnapshot?) {
-    val bounds = checkNotNull(inspection?.nodes?.firstOrNull { it.nodeId == "First" }?.bounds)
-    assertTrue(abs(bounds.width - 312f) <= 1f, "selected child width: ${bounds.width}")
-    assertTrue(abs(bounds.height - 312f) <= 1f, "selected child height: ${bounds.height}")
-  }
+private fun assertChildSize(inspection: UiBuilderInspectionSnapshot?) {
+  val bounds = checkNotNull(inspection?.nodes?.firstOrNull { it.nodeId == "First" }?.bounds)
+  assertTrue(abs(bounds.width - 312f) <= 1f, "selected child width: ${bounds.width}")
+  assertTrue(abs(bounds.height - 312f) <= 1f, "selected child height: ${bounds.height}")
+}
 
-  @Composable
-  private fun Canvas(
-    document: UiBuilderDocument,
-    onInspection: (UiBuilderInspectionSnapshot) -> Unit,
-    onHeight: (Int) -> Unit = {},
-    editing: Boolean = true,
-  ) {
-    PinnedDesignCanvas(
-      document = document,
-      selectedNodeId = "choice",
-      onNodeSelected = {},
-      onCanvasMetrics = { _, height, _ -> onHeight(height) },
-      onCanvasBounds = {},
-      dropHovered = false,
-      showSelectionOverlay = editing,
-      reference = ReferenceOverlayState(),
-      onMarkDrawn = { _, _ -> },
-      onPieceMoved = { _, _, _ -> },
-      collaborators = emptyList(),
-      commentThreads = emptyList(),
-      selectedThreadId = null,
-      onCommentThreadSelected = {},
-      onInspectionSnapshot = onInspection,
-      onInspectionInvalidated = null,
-      selectionMenu = { emptyList() },
-      hoverEditor = null,
-      zoom = 1f,
-      onZoomChanged = {},
-      modifier = Modifier.fillMaxSize(),
-    )
-  }
+@Composable
+private fun Canvas(
+  document: UiBuilderDocument,
+  onInspection: (UiBuilderInspectionSnapshot) -> Unit,
+  onHeight: (Int) -> Unit = {},
+  editing: Boolean = true,
+) {
+  PinnedDesignCanvas(
+    document = document,
+    selectedNodeId = "choice",
+    onNodeSelected = {},
+    onCanvasMetrics = { _, height, _ -> onHeight(height) },
+    onCanvasBounds = {},
+    dropHovered = false,
+    showSelectionOverlay = editing,
+    reference = ReferenceOverlayState(),
+    onMarkDrawn = { _, _ -> },
+    onPieceMoved = { _, _, _ -> },
+    collaborators = emptyList(),
+    commentThreads = emptyList(),
+    selectedThreadId = null,
+    onCommentThreadSelected = {},
+    onInspectionSnapshot = onInspection,
+    onInspectionInvalidated = null,
+    selectionMenu = { emptyList() },
+    hoverEditor = null,
+    zoom = 1f,
+    onZoomChanged = {},
+    modifier = Modifier.fillMaxSize(),
+  )
 }

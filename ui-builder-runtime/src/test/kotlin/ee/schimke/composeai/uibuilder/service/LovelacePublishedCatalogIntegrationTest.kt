@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.LovelaceConfigExporter
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import java.io.File
@@ -10,10 +11,9 @@ import kotlinx.serialization.json.*
 /**
  * Opt-in interoperability check of the owning host's generated publication, without vendoring it.
  */
-class LovelacePublishedCatalogIntegrationTest {
-  @Test
-  fun `harc publication composes and its dashboard fixture round trips`() {
-    val path = System.getenv("LOVELACE_PUBLICATION_DIR") ?: return
+val LovelacePublishedCatalogIntegrationTest by testSuite {
+  test("harc publication composes and its dashboard fixture round trips") {
+    val path = System.getenv("LOVELACE_PUBLICATION_DIR") ?: return@test
     val fixture = File(checkNotNull(System.getenv("LOVELACE_DASHBOARD_FIXTURE"))).readText()
     val composed =
       assertIs<PublishedUiBuilderCatalog.Result.Composed>(

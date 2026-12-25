@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.nio.file.Files
 import java.util.zip.ZipFile
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -17,10 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * check it. Asserted on its own (not in [ProductionUiBuilderRuntimeTest]) so this test can only
  * fail for this reason.
  */
-class UiBuilderRenderBundleResourcePathTest {
-
-  @Test
-  fun `the packaged bundle contains only the production renderer preview`() {
+val UiBuilderRenderBundleResourcePathTest by testSuite {
+  test("the packaged bundle contains only the production renderer preview") {
     val file = Files.createTempFile("ui-builder-renderer", ".png").toFile()
     try {
       PackagedUiBuilderRenderBundle::class
@@ -47,8 +45,7 @@ class UiBuilderRenderBundleResourcePathTest {
     }
   }
 
-  @Test
-  fun `the declared resource path resolves on the classpath`() {
+  test("the declared resource path resolves on the classpath") {
     val stream =
       PackagedUiBuilderRenderBundle::class
         .java
@@ -62,8 +59,7 @@ class UiBuilderRenderBundleResourcePathTest {
     stream.use { assertTrue(it.readBytes().isNotEmpty(), "the packaged bundle is empty") }
   }
 
-  @Test
-  fun `the bundle states the Java version its classes need`() {
+  test("the bundle states the Java version its classes need") {
     // The same join as above, for the manifest beside the bundle. It fails the same way and is
     // worth no less: without it the server's preflight throws on a host that could have rendered.
     val required = PackagedUiBuilderRenderBundle.requiredJavaFeatureVersion()
@@ -75,8 +71,7 @@ class UiBuilderRenderBundleResourcePathTest {
     assertTrue(required >= 17, "implausible javaMin in the bundle manifest: $required")
   }
 
-  @Test
-  fun `the resource path is absolute`() {
+  test("the resource path is absolute") {
     // `getResourceAsStream` resolves a relative name against the calling class's package, which
     // would silently look for the bundle beside `PackagedUiBuilderRenderBundle` instead of at the
     // path the producing module stages it to.

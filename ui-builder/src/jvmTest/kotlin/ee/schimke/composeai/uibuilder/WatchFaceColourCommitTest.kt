@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -20,54 +20,8 @@ import kotlinx.serialization.json.put
  * A face colour option chip is a real commit: it is accepted on a watch-face colour, written where
  * the exporter reads it, and a Material role is still refused there.
  */
-class WatchFaceColourCommitTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      syntheticCatalogJson(
-        "wff-watchface",
-        buildJsonObject { put("platform", "watchface") },
-        listOf(
-          syntheticComponent(
-            "wff/scene",
-            "Watch face",
-            "Scaffold",
-            slots = listOf(syntheticSlot("content", max = null)),
-          ),
-          syntheticComponent("wff/part-draw", "PartDraw", "Leaf") {
-            p("shape", "string")
-            p("x", "integer")
-            p("y", "integer")
-            p("width", "integer")
-            p("height", "integer")
-            p("fillColor", "string")
-            p("wffExtras", "string")
-          },
-        ),
-      ),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val document =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      """{"schema":"compose-ui-builder-document/v1-candidate","id":"face","title":"Face",
-        "revision":0,"catalogPin":{"systemId":"wff-watchface","catalogRevision":"synthetic","capabilityDigest":"synthetic","nativeRuntimeId":"candidate"},"environment":{"widthDp":227,"heightDp":227,"density":2.0,"theme":"dark","dynamicColor":false,"locale":"en-US","fontScale":1,"layoutDirection":"ltr","windowPosture":"flat","browserZoomPercent":100,"fixedTime":"2024-05-16T10:08:32Z","animations":"settled","networkAccess":false,"exportDevices":["id:wearos_large_round"]},
-        "stateVariables":{},"roots":["scene"],"nodes":{
-          "scene":{"id":"scene","componentId":"wff/scene","slots":{"content":["dot","dot2"]}},
-          "dot":{"id":"dot","componentId":"wff/part-draw","properties":{
-            "shape":{"type":"string","value":"ellipse"},
-            "x":{"type":"int","value":10},"y":{"type":"int","value":10},
-            "width":{"type":"int","value":50},"height":{"type":"int","value":50},
-            "fillColor":{"type":"color","value":"#ffff0000"}}},
-          "dot2":{"id":"dot2","componentId":"wff/part-draw","properties":{
-            "shape":{"type":"string","value":"ellipse"},
-            "x":{"type":"int","value":70},"y":{"type":"int","value":10},
-            "width":{"type":"int","value":50},"height":{"type":"int","value":50},
-            "fillColor":{"type":"color","value":"#ff0000ff"}}}}}""",
-    )
-
-  @Test
-  fun `a face colour option commits, is written to the XML and replaces the literal`() {
+val WatchFaceColourCommitTest by testSuite {
+  test("a face colour option commits, is written to the XML and replaces the literal") {
     val state = reducer.initial(document, selectedNodeId = "dot")
     val edited =
       reducer.reduce(
@@ -89,8 +43,7 @@ class WatchFaceColourCommitTest {
     assertTrue(xml.contains("""<Fill color="[CONFIGURATION.theme.0]""""), xml)
   }
 
-  @Test
-  fun `the inspector reads a held reference back, so its chip stays selected`() {
+  test("the inspector reads a held reference back, so its chip stays selected") {
     val state = reducer.initial(document, selectedNodeId = "dot")
     val before = reducer.propertyFields(state).first { it.name == "fillColor" }
     assertEquals("#ffff0000", before.value)
@@ -104,8 +57,9 @@ class WatchFaceColourCommitTest {
     assertTrue(after.written)
   }
 
-  @Test
-  fun `a reference committed to a multi-selection keeps the selection and tells references apart`() {
+  test(
+    "a reference committed to a multi-selection keeps the selection and tells references apart",
+  ) {
     val state =
       reducer.initial(document, selectedNodeId = "dot").let {
         it.copy(selection = listOf("dot", "dot2"))
@@ -137,8 +91,7 @@ class WatchFaceColourCommitTest {
     assertTrue(mixed.mixed)
   }
 
-  @Test
-  fun `a Material role and a malformed colour are still refused on a watch-face colour`() {
+  test("a Material role and a malformed colour are still refused on a watch-face colour") {
     val state = reducer.initial(document, selectedNodeId = "dot")
     for (bad in listOf("primary", "onSurface", "notacolor")) {
       val edited =
@@ -150,8 +103,7 @@ class WatchFaceColourCommitTest {
     assertIs<CommandOutcome.Accepted>(literal.lastOutcome)
   }
 
-  @Test
-  fun `committing a literal or clearing the colour drops the held reference`() {
+  test("committing a literal or clearing the colour drops the held reference") {
     val withReference =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "dot"),
@@ -173,8 +125,7 @@ class WatchFaceColourCommitTest {
     }
   }
 
-  @Test
-  fun `a colour option index that is not an Int is refused, not rendered`() {
+  test("a colour option index that is not an Int is refused, not rendered") {
     val edited =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "dot"),
@@ -183,3 +134,49 @@ class WatchFaceColourCommitTest {
     assertIs<CommandOutcome.Rejected>(edited.lastOutcome, edited.lastOutcome.toString())
   }
 }
+
+private val catalog =
+  CapabilityCatalogParser.parse(
+    syntheticCatalogJson(
+      "wff-watchface",
+      buildJsonObject { put("platform", "watchface") },
+      listOf(
+        syntheticComponent(
+          "wff/scene",
+          "Watch face",
+          "Scaffold",
+          slots = listOf(syntheticSlot("content", max = null)),
+        ),
+        syntheticComponent("wff/part-draw", "PartDraw", "Leaf") {
+          p("shape", "string")
+          p("x", "integer")
+          p("y", "integer")
+          p("width", "integer")
+          p("height", "integer")
+          p("fillColor", "string")
+          p("wffExtras", "string")
+        },
+      ),
+    ),
+  )
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val document =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    """{"schema":"compose-ui-builder-document/v1-candidate","id":"face","title":"Face",
+        "revision":0,"catalogPin":{"systemId":"wff-watchface","catalogRevision":"synthetic","capabilityDigest":"synthetic","nativeRuntimeId":"candidate"},"environment":{"widthDp":227,"heightDp":227,"density":2.0,"theme":"dark","dynamicColor":false,"locale":"en-US","fontScale":1,"layoutDirection":"ltr","windowPosture":"flat","browserZoomPercent":100,"fixedTime":"2024-05-16T10:08:32Z","animations":"settled","networkAccess":false,"exportDevices":["id:wearos_large_round"]},
+        "stateVariables":{},"roots":["scene"],"nodes":{
+          "scene":{"id":"scene","componentId":"wff/scene","slots":{"content":["dot","dot2"]}},
+          "dot":{"id":"dot","componentId":"wff/part-draw","properties":{
+            "shape":{"type":"string","value":"ellipse"},
+            "x":{"type":"int","value":10},"y":{"type":"int","value":10},
+            "width":{"type":"int","value":50},"height":{"type":"int","value":50},
+            "fillColor":{"type":"color","value":"#ffff0000"}}},
+          "dot2":{"id":"dot2","componentId":"wff/part-draw","properties":{
+            "shape":{"type":"string","value":"ellipse"},
+            "x":{"type":"int","value":70},"y":{"type":"int","value":10},
+            "width":{"type":"int","value":50},"height":{"type":"int","value":50},
+            "fillColor":{"type":"color","value":"#ff0000ff"}}}}}""",
+  )

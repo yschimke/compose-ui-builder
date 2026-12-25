@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.semantics.SemanticsActions
@@ -6,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorInspectorMode
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
@@ -13,7 +16,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.reference.ReferenceImage
-import kotlin.test.Test
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,16 +35,8 @@ import kotlinx.serialization.json.put
  * harness runs the `LaunchedEffect` before the layer is drawn, so `toImageBitmap` returns nothing
  * here.
  */
-@OptIn(ExperimentalTestApi::class)
-class ReferenceCaptureCatalogIdsTest {
-  /** The packaged catalog with one more component on it, the way a published catalog adds them. */
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      withExtraComponent(resource("/m3-catalog-capabilities-v1.json"), UNDRAWN, DISPLAY_NAME),
-    )
-
-  @Test
-  fun `the specimen a capture photographs draws the placeholder, not the error container`() =
+val ReferenceCaptureCatalogIdsTest by testSuite {
+  test("the specimen a capture photographs draws the placeholder, not the error container") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       setContent {
         UiBuilderEditor(
@@ -75,82 +69,89 @@ class ReferenceCaptureCatalogIdsTest {
       // fails before the fix, where the specimen drew "Unsupported component: m3/badge".
       onNodeWithText("Unsupported component", substring = true).assertDoesNotExist()
     }
-
-  private fun blankDocument() =
-    UiBuilderDocument(
-      schema = "ui-builder/v1",
-      id = "capture",
-      title = "Capture",
-      revision = 1,
-      catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("m3-catalog"))),
-      environment =
-        JsonObject(
-          mapOf(
-            "widthDp" to JsonPrimitive(900),
-            "heightDp" to JsonPrimitive(1400),
-            "density" to JsonPrimitive(1.0),
-            "theme" to JsonPrimitive("light"),
-          ),
-        ),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("root"),
-      nodes = mapOf("root" to UiBuilderNode(id = "root", componentId = "layout/box")),
-    )
-
-  /** Something for the reference to hold, so the markup controls are drawn at all. */
-  private fun blankReference() =
-    ReferenceImage(
-      id = "reference",
-      name = "reference.png",
-      mediaType = "image/png",
-      base64 = ONE_TRANSPARENT_PIXEL,
-      widthPx = 1,
-      heightPx = 1,
-    )
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private companion object {
-    /**
-     * A real published m3 component this renderer has no case for, not in a pack (packs are caught
-     * by an earlier branch).
-     */
-    const val UNDRAWN = "m3/badge"
-
-    /** What the picker calls it, and what the placeholder calls it. */
-    const val DISPLAY_NAME = "Badge"
-
-    const val PLACEHOLDER_TEXT = "badge"
-
-    const val ONE_TRANSPARENT_PIXEL =
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="
-
-    fun withExtraComponent(source: String, componentId: String, displayName: String): String {
-      val root = Json.parseToJsonElement(source).jsonObject
-      val added = buildJsonObject {
-        put("componentId", componentId)
-        put("displayName", displayName)
-        put("role", "Leaf")
-        put("traits", buildJsonArray {})
-        put("slots", buildJsonArray {})
-        put("properties", buildJsonArray {})
-        put("modifierCapabilities", buildJsonArray { add(JsonPrimitive("padding")) })
-        put(
-          "wasm",
-          buildJsonObject {
-            put("platformSupported", false)
-            put("adapterStatus", "unsupported")
-          },
-        )
-      }
-      val components = buildJsonArray {
-        root.getValue("components").jsonArray.forEach(::add)
-        add(added)
-      }
-      return Json.encodeToString(
-        JsonObject.serializer(),
-        JsonObject(root + ("components" to components)),
-      )
-    }
   }
 }
+
+/**
+ * A real published m3 component this renderer has no case for, not in a pack (packs are caught by
+ * an earlier branch).
+ */
+private const val UNDRAWN = "m3/badge"
+
+/** What the picker calls it, and what the placeholder calls it. */
+private const val DISPLAY_NAME = "Badge"
+
+private const val PLACEHOLDER_TEXT = "badge"
+
+private const val ONE_TRANSPARENT_PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="
+
+private fun withExtraComponent(source: String, componentId: String, displayName: String): String {
+  val root = Json.parseToJsonElement(source).jsonObject
+  val added = buildJsonObject {
+    put("componentId", componentId)
+    put("displayName", displayName)
+    put("role", "Leaf")
+    put("traits", buildJsonArray {})
+    put("slots", buildJsonArray {})
+    put("properties", buildJsonArray {})
+    put("modifierCapabilities", buildJsonArray { add(JsonPrimitive("padding")) })
+    put(
+      "wasm",
+      buildJsonObject {
+        put("platformSupported", false)
+        put("adapterStatus", "unsupported")
+      },
+    )
+  }
+  val components = buildJsonArray {
+    root.getValue("components").jsonArray.forEach(::add)
+    add(added)
+  }
+  return Json.encodeToString(
+    JsonObject.serializer(),
+    JsonObject(root + ("components" to components)),
+  )
+}
+
+/** The packaged catalog with one more component on it, the way a published catalog adds them. */
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    withExtraComponent(resource("/m3-catalog-capabilities-v1.json"), UNDRAWN, DISPLAY_NAME),
+  )
+}
+
+private fun blankDocument() =
+  UiBuilderDocument(
+    schema = "ui-builder/v1",
+    id = "capture",
+    title = "Capture",
+    revision = 1,
+    catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("m3-catalog"))),
+    environment =
+      JsonObject(
+        mapOf(
+          "widthDp" to JsonPrimitive(900),
+          "heightDp" to JsonPrimitive(1400),
+          "density" to JsonPrimitive(1.0),
+          "theme" to JsonPrimitive("light"),
+        ),
+      ),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("root"),
+    nodes = mapOf("root" to UiBuilderNode(id = "root", componentId = "layout/box")),
+  )
+
+/** Something for the reference to hold, so the markup controls are drawn at all. */
+private fun blankReference() =
+  ReferenceImage(
+    id = "reference",
+    name = "reference.png",
+    mediaType = "image/png",
+    base64 = ONE_TRANSPARENT_PIXEL,
+    widthPx = 1,
+    heightPx = 1,
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

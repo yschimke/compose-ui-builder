@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -18,12 +20,12 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlinx.serialization.json.Json
@@ -38,24 +40,8 @@ import org.jetbrains.skia.Image
  * the "Recent colours" row in one press. The screenshot it writes is the evidence a reviewer looks
  * at.
  */
-@OptIn(ExperimentalTestApi::class)
-class RecentColoursInspectorTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(
-            checkNotNull(javaClass.getResource("/jetcaster-discover-operations-v1.json"))
-              .readText(),
-          )
-          .jsonObject,
-      )
-      .document
-
-  @Test
-  fun `a colour committed on one text is one press away on the next`() =
+val RecentColoursInspectorTest by testSuite {
+  test("a colour committed on one text is one press away on the next") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -106,28 +92,46 @@ class RecentColoursInspectorTest {
       onNodeWithContentDescription("Use recent #FF1A73E8 for color").assertIsSelected()
       capture("recent-colours")
     }
-
-  private fun ComposeUiTest.addColorProperty() {
-    onNodeWithContentDescription("Property search").performTextReplacement("color")
-    // A text that already has a colour shows its control without being added.
-    val add = onAllNodesWithContentDescription("Add Color property")
-    if (add.fetchSemanticsNodes().isNotEmpty()) add.onFirst().performClick()
-    waitForIdle()
-    onNodeWithContentDescription("Color property").assertExists()
   }
+}
 
-  private fun ComposeUiTest.capture(name: String) {
-    val root = File(System.getProperty("uiBuilderProjectDir"), "..")
-    // The window's root, not the recent swatch's tooltip, which is a second root while hovered.
-    val screenshot = onAllNodes(isRoot()).onFirst().captureToImage()
-    File(root, "ui-builder/build/recent-colours-evidence/$name.png").apply {
-      parentFile.mkdirs()
-      writeBytes(
-        checkNotNull(
-            Image.makeFromBitmap(screenshot.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
-          )
-          .bytes,
-      )
-    }
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(
+          checkNotNull(object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"))
+            .readText(),
+        )
+        .jsonObject,
+    )
+    .document
+}
+
+private fun ComposeUiTest.addColorProperty() {
+  onNodeWithContentDescription("Property search").performTextReplacement("color")
+  // A text that already has a colour shows its control without being added.
+  val add = onAllNodesWithContentDescription("Add Color property")
+  if (add.fetchSemanticsNodes().isNotEmpty()) add.onFirst().performClick()
+  waitForIdle()
+  onNodeWithContentDescription("Color property").assertExists()
+}
+
+private fun ComposeUiTest.capture(name: String) {
+  val root = File(System.getProperty("uiBuilderProjectDir"), "..")
+  // The window's root, not the recent swatch's tooltip, which is a second root while hovered.
+  val screenshot = onAllNodes(isRoot()).onFirst().captureToImage()
+  File(root, "ui-builder/build/recent-colours-evidence/$name.png").apply {
+    parentFile.mkdirs()
+    writeBytes(
+      checkNotNull(
+          Image.makeFromBitmap(screenshot.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
+        )
+        .bytes,
+    )
   }
 }

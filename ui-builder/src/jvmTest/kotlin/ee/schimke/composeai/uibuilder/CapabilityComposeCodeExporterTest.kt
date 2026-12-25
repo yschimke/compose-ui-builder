@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.codegen.ComposeAssetAdapter
@@ -14,7 +15,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.svg.DocumentSvgExecutionBridge
 import ee.schimke.composeai.uibuilder.svg.inspectDocumentSvgExport
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -28,27 +28,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class CapabilityComposeCodeExporterTest {
-  private val document by lazy {
-    UiBuilderReducer.replay(resourceJson("/jetcaster-discover-operations-v1.json")).document
-  }
-  private val catalog by lazy {
-    CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  }
-  private val artworkAdapter =
-    ComposeAssetAdapter(
-      id = "test-jetcaster-artwork/v1",
-      bindings =
-        mapOf(
-          "jetcaster.cover.android-developers-backstage" to
-            ComposeAssetBinding(listOf("FF0B57D0", "FF00A896", "FF101828")),
-          "jetcaster.cover.google-developers-podcast" to
-            ComposeAssetBinding(listOf("FFEA4335", "FFFBBC04", "FF174EA6")),
-        ),
-    )
-
-  @Test
-  fun `Compose export names a document's canonical home and revision`() {
+val CapabilityComposeCodeExporterTest by testSuite {
+  test("Compose export names a document's canonical home and revision") {
     val result =
       CapabilityComposeCodeExporter.export(
         document.copy(home = UiBuilderDocumentHome.Repo("ui-builder/designs/jetcaster.uid")),
@@ -64,8 +45,7 @@ class CapabilityComposeCodeExporterTest {
     assertEquals("repository ui-builder/designs/jetcaster.uid", result.provenance.home)
   }
 
-  @Test
-  fun `full frozen Jetcaster document exports deterministically with every node located`() {
+  test("full frozen Jetcaster document exports deterministically with every node located") {
     val immutableInputSnapshot =
       document.copy(
         roots = document.roots.toList(),
@@ -152,8 +132,7 @@ class CapabilityComposeCodeExporterTest {
    * The root surface's default text role ([ThemeTextStyle]) is provided inside the theme, so text
    * with no style of its own takes it.
    */
-  @Test
-  fun `a themed root surface writes its default text role as ProvideTextStyle`() {
+  test("a themed root surface writes its default text role as ProvideTextStyle") {
     fun themed(role: String) =
       document.copy(
         roots = listOf("root"),
@@ -201,8 +180,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue("ProvideTextStyle(MaterialTheme.typography.headlineSmall) {" in headlines, headlines)
   }
 
-  @Test
-  fun `a themed root surface writes its typefaces as Google Fonts families`() {
+  test("a themed root surface writes its typefaces as Google Fonts families") {
     fun string(value: String) =
       JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
     val themed =
@@ -250,8 +228,7 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `a design without the adaptive scaffold carries neither its helper nor its imports`() {
+  test("a design without the adaptive scaffold carries neither its helper nor its imports") {
     // Adaptive is a separate artifact, so an unused import breaks compilation without the
     // dependency; helper and imports share one predicate.
     val plain =
@@ -287,8 +264,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(source.contains("builderCardColors"))
   }
 
-  @Test
-  fun `a navigation suite item without a label still names the parameter`() {
+  test("a navigation suite item without a label still names the parameter") {
     // `NavigationSuiteItem`'s `label` is nullable with no default, so leaving it out does not
     // compile.
     fun node(
@@ -326,8 +302,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(source.contains("label = null,"), source)
   }
 
-  @Test
-  fun `a card and an icon button write the composable their style names`() {
+  test("a card and an icon button write the composable their style names") {
     // `style` is the catalog's spelling; `variant` is what designs saved before it carry. Both pick
     // Material 3's own function, so an outlined card is never drawn as a filled one.
     fun node(
@@ -401,8 +376,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue("FilledTonalIconButton(" in source, source)
   }
 
-  @Test
-  fun `the adaptive imports appear exactly when the source calls the adaptive helper`() {
+  test("the adaptive imports appear exactly when the source calls the adaptive helper") {
     // The imports are turned on only by `emitSupportingPane` actually writing the call (the header
     // is written after the body), not by a document-wide prediction. Asserted in both directions on
     // every fixture.
@@ -432,8 +406,7 @@ class CapabilityComposeCodeExporterTest {
     }
   }
 
-  @Test
-  fun `style-qualified icon export names the exact member and only ships used vectors`() {
+  test("style-qualified icon export names the exact member and only ships used vectors") {
     val icon = document.nodes.getValue("search-leading-icon")
     val styled =
       document.copy(
@@ -463,8 +436,7 @@ class CapabilityComposeCodeExporterTest {
     assertFalse("Icons.Filled.Chat" in source, source)
   }
 
-  @Test
-  fun `multiple roots are explicitly rejected instead of silently producing an empty screen`() {
+  test("multiple roots are explicitly rejected instead of silently producing an empty screen") {
     val secondRoot =
       document.nodes
         .getValue("search-placeholder")
@@ -499,8 +471,7 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `Text typed capability fields round trip to Compose including every advertised alignment`() {
+  test("Text typed capability fields round trip to Compose including every advertised alignment") {
     val title = document.nodes.getValue("detail-podcast-title")
     val properties =
       JsonObject(
@@ -540,8 +511,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(source.contains(".align(Alignment.TopCenter)"))
   }
 
-  @Test
-  fun `a text's features ride on its style and its axes on the face it is set in`() {
+  test("a text's features ride on its style and its axes on the face it is set in") {
     val title = document.nodes.getValue("detail-podcast-title")
     val properties =
       JsonObject(
@@ -568,8 +538,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(source.contains("import androidx.compose.ui.text.font.FontVariation"), source)
   }
 
-  @Test
-  fun `the scoped modifiers are exported from the chain, and the chain outranks the properties`() {
+  test("the scoped modifiers are exported from the chain, and the chain outranks the properties") {
     // A text in a column carrying the legacy property alignment as well: exporting both would emit
     // `.align` twice.
     val title = document.nodes.getValue("detail-podcast-title")
@@ -611,11 +580,7 @@ class CapabilityComposeCodeExporterTest {
     assertFalse(source.contains(".weight(3f)"))
   }
 
-  private fun buildModifier(type: String, vararg values: Pair<String, JsonPrimitive>): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type)) + values)
-
-  @Test
-  fun `unbound assets use a visible declared placeholder with located diagnostics`() {
+  test("unbound assets use a visible declared placeholder with located diagnostics") {
     val result = ComposeCodeExporter.export(document, catalog)
     val source = assertNotNull(result.source)
 
@@ -638,8 +603,7 @@ class CapabilityComposeCodeExporterTest {
     assertFalse(source.contains("assetKey.contains"))
   }
 
-  @Test
-  fun `invalid asset adapter data blocks code generation with a located diagnostic`() {
+  test("invalid asset adapter data blocks code generation with a located diagnostic") {
     val invalid =
       artworkAdapter.copy(
         bindings =
@@ -659,8 +623,9 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `asset renderer adapter emits the shared project function instead of painted fallback pixels`() {
+  test(
+    "asset renderer adapter emits the shared project function instead of painted fallback pixels",
+  ) {
     val rendererAdapter =
       ComposeAssetAdapter(
         id = "project-owned-artwork-test/v1",
@@ -684,8 +649,7 @@ class CapabilityComposeCodeExporterTest {
     assertFalse(source.contains("drawCircle(Color.White.copy(alpha = .18f)"))
   }
 
-  @Test
-  fun `unknown component blocks source instead of emitting an opaque fallback`() {
+  test("unknown component blocks source instead of emitting an opaque fallback") {
     val badNode = document.nodes.getValue("search-placeholder").copy(componentId = "m3/unknown")
     val bad = document.copy(nodes = document.nodes + (badNode.id to badNode))
 
@@ -696,8 +660,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(result.diagnostics.any { it.code == "UNKNOWN_COMPONENT" && it.nodeId == badNode.id })
   }
 
-  @Test
-  fun `unknown modifier blocks source with a located diagnostic`() {
+  test("unknown modifier blocks source with a located diagnostic") {
     val node =
       document.nodes
         .getValue("search-placeholder")
@@ -725,8 +688,7 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `catalog pin and graph violations block Compose source`() {
+  test("catalog pin and graph violations block Compose source") {
     val wrongPin =
       document.copy(
         catalogPin =
@@ -754,8 +716,7 @@ class CapabilityComposeCodeExporterTest {
     assertBlocked(document.copy(nodes = document.nodes + (root.id to missingRoot)), "UNKNOWN_CHILD")
   }
 
-  @Test
-  fun `checked in SVG capabilities cover the frozen Jetcaster document`() {
+  test("checked in SVG capabilities cover the frozen Jetcaster document") {
     val usedComponentIds = document.nodes.values.map { it.componentId }.toSortedSet()
     assertEquals(emptySet(), usedComponentIds - catalog.componentsById.keys)
     val asset = catalog.componentsById.getValue("asset/image").svg
@@ -798,8 +759,7 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `fully vector verified catalog is ready without a raster fallback`() {
+  test("fully vector verified catalog is ready without a raster fallback") {
     val vectorCatalog =
       catalog.copy(
         components =
@@ -829,8 +789,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(readiness.declaredRasterFallbackNodeIds.isEmpty())
   }
 
-  @Test
-  fun `SVG rejects pin mismatch unknown vocabulary and full-screen raster fallback`() {
+  test("SVG rejects pin mismatch unknown vocabulary and full-screen raster fallback") {
     val wrongPin =
       document.copy(
         catalogPin = JsonObject(document.catalogPin + ("capabilityDigest" to JsonPrimitive("bad"))),
@@ -871,8 +830,7 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `invalid viewport density and theme block both export paths`() {
+  test("invalid viewport density and theme block both export paths") {
     listOf(
         JsonObject(document.environment + ("widthDp" to JsonPrimitive(0))),
         JsonObject(document.environment + ("heightDp" to JsonPrimitive(-1))),
@@ -889,8 +847,7 @@ class CapabilityComposeCodeExporterTest {
       }
   }
 
-  @Test
-  fun `a dimension the inspector offers is a dimension the export emits`() {
+  test("a dimension the inspector offers is a dimension the export emits") {
     // `…Dp` properties are editable only where an emitter reads them.
     val edited =
       document.copy(
@@ -948,8 +905,7 @@ class CapabilityComposeCodeExporterTest {
     assertTrue(source.contains("tonalElevation = 4.dp"), source)
   }
 
-  @Test
-  fun `a divider with no declared thickness keeps Material's own`() {
+  test("a divider with no declared thickness keeps Material's own") {
     // `0.dp` is a thickness too, and it draws nothing. Absent has to stay absent rather than
     // become the number fallback every other dimension uses.
     val source = CapabilityComposeCodeExporter.export(document, catalog, artworkAdapter)
@@ -959,8 +915,7 @@ class CapabilityComposeCodeExporterTest {
     assertFalse(emitted.contains("thickness ="), emitted)
   }
 
-  @Test
-  fun `a floating toolbar's own padding reaches the generated code`() {
+  test("a floating toolbar's own padding reaches the generated code") {
     // The catalog exposes four padding edges for this component and both projections hard-coded
     // 6dp, so the edit was accepted, stored, and discarded.
     val toolbar = document.nodes.values.first { it.componentId == "m3/horizontal-floating-toolbar" }
@@ -1002,93 +957,115 @@ class CapabilityComposeCodeExporterTest {
     )
   }
 
-  @Test
-  fun `a floating toolbar with no declared padding keeps the six it always drew`() {
+  test("a floating toolbar with no declared padding keeps the six it always drew") {
     val source =
       CapabilityComposeCodeExporter.export(document, catalog, artworkAdapter).requireSource()
 
     assertTrue(source.contains("contentPadding = PaddingValues(6.dp)"), source)
   }
+}
 
-  private fun assertBlocked(bad: UiBuilderDocument, code: String) {
-    val result = ComposeCodeExporter.export(bad, catalog)
-    assertFalse(result.successful)
-    assertNull(result.source)
-    assertTrue(result.diagnostics.any { it.code == code }, result.diagnostics.joinToString())
-  }
+private val document by lazy {
+  UiBuilderReducer.replay(resourceJson("/jetcaster-discover-operations-v1.json")).document
+}
 
-  private fun property(type: String, value: JsonPrimitive): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
 
-  private fun ee.schimke.composeai.uibuilder.capability.CapabilityCatalog.withSvg(
-    componentId: String,
-    transform:
-      (
-        ee.schimke.composeai.uibuilder.capability.SvgCapability,
-      ) -> ee.schimke.composeai.uibuilder.capability.SvgCapability,
-  ) =
-    copy(
-      components =
-        components.map { component ->
-          if (component.componentId == componentId) {
-            component.copy(svg = transform(checkNotNull(component.svg)))
-          } else component
-        },
-    )
+private val artworkAdapter =
+  ComposeAssetAdapter(
+    id = "test-jetcaster-artwork/v1",
+    bindings =
+      mapOf(
+        "jetcaster.cover.android-developers-backstage" to
+          ComposeAssetBinding(listOf("FF0B57D0", "FF00A896", "FF101828")),
+        "jetcaster.cover.google-developers-podcast" to
+          ComposeAssetBinding(listOf("FFEA4335", "FFFBBC04", "FF174EA6")),
+      ),
+  )
 
-  private fun assertBalancedKotlinDelimiters(source: String) {
-    val stack = mutableListOf<Char>()
-    var quoted = false
-    var escaped = false
-    source.forEach { character ->
-      if (quoted) {
-        when {
-          escaped -> escaped = false
-          character == '\\' -> escaped = true
-          character == '"' -> quoted = false
-        }
-      } else {
-        when (character) {
-          '"' -> quoted = true
-          '(',
-          '{',
-          '[' -> stack += character
-          ')' -> assertEquals('(', stack.removeLastOrNull(), "unbalanced ')' in generated source")
-          '}' -> assertEquals('{', stack.removeLastOrNull(), "unbalanced '}' in generated source")
-          ']' -> assertEquals('[', stack.removeLastOrNull(), "unbalanced ']' in generated source")
-        }
+private fun buildModifier(type: String, vararg values: Pair<String, JsonPrimitive>): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type)) + values)
+
+private fun assertBlocked(bad: UiBuilderDocument, code: String) {
+  val result = ComposeCodeExporter.export(bad, catalog)
+  assertFalse(result.successful)
+  assertNull(result.source)
+  assertTrue(result.diagnostics.any { it.code == code }, result.diagnostics.joinToString())
+}
+
+private fun property(type: String, value: JsonPrimitive): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+
+private fun ee.schimke.composeai.uibuilder.capability.CapabilityCatalog.withSvg(
+  componentId: String,
+  transform:
+    (
+      ee.schimke.composeai.uibuilder.capability.SvgCapability,
+    ) -> ee.schimke.composeai.uibuilder.capability.SvgCapability,
+) =
+  copy(
+    components =
+      components.map { component ->
+        if (component.componentId == componentId) {
+          component.copy(svg = transform(checkNotNull(component.svg)))
+        } else component
+      },
+  )
+
+private fun assertBalancedKotlinDelimiters(source: String) {
+  val stack = mutableListOf<Char>()
+  var quoted = false
+  var escaped = false
+  source.forEach { character ->
+    if (quoted) {
+      when {
+        escaped -> escaped = false
+        character == '\\' -> escaped = true
+        character == '"' -> quoted = false
+      }
+    } else {
+      when (character) {
+        '"' -> quoted = true
+        '(',
+        '{',
+        '[' -> stack += character
+        ')' -> assertEquals('(', stack.removeLastOrNull(), "unbalanced ')' in generated source")
+        '}' -> assertEquals('{', stack.removeLastOrNull(), "unbalanced '}' in generated source")
+        ']' -> assertEquals('[', stack.removeLastOrNull(), "unbalanced ']' in generated source")
       }
     }
-    assertFalse(quoted, "unterminated generated string")
-    assertTrue(stack.isEmpty(), "unclosed generated delimiter(s): $stack")
   }
-
-  /** The frozen catalog with `style` declared beside `variant` on the card and icon button. */
-  private fun styledCatalog() =
-    CapabilityCatalogParser.parse(
-      Json.encodeToString(
-        JsonObject.serializer(),
-        resourceJson("/m3-catalog-capabilities-v1.json").let { root ->
-          val components =
-            root.getValue("components").jsonArray.map { component ->
-              val entry = component.jsonObject
-              val id = entry["componentId"]?.jsonPrimitive?.content
-              if (id != "m3/card" && id != "m3/icon-button") return@map entry
-              val properties = entry.getValue("properties").jsonArray
-              val variant = properties.first {
-                it.jsonObject["name"]?.jsonPrimitive?.content == "variant"
-              }
-              val style = JsonObject(variant.jsonObject + ("name" to JsonPrimitive("style")))
-              JsonObject(entry + ("properties" to JsonArray(properties + style)))
-            }
-          JsonObject(root + ("components" to JsonArray(components)))
-        },
-      ),
-    )
-
-  private fun resource(path: String): String =
-    checkNotNull(javaClass.getResource(path)) { "missing resource $path" }.readText()
-
-  private fun resourceJson(path: String): JsonObject =
-    Json.parseToJsonElement(resource(path)).jsonObject
+  assertFalse(quoted, "unterminated generated string")
+  assertTrue(stack.isEmpty(), "unclosed generated delimiter(s): $stack")
 }
+
+/** The frozen catalog with `style` declared beside `variant` on the card and icon button. */
+private fun styledCatalog() =
+  CapabilityCatalogParser.parse(
+    Json.encodeToString(
+      JsonObject.serializer(),
+      resourceJson("/m3-catalog-capabilities-v1.json").let { root ->
+        val components =
+          root.getValue("components").jsonArray.map { component ->
+            val entry = component.jsonObject
+            val id = entry["componentId"]?.jsonPrimitive?.content
+            if (id != "m3/card" && id != "m3/icon-button") return@map entry
+            val properties = entry.getValue("properties").jsonArray
+            val variant = properties.first {
+              it.jsonObject["name"]?.jsonPrimitive?.content == "variant"
+            }
+            val style = JsonObject(variant.jsonObject + ("name" to JsonPrimitive("style")))
+            JsonObject(entry + ("properties" to JsonArray(properties + style)))
+          }
+        JsonObject(root + ("components" to JsonArray(components)))
+      },
+    ),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()
+
+private fun resourceJson(path: String): JsonObject =
+  Json.parseToJsonElement(resource(path)).jsonObject

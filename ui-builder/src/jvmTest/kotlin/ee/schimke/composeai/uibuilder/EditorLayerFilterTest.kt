@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPane
 import ee.schimke.composeai.uibuilder.editor.EditorSelectionMove
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -16,25 +16,8 @@ import kotlinx.serialization.json.jsonObject
  * Filtering the layers panel, so nodes in a large tree (e.g. every text, for the multi-node
  * inspector) can be found without scrolling.
  */
-class EditorLayerFilterTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun filtered(query: String) =
-    reducer.visibleTreeRows(
-      reducer.reduce(
-        reducer.initial(document, selectedNodeId = "root-surface"),
-        UiBuilderEditorEvent.SearchLayers(query),
-      ),
-    )
-
-  @Test
-  fun `a match keeps exactly its own ancestors as context`() {
+val EditorLayerFilterTest by testSuite {
+  test("a match keeps exactly its own ancestors as context") {
     // A single match keeps exactly that row plus its chain to the root (ancestors come from parent
     // pointers).
     val rows = filtered("chip-crime-label")
@@ -57,8 +40,7 @@ class EditorLayerFilterTest {
     )
   }
 
-  @Test
-  fun `two matches under one parent keep that parent once`() {
+  test("two matches under one parent keep that parent once") {
     // The early stop — walk up only until an ancestor is already kept — is what keeps the pass
     // linear. It must not drop an ancestor the second match still needs.
     val rows = filtered("chip-")
@@ -76,8 +58,7 @@ class EditorLayerFilterTest {
       }
   }
 
-  @Test
-  fun `an empty query is the whole tree`() {
+  test("an empty query is the whole tree") {
     assertEquals(
       reducer.treeRows(document).map { it.nodeId },
       filtered("").map { it.nodeId },
@@ -85,8 +66,7 @@ class EditorLayerFilterTest {
     assertTrue(filtered("").all { it.matched })
   }
 
-  @Test
-  fun `a filtered row keeps the ancestors that make its indentation mean something`() {
+  test("a filtered row keeps the ancestors that make its indentation mean something") {
     val rows = filtered("search-placeholder")
 
     // The match itself, plus the chain down to it. A tree filtered to bare matches would show one
@@ -108,8 +88,7 @@ class EditorLayerFilterTest {
     assertTrue(rows.dropLast(1).none { it.matched })
   }
 
-  @Test
-  fun `the four names a person would type all match`() {
+  test("the four names a person would type all match") {
     // What it says, what its component is called, its own id, its component id.
     assertTrue(filtered("Crime").any { it.matched }, "content")
     assertTrue(filtered("Adaptive lazy").any { it.matched }, "component display name")
@@ -117,8 +96,7 @@ class EditorLayerFilterTest {
     assertTrue(filtered("m3/filter-chip").any { it.matched }, "component id")
   }
 
-  @Test
-  fun `select all matches takes the matches and not the ancestors carrying them`() {
+  test("select all matches takes the matches and not the ancestors carrying them") {
     val filteredState =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "root-surface"),
@@ -138,8 +116,7 @@ class EditorLayerFilterTest {
     )
   }
 
-  @Test
-  fun `a query nothing answers leaves the selection alone rather than clearing it`() {
+  test("a query nothing answers leaves the selection alone rather than clearing it") {
     val filteredState =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "root-surface"),
@@ -151,8 +128,7 @@ class EditorLayerFilterTest {
     assertEquals(listOf("root-surface"), after.selection)
   }
 
-  @Test
-  fun `arrow navigation walks what the panel shows, not what the filter hid`() {
+  test("arrow navigation walks what the panel shows, not what the filter hid") {
     // An arrow press that landed on a hidden row would move the selection somewhere the person
     // cannot see it.
     val filteredState =
@@ -171,8 +147,7 @@ class EditorLayerFilterTest {
     assertEquals(visible[1], next.selectedNodeId)
   }
 
-  @Test
-  fun `an authoritative update does not clear the filter`() {
+  test("an authoritative update does not clear the filter") {
     // `authoritativeGeneration` advances on every snapshot and verified delta (including one's own
     // saved edit); the filter must survive the rebuild.
     val searching =
@@ -191,8 +166,7 @@ class EditorLayerFilterTest {
     )
   }
 
-  @Test
-  fun `an authoritative update does not close the panes somebody opened`() {
+  test("an authoritative update does not close the panes somebody opened") {
     // Same reconciliation, same reason: which panes are open is view state, and saving while
     // watching the preview threw you back into the editor without explaining why.
     val watching =
@@ -212,8 +186,7 @@ class EditorLayerFilterTest {
     )
   }
 
-  @Test
-  fun `the last open pane cannot be switched off`() {
+  test("the last open pane cannot be switched off") {
     // A workspace with no panes is a blank window, and nothing left on screen would get you out.
     val opened = reducer.initial(document, selectedNodeId = "root-surface")
     assertEquals(setOf(EditorPane.Editor), opened.panes)
@@ -221,6 +194,30 @@ class EditorLayerFilterTest {
     val refused = reducer.reduce(opened, UiBuilderEditorEvent.TogglePane(EditorPane.Editor))
     assertEquals(setOf(EditorPane.Editor), refused.panes)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun filtered(query: String) =
+  reducer.visibleTreeRows(
+    reducer.reduce(
+      reducer.initial(document, selectedNodeId = "root-surface"),
+      UiBuilderEditorEvent.SearchLayers(query),
+    ),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,15 +1,12 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class UiBuilderProtocolMapperTest {
-  private val trusted = AuthenticatedUiBuilderActor("trusted-actor")
-
-  @Test
-  fun `every request and collaboration submission round trips losslessly`() {
+val UiBuilderProtocolMapperTest by testSuite {
+  test("every request and collaboration submission round trips losslessly") {
     val node = DesignNodeV1(id = "node", componentId = "m3.Text")
     val location = NodeLocationV1(afterNodeId = "anchor")
     val mutations =
@@ -90,8 +87,7 @@ class UiBuilderProtocolMapperTest {
     }
   }
 
-  @Test
-  fun `a command's staleness base reaches the service and comes back unchanged`() {
+  test("a command's staleness base reaches the service and comes back unchanged") {
     val mutation = SetPropertyMutationV1("node", "text", StringValueV1("Hello"))
     val replayed =
       ApplyOperationRequestV1(
@@ -134,14 +130,13 @@ class UiBuilderProtocolMapperTest {
     assertEquals(live, UiBuilderProtocolMapper.toProtocolRequest(liveCall.call))
   }
 
-  @Test
-  fun `all response variants round trip losslessly`() {
-    val snapshot = snapshot()
+  test("all response variants round trip losslessly") {
+    val snapshot = snapshotUiBuilderProtocolMapper()
     val accepted = acceptedOutcome()
     val responses =
       listOf(
         CatalogsResponseV1(listOf(catalog())),
-        DesignsResponseV1(listOf(listItem()), nextCursor = "next"),
+        DesignsResponseV1(listOf(listItemUiBuilderProtocolMapper()), nextCursor = "next"),
         DesignAccessResponseV1("design", access()),
         CatalogUpgradePreviewResponseV1(
           CatalogUpgradePreviewV1(
@@ -219,11 +214,10 @@ class UiBuilderProtocolMapperTest {
     }
   }
 
-  @Test
-  fun `all subscription update variants round trip losslessly`() {
+  test("all subscription update variants round trip losslessly") {
     val updates =
       listOf(
-        SnapshotDesignUpdateV1(snapshot()),
+        SnapshotDesignUpdateV1(snapshotUiBuilderProtocolMapper()),
         DeltaDesignUpdateV1(
           ServiceDeltaV1(
             designId = "design",
@@ -250,8 +244,7 @@ class UiBuilderProtocolMapperTest {
     }
   }
 
-  @Test
-  fun `serialized envelope actor cannot choose the service principal`() {
+  test("serialized envelope actor cannot choose the service principal") {
     val forgedHttp =
       HttpRequestEnvelopeV1(
         requestId = "http",
@@ -274,8 +267,7 @@ class UiBuilderProtocolMapperTest {
     }
   }
 
-  @Test
-  fun `nested requester actor is checked then removed from collaboration requests`() {
+  test("nested requester actor is checked then removed from collaboration requests") {
     val forgedSubmission =
       ApplyOperationRequestV1(
         DesignCommandV1.Builder("design", "op", "forged", "browser", 3, emptyList()).build(),
@@ -306,97 +298,99 @@ class UiBuilderProtocolMapperTest {
     // UiBuilderSubmission has no actor property; execution must use mapped.actor.
     assertEquals(trusted, mapped.actor)
   }
-
-  private fun document(): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = "design",
-      title = "Discover",
-      revision = 4,
-      catalogPin = catalogReference(),
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = emptyList(),
-      nodes = emptyMap(),
-    )
-
-  private fun catalogReference() =
-    CatalogReferenceV1("m3", "catalog-revision", "capability-digest", "m3-runtime")
-
-  private fun catalog(): CatalogCapabilityV1 =
-    CatalogCapabilityV1.Builder(
-        "compose-catalog-capabilities/v1",
-        CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog-revision", "m3-runtime").build(),
-        emptyList(),
-      )
-      .also {
-        it.exportCapabilities =
-          ExportCapabilitiesV1.Builder()
-            .also {
-              it.composeCode = true
-              it.svg = true
-              it.png = true
-            }
-            .build()
-      }
-      .build()
-
-  private fun access(): DesignAccessControlV1 =
-    DesignAccessControlV1(accessRevision = 3, ownerActorId = "owner")
-
-  private fun listItem(): DesignListItemV1 =
-    DesignListItemV1(
-      designId = "design",
-      title = "Discover",
-      revision = 4,
-      accessRevision = 3,
-      catalogPin = catalogReference(),
-      ownerActorId = "owner",
-      requesterAccess =
-        DesignActorAccessV1(
-          trusted.actorId,
-          DesignAccessRoleV1.EDITOR,
-          listOf(DesignAccessActionV1.READ, DesignAccessActionV1.WRITE),
-        ),
-    )
-
-  private fun snapshot(): ServiceSnapshotV1 =
-    ServiceSnapshotV1(
-      designId = "design",
-      state = DesignStateV1(lastSequence = 7, document = document()),
-      catalog = catalog(),
-      retainedFromSequence = 2,
-      presence = listOf(presence()),
-      access = access(),
-    )
-
-  private fun presence(): PresenceV1 =
-    PresenceV1(
-      actorId = trusted.actorId,
-      clientId = "browser",
-      displayName = "Trusted",
-      colorArgbHex = "#FF112233",
-      selectedNodeIds = listOf("node"),
-      pointer = PointerV1(12.5, 23.5),
-      observedRevision = 4,
-    )
-
-  private fun acceptedOutcome(): AcceptedOutcomeV1 =
-    AcceptedOutcomeV1(
-      operationId = "op",
-      committedRevision = 4,
-      sequence = 7,
-      documentHash = "hash",
-      idempotentReplay = false,
-      conflicts = listOf(CommandConflictV1(ConflictCodeV1.STALE_MOVE, "node", null, 3)),
-      documentUpdatedAtEpochMillis = 1_750_000_010_123,
-    )
 }
+
+private val trusted = AuthenticatedUiBuilderActor("trusted-actor")
+
+private fun document(): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = "design",
+    title = "Discover",
+    revision = 4,
+    catalogPin = catalogReference(),
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = emptyList(),
+    nodes = emptyMap(),
+  )
+
+private fun catalogReference() =
+  CatalogReferenceV1("m3", "catalog-revision", "capability-digest", "m3-runtime")
+
+private fun catalog(): CatalogCapabilityV1 =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog-revision", "m3-runtime").build(),
+      emptyList(),
+    )
+    .also {
+      it.exportCapabilities =
+        ExportCapabilitiesV1.Builder()
+          .also {
+            it.composeCode = true
+            it.svg = true
+            it.png = true
+          }
+          .build()
+    }
+    .build()
+
+private fun access(): DesignAccessControlV1 =
+  DesignAccessControlV1(accessRevision = 3, ownerActorId = "owner")
+
+private fun listItemUiBuilderProtocolMapper(): DesignListItemV1 =
+  DesignListItemV1(
+    designId = "design",
+    title = "Discover",
+    revision = 4,
+    accessRevision = 3,
+    catalogPin = catalogReference(),
+    ownerActorId = "owner",
+    requesterAccess =
+      DesignActorAccessV1(
+        trusted.actorId,
+        DesignAccessRoleV1.EDITOR,
+        listOf(DesignAccessActionV1.READ, DesignAccessActionV1.WRITE),
+      ),
+  )
+
+private fun snapshotUiBuilderProtocolMapper(): ServiceSnapshotV1 =
+  ServiceSnapshotV1(
+    designId = "design",
+    state = DesignStateV1(lastSequence = 7, document = document()),
+    catalog = catalog(),
+    retainedFromSequence = 2,
+    presence = listOf(presence()),
+    access = access(),
+  )
+
+private fun presence(): PresenceV1 =
+  PresenceV1(
+    actorId = trusted.actorId,
+    clientId = "browser",
+    displayName = "Trusted",
+    colorArgbHex = "#FF112233",
+    selectedNodeIds = listOf("node"),
+    pointer = PointerV1(12.5, 23.5),
+    observedRevision = 4,
+  )
+
+private fun acceptedOutcome(): AcceptedOutcomeV1 =
+  AcceptedOutcomeV1(
+    operationId = "op",
+    committedRevision = 4,
+    sequence = 7,
+    documentHash = "hash",
+    idempotentReplay = false,
+    conflicts = listOf(CommandConflictV1(ConflictCodeV1.STALE_MOVE, "node", null, 3)),
+    documentUpdatedAtEpochMillis = 1_750_000_010_123,
+  )

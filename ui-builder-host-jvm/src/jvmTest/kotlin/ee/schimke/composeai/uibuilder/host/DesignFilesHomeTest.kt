@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.host
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -13,9 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 
-class DesignFilesHomeTest {
-  @Test
-  fun `a project file retains its repository home through desktop persistence`() {
+val DesignFilesHomeTest by testSuite {
+  test("a project file retains its repository home through desktop persistence") {
     val path = Files.createTempFile("design-home", ".uid")
     val document =
       UiBuilderDocument(
@@ -51,8 +50,7 @@ class DesignFilesHomeTest {
     assertEquals(document.home, DesignFiles.read(path).home)
   }
 
-  @Test
-  fun `a future home kind does not prevent the desktop from opening the design`() {
+  test("a future home kind does not prevent the desktop from opening the design") {
     val path = Files.createTempFile("design-future-home", ".uid")
     val document =
       UiBuilderDocument(

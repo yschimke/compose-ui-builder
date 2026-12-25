@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.local
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.CommandOutcome
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -13,38 +13,8 @@ import kotlin.test.assertTrue
  * writes landed in memory and written behind in order, and another tab's changes taken in without
  * being written back.
  */
-class MirroredLocalDesignStorageTest {
-  /** The store behind the mirror, applying changes only when told to — as IndexedDB commits. */
-  private class DeferredSink : MirroredLocalDesignStorage.Sink {
-    val pending = mutableListOf<Pair<String, String?>>()
-    val committed = mutableMapOf<String, String>()
-
-    override fun put(key: String, value: String) {
-      pending += key to value
-    }
-
-    override fun delete(key: String) {
-      pending += key to null
-    }
-
-    fun commit() {
-      pending.forEach { (key, value) ->
-        if (value == null) committed.remove(key) else committed[key] = value
-      }
-      pending.clear()
-    }
-  }
-
-  private fun seeded(): LocalDesignRecordV1 =
-    localDesignRecord(
-      document = LocalDesignFixtures.document(),
-      catalogSystemId = LocalDesignFixtures.CATALOG_SYSTEM_ID,
-      sequence = 0,
-      nowEpochMillis = 0,
-    )
-
-  @Test
-  fun `an edit is answered Stored before the store behind has written it`() {
+val MirroredLocalDesignStorageTest by testSuite {
+  test("an edit is answered Stored before the store behind has written it") {
     val sink = DeferredSink()
     val store = LocalDesignStore(MirroredLocalDesignStorage(emptyMap(), sink))
     store.write(seeded())
@@ -66,8 +36,7 @@ class MirroredLocalDesignStorageTest {
     assertEquals(store.storedText(LocalDesignFixtures.DESIGN_ID), sink.committed[key])
   }
 
-  @Test
-  fun `the store behind receives every change in the order it was made`() {
+  test("the store behind receives every change in the order it was made") {
     val sink = DeferredSink()
     val storage = MirroredLocalDesignStorage(mapOf("ui-builder.local.design.a" to "1"), sink)
 
@@ -87,8 +56,7 @@ class MirroredLocalDesignStorageTest {
     assertEquals("3", sink.committed["ui-builder.local.design.a"])
   }
 
-  @Test
-  fun `what the page read at open is listed without the store being asked`() {
+  test("what the page read at open is listed without the store being asked") {
     val record = seeded()
     val encoded = localDesignJson.encodeToString(LocalDesignRecordV1.serializer(), record)
     val storage =
@@ -102,8 +70,7 @@ class MirroredLocalDesignStorageTest {
     assertEquals(listOf(record.designId), listed.map { it.designId })
   }
 
-  @Test
-  fun `another tab's change is taken into memory and not written back`() {
+  test("another tab's change is taken into memory and not written back") {
     val sink = DeferredSink()
     val storage = MirroredLocalDesignStorage(mapOf("k" to "mine"), sink)
 
@@ -115,3 +82,32 @@ class MirroredLocalDesignStorageTest {
     assertTrue(sink.pending.isEmpty())
   }
 }
+
+/** The store behind the mirror, applying changes only when told to — as IndexedDB commits. */
+private class DeferredSink : MirroredLocalDesignStorage.Sink {
+  val pending = mutableListOf<Pair<String, String?>>()
+  val committed = mutableMapOf<String, String>()
+
+  override fun put(key: String, value: String) {
+    pending += key to value
+  }
+
+  override fun delete(key: String) {
+    pending += key to null
+  }
+
+  fun commit() {
+    pending.forEach { (key, value) ->
+      if (value == null) committed.remove(key) else committed[key] = value
+    }
+    pending.clear()
+  }
+}
+
+private fun seeded(): LocalDesignRecordV1 =
+  localDesignRecord(
+    document = LocalDesignFixtures.document(),
+    catalogSystemId = LocalDesignFixtures.CATALOG_SYSTEM_ID,
+    sequence = 0,
+    nowEpochMillis = 0,
+  )

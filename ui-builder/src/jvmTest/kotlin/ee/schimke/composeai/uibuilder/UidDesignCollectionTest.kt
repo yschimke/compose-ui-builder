@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -14,16 +14,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /** Several top-level designs in one `.uid`, one of them active. */
-class UidDesignCollectionTest {
-  private val fixture: String =
-    checkNotNull(javaClass.classLoader.getResource("state-actions.uid")).readText()
-  private val home: UiBuilderDocument = UidDesignFiles.decode(fixture)
-  private val detail: UiBuilderDocument = home.copy(id = "detail", title = "Detail")
-  private val text =
-    UidDesignFiles.encodeCollection(UidDesignCollection("detail", listOf(home, detail)))
-
-  @Test
-  fun `a collection opens as its active design and round-trips byte for byte`() {
+val UidDesignCollectionTest by testSuite {
+  test("a collection opens as its active design and round-trips byte for byte") {
     val opened = UidDesignFiles.open(text)
 
     assertEquals(detail, opened.document)
@@ -33,8 +25,7 @@ class UidDesignCollectionTest {
     assertEquals(text, opened.encode())
   }
 
-  @Test
-  fun `saving an edit replaces only the active design`() {
+  test("saving an edit replaces only the active design") {
     val edited = detail.copy(title = "Detail, edited", revision = detail.revision + 1)
 
     val saved = UidDesignFiles.decodeCollection(UidDesignFiles.open(text).encode(edited))
@@ -43,16 +34,14 @@ class UidDesignCollectionTest {
     assertEquals(listOf(home, edited), saved.designs)
   }
 
-  @Test
-  fun `switching the active design changes what opens`() {
+  test("switching the active design changes what opens") {
     val switched =
       UidDesignFiles.encodeCollection(UidDesignFiles.decodeCollection(text).withActive(home.id))
 
     assertEquals(home, UidDesignFiles.open(switched).document)
   }
 
-  @Test
-  fun `an ordinary file reads as a collection of one and grows`() {
+  test("an ordinary file reads as a collection of one and grows") {
     val single = UidDesignFiles.decodeCollection(fixture)
     assertEquals(UidDesignCollection(home.id, listOf(home)), single)
 
@@ -62,8 +51,7 @@ class UidDesignCollectionTest {
     assertEquals(home.id, grown.minus("detail").active)
   }
 
-  @Test
-  fun `a collection refuses ambiguity and mixed design systems`() {
+  test("a collection refuses ambiguity and mixed design systems") {
     assertFailsWith<IllegalArgumentException> { UidDesignCollection(home.id, listOf(home, home)) }
     assertFailsWith<IllegalArgumentException> { UidDesignCollection("missing", listOf(home)) }
     assertFailsWith<IllegalArgumentException> { UidDesignCollection(home.id, emptyList()) }
@@ -81,8 +69,7 @@ class UidDesignCollectionTest {
     }
   }
 
-  @Test
-  fun `a field this editor does not model survives in the designs nobody edited`() {
+  test("a field this editor does not model survives in the designs nobody edited") {
     val encoded = Json.parseToJsonElement(text).jsonObject
     val designs = encoded.getValue("designs").jsonArray
     val future = JsonObject(designs[0].jsonObject + ("futureField" to JsonPrimitive("kept")))
@@ -106,4 +93,20 @@ class UidDesignCollectionTest {
       )
     }
   }
+}
+
+private val fixture: String by lazy {
+  checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText()
+}
+
+private val home: UiBuilderDocument by lazy {
+  UidDesignFiles.decode(fixture)
+}
+
+private val detail: UiBuilderDocument by lazy {
+  home.copy(id = "detail", title = "Detail")
+}
+
+private val text by lazy {
+  UidDesignFiles.encodeCollection(UidDesignCollection("detail", listOf(home, detail)))
 }

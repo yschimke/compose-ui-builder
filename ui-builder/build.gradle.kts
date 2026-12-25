@@ -3,6 +3,7 @@ import java.security.MessageDigest
 plugins {
   alias(libs.plugins.ktfmt)
   alias(libs.plugins.kotlin.multiplatform)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.compose.multiplatform)
   alias(libs.plugins.compose.compiler)
@@ -250,12 +251,10 @@ tasks.named<Test>("jvmTest") {
       "typedCatalogJvmEvidence",
       layout.buildDirectory.dir("typed-catalog/e2e").get().asFile.absolutePath,
     )
-  } else {
-    exclude("**/ExternalJvmCatalogEndToEndTest*")
   }
 }
 
-tasks.named<Test>("jvmTest") {
+tasks.withType<Test>().configureEach {
   // `DesignFixturesTest` reads the committed designs from disk, not from a hand-kept list, so a
   // file cannot join the directory without being replayed, validated and exported.
   systemProperty(
@@ -275,7 +274,7 @@ tasks.register<Test>("canvasFrameBenchmark") {
   testClassesDirs = jvmTest.testClassesDirs
   classpath = jvmTest.classpath
   javaLauncher.set(jvmTest.javaLauncher)
-  filter.includeTestsMatching("*.CanvasFrameTimeBenchmark")
+  filter.includeTestsMatching("*.CanvasFrameTimeBenchmark*")
   val report = layout.buildDirectory.file("reports/ui-builder/canvas-frame-times.json")
   outputs.file(report)
   outputs.upToDateWhen { false }

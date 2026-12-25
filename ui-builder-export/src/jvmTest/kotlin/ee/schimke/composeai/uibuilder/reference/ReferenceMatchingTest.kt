@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.reference
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -10,33 +10,8 @@ import kotlin.test.assertTrue
  * The measuring half, on pictures built from rectangles: a "label" is a few dark bars of different
  * lengths, which is enough texture to be found and is exactly what text looks like to a matcher.
  */
-class ReferenceMatchingTest {
-  private val white = 0xFFFFFFFF.toInt()
-  private val ink = 0xFF202020.toInt()
-
-  /** A 200 × 120 white picture with [draw] applied. */
-  private fun picture(draw: IntArray.(Int) -> Unit = {}): ReferenceRaster {
-    val width = 200
-    val pixels = IntArray(width * 120) { white }
-    pixels.draw(width)
-    return ReferenceRaster(width, 120, pixels)
-  }
-
-  private fun IntArray.box(width: Int, left: Int, top: Int, right: Int, bottom: Int) {
-    for (y in top until bottom) for (x in left until right) this[y * width + x] = ink
-  }
-
-  /** A fake two-word label whose glyph height is [size], at [left], [top]. */
-  private fun IntArray.label(width: Int, left: Int, top: Int, size: Int) {
-    val unit = maxOf(1, size / 4)
-    box(width, left, top, left + unit * 3, top + size)
-    box(width, left + unit * 4, top + size / 3, left + unit * 9, top + size)
-    box(width, left + unit * 10, top, left + unit * 11, top + size)
-    box(width, left + unit * 13, top + size / 2, left + unit * 18, top + size)
-  }
-
-  @Test
-  fun `identical pictures do not differ`() {
+val ReferenceMatchingTest by testSuite {
+  test("identical pictures do not differ") {
     val a = picture { label(it, 20, 20, 16) }
     val report = diffRasters(a, a, cellPx = 8)
     assertEquals(0f, report.mismatch)
@@ -44,8 +19,7 @@ class ReferenceMatchingTest {
     assertEquals(1f, report.coverage)
   }
 
-  @Test
-  fun `a moved block is one region where it was and where it went`() {
+  test("a moved block is one region where it was and where it went") {
     val design = picture { box(it, 20, 20, 60, 40) }
     val reference = picture { box(it, 120, 70, 160, 90) }
     val report = diffRasters(design, reference, cellPx = 8)
@@ -56,8 +30,7 @@ class ReferenceMatchingTest {
     assertTrue(report.regions.any { it.rect.left <= 120 && it.rect.bottom >= 90 })
   }
 
-  @Test
-  fun `only the placed reference is compared, and transparency there reads as white`() {
+  test("only the placed reference is compared, and transparency there reads as white") {
     val design = picture { box(it, 0, 0, 100, 120) }
     val transparent = ReferenceRaster(200, 120, IntArray(200 * 120))
     // Placed over the right half only: the dark left half of the design is not compared at all,
@@ -70,8 +43,7 @@ class ReferenceMatchingTest {
     assertEquals(0.5f, diffRasters(design, transparent, cellPx = 8).mismatch)
   }
 
-  @Test
-  fun `a transparent snapshot still matches the design it was taken of`() {
+  test("a transparent snapshot still matches the design it was taken of") {
     val design = picture { label(it, 40, 40, 16) }
     val snapshot =
       ReferenceRaster(200, 120, IntArray(200 * 120) { if (design.pixels[it] == white) 0 else ink })
@@ -82,15 +54,13 @@ class ReferenceMatchingTest {
     assertEquals(0f, match.score)
   }
 
-  @Test
-  fun `the ink box is the drawing, not the window`() {
+  test("the ink box is the drawing, not the window") {
     val raster = picture { label(it, 30, 40, 12) }
     assertEquals(RasterRect(30, 40, 30 + 3 * 18, 52), inkBox(raster, RasterRect(10, 20, 150, 80)))
     assertNull(inkBox(raster, RasterRect(150, 90, 199, 119)))
   }
 
-  @Test
-  fun `a shifted label is found where it went`() {
+  test("a shifted label is found where it went") {
     val design = picture { label(it, 40, 40, 16) }
     val reference = picture { label(it, 46, 43, 16) }
     val match =
@@ -103,14 +73,12 @@ class ReferenceMatchingTest {
     assertTrue(match.confident)
   }
 
-  @Test
-  fun `a flat patch is refused rather than matched anywhere`() {
+  test("a flat patch is refused rather than matched anywhere") {
     val flat = picture()
     assertNull(matchPatch(flat, flat, RasterRect(10, 10, 60, 40), searchPx = 8))
   }
 
-  @Test
-  fun `a bigger label in the reference reads as a bigger font`() {
+  test("a bigger label in the reference reads as a bigger font") {
     // 16 px glyphs on the design, 20 in the reference: a 25% larger type size.
     val design = picture { label(it, 20, 30, 16) }
     val reference = picture { label(it, 20, 30, 20) }
@@ -132,8 +100,7 @@ class ReferenceMatchingTest {
     assertTrue(kotlin.math.abs(alignment.moveXDp) <= 1, "moveX ${alignment.moveXDp}")
   }
 
-  @Test
-  fun `a box the operator drew wins, and for text it is narrowed to the ink inside`() {
+  test("a box the operator drew wins, and for text it is narrowed to the ink inside") {
     val design = picture { label(it, 20, 30, 12) }
     val reference = picture { label(it, 32, 50, 12) }
     val frame = ReferenceMeasureFrame(design, reference, samplesPerDp = 1f)
@@ -154,8 +121,7 @@ class ReferenceMatchingTest {
     assertNull(alignment.fontSizeSp)
   }
 
-  @Test
-  fun `an svg layout box sizes a container`() {
+  test("an svg layout box sizes a container") {
     val frame = ReferenceMeasureFrame(picture(), picture(), samplesPerDp = 1f)
     val match =
       assertNotNull(
@@ -174,8 +140,7 @@ class ReferenceMatchingTest {
     assertEquals(52, alignment.heightDp)
   }
 
-  @Test
-  fun `without pixel search a match needs a box`() {
+  test("without pixel search a match needs a box") {
     val design = picture { label(it, 40, 40, 16) }
     val frame = ReferenceMeasureFrame(design, design, samplesPerDp = 1f)
     assertNull(
@@ -189,11 +154,35 @@ class ReferenceMatchingTest {
     )
   }
 
-  @Test
-  fun `resampling a 3x picture onto a dp grid keeps where things are`() {
+  test("resampling a 3x picture onto a dp grid keeps where things are") {
     val big = ReferenceRaster(600, 360, IntArray(600 * 360) { white })
     for (y in 90 until 150) for (x in 60 until 180) big.pixels[y * 600 + x] = ink
     val grid = resampleOnto(big, 200, 120, 0f, 0f, 200f, 120f)
     assertEquals(RasterRect(20, 30, 60, 50), inkBox(grid, RasterRect(0, 0, 200, 120)))
   }
+}
+
+private val white = 0xFFFFFFFF.toInt()
+
+private val ink = 0xFF202020.toInt()
+
+/** A 200 × 120 white picture with [draw] applied. */
+private fun picture(draw: IntArray.(Int) -> Unit = {}): ReferenceRaster {
+  val width = 200
+  val pixels = IntArray(width * 120) { white }
+  pixels.draw(width)
+  return ReferenceRaster(width, 120, pixels)
+}
+
+private fun IntArray.box(width: Int, left: Int, top: Int, right: Int, bottom: Int) {
+  for (y in top until bottom) for (x in left until right) this[y * width + x] = ink
+}
+
+/** A fake two-word label whose glyph height is [size], at [left], [top]. */
+private fun IntArray.label(width: Int, left: Int, top: Int, size: Int) {
+  val unit = maxOf(1, size / 4)
+  box(width, left, top, left + unit * 3, top + size)
+  box(width, left + unit * 4, top + size / 3, left + unit * 9, top + size)
+  box(width, left + unit * 10, top, left + unit * 11, top + size)
+  box(width, left + unit * 13, top + size / 2, left + unit * 18, top + size)
 }

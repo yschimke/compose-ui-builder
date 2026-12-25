@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,18 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * writes it, imported into a design: layout and text as builder components, a canvas's commands as
  * drawing operations with the codec's paint and formulas carried onto them.
  */
-class RemoteJsonImporterTest {
-  private fun imported(json: String): RemoteJsonImporter.Result =
-    RemoteJsonImporter.import(Json.parseToJsonElement(json) as JsonObject, SYSTEM_ID)
-
-  private fun formula(
-    text: String,
-    variables: Map<String, String> = emptyMap(),
-    indices: Set<String> = emptySet(),
-  ) = RemoteJsonFormulas.translate(text, variables, indices)
-
-  @Test
-  fun `the codec's functions become the builder's, in the order remote-core reads them`() {
+val RemoteJsonImporterTest by testSuite {
+  test("the codec's functions become the builder's, in the order remote-core reads them") {
     assertEquals(
       "pingPong(time.continuousSecond, 4.0) / 4.0",
       formula("ping_pong(continuousSec(), 4.0) / 4.0"),
@@ -57,8 +47,7 @@ class RemoteJsonImporterTest {
     assertFailsWith<RemoteJsonFormulas.Untranslatable> { formula("@missing + 1") }
   }
 
-  @Test
-  fun `a fixed array folds into the formulas reading it`() {
+  test("a fixed array folds into the formulas reading it") {
     val data = mapOf("data" to listOf(40.0, 90.0, 60.0), "w" to listOf(1.0, 2.0, 3.0))
     fun folded(text: String, indices: Set<String> = emptySet()) =
       RemoteJsonFormulas.translate(text, emptyMap(), indices, data)
@@ -76,8 +65,7 @@ class RemoteJsonImporterTest {
     assertFailsWith<RemoteJsonFormulas.Untranslatable> { folded("abs(@data)") }
   }
 
-  @Test
-  fun `a global block's resources are read before its layout`() {
+  test("a global block's resources are read before its layout") {
     val result =
       imported(
         """{"header":{"width":320,"height":220},"root":[{"global":[
@@ -109,8 +97,7 @@ class RemoteJsonImporterTest {
     )
   }
 
-  @Test
-  fun `resources are read before any layout, in each of the codec's encodings`() {
+  test("resources are read before any layout, in each of the codec's encodings") {
     val result =
       imported(
         """{"header":{"width":100,"height":100},"root":[
@@ -129,8 +116,7 @@ class RemoteJsonImporterTest {
     assertEquals("7", UiExpressions.format(dot.properties.getValue("centerYDp").jsonObject))
   }
 
-  @Test
-  fun `layout and text import as builder components`() {
+  test("layout and text import as builder components") {
     val result =
       imported(
         """{"header":{"width":200,"height":100},"root":[{"column":{
@@ -165,8 +151,7 @@ class RemoteJsonImporterTest {
     )
   }
 
-  @Test
-  fun `a scaled touch position is a drag the canvas's operations read`() {
+  test("a scaled touch position is a drag the canvas's operations read") {
     val result =
       imported(
         """{"header":{"width":360,"height":100},"root":[{"type":"canvas","commands":[
@@ -199,8 +184,7 @@ class RemoteJsonImporterTest {
     }
   }
 
-  @Test
-  fun `a canvas sized by a width and a height apart takes them as its viewport`() {
+  test("a canvas sized by a width and a height apart takes them as its viewport") {
     val result =
       imported(
         """{"header":{"width":360,"height":360},"root":[{"type":"canvas",
@@ -214,8 +198,7 @@ class RemoteJsonImporterTest {
     assertEquals("48.0", viewport("viewportHeight"))
   }
 
-  @Test
-  fun `a loop or clip refused for its bounds leaves no unreachable commands`() {
+  test("a loop or clip refused for its bounds leaves no unreachable commands") {
     val result =
       imported(
         """{"header":{"width":100,"height":100},"root":[{"type":"canvas","commands":[
@@ -235,8 +218,7 @@ class RemoteJsonImporterTest {
     assertTrue(document.nodes.values.none { it.componentId == "draw/circle" })
   }
 
-  @Test
-  fun `a canvas's commands become operations carrying the paint before them`() {
+  test("a canvas's commands become operations carrying the paint before them") {
     val result =
       imported(
         """{"header":{"width":360,"height":360},"root":[{"type":"canvas","modifiers":["fillMaxSize"],"commands":[
@@ -300,8 +282,7 @@ class RemoteJsonImporterTest {
     )
   }
 
-  @Test
-  fun `transforms, clips, loops and conditions nest what they apply to`() {
+  test("transforms, clips, loops and conditions nest what they apply to") {
     val result =
       imported(
         """{"header":{"width":360,"height":360},"root":[{"type":"canvas","modifiers":["fillMaxSize"],"commands":[
@@ -347,8 +328,7 @@ class RemoteJsonImporterTest {
     assertContains(UiExpressions.format(top[2].properties.getValue("condition").jsonObject), "<")
   }
 
-  @Test
-  fun `a straight path expression draws as a polyline sampling its parameter`() {
+  test("a straight path expression draws as a polyline sampling its parameter") {
     val result =
       imported(
         """{"header":{"width":400,"height":400},"root":[{"type":"canvas","commands":[
@@ -392,8 +372,7 @@ class RemoteJsonImporterTest {
     assertTrue("`smooth` was not imported" in result.gaps[2], result.gaps.toString())
   }
 
-  @Test
-  fun `a path built by commands is its path data, or a polyline when its points are live`() {
+  test("a path built by commands is its path data, or a polyline when its points are live") {
     val result =
       imported(
         """{"header":{"width":300,"height":300},"root":[{"type":"canvas","commands":[
@@ -461,8 +440,7 @@ class RemoteJsonImporterTest {
     assertTrue(result.gaps.any { "`mixed` was not imported" in it }, result.gaps.toString())
   }
 
-  @Test
-  fun `what has no builder equivalent is skipped and reported where it is`() {
+  test("what has no builder equivalent is skipped and reported where it is") {
     val result =
       imported(
         """{"header":{"width":100,"height":100},"root":[{"type":"canvas","commands":[
@@ -490,9 +468,8 @@ class RemoteJsonImporterTest {
    * Run with `-PremoteJsonCorpus=<RemoteCompose-Examples checkout>` to import every corpus document
    * and write `build/remote-json-import/report.md`: how many import whole, and what stops the rest.
    */
-  @Test
-  fun `the corpus imports as far as the builder reaches`() {
-    val corpus = System.getProperty("remoteJsonCorpus")?.let(::File) ?: return
+  test("the corpus imports as far as the builder reaches") {
+    val corpus = System.getProperty("remoteJsonCorpus")?.let(::File) ?: return@test
     val documents =
       corpus.resolve("docs").walkTopDown().filter { it.name == "doc.json" }.sorted().toList()
     check(documents.isNotEmpty()) { "no docs/*/*/doc.json under $corpus" }
@@ -551,5 +528,14 @@ class RemoteJsonImporterTest {
     println(report.lines().take(40).joinToString("\n"))
   }
 }
+
+private fun imported(json: String): RemoteJsonImporter.Result =
+  RemoteJsonImporter.import(Json.parseToJsonElement(json) as JsonObject, SYSTEM_ID)
+
+private fun formula(
+  text: String,
+  variables: Map<String, String> = emptyMap(),
+  indices: Set<String> = emptySet(),
+) = RemoteJsonFormulas.translate(text, variables, indices)
 
 private const val SYSTEM_ID = "remote-m3"

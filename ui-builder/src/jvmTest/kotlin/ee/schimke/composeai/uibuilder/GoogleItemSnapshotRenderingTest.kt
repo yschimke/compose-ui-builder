@@ -1,24 +1,24 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.*
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import ee.schimke.composeai.uibuilder.service.projectRendererDocument
 import java.io.File
 import javax.imageio.ImageIO
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
 /** Real saved documents exercise both editor decoding and the PNG/SVG render-port projection. */
-@OptIn(ExperimentalTestApi::class)
-class GoogleItemSnapshotRenderingTest {
-  @Test
-  fun `reusable Google items render identically through editor and export projection`() {
+val GoogleItemSnapshotRenderingTest by testSuite {
+  test("reusable Google items render identically through editor and export projection") {
     val json = Json { ignoreUnknownKeys = true }
     for (app in GOOGLE_APPS) {
       val source = snapshot(app)
@@ -55,8 +55,7 @@ class GoogleItemSnapshotRenderingTest {
    * tree, since the pixel comparison above can't catch a placement both paths lose (e.g.
    * "Unsupported component: design/component-instance").
    */
-  @Test
-  fun `reusable Google items draw their bodies through the production render entry point`() {
+  test("reusable Google items draw their bodies through the production render entry point") {
     val json = Json { ignoreUnknownKeys = true }
     for (app in GOOGLE_APPS) {
       val projected =
@@ -69,21 +68,19 @@ class GoogleItemSnapshotRenderingTest {
       }
     }
   }
-
-  private fun ComposeUiTest.assertNoUnsupportedComponent(label: String) {
-    val unsupported =
-      onAllNodesWithText("Unsupported component", substring = true, useUnmergedTree = true)
-        .fetchSemanticsNodes()
-    assertTrue(
-      unsupported.isEmpty(),
-      "$label drew ${unsupported.size} Unsupported component diagnostics",
-    )
-  }
-
-  private fun snapshot(app: String): String =
-    File("../docs/design/live-snapshots/google-$app-tablet.json").readText()
-
-  private companion object {
-    val GOOGLE_APPS = listOf("gmail", "calendar", "photos", "keep", "play")
-  }
 }
+
+private val GOOGLE_APPS = listOf("gmail", "calendar", "photos", "keep", "play")
+
+private fun ComposeUiTest.assertNoUnsupportedComponent(label: String) {
+  val unsupported =
+    onAllNodesWithText("Unsupported component", substring = true, useUnmergedTree = true)
+      .fetchSemanticsNodes()
+  assertTrue(
+    unsupported.isEmpty(),
+    "$label drew ${unsupported.size} Unsupported component diagnostics",
+  )
+}
+
+private fun snapshot(app: String): String =
+  File("../docs/design/live-snapshots/google-$app-tablet.json").readText()

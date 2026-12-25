@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.NewDesignDevice
 import ee.schimke.composeai.uibuilder.editor.NewDesignTypeChoice
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignCatalog
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.editor.newDesignTypeChoice
 import ee.schimke.composeai.uibuilder.editor.newDesignTypeOptions
 import ee.schimke.composeai.uibuilder.editor.templatesForTarget
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -26,67 +26,8 @@ import kotlin.test.assertTrue
  * nothing, the catalog's own where it does, every catalog when a brand narrowed them, and a single
  * catalog's template groups when those are the only choice.
  */
-class NewDesignTypesTest {
-  private fun card(
-    id: String,
-    label: String = id,
-    templates: List<UiBuilderNewDesignTemplate> =
-      listOf(UiBuilderNewDesignTemplate("blank", "Blank", "")),
-    description: String? = null,
-    primary: Boolean? = null,
-    platform: UiBuilderCatalogPlatform = UiBuilderCatalogPlatform.MOBILE,
-    device: String? = null,
-  ) =
-    UiBuilderNewDesignCatalog(
-      systemId = id,
-      label = label,
-      templates = templates,
-      platform = platform,
-      description = description,
-      primary = primary,
-      device = device,
-    )
-
-  private val m3 = card("m3-catalog", "Mobile app", description = "Phone & tablet", primary = true)
-  private val wear =
-    card(
-      "wear-m3",
-      "Wear app",
-      description = "Watch screens",
-      primary = true,
-      platform = UiBuilderCatalogPlatform.WEAR,
-    )
-  private val remote =
-    card(
-      "remote-m3",
-      "Remote Compose",
-      description = "Watch widgets & clocks",
-      primary = true,
-      platform = UiBuilderCatalogPlatform.REMOTE_COMPOSE,
-    )
-  private val launcher =
-    card("remote-widgets", "Launcher widget", platform = UiBuilderCatalogPlatform.REMOTE_COMPOSE)
-  private val a2ui = card("a2ui-catalog", "A2UI surface", platform = UiBuilderCatalogPlatform.A2UI)
-
-  private val haTemplates =
-    listOf(
-      UiBuilderNewDesignTemplate("tile", "Tile card", "", group = "Dashboard card"),
-      UiBuilderNewDesignTemplate("entities", "Entities card", "", group = "Dashboard card"),
-      UiBuilderNewDesignTemplate("wear-entity", "Entity widget", "", group = "Wear widget"),
-      UiBuilderNewDesignTemplate("blank", "Blank", ""),
-      UiBuilderNewDesignTemplate("launcher-entity", "Entity widget", "", group = "Launcher widget"),
-    )
-  private val ha =
-    card(
-      "ha-cards",
-      "Home Assistant",
-      haTemplates,
-      description = "Dashboard cards and widgets",
-      primary = true,
-    )
-
-  @Test
-  fun `type cards use the catalogs declared copy and primary placement`() {
+val NewDesignTypesTest by testSuite {
+  test("type cards use the catalogs declared copy and primary placement") {
     val options = newDesignTypeOptions(listOf(m3, wear, remote, launcher, a2ui))
     assertEquals(
       listOf(
@@ -100,8 +41,7 @@ class NewDesignTypesTest {
     assertFalse(options.byGroup)
   }
 
-  @Test
-  fun `a catalog supplies its description and primary placement`() {
+  test("a catalog supplies its description and primary placement") {
     assertEquals(
       NewDesignTypeChoice("ha-cards", "Home Assistant", "Dashboard cards and widgets"),
       newDesignTypeChoice(ha),
@@ -130,8 +70,7 @@ class NewDesignTypesTest {
     )
   }
 
-  @Test
-  fun `a brand that narrows the catalogs shows every one of them in the row`() {
+  test("a brand that narrows the catalogs shows every one of them in the row") {
     val brand = UiBuilderBrand(name = "Home Assistant", catalogs = listOf("ha-cards", "ha-tiles"))
     val tiles = card("ha-tiles", "Tiles")
     val options = newDesignTypeOptions(listOf(ha, tiles, a2ui), brand)
@@ -149,8 +88,7 @@ class NewDesignTypesTest {
     )
   }
 
-  @Test
-  fun `one catalog with grouped templates offers its groups as the targets`() {
+  test("one catalog with grouped templates offers its groups as the targets") {
     val options = newDesignTypeOptions(listOf(ha), UiBuilderBrand(catalogs = listOf("ha-cards")))
     assertTrue(options.byGroup)
     assertEquals(
@@ -171,8 +109,7 @@ class NewDesignTypesTest {
     assertFalse(newDesignTypeOptions(listOf(ha, m3)).byGroup)
   }
 
-  @Test
-  fun `with no catalog asking for the row, the first ones fill it`() {
+  test("with no catalog asking for the row, the first ones fill it") {
     val quiet = listOf(m3, wear, remote, launcher, a2ui).map { it.copy(primary = null) }
     val options = newDesignTypeOptions(quiet)
     assertEquals(
@@ -182,8 +119,7 @@ class NewDesignTypesTest {
     assertEquals(listOf("remote-widgets", "a2ui-catalog"), options.other.map { it.systemId })
   }
 
-  @Test
-  fun `catalogs sharing a label are told apart by their id`() {
+  test("catalogs sharing a label are told apart by their id") {
     val phones =
       listOf(
         card("m3-catalog", "Mobile"),
@@ -199,16 +135,14 @@ class NewDesignTypesTest {
     assertEquals(listOf("Wear"), options.other.map { it.label })
   }
 
-  @Test
-  fun `the template grid is two columns on a phone and at most four`() {
+  test("the template grid is two columns on a phone and at most four") {
     assertEquals(2, newDesignTemplateColumns(200.dp))
     assertEquals(2, newDesignTemplateColumns(340.dp))
     assertEquals(3, newDesignTemplateColumns(460.dp))
     assertEquals(4, newDesignTemplateColumns(1000.dp))
   }
 
-  @Test
-  fun `a catalog's device is what it declares, else inferred from its label and platform`() {
+  test("a catalog's device is what it declares, else inferred from its label and platform") {
     assertEquals(NewDesignDevice.PHONE, m3.newDesignDevice)
     assertEquals(NewDesignDevice.WATCH, wear.newDesignDevice)
     // Remote Compose is a widget whether it lands on a watch or a launcher.
@@ -226,8 +160,7 @@ class NewDesignTypesTest {
     )
   }
 
-  @Test
-  fun `devices are offered in a fixed order, primary catalogs first within each`() {
+  test("devices are offered in a fixed order, primary catalogs first within each") {
     val glasses = card("xr-glasses", "Glasses")
     val groups = newDesignDeviceGroups(listOf(a2ui, glasses, launcher, m3, remote, wear, ha))
     assertEquals(
@@ -247,8 +180,7 @@ class NewDesignTypesTest {
     )
   }
 
-  @Test
-  fun `the device is asked first only across devices, on an unnarrowed host`() {
+  test("the device is asked first only across devices, on an unnarrowed host") {
     assertTrue(newDesignAsksDeviceFirst(listOf(m3, wear)))
     assertFalse(newDesignAsksDeviceFirst(listOf(m3, card("compose-foundation", "Foundation"))))
     assertFalse(
@@ -258,8 +190,7 @@ class NewDesignTypesTest {
     assertFalse(newDesignAsksDeviceFirst(listOf(ha), UiBuilderBrand(catalogs = listOf("ha-cards"))))
   }
 
-  @Test
-  fun `one group, or none, is no choice`() {
+  test("one group, or none, is no choice") {
     assertEquals(emptyList(), newDesignTargetGroups(m3))
     val oneGroup =
       card(
@@ -274,8 +205,7 @@ class NewDesignTypesTest {
     assertFalse(newDesignTypeOptions(listOf(oneGroup)).byGroup)
   }
 
-  @Test
-  fun `a design's kind and widget shape come from its catalog`() {
+  test("a design's kind and widget shape come from its catalog") {
     val offered = listOf(m3, remote, launcher, ha)
     assertEquals("Mobile app", homeDesignKindLabel("m3-catalog", offered))
     assertEquals("Remote Compose", homeDesignKindLabel("remote-m3", offered))
@@ -293,3 +223,66 @@ class NewDesignTypesTest {
     assertFalse(isWidgetDesign("gone-catalog", emptyList()))
   }
 }
+
+private fun card(
+  id: String,
+  label: String = id,
+  templates: List<UiBuilderNewDesignTemplate> =
+    listOf(UiBuilderNewDesignTemplate("blank", "Blank", "")),
+  description: String? = null,
+  primary: Boolean? = null,
+  platform: UiBuilderCatalogPlatform = UiBuilderCatalogPlatform.MOBILE,
+  device: String? = null,
+) =
+  UiBuilderNewDesignCatalog(
+    systemId = id,
+    label = label,
+    templates = templates,
+    platform = platform,
+    description = description,
+    primary = primary,
+    device = device,
+  )
+
+private val m3 = card("m3-catalog", "Mobile app", description = "Phone & tablet", primary = true)
+
+private val wear =
+  card(
+    "wear-m3",
+    "Wear app",
+    description = "Watch screens",
+    primary = true,
+    platform = UiBuilderCatalogPlatform.WEAR,
+  )
+
+private val remote =
+  card(
+    "remote-m3",
+    "Remote Compose",
+    description = "Watch widgets & clocks",
+    primary = true,
+    platform = UiBuilderCatalogPlatform.REMOTE_COMPOSE,
+  )
+
+private val launcher =
+  card("remote-widgets", "Launcher widget", platform = UiBuilderCatalogPlatform.REMOTE_COMPOSE)
+
+private val a2ui = card("a2ui-catalog", "A2UI surface", platform = UiBuilderCatalogPlatform.A2UI)
+
+private val haTemplates =
+  listOf(
+    UiBuilderNewDesignTemplate("tile", "Tile card", "", group = "Dashboard card"),
+    UiBuilderNewDesignTemplate("entities", "Entities card", "", group = "Dashboard card"),
+    UiBuilderNewDesignTemplate("wear-entity", "Entity widget", "", group = "Wear widget"),
+    UiBuilderNewDesignTemplate("blank", "Blank", ""),
+    UiBuilderNewDesignTemplate("launcher-entity", "Entity widget", "", group = "Launcher widget"),
+  )
+
+private val ha =
+  card(
+    "ha-cards",
+    "Home Assistant",
+    haTemplates,
+    description = "Dashboard cards and widgets",
+    primary = true,
+  )

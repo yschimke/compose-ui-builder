@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceModeV2
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceV2
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -21,9 +21,8 @@ import kotlinx.serialization.json.put
  * only the node; the runtime walks the document for the containers and indices, since a lazy item
  * may not be composed.
  */
-class RevealNodeActionTest {
-  @Test
-  fun `a runtime announces that it reveals nodes, and what else its catalog declared`() {
+val RevealNodeActionTest by testSuite {
+  test("a runtime announces that it reveals nodes, and what else its catalog declared") {
     val endpoint = CatalogRuntimeProtocolEndpoint(RUNTIME, capabilities = setOf("horizontalUnroll"))
     val reply =
       assertIs<CatalogRuntimeCommand.Reply>(
@@ -41,8 +40,7 @@ class RevealNodeActionTest {
     )
   }
 
-  @Test
-  fun `revealNode is accepted as an action naming only a node`() {
+  test("revealNode is accepted as an action naming only a node") {
     val endpoint = CatalogRuntimeProtocolEndpoint(RUNTIME)
     val host = host()
     endpoint.receive(ORIGIN, true, host.request("initialize", "initialize"))
@@ -58,8 +56,7 @@ class RevealNodeActionTest {
     assertEquals("row-9", assertIs<CatalogRuntimeCommand.DispatchAction>(command).action.nodeId)
   }
 
-  @Test
-  fun `a reveal scrolls every composed container holding the node, outermost first`() {
+  test("a reveal scrolls every composed container holding the node, outermost first") {
     val document = nested()
     val scrolled = mutableListOf<Pair<String, Int>>()
     val controller = UiBuilderSemanticActionController()
@@ -83,8 +80,7 @@ class RevealNodeActionTest {
     assertEquals(listOf("outer" to 4, "inner" to 2), scrolled)
   }
 
-  @Test
-  fun `a reveal with no container able to scroll says so rather than pretending`() {
+  test("a reveal with no container able to scroll says so rather than pretending") {
     val document = nested()
     val controller = UiBuilderSemanticActionController()
     controller.install(
@@ -105,8 +101,7 @@ class RevealNodeActionTest {
     )
   }
 
-  @Test
-  fun `a document marked for a sideways unroll reads as one`() {
+  test("a document marked for a sideways unroll reads as one") {
     val document = list()
     assertTrue(!document.unrolledHorizontally)
     val marked =
@@ -118,70 +113,69 @@ class RevealNodeActionTest {
       )
     assertTrue(marked.unrolledHorizontally)
   }
-
-  private fun host() = CatalogRuntimeHostSession(RUNTIME)
-
-  private fun reveal(nodeId: String) =
-    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
-        CatalogRuntimeAction.serializer(),
-        CatalogRuntimeAction("list", 1, nodeId, REVEAL_NODE_ACTION),
-      )
-      .jsonObject
-
-  private fun render(document: UiBuilderDocument) = buildJsonObject {
-    put(
-      "document",
-      RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderDocument.serializer(), document),
-    )
-    put(
-      "surface",
-      RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
-        UiBuilderRendererSurfaceV2.serializer(),
-        UiBuilderRendererSurfaceV2(UiBuilderRendererSurfaceModeV2.DEVICE, 320f, 320f, 1f, "frame"),
-      ),
-    )
-  }
-
-  /** A list of ten rows. */
-  private fun list(): UiBuilderDocument {
-    val rows = (0 until 10).map { "row-$it" }
-    return document(
-      "list",
-      listOf("list"),
-      mapOf("list" to UiBuilderNode("list", "layout/lazy-column", slots = mapOf("items" to rows))) +
-        rows.associateWith { UiBuilderNode(it, "m3/text") },
-    )
-  }
-
-  /** An outer list whose fifth item is a row of chips; `chip-3` is the third chip. */
-  private fun nested(): UiBuilderDocument {
-    val items = (0 until 4).map { "item-$it" } + "inner"
-    val chips = (1..3).map { "chip-$it" }
-    return document(
-      "nested",
-      listOf("outer"),
-      mapOf(
-        "outer" to UiBuilderNode("outer", "layout/lazy-column", slots = mapOf("items" to items)),
-        "inner" to UiBuilderNode("inner", "layout/lazy-row", slots = mapOf("items" to chips)),
-      ) + (items - "inner" + chips).associateWith { UiBuilderNode(it, "m3/text") },
-    )
-  }
-
-  private fun document(id: String, roots: List<String>, nodes: Map<String, UiBuilderNode>) =
-    UiBuilderDocument(
-      "compose-ui-builder-document/v1",
-      id,
-      id,
-      1,
-      buildJsonObject { put("nativeRuntimeId", RUNTIME) },
-      JsonObject(emptyMap()),
-      JsonObject(emptyMap()),
-      roots,
-      nodes,
-    )
-
-  private companion object {
-    const val RUNTIME = "m3-2026.09"
-    const val ORIGIN = "https://preview.example"
-  }
 }
+
+private const val RUNTIME = "m3-2026.09"
+
+private const val ORIGIN = "https://preview.example"
+
+private fun host() = CatalogRuntimeHostSession(RUNTIME)
+
+private fun reveal(nodeId: String) =
+  RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
+      CatalogRuntimeAction.serializer(),
+      CatalogRuntimeAction("list", 1, nodeId, REVEAL_NODE_ACTION),
+    )
+    .jsonObject
+
+private fun render(document: UiBuilderDocument) = buildJsonObject {
+  put(
+    "document",
+    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderDocument.serializer(), document),
+  )
+  put(
+    "surface",
+    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
+      UiBuilderRendererSurfaceV2.serializer(),
+      UiBuilderRendererSurfaceV2(UiBuilderRendererSurfaceModeV2.DEVICE, 320f, 320f, 1f, "frame"),
+    ),
+  )
+}
+
+/** A list of ten rows. */
+private fun list(): UiBuilderDocument {
+  val rows = (0 until 10).map { "row-$it" }
+  return document(
+    "list",
+    listOf("list"),
+    mapOf("list" to UiBuilderNode("list", "layout/lazy-column", slots = mapOf("items" to rows))) +
+      rows.associateWith { UiBuilderNode(it, "m3/text") },
+  )
+}
+
+/** An outer list whose fifth item is a row of chips; `chip-3` is the third chip. */
+private fun nested(): UiBuilderDocument {
+  val items = (0 until 4).map { "item-$it" } + "inner"
+  val chips = (1..3).map { "chip-$it" }
+  return document(
+    "nested",
+    listOf("outer"),
+    mapOf(
+      "outer" to UiBuilderNode("outer", "layout/lazy-column", slots = mapOf("items" to items)),
+      "inner" to UiBuilderNode("inner", "layout/lazy-row", slots = mapOf("items" to chips)),
+    ) + (items - "inner" + chips).associateWith { UiBuilderNode(it, "m3/text") },
+  )
+}
+
+private fun document(id: String, roots: List<String>, nodes: Map<String, UiBuilderNode>) =
+  UiBuilderDocument(
+    "compose-ui-builder-document/v1",
+    id,
+    id,
+    1,
+    buildJsonObject { put("nativeRuntimeId", RUNTIME) },
+    JsonObject(emptyMap()),
+    JsonObject(emptyMap()),
+    roots,
+    nodes,
+  )

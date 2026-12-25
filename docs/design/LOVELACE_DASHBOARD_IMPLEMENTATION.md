@@ -89,10 +89,10 @@ python3 "$HARC_CHECKOUT/lovelace-catalog/generate.py"
 LOVELACE_PUBLICATION_DIR="$HARC_CHECKOUT/build/lovelace-catalog" \
 LOVELACE_DASHBOARD_FIXTURE="$HARC_CHECKOUT/design-server/src/main/resources/dashboard/fixture.json" \
 LOVELACE_CAPABILITIES_OUTPUT=/tmp/lovelace-capabilities.json \
-  ./gradlew :ui-builder-runtime:test --tests '*LovelacePublishedCatalogIntegrationTest'
+  ./gradlew :ui-builder-runtime:test --tests '*LovelacePublishedCatalogIntegrationTest*'
 ./gradlew :ui-builder:wasmFrontendDist
 (cd "$HARC_CHECKOUT" && ./gradlew :rc-converter:testDebugUnitTest \
-  --tests '*LovelaceDashboardRenderTest' -PlovelaceRenderEvidence=/tmp/lovelace-native-rc)
+  --tests '*LovelaceDashboardRenderTest*' -PlovelaceRenderEvidence=/tmp/lovelace-native-rc)
 (cd scripts/ui-builder-web-smoke && npm ci && npx playwright install --with-deps chromium)
 LOVELACE_RC_FIXTURES=/tmp/lovelace-native-rc \
   node scripts/ui-builder-web-smoke/lovelace-dashboard.mjs \

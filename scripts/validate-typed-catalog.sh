@@ -11,7 +11,7 @@ gradle_runner=()
 if command -v build-brief >/dev/null; then gradle_runner=(build-brief); fi
 
 "${gradle_runner[@]}" "$builder_root/gradlew" -p "$builder_root" --max-workers=2 "$@" \
-  :ui-builder-renderer-sdk:jvmTest --tests '*TypedCanvasAdapterTest' \
-  :ui-builder-runtime:test --tests '*TypedCatalogPublicationTest' \
-  :ui-builder:jvmTest --tests '*TypedCatalogCanvasTest' \
+  :ui-builder-renderer-sdk:jvmTest --tests '*TypedCanvasAdapterTest*' \
+  :ui-builder-runtime:test --tests '*TypedCatalogPublicationTest*' \
+  :ui-builder:jvmTest --tests '*TypedCatalogCanvasTest*' \
   :ui-builder-renderer-sdk:compileKotlinWasmJs

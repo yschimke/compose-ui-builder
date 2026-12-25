@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -13,61 +13,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class WatchFaceXmlExporterTest {
-  private val root: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
-      .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
-
-  private val published =
-    Json.parseToJsonElement(
-      File(root.parentFile, "wff-watchface-published-v1.json").readText(),
-    ) as JsonObject
-
-  private fun statusSemantics() = published.getValue("statusSemantics") as JsonObject
-
-  private fun template(name: String): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      File(root, "designs/$name.json").readText(),
-    )
-
-  /**
-   * The analog face as it was drawn from bitmaps: an `AnalogClock` with three hands and a dial
-   * image. The published template draws with shapes now, and these tests need the bitmap elements.
-   */
-  private fun bitmapTemplate(): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      File(root, "fixtures/bitmap-analog-watch-face.json").readText(),
-    )
-
-  private fun emitted(
-    document: UiBuilderDocument,
-    options: WatchFaceXmlExporter.Options = WatchFaceXmlExporter.Options(),
-  ) = assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document, options))
-
-  private fun refused(document: UiBuilderDocument) =
-    assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(document)).reasons
-
-  private fun golden(name: String, actual: String) {
-    val file = File(root, "golden/$name.xml")
-    if (System.getenv("WFF_UPDATE_GOLDENS") == "1") file.writeText(actual)
-    assertEquals(file.readText(), actual, "golden $name; rerun with WFF_UPDATE_GOLDENS=1 to update")
-  }
-
-  @Test
-  fun `the analog template exports its golden WFF XML`() {
+val WatchFaceXmlExporterTest by testSuite {
+  test("the analog template exports its golden WFF XML") {
     golden("analog-watch-face", emitted(template("analog-watch-face")).xml)
   }
 
-  @Test
-  fun `the digital template exports its golden WFF XML`() {
+  test("the digital template exports its golden WFF XML") {
     golden("digital-watch-face", emitted(template("digital-watch-face")).xml)
   }
 
-  @Test
-  fun `export is deterministic and survives a persisted reload`() {
+  test("export is deterministic and survives a persisted reload") {
     val document = template("analog-watch-face")
     val reloaded =
       Json.decodeFromString(
@@ -77,8 +32,7 @@ class WatchFaceXmlExporterTest {
     assertEquals(emitted(document).xml, emitted(reloaded).xml)
   }
 
-  @Test
-  fun `the wff version defaults to 2, comes from the scene and is overridden by options`() {
+  test("the wff version defaults to 2, comes from the scene and is overridden by options") {
     val document = template("digital-watch-face")
     assertEquals(2, emitted(document).wffVersion)
     val v4 =
@@ -107,34 +61,7 @@ class WatchFaceXmlExporterTest {
     assertTrue(bad.any { "wffVersion 9" in it }, bad.toString())
   }
 
-  private fun withProperty(
-    document: UiBuilderDocument,
-    id: String,
-    name: String,
-    type: String,
-    value: kotlinx.serialization.json.JsonElement,
-  ) =
-    document.copy(
-      nodes =
-        document.nodes +
-          (id to
-            document.nodes.getValue(id).let {
-              it.copy(
-                properties =
-                  JsonObject(
-                    it.properties +
-                      (name to
-                        buildJsonObject {
-                          put("type", type)
-                          put("value", value)
-                        }),
-                  ),
-              )
-            }),
-    )
-
-  @Test
-  fun `an ellipse part keeps its leftover corner radii without refusing the export`() {
+  test("an ellipse part keeps its leftover corner radii without refusing the export") {
     val round = template("digital-watch-face")
     assertTrue("cornerRadiusX" in emitted(round).xml)
     // The part is switched to an ellipse in the editor; its round-rectangle properties stay behind.
@@ -156,48 +83,12 @@ class WatchFaceXmlExporterTest {
     )
   }
 
-  @Test
-  fun `a stroke width with no stroke colour is dropped, not refused`() {
+  test("a stroke width with no stroke colour is dropped, not refused") {
     val round = template("digital-watch-face")
     emitted(withProperty(round, "steps-back", "strokeWidth", "float", JsonPrimitive(3)))
   }
 
-  /** Every x, y, width and height the document holds, moved off the integers. */
-  private fun fractional(document: UiBuilderDocument, seed: Int): UiBuilderDocument {
-    val random = kotlin.random.Random(seed)
-    return document.copy(
-      nodes =
-        document.nodes.mapValues { (_, node) ->
-          if (node.componentId == WatchFaceXmlExporter.SCENE) node
-          else
-            node.copy(
-              properties =
-                JsonObject(
-                  node.properties.mapValues { (name, value) ->
-                    val number =
-                      ((value as? JsonObject)?.get("value") as? JsonPrimitive)
-                        ?.content
-                        ?.toDoubleOrNull()
-                    if (name in setOf("x", "y", "width", "height") && number != null)
-                      buildJsonObject {
-                        put("type", "float")
-                        put(
-                          "value",
-                          (number + random.nextInt(1, 100) / 100.0).let {
-                            kotlin.math.round(it * 100) / 100.0
-                          },
-                        )
-                      }
-                    else value
-                  },
-                ),
-            )
-        },
-    )
-  }
-
-  @Test
-  fun `fractional geometry exports to XML the format validator accepts`() {
+  test("fractional geometry exports to XML the format validator accepts") {
     // `emitted` runs the same WffValidator the user's failing export ran; a refusal is an error.
     var notes = 0
     listOf("analog-watch-face", "digital-watch-face").forEach { name ->
@@ -226,8 +117,7 @@ class WatchFaceXmlExporterTest {
     assertTrue(notes > 0)
   }
 
-  @Test
-  fun `a fractional part draw keeps its shapes at the same pixels`() {
+  test("a fractional part draw keeps its shapes at the same pixels") {
     val round = template("digital-watch-face")
     val part = round.nodes.getValue("steps-back")
     fun set(doc: UiBuilderDocument, name: String, v: Double) =
@@ -244,8 +134,7 @@ class WatchFaceXmlExporterTest {
     assertTrue(part.properties.isNotEmpty())
   }
 
-  @Test
-  fun `the design check and the export agree on a design the export refuses`() {
+  test("the design check and the export agree on a design the export refuses") {
     val good = template("digital-watch-face")
     assertTrue(WatchFaceDesignValidation.exportIssues(good).isEmpty())
     // A shape the format has no element for: the export refuses it.
@@ -256,8 +145,7 @@ class WatchFaceXmlExporterTest {
     assertEquals(refused(bad), issues.map { it.message })
   }
 
-  @Test
-  fun `a rotated fractional part draw keeps its centre of rotation`() {
+  test("a rotated fractional part draw keeps its centre of rotation") {
     val round = template("digital-watch-face")
     val moved =
       listOf(
@@ -276,8 +164,7 @@ class WatchFaceXmlExporterTest {
     assertEquals(0.9 / 11, pivot, 1e-5)
   }
 
-  @Test
-  fun `a fractional group imports losslessly and is only rounded on export`() {
+  test("a fractional group imports losslessly and is only rounded on export") {
     val xml =
       """<WatchFace width="450" height="450"><Scene><Group name="g" x="0.5" y="0" width="450" height="450"/></Scene></WatchFace>"""
     val imported = WatchFaceXmlImporter.import(xml)
@@ -285,12 +172,7 @@ class WatchFaceXmlExporterTest {
     assertTrue(emitted(document).notes.isNotEmpty())
   }
 
-  private fun refusedOptions(document: UiBuilderDocument, options: WatchFaceXmlExporter.Options) =
-    assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(document, options))
-      .reasons
-
-  @Test
-  fun `a node that is not a watch face element is refused by name and location`() {
+  test("a node that is not a watch face element is refused by name and location") {
     val document = template("digital-watch-face")
     val foreign =
       document.copy(
@@ -306,8 +188,7 @@ class WatchFaceXmlExporterTest {
     )
   }
 
-  @Test
-  fun `a hand outside an analog clock, a missing resource and bindings are refused`() {
+  test("a hand outside an analog clock, a missing resource and bindings are refused") {
     val document = bitmapTemplate()
     val misplaced =
       document.copy(
@@ -357,8 +238,7 @@ class WatchFaceXmlExporterTest {
     assertTrue(refused(withState).any { it.startsWith("stateVariables") })
   }
 
-  @Test
-  fun `a document must have exactly one scene root`() {
+  test("a document must have exactly one scene root") {
     val document = template("analog-watch-face")
     assertTrue(refused(document.copy(roots = emptyList())).single().startsWith("roots"))
     assertTrue(
@@ -366,8 +246,7 @@ class WatchFaceXmlExporterTest {
     )
   }
 
-  @Test
-  fun `the published catalog is a watch face catalog and the templates are readable`() {
+  test("the published catalog is a watch face catalog and the templates are readable") {
     assertEquals(
       UiBuilderCatalogPlatform.WATCH_FACE,
       UiBuilderCatalogPlatform.from(statusSemantics()),
@@ -439,8 +318,7 @@ class WatchFaceXmlExporterTest {
     }
   }
 
-  @Test
-  fun `routing sends wff-watchface to the watch face platform and never offers compose`() {
+  test("routing sends wff-watchface to the watch face platform and never offers compose") {
     val route =
       CatalogExportRouting.Route.RecordFree(
         CatalogExportRouting.WATCH_FACE,
@@ -465,3 +343,111 @@ class WatchFaceXmlExporterTest {
     )
   }
 }
+
+private val root: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+    .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
+}
+
+private val published by lazy {
+  Json.parseToJsonElement(
+    File(root.parentFile, "wff-watchface-published-v1.json").readText(),
+  ) as JsonObject
+}
+
+private fun statusSemantics() = published.getValue("statusSemantics") as JsonObject
+
+private fun template(name: String): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    File(root, "designs/$name.json").readText(),
+  )
+
+/**
+ * The analog face as it was drawn from bitmaps: an `AnalogClock` with three hands and a dial image.
+ * The published template draws with shapes now, and these tests need the bitmap elements.
+ */
+private fun bitmapTemplate(): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    File(root, "fixtures/bitmap-analog-watch-face.json").readText(),
+  )
+
+private fun emitted(
+  document: UiBuilderDocument,
+  options: WatchFaceXmlExporter.Options = WatchFaceXmlExporter.Options(),
+) = assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document, options))
+
+private fun refused(document: UiBuilderDocument) =
+  assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(document)).reasons
+
+private fun golden(name: String, actual: String) {
+  val file = File(root, "golden/$name.xml")
+  if (System.getenv("WFF_UPDATE_GOLDENS") == "1") file.writeText(actual)
+  assertEquals(file.readText(), actual, "golden $name; rerun with WFF_UPDATE_GOLDENS=1 to update")
+}
+
+private fun withProperty(
+  document: UiBuilderDocument,
+  id: String,
+  name: String,
+  type: String,
+  value: kotlinx.serialization.json.JsonElement,
+) =
+  document.copy(
+    nodes =
+      document.nodes +
+        (id to
+          document.nodes.getValue(id).let {
+            it.copy(
+              properties =
+                JsonObject(
+                  it.properties +
+                    (name to
+                      buildJsonObject {
+                        put("type", type)
+                        put("value", value)
+                      }),
+                ),
+            )
+          }),
+  )
+
+/** Every x, y, width and height the document holds, moved off the integers. */
+private fun fractional(document: UiBuilderDocument, seed: Int): UiBuilderDocument {
+  val random = kotlin.random.Random(seed)
+  return document.copy(
+    nodes =
+      document.nodes.mapValues { (_, node) ->
+        if (node.componentId == WatchFaceXmlExporter.SCENE) node
+        else
+          node.copy(
+            properties =
+              JsonObject(
+                node.properties.mapValues { (name, value) ->
+                  val number =
+                    ((value as? JsonObject)?.get("value") as? JsonPrimitive)
+                      ?.content
+                      ?.toDoubleOrNull()
+                  if (name in setOf("x", "y", "width", "height") && number != null)
+                    buildJsonObject {
+                      put("type", "float")
+                      put(
+                        "value",
+                        (number + random.nextInt(1, 100) / 100.0).let {
+                          kotlin.math.round(it * 100) / 100.0
+                        },
+                      )
+                    }
+                  else value
+                },
+              ),
+          )
+      },
+  )
+}
+
+private fun refusedOptions(document: UiBuilderDocument, options: WatchFaceXmlExporter.Options) =
+  assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(document, options))
+    .reasons

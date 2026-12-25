@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -6,13 +8,13 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.codegen.validateDocumentForExport
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -27,14 +29,8 @@ import kotlinx.serialization.json.jsonObject
  * same body under two instances two boxes. Asserted in pixels: four cells, four colours, from one
  * authored cell.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class ComponentPlacementTest {
-
-  private val shades =
-    listOf(Color(0xFFEBEDF0), Color(0xFF9BE9A8), Color(0xFF40C463), Color(0xFF216E39))
-
-  @Test
-  fun `each placement draws the shared body with its own arguments`() {
+val ComponentPlacementTest by testSuite {
+  test("each placement draws the shared body with its own arguments") {
     val image = renderComposeScene(FRAME_PX, FRAME_PX, Density(1f)) { UiBuilderSurface(document()) }
     val pixels = image.toComposeImageBitmap().toPixelMap()
 
@@ -44,8 +40,7 @@ class ComponentPlacementTest {
   }
 
   /** A component that places itself draws nothing rather than crashing the canvas. */
-  @Test
-  fun `a component that places itself is refused rather than fatal`() {
+  test("a component that places itself is refused rather than fatal") {
     val recursive =
       document().let { base ->
         base.copy(
@@ -67,8 +62,7 @@ class ComponentPlacementTest {
   }
 
   /** A placement naming a component the design does not define says so, and draws on. */
-  @Test
-  fun `an unknown component key is a diagnostic, not a crash`() {
+  test("an unknown component key is a diagnostic, not a crash") {
     val unknown = document().let { base -> base.copy(components = JsonObject(emptyMap())) }
 
     renderComposeScene(FRAME_PX, FRAME_PX, Density(1f)) { UiBuilderSurface(unknown) }
@@ -78,8 +72,7 @@ class ComponentPlacementTest {
    * One function, called once per placement. The body's bound property becomes a parameter, in
    * sorted key order so re-exports are byte-identical.
    */
-  @Test
-  fun `a placed component is exported as a function and four calls`() {
+  test("a placed component is exported as a function and four calls") {
     val source = exportSource(document())
 
     assertTrue(
@@ -103,8 +96,7 @@ class ComponentPlacementTest {
    * A binding this exporter cannot print as an expression is refused by name, never exported as the
    * component's default.
    */
-  @Test
-  fun `a binding no emitter can write is refused by name`() {
+  test("a binding no emitter can write is refused by name") {
     val unsupported =
       document().let { base ->
         base.copy(
@@ -140,8 +132,7 @@ class ComponentPlacementTest {
   }
 
   /** A placement that passes nothing for a parameter the body reads is refused, not defaulted. */
-  @Test
-  fun `a placement missing an argument is refused`() {
+  test("a placement missing an argument is refused") {
     val missing =
       document().let { base ->
         base.copy(
@@ -171,8 +162,7 @@ class ComponentPlacementTest {
    * Everything the export refuses: each would otherwise ship source that doesn't compile or draws
    * the wrong thing.
    */
-  @Test
-  fun `the export refuses what it cannot generate faithfully`() {
+  test("the export refuses what it cannot generate faithfully") {
     fun codes(document: UiBuilderDocument) =
       CapabilityComposeCodeExporter.export(document, catalog()).diagnostics.map { it.code }.toSet()
 
@@ -274,8 +264,7 @@ class ComponentPlacementTest {
   }
 
   /** A placement sits where its body would sit: slots that refuse the body refuse the placement. */
-  @Test
-  fun `a placement is refused by a slot that would refuse its body`() {
+  test("a placement is refused by a slot that would refuse its body") {
     val inATabRow =
       document().let { base ->
         base.copy(
@@ -304,8 +293,7 @@ class ComponentPlacementTest {
   }
 
   /** A key generating a parameter name the wrapper already has (`modifier`) would shadow it. */
-  @Test
-  fun `a key that collides with the modifier parameter is refused`() {
+  test("a key that collides with the modifier parameter is refused") {
     val shadowed = withBody { body ->
       body.copy(
         properties =
@@ -331,27 +319,11 @@ class ComponentPlacementTest {
     )
   }
 
-  private fun withBody(edit: (UiBuilderNode) -> UiBuilderNode): UiBuilderDocument =
-    document().let { base ->
-      base.copy(nodes = base.nodes + ("cell-body" to edit(base.nodes.getValue("cell-body"))))
-    }
-
-  private fun withPlacement(edit: (UiBuilderNode) -> UiBuilderNode): UiBuilderDocument =
-    document().let { base ->
-      base.copy(nodes = base.nodes + ("cell-0" to edit(base.nodes.getValue("cell-0"))))
-    }
-
-  private fun catalog() =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-
   /**
    * A body held in a slot, or a library symbol named in both `roots` and `components`, must not
    * count as having two parents in `validateGraph`.
    */
-  @Test
-  fun `a component root is not a second parent of its own body`() {
+  test("a component root is not a second parent of its own body") {
     val slotted =
       document().let { base ->
         base.copy(
@@ -418,137 +390,155 @@ class ComponentPlacementTest {
       validateDocumentForExport(document(), catalog()).filter { it.code == "UNREACHABLE_NODE" },
     )
   }
+}
 
-  private fun exportSource(document: UiBuilderDocument): String {
-    val result = CapabilityComposeCodeExporter.export(document, catalog())
-    assertTrue(result.successful, result.diagnostics.joinToString { "${it.code}:${it.message}" })
-    return checkNotNull(result.source)
+private const val CELL_PX = 24
+
+private const val CELL_CENTRE_Y = CELL_PX / 2
+
+private const val FRAME_PX = 160
+
+private val shades =
+  listOf(Color(0xFFEBEDF0), Color(0xFF9BE9A8), Color(0xFF40C463), Color(0xFF216E39))
+
+private fun withBody(edit: (UiBuilderNode) -> UiBuilderNode): UiBuilderDocument =
+  document().let { base ->
+    base.copy(nodes = base.nodes + ("cell-body" to edit(base.nodes.getValue("cell-body"))))
   }
 
-  private fun cellCentreX(index: Int) = index * CELL_PX + CELL_PX / 2
+private fun withPlacement(edit: (UiBuilderNode) -> UiBuilderNode): UiBuilderDocument =
+  document().let { base ->
+    base.copy(nodes = base.nodes + ("cell-0" to edit(base.nodes.getValue("cell-0"))))
+  }
 
-  /** A row of four placements of one `contribution-cell`, each passing its own shade. */
-  private fun document(): UiBuilderDocument {
-    val cellIds = shades.indices.map { "cell-$it" }
-    val nodes =
-      buildMap<String, UiBuilderNode> {
+private fun catalog() =
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+
+private fun exportSource(document: UiBuilderDocument): String {
+  val result = CapabilityComposeCodeExporter.export(document, catalog())
+  assertTrue(result.successful, result.diagnostics.joinToString { "${it.code}:${it.message}" })
+  return checkNotNull(result.source)
+}
+
+private fun cellCentreX(index: Int) = index * CELL_PX + CELL_PX / 2
+
+/** A row of four placements of one `contribution-cell`, each passing its own shade. */
+private fun document(): UiBuilderDocument {
+  val cellIds = shades.indices.map { "cell-$it" }
+  val nodes =
+    buildMap<String, UiBuilderNode> {
+      put(
+        "root",
+        UiBuilderNode(
+          id = "root",
+          componentId = "layout/row",
+          slots = mapOf("children" to cellIds),
+        ),
+      )
+      cellIds.forEachIndexed { index, id ->
         put(
-          "root",
+          id,
           UiBuilderNode(
-            id = "root",
-            componentId = "layout/row",
-            slots = mapOf("children" to cellIds),
-          ),
-        )
-        cellIds.forEachIndexed { index, id ->
-          put(
-            id,
-            UiBuilderNode(
-              id = id,
-              componentId = "design/component-instance",
-              component =
-                JsonObject(
-                  mapOf(
-                    "componentKey" to JsonPrimitive("contribution-cell"),
-                    "arguments" to
-                      JsonObject(
-                        mapOf(
-                          "containerColor" to
-                            JsonObject(
-                              mapOf("value" to JsonPrimitive(shades[index].toDesignHex())),
-                            ),
-                        ),
-                      ),
-                  ),
-                ),
-            ),
-          )
-        }
-        put(
-          "cell-body",
-          UiBuilderNode(
-            id = "cell-body",
-            componentId = "m3/surface",
-            properties =
+            id = id,
+            componentId = "design/component-instance",
+            component =
               JsonObject(
                 mapOf(
-                  // The one bound property: read by key from whatever the placement passed.
-                  "containerColor" to
+                  "componentKey" to JsonPrimitive("contribution-cell"),
+                  "arguments" to
                     JsonObject(
                       mapOf(
-                        "type" to JsonPrimitive("binding"),
-                        "value" to JsonPrimitive("containerColor"),
+                        "containerColor" to
+                          JsonObject(
+                            mapOf("value" to JsonPrimitive(shades[index].toDesignHex())),
+                          ),
                       ),
                     ),
                 ),
               ),
-            modifiers =
-              JsonArray(
-                listOf(
-                  JsonObject(
-                    mapOf(
-                      "type" to JsonPrimitive("size"),
-                      "widthDp" to JsonPrimitive(CELL_PX),
-                      "heightDp" to JsonPrimitive(CELL_PX),
-                    ),
-                  ),
-                ),
-              ),
-            slots = mapOf("content" to emptyList()),
           ),
         )
       }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "contribution-graph",
-      title = "Contribution graph",
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
+      put(
+        "cell-body",
+        UiBuilderNode(
+          id = "cell-body",
+          componentId = "m3/surface",
+          properties =
+            JsonObject(
+              mapOf(
+                // The one bound property: read by key from whatever the placement passed.
+                "containerColor" to
+                  JsonObject(
+                    mapOf(
+                      "type" to JsonPrimitive("binding"),
+                      "value" to JsonPrimitive("containerColor"),
+                    ),
+                  ),
+              ),
+            ),
+          modifiers =
+            JsonArray(
+              listOf(
+                JsonObject(
+                  mapOf(
+                    "type" to JsonPrimitive("size"),
+                    "widthDp" to JsonPrimitive(CELL_PX),
+                    "heightDp" to JsonPrimitive(CELL_PX),
+                  ),
+                ),
+              ),
+            ),
+          slots = mapOf("content" to emptyList()),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+      )
+    }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "contribution-graph",
+    title = "Contribution graph",
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": $FRAME_PX, "heightDp": $FRAME_PX, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("root"),
-      nodes = nodes,
-      components =
-        JsonObject(
-          mapOf(
-            "contribution-cell" to
-              JsonObject(
-                mapOf(
-                  "name" to JsonPrimitive("ContributionCell"),
-                  "root" to JsonPrimitive("cell-body"),
-                ),
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("root"),
+    nodes = nodes,
+    components =
+      JsonObject(
+        mapOf(
+          "contribution-cell" to
+            JsonObject(
+              mapOf(
+                "name" to JsonPrimitive("ContributionCell"),
+                "root" to JsonPrimitive("cell-body"),
               ),
-          ),
+            ),
         ),
-    )
-  }
+      ),
+  )
+}
 
-  private fun Color.toDesignHex(): String {
-    fun channel(value: Float) = (value * 255f + 0.5f).toInt().toString(16).padStart(2, '0')
-    return "#${channel(red)}${channel(green)}${channel(blue)}"
-  }
-
-  private companion object {
-    const val CELL_PX = 24
-    const val CELL_CENTRE_Y = CELL_PX / 2
-    const val FRAME_PX = 160
-  }
+private fun Color.toDesignHex(): String {
+  fun channel(value: Float) = (value * 255f + 0.5f).toInt().toString(16).padStart(2, '0')
+  return "#${channel(red)}${channel(green)}${channel(blue)}"
 }

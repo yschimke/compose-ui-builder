@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.watchface.wff.WffXmlParser
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -17,67 +17,10 @@ import kotlinx.serialization.json.put
  * edit of one of those properties reaches the XML, and an element that still cannot be a builtin
  * says why.
  */
-class WatchFaceBuiltinCoverageTest {
-  private fun face(scene: String) =
-    "<WatchFace width=\"450\" height=\"450\">\n<Scene>\n$scene\n</Scene>\n</WatchFace>"
-
-  private fun import(xml: String) =
-    assertIs<WatchFaceXmlImporter.Result.Imported>(
-      WatchFaceXmlImporter.import(xml, WatchFaceXmlImporter.Options(wffVersion = 5)),
-    )
-
-  private fun export(document: UiBuilderDocument): String {
-    val result = WatchFaceXmlExporter.export(document)
-    return assertIs<WatchFaceXmlExporter.Result.Emitted>(
-        result,
-        (result as? WatchFaceXmlExporter.Result.Refused)?.reasons.toString(),
-      )
-      .xml
-  }
-
-  /** Imports [scene] as a face, checks the tree comes back identical, and returns the import. */
-  private fun roundTrip(scene: String): WatchFaceXmlImporter.Result.Imported {
-    val xml = face(scene)
-    val imported = import(xml)
-    assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(export(imported.document)))
-    return imported
-  }
-
-  private fun WatchFaceXmlImporter.Result.Imported.nodes(component: String) =
-    document.nodes.values.filter { it.componentId == component }
-
-  private fun WatchFaceXmlImporter.Result.Imported.raws() = nodes(WatchFaceXmlExporter.RAW).size
-
-  private fun UiBuilderNode.text(name: String): String? =
-    ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
-
-  private fun UiBuilderDocument.set(
-    node: UiBuilderNode,
-    name: String,
-    type: String,
-    value: JsonPrimitive,
-  ): UiBuilderDocument =
-    copy(
-      nodes =
-        nodes +
-          (node.id to
-            nodes
-              .getValue(node.id)
-              .copy(
-                properties =
-                  JsonObject(
-                    nodes.getValue(node.id).properties +
-                      (name to
-                        buildJsonObject {
-                          put("type", type)
-                          put("value", value)
-                        }),
-                  ),
-              )),
-    )
-
-  @Test
-  fun `a complication slot whose policy comes before its bounds is a builtin with editable bounds and provider`() {
+val WatchFaceBuiltinCoverageTest by testSuite {
+  test(
+    "a complication slot whose policy comes before its bounds is a builtin with editable bounds and provider",
+  ) {
     val imported =
       roundTrip(
         """
@@ -114,8 +57,7 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `a bounds element of another size or shape is kept, not turned into raw xml`() {
+  test("a bounds element of another size or shape is kept, not turned into raw xml") {
     val imported =
       roundTrip(
         """
@@ -133,8 +75,7 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `a part text template is a text property and its parameters, CDATA and spacing kept`() {
+  test("a part text template is a text property and its parameters, CDATA and spacing kept") {
     val imported =
       roundTrip(
         """
@@ -166,17 +107,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue(edited.indexOf("<Variant") < edited.indexOf("<Text"), edited)
   }
 
-  private fun UiBuilderDocument.shapesOf(part: UiBuilderNode): List<UiBuilderNode> =
-    part.slots["content"]
-      .orEmpty()
-      .map { nodes.getValue(it) }
-      .filter { it.componentId == WatchFaceXmlExporter.SHAPE }
-
-  private fun UiBuilderDocument.paint(shape: UiBuilderNode, component: String): UiBuilderNode =
-    shape.slots.getValue("content").map { nodes.getValue(it) }.first { it.componentId == component }
-
-  @Test
-  fun `part draw shapes are shape nodes with their fill and stroke, an empty part included`() {
+  test("part draw shapes are shape nodes with their fill and stroke, an empty part included") {
     val imported =
       roundTrip(
         """
@@ -223,8 +154,7 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `a part draw of several shapes and overrides keeps them as an ordered list of builtins`() {
+  test("a part draw of several shapes and overrides keeps them as an ordered list of builtins") {
     val imported =
       roundTrip(
         """
@@ -262,8 +192,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue("<Rectangle" !in export(without))
   }
 
-  @Test
-  fun `the legacy shape property and shape children do not mix`() {
+  test("the legacy shape property and shape children do not mix") {
     val imported =
       roundTrip(
         """<PartDraw x="0" y="0" width="40" height="40"><Ellipse x="0" y="0" width="40" height="40"><Fill color="#ff00ff00"/></Ellipse></PartDraw>""",
@@ -278,8 +207,7 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `a property of another shape is left out rather than refusing the export`() {
+  test("a property of another shape is left out rather than refusing the export") {
     val imported =
       roundTrip(
         """<PartDraw x="0" y="0" width="40" height="40"><Ellipse x="0" y="0" width="40" height="40"><Fill color="#ff00ff00"/></Ellipse></PartDraw>""",
@@ -292,11 +220,7 @@ class WatchFaceBuiltinCoverageTest {
     assertFalse("startAngle" in assertIs<WatchFaceXmlExporter.Result.Emitted>(result).xml)
   }
 
-  private fun UiBuilderDocument.slot(node: UiBuilderNode, name: String) =
-    node.slots.getValue(name).map { nodes.getValue(it) }
-
-  @Test
-  fun `user configurations are builtins and their options can be added, removed and reordered`() {
+  test("user configurations are builtins and their options can be added, removed and reordered") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -382,8 +306,7 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `condition, compare, default and launch are builtins holding builtin parts`() {
+  test("condition, compare, default and launch are builtins holding builtin parts") {
     val imported =
       roundTrip(
         """
@@ -418,8 +341,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue("""<Compare expression="high">""" in edited, edited)
   }
 
-  @Test
-  fun `time text geometry is properties, and pivot, expression tints and decimals stay exact`() {
+  test("time text geometry is properties, and pivot, expression tints and decimals stay exact") {
     val imported =
       roundTrip(
         """
@@ -441,8 +363,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue("""pivotY="1.0" tintColor="[CONFIGURATION.theme.3]"""" in edited, edited)
   }
 
-  @Test
-  fun `static text written straight into a font is a part text, and writes back the same`() {
+  test("static text written straight into a font is a part text, and writes back the same") {
     // A seven-segment face's dim "88" behind its digits: no <Template>, no parameters.
     val imported =
       roundTrip(
@@ -460,8 +381,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue(imported.warnings.none { "PartText" in it }, imported.warnings.toString())
   }
 
-  @Test
-  fun `what stays raw says which child or attribute stopped it`() {
+  test("what stays raw says which child or attribute stopped it") {
     val imported =
       import(
         face(
@@ -483,8 +403,7 @@ class WatchFaceBuiltinCoverageTest {
     assertTrue("<Font> holds neither text nor exactly one <Template>" in reasons, reasons)
   }
 
-  @Test
-  fun `the dogfood shapes and expression parts round trip`() {
+  test("the dogfood shapes and expression parts round trip") {
     // A face written from the briefs: every construct above together, tree-identical.
     roundTrip(
       """
@@ -497,10 +416,79 @@ class WatchFaceBuiltinCoverageTest {
     )
   }
 
-  @Test
-  fun `xml that starts with a byte order mark imports`() {
+  test("xml that starts with a byte order mark imports") {
     val xml = face("""<Group name="g" x="0" y="0" width="10" height="10"/>""")
     val imported = import("\uFEFF" + xml)
     assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(export(imported.document)))
   }
 }
+
+private fun face(scene: String) =
+  "<WatchFace width=\"450\" height=\"450\">\n<Scene>\n$scene\n</Scene>\n</WatchFace>"
+
+private fun import(xml: String) =
+  assertIs<WatchFaceXmlImporter.Result.Imported>(
+    WatchFaceXmlImporter.import(xml, WatchFaceXmlImporter.Options(wffVersion = 5)),
+  )
+
+private fun export(document: UiBuilderDocument): String {
+  val result = WatchFaceXmlExporter.export(document)
+  return assertIs<WatchFaceXmlExporter.Result.Emitted>(
+      result,
+      (result as? WatchFaceXmlExporter.Result.Refused)?.reasons.toString(),
+    )
+    .xml
+}
+
+/** Imports [scene] as a face, checks the tree comes back identical, and returns the import. */
+private fun roundTrip(scene: String): WatchFaceXmlImporter.Result.Imported {
+  val xml = face(scene)
+  val imported = import(xml)
+  assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(export(imported.document)))
+  return imported
+}
+
+private fun WatchFaceXmlImporter.Result.Imported.nodes(component: String) =
+  document.nodes.values.filter { it.componentId == component }
+
+private fun WatchFaceXmlImporter.Result.Imported.raws() = nodes(WatchFaceXmlExporter.RAW).size
+
+private fun UiBuilderNode.text(name: String): String? =
+  ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+
+private fun UiBuilderDocument.set(
+  node: UiBuilderNode,
+  name: String,
+  type: String,
+  value: JsonPrimitive,
+): UiBuilderDocument =
+  copy(
+    nodes =
+      nodes +
+        (node.id to
+          nodes
+            .getValue(node.id)
+            .copy(
+              properties =
+                JsonObject(
+                  nodes.getValue(node.id).properties +
+                    (name to
+                      buildJsonObject {
+                        put("type", type)
+                        put("value", value)
+                      }),
+                ),
+            )),
+  )
+
+private fun UiBuilderDocument.shapesOf(part: UiBuilderNode): List<UiBuilderNode> =
+  part.slots["content"]
+    .orEmpty()
+    .map { nodes.getValue(it) }
+    .filter { it.componentId == WatchFaceXmlExporter.SHAPE }
+
+private fun UiBuilderDocument.paint(shape: UiBuilderNode, component: String): UiBuilderNode =
+  shape.slots.getValue("content").map { nodes.getValue(it) }.first { it.componentId == component }
+
+private fun UiBuilderDocument.slot(node: UiBuilderNode, name: String) =
+  node.slots.getValue(name).map { nodes.getValue(it) }

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorCatalogRow
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.catalogRowKey
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -25,45 +25,8 @@ import kotlinx.serialization.json.jsonObject
  * at the top and each component's main slot; once the reader overrules the pins, the panel is
  * theirs, including removed defaults.
  */
-class PalettePinsTest {
-  private val baseCatalog =
-    CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(baseCatalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  /** The fixture catalog with editor metadata declared, as a catalog would declare its own. */
-  private fun catalogWith(
-    pins: List<String> = emptyList(),
-    recommended: Map<String, List<String>> = emptyMap(),
-    menu: JsonObject? = null,
-  ): CapabilityCatalog {
-    val base = Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
-    val semantics =
-      JsonObject(
-        base["statusSemantics"]?.jsonObject.orEmpty() +
-          mapOf(
-            "pinnedComponents" to JsonArray(pins.map(::JsonPrimitive)),
-            "recommendedSlots" to
-              JsonObject(
-                recommended.mapValues { (_, names) -> JsonArray(names.map(::JsonPrimitive)) },
-              ),
-          ) +
-          listOfNotNull(menu?.let { "componentMenu" to it }),
-      )
-    return CapabilityCatalogParser.parse(JsonObject(base + ("statusSemantics" to semantics)))
-  }
-
-  private fun shelfNames(rows: List<EditorCatalogRow>): List<String> =
-    rows.filterIsInstance<EditorCatalogRow.Group>().map(EditorCatalogRow.Group::name)
-
-  @Test
-  fun `a catalog that declares nothing pins nothing and the panel is unchanged`() {
+val PalettePinsTest by testSuite {
+  test("a catalog that declares nothing pins nothing and the panel is unchanged") {
     assertTrue(baseCatalog.pinnedComponents.isEmpty())
     val state = reducer.initial(document)
 
@@ -71,8 +34,7 @@ class PalettePinsTest {
     assertTrue("Pinned" !in shelfNames(reducer.catalogRows(state)))
   }
 
-  @Test
-  fun `the catalog's pins are the defaults, and ids it does not offer are dropped`() {
+  test("the catalog's pins are the defaults, and ids it does not offer are dropped") {
     val catalog = catalogWith(pins = listOf("m3/button", "m3/text", "not/a-component"))
     val reducer = UiBuilderEditorReducer(catalog)
 
@@ -82,8 +44,7 @@ class PalettePinsTest {
     )
   }
 
-  @Test
-  fun `pinning a component keeps it at the top and in its own shelf`() {
+  test("pinning a component keeps it at the top and in its own shelf") {
     val pinned =
       reducer.reduce(
         reducer.initial(document),
@@ -104,8 +65,7 @@ class PalettePinsTest {
     assertEquals(listOf("Actions", "Actions"), buttonRows.map { it.item.group })
   }
 
-  @Test
-  fun `a catalog default can be taken off, because the first press materialises the defaults`() {
+  test("a catalog default can be taken off, because the first press materialises the defaults") {
     val catalog = catalogWith(pins = listOf("m3/button", "m3/text"))
     val reducer = UiBuilderEditorReducer(catalog)
     val unpinned =
@@ -124,8 +84,7 @@ class PalettePinsTest {
     assertEquals(listOf("m3/button"), pinnedShelf)
   }
 
-  @Test
-  fun `searching hides the pinned shelf, because the match already answers`() {
+  test("searching hides the pinned shelf, because the match already answers") {
     val pinned =
       reducer.reduce(
         reducer.initial(document),
@@ -139,8 +98,7 @@ class PalettePinsTest {
     )
   }
 
-  @Test
-  fun `the derived recommendation is the slot that takes the most of the catalog`() {
+  test("the derived recommendation is the slot that takes the most of the catalog") {
     // No declaration: the widest acceptance wins, which for a Scaffold is its content and for a
     // container its children.
     assertEquals("content", baseCatalog.recommendedSlot("layout/scaffold"))
@@ -150,8 +108,7 @@ class PalettePinsTest {
     assertNull(baseCatalog.recommendedSlot("m3/text"))
   }
 
-  @Test
-  fun `a declared recommendation wins, and a stale one falls back to the derivation`() {
+  test("a declared recommendation wins, and a stale one falls back to the derivation") {
     val declared = catalogWith(recommended = mapOf("layout/scaffold" to listOf("topBar")))
     assertEquals("topBar", declared.recommendedSlot("layout/scaffold"))
 
@@ -160,8 +117,7 @@ class PalettePinsTest {
     assertEquals("content", stale.recommendedSlot("layout/scaffold"))
   }
 
-  @Test
-  fun `a catalog shelf called Pinned is a different shelf from the reader's pins`() {
+  test("a catalog shelf called Pinned is a different shelf from the reader's pins") {
     val menu =
       JsonObject(
         mapOf(
@@ -202,3 +158,46 @@ class PalettePinsTest {
     )
   }
 }
+
+private val baseCatalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(baseCatalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+/** The fixture catalog with editor metadata declared, as a catalog would declare its own. */
+private fun catalogWith(
+  pins: List<String> = emptyList(),
+  recommended: Map<String, List<String>> = emptyMap(),
+  menu: JsonObject? = null,
+): CapabilityCatalog {
+  val base = Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
+  val semantics =
+    JsonObject(
+      base["statusSemantics"]?.jsonObject.orEmpty() +
+        mapOf(
+          "pinnedComponents" to JsonArray(pins.map(::JsonPrimitive)),
+          "recommendedSlots" to
+            JsonObject(
+              recommended.mapValues { (_, names) -> JsonArray(names.map(::JsonPrimitive)) },
+            ),
+        ) +
+        listOfNotNull(menu?.let { "componentMenu" to it }),
+    )
+  return CapabilityCatalogParser.parse(JsonObject(base + ("statusSemantics" to semantics)))
+}
+
+private fun shelfNames(rows: List<EditorCatalogRow>): List<String> =
+  rows.filterIsInstance<EditorCatalogRow.Group>().map(EditorCatalogRow.Group::name)

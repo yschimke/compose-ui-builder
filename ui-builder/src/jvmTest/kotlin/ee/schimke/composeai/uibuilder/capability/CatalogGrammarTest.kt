@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.capability
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -19,11 +19,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * runtime's `SlotAcceptanceTest` also pins its copy of the rule to; the two modules can't see each
  * other.
  */
-class CatalogGrammarTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-
-  @Test
-  fun `every required slot accepts at least one component`() {
+val CatalogGrammarTest by testSuite {
+  test("every required slot accepts at least one component") {
     val unfillable =
       catalog.components.flatMap { component ->
         component.slots
@@ -34,8 +31,7 @@ class CatalogGrammarTest {
     assertEquals(emptyList(), unfillable)
   }
 
-  @Test
-  fun `every component closes with a finite subtree`() {
+  test("every component closes with a finite subtree") {
     // Least fixed point: a component is productive once every required slot accepts something
     // already productive. Anything left over can only be filled by itself, forever.
     val productive = mutableSetOf<String>()
@@ -61,8 +57,7 @@ class CatalogGrammarTest {
     )
   }
 
-  @Test
-  fun `every component is accepted by some slot`() {
+  test("every component is accepted by some slot") {
     val orphaned =
       catalog.components
         .filter { component ->
@@ -72,8 +67,7 @@ class CatalogGrammarTest {
     assertEquals(emptyList(), orphaned)
   }
 
-  @Test
-  fun `every trait a slot names is carried by some component`() {
+  test("every trait a slot names is carried by some component") {
     // A slot naming a trait nothing has is a slot the palette can never fill. Two were: the
     // snackbar host's `SnackbarContent` and the search bar's `SearchResults`.
     val carried = catalog.components.flatMap { it.traits }.toSet()
@@ -88,8 +82,7 @@ class CatalogGrammarTest {
     assertEquals(emptyList(), dangling)
   }
 
-  @Test
-  fun `the acceptance table is the committed one`() {
+  test("the acceptance table is the committed one") {
     val expected =
       Json.parseToJsonElement(resource("/slot-acceptance-v1.json"))
         .jsonObject
@@ -101,8 +94,7 @@ class CatalogGrammarTest {
     assertEquals(expected, acceptanceTable(catalog))
   }
 
-  @Test
-  fun `a scaffold's top bar takes an app bar or a layout primitive and not a grid`() {
+  test("a scaffold's top bar takes an app bar or a layout primitive and not a grid") {
     val topBar = catalog.componentsById.getValue("layout/scaffold").slotsByName.getValue("topBar")
     assertEquals(
       listOf(
@@ -124,8 +116,7 @@ class CatalogGrammarTest {
    * `TopBar` trait, so that is the finding; its own children are fine (a lazy grid's items are
    * unconstrained).
    */
-  @Test
-  fun `a lazy grid in a top bar is an incompatible slot child`() {
+  test("a lazy grid in a top bar is an incompatible slot child") {
     val issues = CapabilityValidator(catalog).validate(gridInTopBar()).issues
     assertEquals(
       listOf(CapabilityIssueCode.INCOMPATIBLE_SLOT_CHILD to "scaffold"),
@@ -133,46 +124,51 @@ class CatalogGrammarTest {
       issues.joinToString("\n") { it.message },
     )
   }
-
-  private fun gridInTopBar(): UiBuilderDocument {
-    val fixture =
-      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
-    val base = UiBuilderReducer.replay(fixture).document
-    val text = base.nodes.getValue("search-placeholder").copy(id = "text", slots = emptyMap())
-    val icon = base.nodes.getValue("search-leading-icon").copy(id = "icon", slots = emptyMap())
-    val nodes =
-      listOf(
-        UiBuilderNode(
-          id = "scaffold",
-          componentId = "layout/scaffold",
-          slots = mapOf("topBar" to listOf("grid"), "content" to listOf("body")),
-        ),
-        UiBuilderNode(id = "body", componentId = "layout/box"),
-        UiBuilderNode(
-          id = "grid",
-          componentId = "layout/lazy-grid",
-          properties = base.nodes.getValue("discover-grid").properties,
-          slots = mapOf("items" to listOf("card", "text", "button")),
-        ),
-        UiBuilderNode(
-          id = "card",
-          componentId = "m3/card",
-          slots = mapOf("content" to listOf("card-text")),
-        ),
-        text.copy(id = "card-text"),
-        text,
-        UiBuilderNode(
-          id = "button",
-          componentId = "m3/icon-button",
-          slots = mapOf("content" to listOf("icon")),
-        ),
-        icon,
-      )
-    return base.copy(roots = listOf("scaffold"), nodes = nodes.associateBy { it.id })
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private fun gridInTopBar(): UiBuilderDocument {
+  val fixture =
+    Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
+  val base = UiBuilderReducer.replay(fixture).document
+  val text = base.nodes.getValue("search-placeholder").copy(id = "text", slots = emptyMap())
+  val icon = base.nodes.getValue("search-leading-icon").copy(id = "icon", slots = emptyMap())
+  val nodes =
+    listOf(
+      UiBuilderNode(
+        id = "scaffold",
+        componentId = "layout/scaffold",
+        slots = mapOf("topBar" to listOf("grid"), "content" to listOf("body")),
+      ),
+      UiBuilderNode(id = "body", componentId = "layout/box"),
+      UiBuilderNode(
+        id = "grid",
+        componentId = "layout/lazy-grid",
+        properties = base.nodes.getValue("discover-grid").properties,
+        slots = mapOf("items" to listOf("card", "text", "button")),
+      ),
+      UiBuilderNode(
+        id = "card",
+        componentId = "m3/card",
+        slots = mapOf("content" to listOf("card-text")),
+      ),
+      text.copy(id = "card-text"),
+      text,
+      UiBuilderNode(
+        id = "button",
+        componentId = "m3/icon-button",
+        slots = mapOf("content" to listOf("icon")),
+      ),
+      icon,
+    )
+  return base.copy(roots = listOf("scaffold"), nodes = nodes.associateBy { it.id })
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
 
 /** For each slot, the sorted component ids it accepts, keyed `component.slot`, sorted. */
 internal fun acceptanceTable(catalog: CapabilityCatalog): Map<String, List<String>> =

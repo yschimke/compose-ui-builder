@@ -1,14 +1,16 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -23,110 +25,8 @@ import kotlinx.serialization.json.JsonPrimitive
  *
  * Asserts the wrap at a forcing width, then the generated Kotlin, so canvas and export agree.
  */
-@OptIn(ExperimentalTestApi::class)
-class FlowRowResponsiveTest {
-  private val catalog by lazy {
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  }
-
-  private fun string(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  // The wrapper vocabulary the reducer knows (`number` isn't one; see
-  // yschimke/compose-preview-server#901).
-  private fun float(value: Number) =
-    JsonObject(mapOf("type" to JsonPrimitive("float"), "value" to JsonPrimitive(value)))
-
-  private fun int(value: Int) =
-    JsonObject(mapOf("type" to JsonPrimitive("int"), "value" to JsonPrimitive(value)))
-
-  /** Four labelled chips in one container, which is the shape the samples squeeze. */
-  private fun chipRow(
-    componentId: String,
-    properties: Map<String, JsonObject> = emptyMap(),
-  ): UiBuilderDocument {
-    val labels = listOf("Unread", "Starred", "Attachments", "Calendar")
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "flow-row",
-      // Not "Flow row": the generated composable is named after the design, and a screen called
-      // `FlowRow` would make every assertion below pass for the wrong reason.
-      title = "Filter bar",
-      revision = 0,
-      // The pin the exporter checks against the catalog it was handed; without it every export
-      // refuses before it reaches a single node.
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
-        ),
-      // The frame the export records as provenance; an empty one is refused outright.
-      environment =
-        JsonObject(
-          mapOf(
-            "widthDp" to JsonPrimitive(411),
-            "heightDp" to JsonPrimitive(891),
-            "density" to JsonPrimitive(1.0),
-            "theme" to JsonPrimitive("dark"),
-            "fontScale" to JsonPrimitive(1.0),
-          ),
-        ),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("bar"),
-      nodes =
-        mapOf(
-          "bar" to
-            UiBuilderNode(
-              id = "bar",
-              componentId = componentId,
-              properties = JsonObject(properties),
-              slots = mapOf("children" to labels.indices.map { "chip-$it" }),
-            ),
-        ) +
-          labels.withIndex().associate { (index, label) ->
-            "chip-$index" to
-              UiBuilderNode(
-                id = "chip-$index",
-                componentId = "m3/text",
-                properties = JsonObject(mapOf("text" to string(label))),
-              )
-          },
-    )
-  }
-
-  /**
-   * The top of each label, in declaration order. Both containers top-align so differing label
-   * heights don't affect the comparison.
-   */
-  private fun labelTops(componentId: String): List<Float> {
-    val alignment =
-      if (componentId == "layout/row") mapOf("verticalAlignment" to string("top"))
-      else mapOf("verticalArrangement" to string("top"))
-    var tops = emptyList<Float>()
-    runDesktopComposeUiTest(width = 200, height = 400) {
-      setContent {
-        UiBuilderSurface(chipRow(componentId, alignment + ("horizontalSpacingDp" to float(8))))
-      }
-      tops =
-        listOf("Unread", "Starred", "Attachments", "Calendar").map { label ->
-          onAllNodesWithText(label, useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .single()
-            .boundsInRoot
-            .top
-        }
-    }
-    return tops
-  }
-
-  @Test
-  fun `a flow row puts what does not fit on the next line, and a row does not`() {
+val FlowRowResponsiveTest by testSuite {
+  test("a flow row puts what does not fit on the next line, and a row does not") {
     // The same four children at the same width in a row and a flow row; only the line count
     // differs.
     val rowTops = labelTops("layout/row")
@@ -147,8 +47,7 @@ class FlowRowResponsiveTest {
     assertEquals(flowTops.first(), flowTops.min(), "the first child left the first line")
   }
 
-  @Test
-  fun `the generated Kotlin is a FlowRow, with both axes and the opt-in it needs`() {
+  test("the generated Kotlin is a FlowRow, with both axes and the opt-in it needs") {
     val exported =
       CapabilityComposeCodeExporter.export(
         chipRow(
@@ -174,8 +73,7 @@ class FlowRowResponsiveTest {
     assertTrue("ExperimentalLayoutApi::class" in source, source)
   }
 
-  @Test
-  fun `a design with no flow row carries neither the opt-in nor the import`() {
+  test("a design with no flow row carries neither the opt-in nor the import") {
     // The same gate the adaptive imports get, for the same reason: an opt-in nobody asked for is a
     // warning in somebody else's project, on a file they did not write.
     val source =
@@ -184,4 +82,104 @@ class FlowRowResponsiveTest {
     assertTrue("ExperimentalLayoutApi" !in source, source)
     assertTrue("FlowRow" !in source, source)
   }
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private fun string(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+// The wrapper vocabulary the reducer knows (`number` isn't one; see
+// yschimke/compose-preview-server#901).
+private fun float(value: Number) =
+  JsonObject(mapOf("type" to JsonPrimitive("float"), "value" to JsonPrimitive(value)))
+
+private fun int(value: Int) =
+  JsonObject(mapOf("type" to JsonPrimitive("int"), "value" to JsonPrimitive(value)))
+
+/** Four labelled chips in one container, which is the shape the samples squeeze. */
+private fun chipRow(
+  componentId: String,
+  properties: Map<String, JsonObject> = emptyMap(),
+): UiBuilderDocument {
+  val labels = listOf("Unread", "Starred", "Attachments", "Calendar")
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "flow-row",
+    // Not "Flow row": the generated composable is named after the design, and a screen called
+    // `FlowRow` would make every assertion below pass for the wrong reason.
+    title = "Filter bar",
+    revision = 0,
+    // The pin the exporter checks against the catalog it was handed; without it every export
+    // refuses before it reaches a single node.
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    // The frame the export records as provenance; an empty one is refused outright.
+    environment =
+      JsonObject(
+        mapOf(
+          "widthDp" to JsonPrimitive(411),
+          "heightDp" to JsonPrimitive(891),
+          "density" to JsonPrimitive(1.0),
+          "theme" to JsonPrimitive("dark"),
+          "fontScale" to JsonPrimitive(1.0),
+        ),
+      ),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("bar"),
+    nodes =
+      mapOf(
+        "bar" to
+          UiBuilderNode(
+            id = "bar",
+            componentId = componentId,
+            properties = JsonObject(properties),
+            slots = mapOf("children" to labels.indices.map { "chip-$it" }),
+          ),
+      ) +
+        labels.withIndex().associate { (index, label) ->
+          "chip-$index" to
+            UiBuilderNode(
+              id = "chip-$index",
+              componentId = "m3/text",
+              properties = JsonObject(mapOf("text" to string(label))),
+            )
+        },
+  )
+}
+
+/**
+ * The top of each label, in declaration order. Both containers top-align so differing label heights
+ * don't affect the comparison.
+ */
+private fun labelTops(componentId: String): List<Float> {
+  val alignment =
+    if (componentId == "layout/row") mapOf("verticalAlignment" to string("top"))
+    else mapOf("verticalArrangement" to string("top"))
+  var tops = emptyList<Float>()
+  runDesktopComposeUiTest(width = 200, height = 400) {
+    setContent {
+      UiBuilderSurface(chipRow(componentId, alignment + ("horizontalSpacingDp" to float(8))))
+    }
+    tops =
+      listOf("Unread", "Starred", "Attachments", "Calendar").map { label ->
+        onAllNodesWithText(label, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .single()
+          .boundsInRoot
+          .top
+      }
+  }
+  return tops
 }

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.client.toProtocolSubmission
 import ee.schimke.composeai.uibuilder.editor.EditorSubmission
@@ -14,7 +15,6 @@ import ee.schimke.composeai.uibuilder.protocol.HostLogicLanguageV1
 import ee.schimke.composeai.uibuilder.protocol.HostLogicV1
 import ee.schimke.composeai.uibuilder.protocol.RemoveHostLogicMutationV1
 import ee.schimke.composeai.uibuilder.protocol.SetHostLogicMutationV1
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -24,17 +24,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 /** Host logic is one document value: set, removed and undone like any other edit. */
-class HostLogicEditorTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `host logic is set, removed and undone`() {
+val HostLogicEditorTest by testSuite {
+  test("host logic is set, removed and undone") {
     val initial = reducer.initial(document)
     val set =
       reducer.reduce(initial, UiBuilderEditorEvent.SetHostLogic("export function init() {}"))
@@ -48,8 +39,7 @@ class HostLogicEditorTest {
     assertEquals(HostLogic.encode("export function init() {}"), undone.document.hostLogic)
   }
 
-  @Test
-  fun `a program no engine could be handed is refused`() {
+  test("a program no engine could be handed is refused") {
     val refused =
       reducer.reduce(
         reducer.initial(document),
@@ -59,8 +49,7 @@ class HostLogicEditorTest {
     assertNull(refused.document.hostLogic)
   }
 
-  @Test
-  fun `host logic reaches the protocol, and survives the document's round trip`() {
+  test("host logic reaches the protocol, and survives the document's round trip") {
     fun mutation(operation: DesignOperation) =
       assertIs<DesignCommandV1>(
           EditorSubmission.Batch(DesignCommand("d", "o", "a", "c", 1, listOf(operation)))
@@ -86,8 +75,7 @@ class HostLogicEditorTest {
     assertNull(document.toDesignDocumentV1().hostLogic)
   }
 
-  @Test
-  fun `a host input survives the wire document, so the editor can read back what it stored`() {
+  test("a host input survives the wire document, so the editor can read back what it stored") {
     val withInput =
       document.copy(
         stateVariables =
@@ -109,6 +97,22 @@ class HostLogicEditorTest {
       HostLogic.hostInputs(wire.toUiBuilderDocument()),
     )
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

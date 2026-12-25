@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderStateEquals
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderStateWrite
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -16,11 +16,8 @@ import kotlinx.serialization.json.jsonObject
  * What an event action does to a state variable, tested apart from the renderer since the
  * transition is pure.
  */
-class UiBuilderStateWriteTest {
-  private fun action(json: String) = Json.parseToJsonElement(json).jsonObject
-
-  @Test
-  fun `select and setText write the value`() {
+val UiBuilderStateWriteTest by testSuite {
+  test("select and setText write the value") {
     assertEquals(
       "Crime" to "Crime",
       uiBuilderStateWrite(
@@ -37,8 +34,7 @@ class UiBuilderStateWriteTest {
     )
   }
 
-  @Test
-  fun `set is the protocol's own name for an assignment and now works`() {
+  test("set is the protocol's own name for an assignment and now works") {
     // Declared by the protocol; documents from other clients may use it.
     assertEquals(
       "day" to "monday",
@@ -49,8 +45,7 @@ class UiBuilderStateWriteTest {
     )
   }
 
-  @Test
-  fun `toggle flips a flag, and starts from false when it is unset`() {
+  test("toggle flips a flag, and starts from false when it is unset") {
     val write = action("""{"type":"toggle","variable":"expanded"}""")
 
     assertEquals("expanded" to "true", uiBuilderStateWrite(write, emptyMap()))
@@ -60,8 +55,7 @@ class UiBuilderStateWriteTest {
     assertEquals("expanded" to "true", uiBuilderStateWrite(write, mapOf("expanded" to "nonsense")))
   }
 
-  @Test
-  fun `selectOrClear clears only when the value is already selected`() {
+  test("selectOrClear clears only when the value is already selected") {
     val write = action("""{"type":"selectOrClear","variable":"category","value":"Crime"}""")
 
     assertEquals("category" to "Crime", uiBuilderStateWrite(write, emptyMap()))
@@ -69,8 +63,7 @@ class UiBuilderStateWriteTest {
     assertEquals("category" to "Crime", uiBuilderStateWrite(write, mapOf("category" to "News")))
   }
 
-  @Test
-  fun `increment adds its amount and keeps an integer an integer`() {
+  test("increment adds its amount and keeps an integer an integer") {
     assertEquals(
       "count" to "4",
       uiBuilderStateWrite(
@@ -113,8 +106,7 @@ class UiBuilderStateWriteTest {
     )
   }
 
-  @Test
-  fun `an unrecognised action writes nothing rather than killing the preview`() {
+  test("an unrecognised action writes nothing rather than killing the preview") {
     // The protocol declares actions this renderer does not implement, and other clients author
     // them. Losing one interaction beats losing the whole screen, including the parts that work.
     assertNull(
@@ -123,8 +115,7 @@ class UiBuilderStateWriteTest {
     assertNull(uiBuilderStateWrite(action("""{"type":"select"}"""), emptyMap()))
   }
 
-  @Test
-  fun `unresolved experimental action values neither crash nor clear state`() {
+  test("unresolved experimental action values neither crash nor clear state") {
     for (kind in listOf("set", "select", "setText", "selectOrClear")) {
       for (value in listOf("""{"type":"binding","value":"rowId"}""", "[]")) {
         assertNull(
@@ -143,8 +134,7 @@ class UiBuilderStateWriteTest {
     )
   }
 
-  @Test
-  fun `a numeric operand compares by value, the way the exported screen compares it`() {
+  test("a numeric operand compares by value, the way the exported screen compares it") {
     // State is held as strings, so `1` and `1.0` must compare equal, as the generated Kotlin's
     // `Double` comparison does.
     assertTrue(uiBuilderStateEquals("1", JsonPrimitive(1.0)))
@@ -153,18 +143,18 @@ class UiBuilderStateWriteTest {
     assertFalse(uiBuilderStateEquals("1.5", JsonPrimitive(1.0)))
   }
 
-  @Test
-  fun `a quoted operand stays a string comparison`() {
+  test("a quoted operand stays a string comparison") {
     // It exports as a string literal, where `1` and `1.0` are properly unequal. Comparing every
     // pair numerically would make a text variable holding `1` match the label `1.0`.
     assertTrue(uiBuilderStateEquals("Crime", JsonPrimitive("Crime")))
     assertFalse(uiBuilderStateEquals("1", JsonPrimitive("1.0")))
   }
 
-  @Test
-  fun `nothing equals an unset variable except an absent operand`() {
+  test("nothing equals an unset variable except an absent operand") {
     assertFalse(uiBuilderStateEquals(null, JsonPrimitive(1.0)))
     assertFalse(uiBuilderStateEquals("1.0", null))
     assertFalse(uiBuilderStateEquals("1.0", JsonNull))
   }
 }
+
+private fun action(json: String) = Json.parseToJsonElement(json).jsonObject

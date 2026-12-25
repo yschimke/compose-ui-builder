@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.WffComplicationPick
 import ee.schimke.composeai.uibuilder.canvas.WffComplicationSample
 import ee.schimke.composeai.uibuilder.canvas.WffPreviewContext
@@ -25,7 +26,6 @@ import ee.schimke.composeai.uibuilder.editor.wffPreviewFanOutChoices
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -37,59 +37,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class WffPreviewVariantsTest {
-
-  private fun importFace(xml: String): UiBuilderDocument {
-    val imported = WatchFaceXmlImporter.import(xml)
-    assertIs<WatchFaceXmlImporter.Result.Imported>(imported)
-    return imported.document
-  }
-
-  private val multiConfigFaceXml =
-    """
-    <WatchFace width="450" height="450" clipShape="CIRCLE">
-      <UserConfigurations>
-        <ColorConfiguration id="theme" displayName="Colour theme" defaultValue="ocean">
-          <ColorOption id="ocean" displayName="Ocean" colors="#FF00BCD4 #FF006064" />
-          <ColorOption id="amber" displayName="Amber" colors="#FFFFC107 #FF6D4C41" />
-          <ColorOption id="rose" displayName="Rose" colors="#FFE91E63 #FF880E4F" />
-        </ColorConfiguration>
-        <ListConfiguration id="layout" displayName="Dial layout" defaultValue="minimal">
-          <ListOption id="minimal" displayName="Minimal" />
-          <ListOption id="chrono" displayName="Chronograph" />
-        </ListConfiguration>
-        <BooleanConfiguration id="show_ticks" displayName="Show ticks" defaultValue="TRUE" />
-        <Flavors defaultValue="sport">
-          <Flavor id="sport" displayName="Sport">
-            <Configuration id="theme" optionId="amber" />
-            <Configuration id="layout" optionId="chrono" />
-          </Flavor>
-          <Flavor id="classic" displayName="Classic">
-            <Configuration id="theme" optionId="ocean" />
-            <Configuration id="layout" optionId="minimal" />
-          </Flavor>
-        </Flavors>
-      </UserConfigurations>
-      <Scene backgroundColor="#FF000000">
-        <ComplicationSlot x="175" y="300" width="100" height="100" slotId="0"
-            supportedTypes="SHORT_TEXT RANGED_VALUE"
-            isCustomizable="TRUE">
-          <BoundingOval x="0" y="0" width="100" height="100" />
-          <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY"
-              defaultSystemProviderType="RANGED_VALUE" />
-          <Complication type="SHORT_TEXT">
-            <PartText x="0" y="0" width="100" height="100">
-              <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="24" color="[CONFIGURATION.theme.0]">[COMPLICATION.TEXT]</Font></Text>
-            </PartText>
-          </Complication>
-        </ComplicationSlot>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun `default watch face preview fans out all colour styles at one normalized size`() {
+val WffPreviewVariantsTest by testSuite {
+  test("default watch face preview fans out all colour styles at one normalized size") {
     val doc =
       importFace(multiConfigFaceXml).let { imported ->
         // Even if multiple Wear devices are stored in exportDevices, watch faces ignore watch
@@ -125,8 +74,7 @@ class WffPreviewVariantsTest {
     )
   }
 
-  @Test
-  fun `switching fan-out shows all layouts, flavors, booleans, or interactive and ambient`() {
+  test("switching fan-out shows all layouts, flavors, booleans, or interactive and ambient") {
     val doc = importFace(multiConfigFaceXml)
 
     val choices = doc.wffPreviewFanOutChoices().map { it.label }
@@ -179,8 +127,7 @@ class WffPreviewVariantsTest {
     assertEquals(listOf(false, true), ambientPanes.map { it.document.isWffAmbient() })
   }
 
-  @Test
-  fun `watch face does not offer Wear screen or tile panes and supports complication presets`() {
+  test("watch face does not offer Wear screen or tile panes and supports complication presets") {
     val doc = importFace(multiConfigFaceXml)
     assertEquals(emptyList(), doc.wearScreenPanes())
     assertFalse(doc.offersWearTilePane())
@@ -197,8 +144,7 @@ class WffPreviewVariantsTest {
     assertEquals(WffComplicationSample.NO_DATA, noDataPicks.values.single().type)
   }
 
-  @Test
-  fun `simulated watch state drives battery, steps, heart rate, 24h, and weather expressions`() {
+  test("simulated watch state drives battery, steps, heart rate, 24h, and weather expressions") {
     val simulated =
       WffSimulatedState(
         batteryPercent = 12,
@@ -231,8 +177,9 @@ class WffPreviewVariantsTest {
     )
   }
 
-  @Test
-  fun `live expression evaluator supports both general UiExpressions formulas and WFF expressions`() {
+  test(
+    "live expression evaluator supports both general UiExpressions formulas and WFF expressions",
+  ) {
     // 1. General / Remote Compose UiExpressions formula
     val rcDoc =
       blankUiBuilderDocument(
@@ -311,3 +258,52 @@ class WffPreviewVariantsTest {
     )
   }
 }
+
+private fun importFace(xml: String): UiBuilderDocument {
+  val imported = WatchFaceXmlImporter.import(xml)
+  assertIs<WatchFaceXmlImporter.Result.Imported>(imported)
+  return imported.document
+}
+
+private val multiConfigFaceXml =
+  """
+  <WatchFace width="450" height="450" clipShape="CIRCLE">
+    <UserConfigurations>
+      <ColorConfiguration id="theme" displayName="Colour theme" defaultValue="ocean">
+        <ColorOption id="ocean" displayName="Ocean" colors="#FF00BCD4 #FF006064" />
+        <ColorOption id="amber" displayName="Amber" colors="#FFFFC107 #FF6D4C41" />
+        <ColorOption id="rose" displayName="Rose" colors="#FFE91E63 #FF880E4F" />
+      </ColorConfiguration>
+      <ListConfiguration id="layout" displayName="Dial layout" defaultValue="minimal">
+        <ListOption id="minimal" displayName="Minimal" />
+        <ListOption id="chrono" displayName="Chronograph" />
+      </ListConfiguration>
+      <BooleanConfiguration id="show_ticks" displayName="Show ticks" defaultValue="TRUE" />
+      <Flavors defaultValue="sport">
+        <Flavor id="sport" displayName="Sport">
+          <Configuration id="theme" optionId="amber" />
+          <Configuration id="layout" optionId="chrono" />
+        </Flavor>
+        <Flavor id="classic" displayName="Classic">
+          <Configuration id="theme" optionId="ocean" />
+          <Configuration id="layout" optionId="minimal" />
+        </Flavor>
+      </Flavors>
+    </UserConfigurations>
+    <Scene backgroundColor="#FF000000">
+      <ComplicationSlot x="175" y="300" width="100" height="100" slotId="0"
+          supportedTypes="SHORT_TEXT RANGED_VALUE"
+          isCustomizable="TRUE">
+        <BoundingOval x="0" y="0" width="100" height="100" />
+        <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY"
+            defaultSystemProviderType="RANGED_VALUE" />
+        <Complication type="SHORT_TEXT">
+          <PartText x="0" y="0" width="100" height="100">
+            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="24" color="[CONFIGURATION.theme.0]">[COMPLICATION.TEXT]</Font></Text>
+          </PartText>
+        </Complication>
+      </ComplicationSlot>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()

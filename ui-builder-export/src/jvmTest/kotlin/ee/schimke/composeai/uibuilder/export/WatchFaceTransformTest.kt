@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.watchface.wff.WffValidator
 import ee.schimke.watchface.wff.WffVersion
 import ee.schimke.watchface.wff.WffXmlParser
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -18,69 +18,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * `<Transform>` and `<Gyro>` as the `wff/transform` and `wff/gyro` builtins: imported as nodes,
  * written back as they were, the "Rotate with" presets as their expressions, and valid faces.
  */
-class WatchFaceTransformTest {
-  private val face =
-    """
-    <WatchFace width="450" height="450" clipShape="CIRCLE">
-      <Scene backgroundColor="#ff000000">
-        <Group name="hour" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
-          <Transform target="angle" value="([HOUR_0_11]+[MINUTE]/60)*30"/>
-          <PartDraw x="215" y="100" width="20" height="125">
-            <Rectangle x="0" y="0" width="20" height="125"><Fill color="#ffffffff"/></Rectangle>
-          </PartDraw>
-        </Group>
-        <Group name="drift" x="0" y="0" width="450" height="450">
-          <Transform target="x" value="[SECOND] % 10" mode="BY"/>
-          <Gyro x="[ACCELEROMETER_ANGLE_X] * 0.5" y="[ACCELEROMETER_ANGLE_Y] * 0.5"/>
-          <PartText x="100" y="300" width="250" height="60">
-            <Gyro angle="[ACCELEROMETER_ANGLE_X]"/>
-            <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="32" color="#ffffffff"><Template>%s<Parameter expression="[SECOND]"/></Template></Font></Text>
-          </PartText>
-        </Group>
-        <Group name="pulse" x="0" y="0" width="450" height="450">
-          <Transform target="alpha" value="255">
-            <Animation duration="1" interpolation="LINEAR"/>
-          </Transform>
-        </Group>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  private fun imported(xml: String = face) =
-    assertIs<WatchFaceXmlImporter.Result.Imported>(
-        WatchFaceXmlImporter.import(xml, WatchFaceXmlImporter.Options(wffVersion = 2)),
-      )
-      .document
-
-  private fun emitted(document: UiBuilderDocument): WatchFaceXmlExporter.Result.Emitted =
-    when (val result = WatchFaceXmlExporter.export(document)) {
-      is WatchFaceXmlExporter.Result.Emitted -> result
-      is WatchFaceXmlExporter.Result.Refused -> error("refused: ${result.reasons}")
-    }
-
-  private fun UiBuilderNode.text(name: String): String? =
-    ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
-
-  private fun UiBuilderDocument.ofComponent(component: String) =
-    nodes.values.filter { it.componentId == component }
-
-  private fun string(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  private fun UiBuilderDocument.with(node: UiBuilderNode, vararg properties: Pair<String, String>) =
-    copy(
-      nodes =
-        nodes +
-          (node.id to
-            node.copy(
-              properties =
-                JsonObject(node.properties + properties.map { (k, v) -> k to string(v) }),
-            )),
-    )
-
-  @Test
-  fun `transforms and gyros import as builtins and export to the same tree`() {
+val WatchFaceTransformTest by testSuite {
+  test("transforms and gyros import as builtins and export to the same tree") {
     val document = imported()
     assertEquals(3, document.ofComponent(WatchFaceXmlExporter.TRANSFORM).size)
     assertEquals(2, document.ofComponent(WatchFaceXmlExporter.GYRO).size)
@@ -98,8 +37,7 @@ class WatchFaceTransformTest {
     assertEquals(WffXmlParser.parse(face), WffXmlParser.parse(emitted.xml))
   }
 
-  @Test
-  fun `an angle driven by a preset's expression imports as that preset`() {
+  test("an angle driven by a preset's expression imports as that preset") {
     val transforms = imported().ofComponent(WatchFaceXmlExporter.TRANSFORM)
     val hour = transforms.single { it.text("target") == "angle" }
     assertEquals("hour", hour.text("rotateWith"))
@@ -110,8 +48,7 @@ class WatchFaceTransformTest {
     assertEquals("BY", drift.text("mode"))
   }
 
-  @Test
-  fun `each rotate-with preset writes its angle expression`() {
+  test("each rotate-with preset writes its angle expression") {
     val document = imported()
     val hour =
       document.ofComponent(WatchFaceXmlExporter.TRANSFORM).single {
@@ -128,19 +65,25 @@ class WatchFaceTransformTest {
     for ((preset, expression) in expected) {
       val xml =
         emitted(
-            (document.with(hour, "rotateWith" to preset)),
+            (document.withWatchFaceTransform(hour, "rotateWith" to preset)),
           )
           .xml
       assertTrue("<Transform target=\"angle\" value=\"$expression\"/>" in xml, xml)
     }
     // Custom writes the transform's own value.
     val custom =
-      emitted(document.with(hour, "rotateWith" to "custom", "value" to "[MINUTE] * 6")).xml
+      emitted(
+          document.withWatchFaceTransform(
+            hour,
+            "rotateWith" to "custom",
+            "value" to "[MINUTE] * 6",
+          ),
+        )
+        .xml
     assertTrue("<Transform target=\"angle\" value=\"[MINUTE] * 6\"/>" in custom, custom)
   }
 
-  @Test
-  fun `a transform that cannot be written is refused by name`() {
+  test("a transform that cannot be written is refused by name") {
     val document = imported()
     val hour =
       document.ofComponent(WatchFaceXmlExporter.TRANSFORM).single {
@@ -150,17 +93,25 @@ class WatchFaceTransformTest {
       assertIs<WatchFaceXmlExporter.Result.Refused>(WatchFaceXmlExporter.export(edited))
         .reasons
         .joinToString()
-    assertTrue("drives the angle" in refusal(document.with(hour, "target" to "alpha")))
-    assertTrue("set rotateWith to custom" in refusal(document.with(hour, "value" to "[SECOND]")))
-    assertTrue("rotateWith `daily`" in refusal(document.with(hour, "rotateWith" to "daily")))
     assertTrue(
-      "target and value" in refusal(document.with(hour, "rotateWith" to "custom")),
-      refusal(document.with(hour, "rotateWith" to "custom")),
+      "drives the angle" in refusal(document.withWatchFaceTransform(hour, "target" to "alpha")),
+    )
+    assertTrue(
+      "set rotateWith to custom" in
+        refusal(document.withWatchFaceTransform(hour, "value" to "[SECOND]")),
+    )
+    assertTrue(
+      "rotateWith `daily`" in
+        refusal(document.withWatchFaceTransform(hour, "rotateWith" to "daily")),
+    )
+    assertTrue(
+      "target and value" in
+        refusal(document.withWatchFaceTransform(hour, "rotateWith" to "custom")),
+      refusal(document.withWatchFaceTransform(hour, "rotateWith" to "custom")),
     )
   }
 
-  @Test
-  fun `a gyro sits only where the format allows one`() {
+  test("a gyro sits only where the format allows one") {
     val document = imported()
     val gyro = document.ofComponent(WatchFaceXmlExporter.GYRO).first()
     val scene = document.nodes.getValue(document.roots.single())
@@ -180,8 +131,7 @@ class WatchFaceTransformTest {
     assertTrue(reasons.any { gyro.id in it && "cannot be placed" in it }, reasons.toString())
   }
 
-  @Test
-  fun `the analog template's hands are typed transforms and export a valid face`() {
+  test("the analog template's hands are typed transforms and export a valid face") {
     val template =
       generateSequence(File("").absoluteFile) { it.parentFile }
         .map {
@@ -219,8 +169,7 @@ class WatchFaceTransformTest {
     }
   }
 
-  @Test
-  fun `a raw transform reads as the node an import makes of it`() {
+  test("a raw transform reads as the node an import makes of it") {
     val node =
       assertNotNull(
         WatchFaceXmlImporter.transformNode("<Transform target=\"angle\" value=\"[SECOND]*6\"/>"),
@@ -235,3 +184,65 @@ class WatchFaceTransformTest {
     assertNull(WatchFaceXmlImporter.transformNode("<Transform"))
   }
 }
+
+private val face =
+  """
+  <WatchFace width="450" height="450" clipShape="CIRCLE">
+    <Scene backgroundColor="#ff000000">
+      <Group name="hour" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+        <Transform target="angle" value="([HOUR_0_11]+[MINUTE]/60)*30"/>
+        <PartDraw x="215" y="100" width="20" height="125">
+          <Rectangle x="0" y="0" width="20" height="125"><Fill color="#ffffffff"/></Rectangle>
+        </PartDraw>
+      </Group>
+      <Group name="drift" x="0" y="0" width="450" height="450">
+        <Transform target="x" value="[SECOND] % 10" mode="BY"/>
+        <Gyro x="[ACCELEROMETER_ANGLE_X] * 0.5" y="[ACCELEROMETER_ANGLE_Y] * 0.5"/>
+        <PartText x="100" y="300" width="250" height="60">
+          <Gyro angle="[ACCELEROMETER_ANGLE_X]"/>
+          <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="32" color="#ffffffff"><Template>%s<Parameter expression="[SECOND]"/></Template></Font></Text>
+        </PartText>
+      </Group>
+      <Group name="pulse" x="0" y="0" width="450" height="450">
+        <Transform target="alpha" value="255">
+          <Animation duration="1" interpolation="LINEAR"/>
+        </Transform>
+      </Group>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private fun imported(xml: String = face) =
+  assertIs<WatchFaceXmlImporter.Result.Imported>(
+      WatchFaceXmlImporter.import(xml, WatchFaceXmlImporter.Options(wffVersion = 2)),
+    )
+    .document
+
+private fun emitted(document: UiBuilderDocument): WatchFaceXmlExporter.Result.Emitted =
+  when (val result = WatchFaceXmlExporter.export(document)) {
+    is WatchFaceXmlExporter.Result.Emitted -> result
+    is WatchFaceXmlExporter.Result.Refused -> error("refused: ${result.reasons}")
+  }
+
+private fun UiBuilderNode.text(name: String): String? =
+  ((properties[name] as? JsonObject)?.get("value") as? JsonPrimitive)?.content
+
+private fun UiBuilderDocument.ofComponent(component: String) =
+  nodes.values.filter { it.componentId == component }
+
+private fun string(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+private fun UiBuilderDocument.withWatchFaceTransform(
+  node: UiBuilderNode,
+  vararg properties: Pair<String, String>,
+) =
+  copy(
+    nodes =
+      nodes +
+        (node.id to
+          node.copy(
+            properties = JsonObject(node.properties + properties.map { (k, v) -> k to string(v) }),
+          )),
+  )

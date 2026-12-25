@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
@@ -13,7 +14,6 @@ import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceModeV2
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
@@ -26,13 +26,13 @@ import kotlinx.serialization.json.contentOrNull
  * in-process (via `LocalWearWidgetHostShape`), and this pins that none reaches the runtime.
  */
 @OptIn(ExperimentalTestApi::class)
-class RuntimeWidgetHostShapeTest {
-  @Test
-  fun `each runtime surface is told the host shape of the pane it fills`() =
+val RuntimeWidgetHostShapeTest by testSuite {
+  test("each runtime surface is told the host shape of the pane it fills") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val catalog =
         CapabilityCatalogParser.parse(
-          checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+          checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+            .readText(),
         )
       val widget =
         wearWidgetUiBuilderDocument(
@@ -78,4 +78,5 @@ class RuntimeWidgetHostShapeTest {
       // The shape is on the copy a surface is sent, never on the design itself.
       assertTrue(WearWidgetHostShape.ENVIRONMENT_KEY !in widget.environment)
     }
+  }
 }

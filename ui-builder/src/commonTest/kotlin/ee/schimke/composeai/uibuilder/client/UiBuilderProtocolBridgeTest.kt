@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.client
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.DesignCommand
 import ee.schimke.composeai.uibuilder.DesignOperation
 import ee.schimke.composeai.uibuilder.editor.EditorSubmission
@@ -24,7 +25,6 @@ import ee.schimke.composeai.uibuilder.protocol.StringValueV1
 import ee.schimke.composeai.uibuilder.protocol.ThemeV1
 import ee.schimke.composeai.uibuilder.protocol.UpdateEnvironmentMutationV1
 import ee.schimke.composeai.uibuilder.protocol.WindowPostureV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -35,9 +35,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class UiBuilderProtocolBridgeTest {
-  @Test
-  fun `canonical protocol hash excludes home identity metadata`() {
+val UiBuilderProtocolBridgeTest by testSuite {
+  test("canonical protocol hash excludes home identity metadata") {
     val document = protocolDocument(revision = 7, text = "Same content")
 
     assertEquals(
@@ -48,8 +47,7 @@ class UiBuilderProtocolBridgeTest {
     )
   }
 
-  @Test
-  fun `snapshot document becomes the renderer document without losing ordered content`() {
+  test("snapshot document becomes the renderer document without losing ordered content") {
     val protocol =
       DesignDocumentV1(
         schema = "compose-ui-builder/v1",
@@ -94,8 +92,7 @@ class UiBuilderProtocolBridgeTest {
     assertEquals(listOf("first", "second"), createDocument.roots)
   }
 
-  @Test
-  fun `editor batch uses the authoritative revision and configured actor envelope`() {
+  test("editor batch uses the authoritative revision and configured actor envelope") {
     val local =
       DesignCommand(
         designId = "shared-design",
@@ -131,8 +128,9 @@ class UiBuilderProtocolBridgeTest {
     assertIs<SetPropertyMutationV1>(command.operations.single())
   }
 
-  @Test
-  fun `a removal is sent as its own mutation, and either spelling in a delta removes the property`() {
+  test(
+    "a removal is sent as its own mutation, and either spelling in a delta removes the property",
+  ) {
     // `setProperty` with `{"type":"null"}` is an unset (see #480); the client must read it back as
     // one rather than storing a null the canvas treats as a value.
     val local =
@@ -214,8 +212,7 @@ class UiBuilderProtocolBridgeTest {
     assertFalse("text" in fromNull.rendererDocument.nodes.getValue("title").properties)
   }
 
-  @Test
-  fun `screen environment operations map to typed document mutations`() {
+  test("screen environment operations map to typed document mutations") {
     val local =
       DesignCommand(
         designId = "shared-design",
@@ -252,8 +249,7 @@ class UiBuilderProtocolBridgeTest {
     )
   }
 
-  @Test
-  fun `authoritative property delta applies only when the server hash verifies`() {
+  test("authoritative property delta applies only when the server hash verifies") {
     val before = protocolDocument(revision = 7, text = "Before")
     val committedAt = 1_750_000_010_123
     val after =
@@ -333,36 +329,36 @@ class UiBuilderProtocolBridgeTest {
       "legacy outcomes without the committed document timestamp require a snapshot",
     )
   }
-
-  private fun protocolDocument(revision: Long, text: String): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = "shared-design",
-      title = "Shared design",
-      revision = revision,
-      catalogPin = CatalogReferenceV1("m3", "2026.08", "sha256:test", "m3-runtime"),
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.LIGHT,
-          locale = "en-US",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-          windowPosture = WindowPostureV1.FLAT,
-          animations = AnimationStateV1.SETTLED,
-        ),
-      stateVariables = emptyMap(),
-      roots = listOf("title"),
-      nodes =
-        mapOf(
-          "title" to
-            DesignNodeV1(
-              id = "title",
-              componentId = "m3/text",
-              properties = mapOf("text" to StringValueV1(text)),
-            ),
-        ),
-    )
 }
+
+private fun protocolDocument(revision: Long, text: String): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = "shared-design",
+    title = "Shared design",
+    revision = revision,
+    catalogPin = CatalogReferenceV1("m3", "2026.08", "sha256:test", "m3-runtime"),
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.LIGHT,
+        locale = "en-US",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+        windowPosture = WindowPostureV1.FLAT,
+        animations = AnimationStateV1.SETTLED,
+      ),
+    stateVariables = emptyMap(),
+    roots = listOf("title"),
+    nodes =
+      mapOf(
+        "title" to
+          DesignNodeV1(
+            id = "title",
+            componentId = "m3/text",
+            properties = mapOf("text" to StringValueV1(text)),
+          ),
+      ),
+  )

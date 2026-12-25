@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.NewDesignDevice
 import ee.schimke.composeai.uibuilder.editor.catalogOwnedNewDesignCatalog
 import ee.schimke.composeai.uibuilder.editor.isPrimary
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.export.CatalogListing
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.protocol.CatalogBenchmarkV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -19,47 +19,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The chooser uses only published catalog metadata, including order and visibility. */
-class CatalogOwnedNewDesignTest {
-
-  private fun catalog(id: String, platform: String, label: String?, templates: List<String>?) =
-    CatalogCapabilityV1.Builder(
-        schema = "compose-ui-builder-capability/v1",
-        benchmark =
-          CatalogBenchmarkV1.Builder(
-              id = id,
-              sourceRevision = "source",
-              catalogSystemId = id,
-              catalogRevision = "revision",
-              nativeRuntimeId = "runtime",
-            )
-            .build(),
-        components = emptyList(),
-      )
-      .also {
-        it.statusSemantics =
-          JsonObject(
-            buildMap {
-              put("platform", JsonPrimitive(platform))
-              label?.let { put("platformLabel", JsonPrimitive(it)) }
-              templates?.let { put("templates", JsonArray(it.map(::JsonPrimitive))) }
-            },
-          )
-      }
-      .build()
-
-  private val wear =
-    catalog(
-      "wear-m3",
-      "wear",
-      "Wear OS",
-      listOf("ui-builder/designs/wear-screen.json", "ui-builder/designs/wear-list.json"),
-    )
-  private val a2ui = catalog("a2ui-catalog", "a2ui", null, emptyList())
-  private val m3 =
-    catalog("m3-catalog", "mobile", "Mobile", listOf("ui-builder/designs/blank.json"))
-
-  @Test
-  fun `numeric template ids keep their published list order`() {
+val CatalogOwnedNewDesignTest by testSuite {
+  test("numeric template ids keep their published list order") {
     val card =
       catalogOwnedNewDesignCatalog(
         catalog("numbered", "mobile", null, listOf("10.json", "2.json", "1.json")),
@@ -67,15 +28,13 @@ class CatalogOwnedNewDesignTest {
     assertEquals(listOf("10", "2", "1"), card.templates.map { it.id })
   }
 
-  @Test
-  fun `the current chooser needs no ownership flag or built-in catalog table`() {
+  test("the current chooser needs no ownership flag or built-in catalog table") {
     val cards = newDesignCatalogs(listOf(a2ui, wear, m3))
     assertEquals(listOf("a2ui-catalog", "wear-m3", "m3-catalog"), cards.map { it.systemId })
     assertEquals(listOf("wear-screen", "wear-list"), cards[1].templates.map { it.id })
   }
 
-  @Test
-  fun `an owned card is the catalog's own templates, in its order`() {
+  test("an owned card is the catalog's own templates, in its order") {
     val card = catalogOwnedNewDesignCatalog(wear)
     assertEquals("Wear OS", card.label)
     assertEquals(UiBuilderCatalogPlatform.WEAR, card.platform)
@@ -84,25 +43,19 @@ class CatalogOwnedNewDesignTest {
     assertFalse(card.isPrimary)
   }
 
-  @Test
-  fun `a catalog that publishes no templates gets the generic blank, named after itself`() {
+  test("a catalog that publishes no templates gets the generic blank, named after itself") {
     val card = catalogOwnedNewDesignCatalog(a2ui)
     assertEquals("A2ui Catalog", card.label)
     assertEquals(listOf("blank"), card.templates.map { it.id })
     assertFalse(card.isPrimary)
   }
 
-  private val wearPilot =
-    CatalogListing.markUnlisted(catalog("wear-m3-typed-pilot", "wear", "Wear OS", null))
-
-  @Test
-  fun `an unlisted catalog gets no card`() {
+  test("an unlisted catalog gets no card") {
     val cards = newDesignCatalogs(listOf(wear, wearPilot, m3))
     assertEquals(setOf("m3-catalog", "wear-m3"), cards.map { it.systemId }.toSet())
   }
 
-  @Test
-  fun `an unlisted catalog is offered on its own page`() {
+  test("an unlisted catalog is offered on its own page") {
     val cards =
       newDesignCatalogs(
         listOf(wear, wearPilot, m3),
@@ -111,8 +64,7 @@ class CatalogOwnedNewDesignTest {
     assertTrue("wear-m3-typed-pilot" in cards.map { it.systemId })
   }
 
-  @Test
-  fun `only a catalog the URL named is revealed, never the default`() {
+  test("only a catalog the URL named is revealed, never the default") {
     assertEquals(emptySet(), revealedNewDesignCatalogs(null))
     assertEquals(emptySet(), revealedNewDesignCatalogs(""))
     val unlistedM3 = CatalogListing.markUnlisted(m3)
@@ -130,27 +82,13 @@ class CatalogOwnedNewDesignTest {
     assertEquals(listOf("wear-m3", "m3-catalog"), named.map { it.systemId })
   }
 
-  @Test
-  fun `by default every served catalog is listed`() {
+  test("by default every served catalog is listed") {
     val cards =
       newDesignCatalogs(listOf(wear, catalog("wear-m3-typed-pilot", "wear", "Wear OS", null), m3))
     assertEquals(3, cards.size)
   }
 
-  private fun withNewDesign(catalog: CatalogCapabilityV1, newDesign: String) =
-    catalog
-      .newBuilder()
-      .also {
-        it.statusSemantics =
-          JsonObject(
-            catalog.statusSemantics +
-              ("newDesign" to kotlinx.serialization.json.Json.parseToJsonElement(newDesign)),
-          )
-      }
-      .build()
-
-  @Test
-  fun `a catalog that publishes its chooser copy is carded by it, in the order it gives`() {
+  test("a catalog that publishes its chooser copy is carded by it, in the order it gives") {
     val described =
       withNewDesign(
         wear,
@@ -173,8 +111,7 @@ class CatalogOwnedNewDesignTest {
     assertEquals("Wear Screen", card.templates[1].label)
   }
 
-  @Test
-  fun `with every catalog owned, the catalogs' own order decides before the served order`() {
+  test("with every catalog owned, the catalogs' own order decides before the served order") {
     val cards =
       newDesignCatalogs(
         listOf(
@@ -186,8 +123,7 @@ class CatalogOwnedNewDesignTest {
     assertEquals(listOf("m3-catalog", "wear-m3", "a2ui-catalog"), cards.map { it.systemId })
   }
 
-  @Test
-  fun `an ordered entry precedes an unordered one whatever its order value`() {
+  test("an ordered entry precedes an unordered one whatever its order value") {
     val described =
       withNewDesign(
         wear,
@@ -203,8 +139,7 @@ class CatalogOwnedNewDesignTest {
     assertEquals(listOf("m3-catalog", "a2ui-catalog"), cards.map { it.systemId })
   }
 
-  @Test
-  fun `a catalog can describe its type card and promote itself into the row`() {
+  test("a catalog can describe its type card and promote itself into the row") {
     val ha =
       withNewDesign(
         catalog("ha-cards", "mobile", null, listOf("ui-builder/designs/blank.json")),
@@ -226,8 +161,7 @@ class CatalogOwnedNewDesignTest {
     )
   }
 
-  @Test
-  fun `a catalog names the device its designs are for`() {
+  test("a catalog names the device its designs are for") {
     val launcher =
       withNewDesign(
         catalog("remote-widgets", "remote-compose", null, null),
@@ -242,3 +176,56 @@ class CatalogOwnedNewDesignTest {
     assertEquals(NewDesignDevice.WIDGET, quiet.newDesignDevice)
   }
 }
+
+private fun catalog(id: String, platform: String, label: String?, templates: List<String>?) =
+  CatalogCapabilityV1.Builder(
+      schema = "compose-ui-builder-capability/v1",
+      benchmark =
+        CatalogBenchmarkV1.Builder(
+            id = id,
+            sourceRevision = "source",
+            catalogSystemId = id,
+            catalogRevision = "revision",
+            nativeRuntimeId = "runtime",
+          )
+          .build(),
+      components = emptyList(),
+    )
+    .also {
+      it.statusSemantics =
+        JsonObject(
+          buildMap {
+            put("platform", JsonPrimitive(platform))
+            label?.let { put("platformLabel", JsonPrimitive(it)) }
+            templates?.let { put("templates", JsonArray(it.map(::JsonPrimitive))) }
+          },
+        )
+    }
+    .build()
+
+private val wear =
+  catalog(
+    "wear-m3",
+    "wear",
+    "Wear OS",
+    listOf("ui-builder/designs/wear-screen.json", "ui-builder/designs/wear-list.json"),
+  )
+
+private val a2ui = catalog("a2ui-catalog", "a2ui", null, emptyList())
+
+private val m3 = catalog("m3-catalog", "mobile", "Mobile", listOf("ui-builder/designs/blank.json"))
+
+private val wearPilot =
+  CatalogListing.markUnlisted(catalog("wear-m3-typed-pilot", "wear", "Wear OS", null))
+
+private fun withNewDesign(catalog: CatalogCapabilityV1, newDesign: String) =
+  catalog
+    .newBuilder()
+    .also {
+      it.statusSemantics =
+        JsonObject(
+          catalog.statusSemantics +
+            ("newDesign" to kotlinx.serialization.json.Json.parseToJsonElement(newDesign)),
+        )
+    }
+    .build()

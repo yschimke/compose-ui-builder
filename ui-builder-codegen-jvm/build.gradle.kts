@@ -1,6 +1,7 @@
 plugins {
   `java-library`
   alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.ktfmt)
   id("composeai.maven-publishing")
 }

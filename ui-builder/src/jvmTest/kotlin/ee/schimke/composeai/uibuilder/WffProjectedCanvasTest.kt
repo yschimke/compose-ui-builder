@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.WffAnimation
 import ee.schimke.composeai.uibuilder.canvas.WffPreviewContext
 import ee.schimke.composeai.uibuilder.canvas.float
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import ee.schimke.composeai.uibuilder.export.XmlProjection
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -24,44 +24,8 @@ import org.jetbrains.skia.Bitmap
  * typed nodes the catalog declares, not raw XML; the canvas reads them through the projection and
  * draws and plays them exactly as it does the raw form.
  */
-class WffProjectedCanvasTest {
-  private val projection: XmlProjection =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
-      .first { it.isFile }
-      .readText()
-      .let { (Json.parseToJsonElement(it) as JsonObject)["statusSemantics"] as JsonObject }
-      .let { XmlProjection.from(it)!! }
-
-  private fun import(xml: String, projection: XmlProjection?): UiBuilderDocument =
-    (WatchFaceXmlImporter.import(
-        xml,
-        WatchFaceXmlImporter.Options(wffVersion = 4, projection = projection),
-      ) as WatchFaceXmlImporter.Result.Imported)
-      .document
-
-  private fun UiBuilderDocument.count(component: String) =
-    nodes.values.count { it.componentId == component }
-
-  private val animated =
-    """
-    <WatchFace width="450" height="450" clipShape="NONE">
-      <Scene backgroundColor="#ff000000">
-        <Group name="pulse" x="0" y="0" width="450" height="450" alpha="0">
-          <Transform target="alpha" value="255">
-            <Animation duration="1" interpolation="LINEAR" fps="10"/>
-          </Transform>
-          <PartDraw x="0" y="0" width="450" height="450">
-            <Rectangle x="0" y="0" width="450" height="450"><Fill color="#ffffffff"/></Rectangle>
-          </PartDraw>
-        </Group>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun `a declared animation plays as its raw form does`() {
+val WffProjectedCanvasTest by testSuite {
+  test("a declared animation plays as its raw form does") {
     val raw = import(animated, null)
     val typed = import(animated, projection)
     assertEquals(1, typed.count("wff/animation"))
@@ -86,27 +50,7 @@ class WffProjectedCanvasTest {
     assertTrue(wffTransformed(typed, group, half).float("alpha") in 100f..160f)
   }
 
-  private val gradient =
-    """
-    <WatchFace width="450" height="450" clipShape="NONE">
-      <Scene backgroundColor="#ff000000">
-        <PartDraw x="0" y="0" width="450" height="450">
-          <Rectangle x="0" y="0" width="450" height="450">
-            <Fill color="#ff00ff00">
-              <LinearGradient startX="0" startY="0" endX="450" endY="0" colors="#ffff0000 #ff0000ff" positions="0 1"/>
-            </Fill>
-          </Rectangle>
-        </PartDraw>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  private fun Bitmap.pixels() =
-    (0 until width step 7).flatMap { x -> (0 until height step 7).map { y -> getColor(x, y) } }
-
-  @Test
-  fun `a declared gradient draws as its raw form does`() {
+  test("a declared gradient draws as its raw form does") {
     val raw = import(gradient, null)
     val typed = import(gradient, projection)
     assertEquals(1, typed.count("wff/linear-gradient"))
@@ -121,24 +65,7 @@ class WffProjectedCanvasTest {
     assertNotEquals(rawPicture.pixels(), renderWffFaceAt(typed, 120).pixels())
   }
 
-  /** A stroked arc from -150 to [end] degrees, swept further by [transform] when given. */
-  private fun arc(end: Int, transform: String = "") =
-    """
-    <WatchFace width="450" height="450" clipShape="NONE">
-      <Scene backgroundColor="#ff000000">
-        <PartDraw x="0" y="0" width="450" height="450">
-          <Arc centerX="225" centerY="225" width="400" height="400" startAngle="-150" endAngle="$end">
-            <Stroke color="#ffffffff" thickness="40"/>
-            $transform
-          </Arc>
-        </PartDraw>
-      </Scene>
-    </WatchFace>
-    """
-      .trimIndent()
-
-  @Test
-  fun `an arc filled by a declared preset sweeps to the preview's battery level`() {
+  test("an arc filled by a declared preset sweeps to the preview's battery level") {
     val swept =
       import(
         arc(
@@ -169,33 +96,7 @@ class WffProjectedCanvasTest {
     )
   }
 
-  /** A white ring stroked [width] wide, its thickness driven by a transform when given. */
-  private fun ring(width: Int, vararg transform: Pair<String, Any>) =
-    wffFace(
-      listOf("ring"),
-      listOfNotNull(
-          wffNode(
-            "ring",
-            WatchFaceXmlExporter.PART_DRAW,
-            mapOf(
-              "x" to 0,
-              "y" to 0,
-              "width" to 450,
-              "height" to 450,
-              "shape" to "ellipse",
-              "strokeColor" to "#ffffffff",
-              "strokeWidth" to width,
-            ),
-            if (transform.isEmpty()) emptyMap() else mapOf("content" to listOf("thick")),
-          ),
-          if (transform.isEmpty()) null
-          else wffNode("thick", WatchFaceXmlExporter.TRANSFORM, transform.toMap()),
-        )
-        .joinToString(","),
-    )
-
-  @Test
-  fun `a thickness transform of an inline stroke drives the part's stroke width`() {
+  test("a thickness transform of an inline stroke drives the part's stroke width") {
     val preview = WffPreviewContext().withProjection(projection)
     val to = ring(4, "target" to "thickness", "value" to "16")
     val by = ring(4, "target" to "thickness", "value" to "12", "mode" to "BY")
@@ -218,3 +119,99 @@ class WffProjectedCanvasTest {
     )
   }
 }
+
+private val projection: XmlProjection by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json") }
+    .first { it.isFile }
+    .readText()
+    .let { (Json.parseToJsonElement(it) as JsonObject)["statusSemantics"] as JsonObject }
+    .let { XmlProjection.from(it)!! }
+}
+
+private fun import(xml: String, projection: XmlProjection?): UiBuilderDocument =
+  (WatchFaceXmlImporter.import(
+      xml,
+      WatchFaceXmlImporter.Options(wffVersion = 4, projection = projection),
+    ) as WatchFaceXmlImporter.Result.Imported)
+    .document
+
+private fun UiBuilderDocument.count(component: String) =
+  nodes.values.count { it.componentId == component }
+
+private val animated =
+  """
+  <WatchFace width="450" height="450" clipShape="NONE">
+    <Scene backgroundColor="#ff000000">
+      <Group name="pulse" x="0" y="0" width="450" height="450" alpha="0">
+        <Transform target="alpha" value="255">
+          <Animation duration="1" interpolation="LINEAR" fps="10"/>
+        </Transform>
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Rectangle x="0" y="0" width="450" height="450"><Fill color="#ffffffff"/></Rectangle>
+        </PartDraw>
+      </Group>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private val gradient =
+  """
+  <WatchFace width="450" height="450" clipShape="NONE">
+    <Scene backgroundColor="#ff000000">
+      <PartDraw x="0" y="0" width="450" height="450">
+        <Rectangle x="0" y="0" width="450" height="450">
+          <Fill color="#ff00ff00">
+            <LinearGradient startX="0" startY="0" endX="450" endY="0" colors="#ffff0000 #ff0000ff" positions="0 1"/>
+          </Fill>
+        </Rectangle>
+      </PartDraw>
+    </Scene>
+  </WatchFace>
+  """
+    .trimIndent()
+
+private fun Bitmap.pixels() =
+  (0 until width step 7).flatMap { x -> (0 until height step 7).map { y -> getColor(x, y) } }
+
+/** A stroked arc from -150 to [end] degrees, swept further by [transform] when given. */
+private fun arc(end: Int, transform: String = "") =
+  """
+    <WatchFace width="450" height="450" clipShape="NONE">
+      <Scene backgroundColor="#ff000000">
+        <PartDraw x="0" y="0" width="450" height="450">
+          <Arc centerX="225" centerY="225" width="400" height="400" startAngle="-150" endAngle="$end">
+            <Stroke color="#ffffffff" thickness="40"/>
+            $transform
+          </Arc>
+        </PartDraw>
+      </Scene>
+    </WatchFace>
+    """
+    .trimIndent()
+
+/** A white ring stroked [width] wide, its thickness driven by a transform when given. */
+private fun ring(width: Int, vararg transform: Pair<String, Any>) =
+  wffFace(
+    listOf("ring"),
+    listOfNotNull(
+        wffNode(
+          "ring",
+          WatchFaceXmlExporter.PART_DRAW,
+          mapOf(
+            "x" to 0,
+            "y" to 0,
+            "width" to 450,
+            "height" to 450,
+            "shape" to "ellipse",
+            "strokeColor" to "#ffffffff",
+            "strokeWidth" to width,
+          ),
+          if (transform.isEmpty()) emptyMap() else mapOf("content" to listOf("thick")),
+        ),
+        if (transform.isEmpty()) null
+        else wffNode("thick", WatchFaceXmlExporter.TRANSFORM, transform.toMap()),
+      )
+      .joinToString(","),
+  )

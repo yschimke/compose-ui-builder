@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.graphics.toPixelMap
@@ -5,8 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiRemoteTheme
-import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -14,41 +16,39 @@ import kotlin.test.assertTrue
  * `remote-m3/remote-material-theme` is on the remote-m3 palette, and the canvas draws its child
  * under the roles it overrides: a button, which fills with `primary`, turns red.
  */
-@OptIn(ExperimentalTestApi::class)
-class RemoteThemeCanvasRenderTest {
-  @Test
-  fun `the palette offers the theme`() {
+val RemoteThemeCanvasRenderTest by testSuite {
+  test("the palette offers the theme") {
     val catalog = publishedTestCatalog("remote-m3")
 
     assertNotNull(catalog.componentsById[UiRemoteTheme.ID])
   }
 
-  @Test
-  fun `the child reads the overridden primary`() {
+  test("the child reads the overridden primary") {
     val themed = red(document(primary = "#FFFF0000"))
     val stock = red(document(primary = null))
 
     assertTrue(themed > 2_000, "the themed button is not red ($themed red pixels)")
     assertTrue(stock < themed / 10, "the stock button is red too ($stock red pixels)")
   }
+}
 
-  private fun red(json: String): Int {
-    var count = 0
-    runDesktopComposeUiTest(width = 600, height = 400) {
-      setContent { ProductionUiBuilderSurface(decodeProductionRendererDocument(json)) }
-      val pixels = onRoot().captureToImage().toPixelMap()
-      for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
-        val pixel = pixels[x, y]
-        if (pixel.red > 0.8f && pixel.green < 0.3f && pixel.blue < 0.3f) count++
-      }
+private fun red(json: String): Int {
+  var count = 0
+  runDesktopComposeUiTest(width = 600, height = 400) {
+    setContent { ProductionUiBuilderSurface(decodeProductionRendererDocument(json)) }
+    val pixels = onRoot().captureToImage().toPixelMap()
+    for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+      val pixel = pixels[x, y]
+      if (pixel.red > 0.8f && pixel.green < 0.3f && pixel.blue < 0.3f) count++
     }
-    return count
   }
+  return count
+}
 
-  private fun document(primary: String?): String {
-    val properties =
-      primary?.let { """{"themePrimaryColor":{"type":"color","value":"$it"}}""" } ?: "{}"
-    return """
+private fun document(primary: String?): String {
+  val properties =
+    primary?.let { """{"themePrimaryColor":{"type":"color","value":"$it"}}""" } ?: "{}"
+  return """
       {"schema":"compose-ui-builder-document/v1-candidate","id":"themed","title":"Themed",
        "revision":1,
        "catalogPin":{"systemId":"remote-m3","catalogRevision":"candidate",
@@ -67,6 +67,5 @@ class RemoteThemeCanvasRenderTest {
           "properties":{},"modifiers":[{"type":"size","widthDp":120,"heightDp":48}],
           "slots":{},"eventBindings":{}}}}
       """
-      .trimIndent()
-  }
+    .trimIndent()
 }

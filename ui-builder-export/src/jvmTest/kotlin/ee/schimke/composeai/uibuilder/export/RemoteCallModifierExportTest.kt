@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -15,41 +15,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * named arguments in the overload the arguments pick, and refused by name when the released API
  * does not have it.
  */
-class RemoteCallModifierExportTest {
-  private fun document(modifiers: String): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"calls","title":"Calls","revision":1,
-         "catalogPin":{},"environment":{},
-         "stateVariables":{
-           "shown":{"type":"value","valueType":"int","initialValue":1,
-             "nullable":false,"persistence":"session"},
-           "progress":{"type":"value","valueType":"float","initialValue":0.5,
-             "nullable":false,"persistence":"session"}},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-small",
-            "slots":{"content":["box"]}},
-          "box":{"id":"box","componentId":"layout/box","modifiers":$modifiers}}}
-        """,
-      ) as JsonObject,
-    )
-
-  private fun emitted(modifiers: String): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document(modifiers), packageName = "proof.calls"),
-      )
-      .source
-
-  private fun refused(modifiers: String): List<String> =
-    assertIs<WearWidgetCodeExporter.Result.Refused>(
-        WearWidgetCodeExporter.export(document(modifiers)),
-      )
-      .reasons
-
-  @Test
-  fun `the vocabulary is the released API's value-authorable surface`() {
+val RemoteCallModifierExportTest by testSuite {
+  test("the vocabulary is the released API's value-authorable surface") {
     assertEquals("1.0.0-alpha20", RemoteModifierVocabulary.version)
     val names = RemoteModifierVocabulary.modifiers.keys
     assertTrue(names.containsAll(listOf("border", "visibility", "basicMarquee", "defaultMinSize")))
@@ -60,8 +27,7 @@ class RemoteCallModifierExportTest {
     assertTrue("graphicsLayer" in names, names.toString())
   }
 
-  @Test
-  fun `literal, state and computed arguments are written as the parameter types need`() {
+  test("literal, state and computed arguments are written as the parameter types need") {
     val source =
       emitted(
           """
@@ -94,8 +60,7 @@ class RemoteCallModifierExportTest {
    * `RecordFreeExport` writes, and a `graphicsLayer` call there is written as in a widget. The
    * ha-cards garage door: `rotationX` picks open or shut from a bool state.
    */
-  @Test
-  fun `a graphicsLayer call on a dashboard card root writes the layer bound to state`() {
+  test("a graphicsLayer call on a dashboard card root writes the layer bound to state") {
     val card =
       Json.decodeFromJsonElement<UiBuilderDocument>(
         Json.parseToJsonElement(
@@ -143,8 +108,7 @@ class RemoteCallModifierExportTest {
     assertContains(source, "import androidx.compose.remote.creation.compose.modifier.graphicsLayer")
   }
 
-  @Test
-  fun `an unknown call, an unknown argument and a computed plain value are refused by name`() {
+  test("an unknown call, an unknown argument and a computed plain value are refused by name") {
     val unknown = refused("""[{"type":"remoteCall","name":"blur","args":{}}]""")
     assertTrue(unknown.any { "`blur` is not a RemoteModifier call" in it }, unknown.toString())
 
@@ -164,3 +128,35 @@ class RemoteCallModifierExportTest {
     assertTrue(plain.any { "plain Kotlin value upstream" in it }, plain.toString())
   }
 }
+
+private fun document(modifiers: String): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"calls","title":"Calls","revision":1,
+         "catalogPin":{},"environment":{},
+         "stateVariables":{
+           "shown":{"type":"value","valueType":"int","initialValue":1,
+             "nullable":false,"persistence":"session"},
+           "progress":{"type":"value","valueType":"float","initialValue":0.5,
+             "nullable":false,"persistence":"session"}},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-small",
+            "slots":{"content":["box"]}},
+          "box":{"id":"box","componentId":"layout/box","modifiers":$modifiers}}}
+        """,
+    ) as JsonObject,
+  )
+
+private fun emitted(modifiers: String): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document(modifiers), packageName = "proof.calls"),
+    )
+    .source
+
+private fun refused(modifiers: String): List<String> =
+  assertIs<WearWidgetCodeExporter.Result.Refused>(
+      WearWidgetCodeExporter.export(document(modifiers)),
+    )
+    .reasons

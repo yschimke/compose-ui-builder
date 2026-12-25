@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.DEFAULT_PICKED_HOUR
 import ee.schimke.composeai.uibuilder.canvas.DEFAULT_PICKED_MINUTE
 import ee.schimke.composeai.uibuilder.canvas.DEFAULT_SELECTED_DATE
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -33,17 +33,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * which would change committed renders, visual diffs and SVG exports by themselves. Pinned dates
  * and hours test that.
  */
-class DialogAndPickerTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `a dialog arrives with a title, supporting text and both actions`() {
+val DialogAndPickerTest by testSuite {
+  test("a dialog arrives with a title, supporting text and both actions") {
     val inserted = insert("m3/dialog")
     val dialog = inserted.first.document.nodes.getValue(inserted.second)
 
@@ -66,8 +57,7 @@ class DialogAndPickerTest {
     assertTrue(CapabilityValidator(catalog).validate(inserted.first.document).issues.isEmpty())
   }
 
-  @Test
-  fun `a picker arrives on a pinned day and time rather than on today`() {
+  test("a picker arrives on a pinned day and time rather than on today") {
     val date = insert("m3/date-picker")
     val time = insert("m3/time-picker")
 
@@ -82,8 +72,7 @@ class DialogAndPickerTest {
   }
 
   /** Two numbers with no editor is a time picker nobody can set the time on. */
-  @Test
-  fun `the inspector offers bounded number fields for the hour and the minute`() {
+  test("the inspector offers bounded number fields for the hour and the minute") {
     val inserted = insert("m3/time-picker")
     val fields = reducer.propertyFields(inserted.first).associateBy { it.name }
 
@@ -103,8 +92,7 @@ class DialogAndPickerTest {
     )
   }
 
-  @Test
-  fun `a dialog exports as the real Material modal with distinct action slots`() {
+  test("a dialog exports as the real Material modal with distinct action slots") {
     val source = exportOf("m3/dialog")
 
     assertTrue("AlertDialog(" in source, source)
@@ -114,8 +102,7 @@ class DialogAndPickerTest {
     assertTrue("BuilderDialogSurface(" !in source, source)
   }
 
-  @Test
-  fun `an exported picker carries the document's own date and time, never the clock`() {
+  test("an exported picker carries the document's own date and time, never the clock") {
     val date = exportOf("m3/date-picker")
     val time = exportOf("m3/time-picker")
 
@@ -133,8 +120,7 @@ class DialogAndPickerTest {
     assertTrue("TimePicker(" in time, time)
   }
 
-  @Test
-  fun `the typed modes export as Material's own input components`() {
+  test("the typed modes export as Material's own input components") {
     val date = exportOf("m3/date-picker", "mode" to "input")
     val time = exportOf("m3/time-picker", "mode" to "input")
 
@@ -149,8 +135,7 @@ class DialogAndPickerTest {
    * #75: the screen's own export (the component-record projection the editor's code pane and the
    * served export use) writes the time picker from its record, both modes, rather than refusing it.
    */
-  @Test
-  fun `the screen export writes a time picker from its component record`() {
+  test("the screen export writes a time picker from its component record") {
     val dial = screenCodeOf("m3/time-picker")
     val input = screenCodeOf("m3/time-picker", "mode" to "input")
 
@@ -161,8 +146,7 @@ class DialogAndPickerTest {
     assertTrue("TimePicker(" !in input, input)
   }
 
-  @Test
-  fun `an ISO date becomes the epoch millisecond the calendar opens on`() {
+  test("an ISO date becomes the epoch millisecond the calendar opens on") {
     // Epoch itself, a leap day, and a date after one — the three cases a civil-date conversion gets
     // wrong when its month arithmetic special-cases February.
     assertEquals(0L, isoDateToEpochMillis("1970-01-01"))
@@ -173,52 +157,66 @@ class DialogAndPickerTest {
     assertNull(isoDateToEpochMillis("2024-13-01"))
     assertNull(isoDateToEpochMillis(""))
   }
-
-  private fun exportOf(componentId: String, vararg properties: Pair<String, String>): String {
-    val inserted = insert(componentId)
-    val edited =
-      properties.fold(inserted.first) { state, (name, value) ->
-        reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(inserted.second, name, value))
-      }
-    // Export the whole design, not the node re-rooted: a root that is also someone's child is
-    // correctly refused.
-    return CapabilityComposeCodeExporter.export(edited.document, catalog).requireSource()
-  }
-
-  /** [componentId] inserted into a blank screen, whose every other node the record covers. */
-  private fun screenCodeOf(componentId: String, vararg properties: Pair<String, String>): String {
-    val blank = blankUiBuilderDocument("picker", document.catalogPin, document.environment)
-    val box = blank.nodes.values.first { it.componentId == "layout/box" }.id
-    val initial = reducer.initial(blank, selectedNodeId = box)
-    val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
-    val nodeId = assertNotNull(inserted.selectedNodeId)
-    val edited =
-      properties.fold(inserted) { state, (name, value) ->
-        reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(nodeId, name, value))
-      }
-    return assertIs<EditorGeneratedCode.Source>(
-        reducer.generatedCode(edited.document),
-        reducer.generatedCode(edited.document).toString(),
-      )
-      .kotlin
-  }
-
-  private fun Pair<UiBuilderEditorState, String>.text(nodeId: String): String =
-    first.document.nodes.getValue(nodeId).stringProperty("text")
-
-  private fun insert(componentId: String): Pair<UiBuilderEditorState, String> {
-    val initial = reducer.initial(document, selectedNodeId = "main-background")
-    val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
-    assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
-    return inserted to assertNotNull(inserted.selectedNodeId)
-  }
-
-  private fun UiBuilderNode.stringProperty(name: String): String =
-    (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun exportOf(componentId: String, vararg properties: Pair<String, String>): String {
+  val inserted = insert(componentId)
+  val edited =
+    properties.fold(inserted.first) { state, (name, value) ->
+      reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(inserted.second, name, value))
+    }
+  // Export the whole design, not the node re-rooted: a root that is also someone's child is
+  // correctly refused.
+  return CapabilityComposeCodeExporter.export(edited.document, catalog).requireSource()
+}
+
+/** [componentId] inserted into a blank screen, whose every other node the record covers. */
+private fun screenCodeOf(componentId: String, vararg properties: Pair<String, String>): String {
+  val blank = blankUiBuilderDocument("picker", document.catalogPin, document.environment)
+  val box = blank.nodes.values.first { it.componentId == "layout/box" }.id
+  val initial = reducer.initial(blank, selectedNodeId = box)
+  val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
+  val nodeId = assertNotNull(inserted.selectedNodeId)
+  val edited =
+    properties.fold(inserted) { state, (name, value) ->
+      reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(nodeId, name, value))
+    }
+  return assertIs<EditorGeneratedCode.Source>(
+      reducer.generatedCode(edited.document),
+      reducer.generatedCode(edited.document).toString(),
+    )
+    .kotlin
+}
+
+private fun Pair<UiBuilderEditorState, String>.text(nodeId: String): String =
+  first.document.nodes.getValue(nodeId).stringProperty("text")
+
+private fun insert(componentId: String): Pair<UiBuilderEditorState, String> {
+  val initial = reducer.initial(document, selectedNodeId = "main-background")
+  val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
+  assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
+  return inserted to assertNotNull(inserted.selectedNodeId)
+}
+
+private fun UiBuilderNode.stringProperty(name: String): String =
+  (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

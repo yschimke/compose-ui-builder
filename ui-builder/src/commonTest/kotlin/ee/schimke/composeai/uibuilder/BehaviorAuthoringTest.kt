@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.reconcilePreviewState
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderStateWrites
 import ee.schimke.composeai.uibuilder.client.toProtocolSubmission
@@ -11,45 +12,8 @@ import ee.schimke.composeai.uibuilder.local.*
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class BehaviorAuthoringTest {
-  private fun obj(source: String) = Json.parseToJsonElement(source).jsonObject
-
-  private val flag =
-    obj(
-      """{"type":"value","valueType":"bool","nullable":false,"initialValue":false,"persistence":"preview"}""",
-    )
-  private val actions =
-    Json.parseToJsonElement("""[{"type":"toggle","variable":"expanded"}]""").jsonArray
-
-  private fun document() =
-    UiBuilderDocument(
-      "compose-ui-builder-document/v1-candidate",
-      "design",
-      "Test",
-      0,
-      obj("{}"),
-      obj("{}"),
-      obj("{}"),
-      listOf("button"),
-      mapOf("button" to UiBuilderNode("button", "m3/button")),
-    )
-
-  private fun command(id: String, revision: Int, vararg operations: DesignOperation) =
-    DesignCommand("design", id, "actor", "browser", revision, operations.toList())
-
-  private fun apply(
-    state: CollaborationState,
-    id: String,
-    vararg operations: DesignOperation,
-  ): CollaborationState {
-    val result =
-      CollaborationReducer.apply(state, command(id, state.document.revision, *operations))
-    assertIs<CommandOutcome.Accepted>(result.outcome)
-    return result.state
-  }
-
-  @Test
-  fun `declarations and ordered event bindings use the released wire in both directions`() {
+val BehaviorAuthoringTest by testSuite {
+  test("declarations and ordered event bindings use the released wire in both directions") {
     val operations =
       listOf(
         DesignOperation.SetStateVariable("expanded", flag),
@@ -64,24 +28,28 @@ class BehaviorAuthoringTest {
     assertEquals(operations, roundTrip)
   }
 
-  @Test
-  fun `declare bind clear remove and undo redo retain exact state`() {
+  test("declare bind clear remove and undo redo retain exact state") {
     var state =
-      apply(
+      applyBehaviorAuthoring(
         CollaborationState(document()),
         "declare",
         DesignOperation.SetStateVariable("expanded", flag),
       )
-    state = apply(state, "bind", DesignOperation.SetEventBinding("button", "click", actions))
+    state =
+      applyBehaviorAuthoring(
+        state,
+        "bind",
+        DesignOperation.SetEventBinding("button", "click", actions),
+      )
     val wired = state.document
     state =
-      apply(
+      applyBehaviorAuthoring(
         state,
         "clear",
         DesignOperation.SetEventBinding("button", "click", JsonArray(emptyList())),
       )
     assertTrue(state.document.nodes.getValue("button").eventBindings.isEmpty())
-    state = apply(state, "remove", DesignOperation.RemoveStateVariable("expanded"))
+    state = applyBehaviorAuthoring(state, "remove", DesignOperation.RemoveStateVariable("expanded"))
     val undoRemove =
       CollaborationReducer.undo(
         state,
@@ -110,8 +78,7 @@ class BehaviorAuthoringTest {
     assertTrue(redoRemove.state.document.stateVariables.isEmpty())
   }
 
-  @Test
-  fun `an action may write a formula over state, typed against what the variable holds`() {
+  test("an action may write a formula over state, typed against what the variable holds") {
     val number =
       obj(
         """{"type":"value","valueType":"float","nullable":false,"initialValue":40,"persistence":"preview"}""",
@@ -129,7 +96,7 @@ class BehaviorAuthoringTest {
         )
         .jsonArray
     val state =
-      apply(
+      applyBehaviorAuthoring(
         CollaborationState(document()),
         "formula",
         DesignOperation.SetStateVariable("x", number),
@@ -179,10 +146,9 @@ class BehaviorAuthoringTest {
     )
   }
 
-  @Test
-  fun `removing or narrowing live state is refused atomically`() {
+  test("removing or narrowing live state is refused atomically") {
     val state =
-      apply(
+      applyBehaviorAuthoring(
         CollaborationState(document()),
         "wire",
         DesignOperation.SetStateVariable("expanded", flag),
@@ -204,8 +170,7 @@ class BehaviorAuthoringTest {
       }
   }
 
-  @Test
-  fun `state removal cannot strand a binding nested in a modifier`() {
+  test("state removal cannot strand a binding nested in a modifier") {
     val node =
       document()
         .nodes
@@ -233,10 +198,9 @@ class BehaviorAuthoringTest {
     assertEquals("modifiers", assertIs<CommandOutcome.Rejected>(result.outcome).field)
   }
 
-  @Test
-  fun `collaborator overwrite prevents undo and equal values still count as a write`() {
+  test("collaborator overwrite prevents undo and equal values still count as a write") {
     val first =
-      apply(
+      applyBehaviorAuthoring(
         CollaborationState(document()),
         "one",
         DesignOperation.SetStateVariable("expanded", flag),
@@ -259,15 +223,19 @@ class BehaviorAuthoringTest {
     )
   }
 
-  @Test
-  fun `undo declaration fails if another edit has since bound it`() {
+  test("undo declaration fails if another edit has since bound it") {
     var state =
-      apply(
+      applyBehaviorAuthoring(
         CollaborationState(document()),
         "declare",
         DesignOperation.SetStateVariable("expanded", flag),
       )
-    state = apply(state, "bind", DesignOperation.SetEventBinding("button", "click", actions))
+    state =
+      applyBehaviorAuthoring(
+        state,
+        "bind",
+        DesignOperation.SetEventBinding("button", "click", actions),
+      )
     val undo =
       CollaborationReducer.undo(
         state,
@@ -280,8 +248,7 @@ class BehaviorAuthoringTest {
     assertEquals(state.document, undo.state.document)
   }
 
-  @Test
-  fun `ordered actions read previous writes instead of a stale snapshot`() {
+  test("ordered actions read previous writes instead of a stale snapshot") {
     val twice = JsonArray(actions + actions)
     assertEquals(
       listOf("expanded" to "true", "expanded" to "false"),
@@ -289,8 +256,7 @@ class BehaviorAuthoringTest {
     )
   }
 
-  @Test
-  fun `declaration edits update preview defaults without resetting other interactions`() {
+  test("declaration edits update preview defaults without resetting other interactions") {
     val before = JsonObject(mapOf("expanded" to flag, "unchanged" to flag, "removed" to flag))
     val changed = JsonObject(flag + ("initialValue" to JsonPrimitive(true)))
     val after = JsonObject(mapOf("expanded" to changed, "unchanged" to flag, "added" to flag))
@@ -306,4 +272,40 @@ class BehaviorAuthoringTest {
       preview,
     )
   }
+}
+
+private fun obj(source: String) = Json.parseToJsonElement(source).jsonObject
+
+private val flag =
+  obj(
+    """{"type":"value","valueType":"bool","nullable":false,"initialValue":false,"persistence":"preview"}""",
+  )
+
+private val actions =
+  Json.parseToJsonElement("""[{"type":"toggle","variable":"expanded"}]""").jsonArray
+
+private fun document() =
+  UiBuilderDocument(
+    "compose-ui-builder-document/v1-candidate",
+    "design",
+    "Test",
+    0,
+    obj("{}"),
+    obj("{}"),
+    obj("{}"),
+    listOf("button"),
+    mapOf("button" to UiBuilderNode("button", "m3/button")),
+  )
+
+private fun command(id: String, revision: Int, vararg operations: DesignOperation) =
+  DesignCommand("design", id, "actor", "browser", revision, operations.toList())
+
+private fun applyBehaviorAuthoring(
+  state: CollaborationState,
+  id: String,
+  vararg operations: DesignOperation,
+): CollaborationState {
+  val result = CollaborationReducer.apply(state, command(id, state.document.revision, *operations))
+  assertIs<CommandOutcome.Accepted>(result.outcome)
+  return result.state
 }

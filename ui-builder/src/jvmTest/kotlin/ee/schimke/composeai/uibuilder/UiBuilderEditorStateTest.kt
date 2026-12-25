@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.uiBuilderStateWrite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorClipboard
@@ -27,7 +28,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
 import ee.schimke.composeai.uibuilder.renderer.sdk.GoogleMaterialIcons
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -41,17 +41,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-class UiBuilderEditorStateTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `clipping profile is a view setting that survives a document refresh`() {
+val UiBuilderEditorStateTest by testSuite {
+  test("clipping profile is a view setting that survives a document refresh") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val clipped = reducer.reduce(initial, UiBuilderEditorEvent.ToggleWearWidgetClipContent)
     assertTrue(clipped.wearWidgetClipContent)
@@ -64,8 +55,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `catalog search preserves scaffold container and composable kinds`() {
+  test("catalog search preserves scaffold container and composable kinds") {
     val items = reducer.catalogItems("")
 
     assertTrue(items.any { it.kind == EditorComponentKind.Scaffold })
@@ -83,8 +73,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `insert edit and reorder are collaboration reducer operations`() {
+  test("insert edit and reorder are collaboration reducer operations") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/text"))
     val inserted =
@@ -130,8 +119,7 @@ class UiBuilderEditorStateTest {
     assertEquals(insertedId, children[children.lastIndex - 1])
   }
 
-  @Test
-  fun `a canvas drop inserts into a compatible slot under the pointer not the selection`() {
+  test("a canvas drop inserts into a compatible slot under the pointer not the selection") {
     val selectedElsewhere = reducer.initial(document, selectedNodeId = "root-surface")
     val pointerTarget = ParentSlot("discover-grid", "items")
 
@@ -148,8 +136,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `a canvas drop materializes a declared empty slot omitted by a persisted node`() {
+  test("a canvas drop materializes a declared empty slot omitted by a persisted node") {
     val initial = reducer.initial(document, selectedNodeId = "chip-news")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/icon"))
     assertEquals(ParentSlot("chip-news", "leadingIcon"), target)
@@ -164,8 +151,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `configured live actor emits one uniquely scoped accepted submission`() {
+  test("configured live actor emits one uniquely scoped accepted submission") {
     val liveReducer = UiBuilderEditorReducer(catalog, actorId = "github:alice", clientId = "tab-a")
     val initial = liveReducer.initial(document, selectedNodeId = "main-episode-title")
     val edited =
@@ -182,8 +168,7 @@ class UiBuilderEditorStateTest {
     assertNull(liveReducer.acceptedSubmission(edited, edited))
   }
 
-  @Test
-  fun `screen environment is document level validated and undoable without changing nodes`() {
+  test("screen environment is document level validated and undoable without changing nodes") {
     val initial = reducer.initial(document, selectedNodeId = "main-episode-title")
     val originalNodes = initial.document.nodes
     val updated =
@@ -238,8 +223,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document, rejected.document)
   }
 
-  @Test
-  fun `Google icon edit uses the typed inspector collaboration command`() {
+  test("Google icon edit uses the typed inspector collaboration command") {
     val initial = reducer.initial(document, selectedNodeId = "search-leading-icon")
     val edited =
       reducer.reduce(
@@ -263,8 +247,7 @@ class UiBuilderEditorStateTest {
     assertIs<DesignOperation.SetProperty>(submission.command.operations.single())
   }
 
-  @Test
-  fun `Google icon picker and capability allowlist stay in sync`() {
+  test("Google icon picker and capability allowlist stay in sync") {
     val allowed =
       catalog.componentsById
         .getValue("m3/icon")
@@ -284,8 +267,7 @@ class UiBuilderEditorStateTest {
     assertEquals(allowed, field.choices.toSet())
   }
 
-  @Test
-  fun `typed property edit rejects an icon outside the Google catalog`() {
+  test("typed property edit rejects an icon outside the Google catalog") {
     val initial = reducer.initial(document, selectedNodeId = "search-leading-icon")
     val edited =
       reducer.reduce(
@@ -297,8 +279,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document, edited.document)
   }
 
-  @Test
-  fun `top level theme is one validated collaborative batch`() {
+  test("top level theme is one validated collaborative batch") {
     val initial = reducer.initial(document)
     val themed =
       reducer.reduce(
@@ -343,8 +324,7 @@ class UiBuilderEditorStateTest {
     assertFalse(THEME_PRIMARY in undone.document.nodes.getValue("root-surface").properties)
   }
 
-  @Test
-  fun `invalid theme input is rejected without a partial document change`() {
+  test("invalid theme input is rejected without a partial document change") {
     val initial = reducer.initial(document)
     val attempted =
       reducer.reduce(
@@ -358,8 +338,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document, attempted.document)
   }
 
-  @Test
-  fun `insert rejects an incompatible destination without changing the document`() {
+  test("insert rejects an incompatible destination without changing the document") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val attempted =
       reducer.reduce(
@@ -375,8 +354,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.nodes, attempted.document.nodes)
   }
 
-  @Test
-  fun `inspector derives typed fields for scaffold container and Jetcaster text`() {
+  test("inspector derives typed fields for scaffold container and Jetcaster text") {
     val scaffold = reducer.propertyFields(reducer.initial(document, "pane-scaffold"))
     assertEquals(EditorPropertyControl.Enum, scaffold.single { it.name == "layoutMode" }.control)
     assertEquals(
@@ -406,8 +384,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `typed commits validate before one authoritative property operation`() {
+  test("typed commits validate before one authoritative property operation") {
     val initial = reducer.initial(document, "pane-scaffold")
     val invalid =
       reducer.reduce(
@@ -455,8 +432,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `enum boolean and color edits preserve catalog value shapes`() {
+  test("enum boolean and color edits preserve catalog value shapes") {
     val initial = reducer.initial(document, "pane-scaffold")
     val enumEdited =
       reducer.reduce(
@@ -521,8 +497,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `Text line ranges and positive weight reject with a located error`() {
+  test("Text line ranges and positive weight reject with a located error") {
     val initial = reducer.initial(document, "detail-podcast-title")
     val maxExpanded =
       reducer.reduce(
@@ -555,8 +530,7 @@ class UiBuilderEditorStateTest {
     assertTrue(weightRejection.message.contains("0.1..100"))
   }
 
-  @Test
-  fun `required search input subtree is capability valid and committed atomically`() {
+  test("required search input subtree is capability valid and committed atomically") {
     val initial = reducer.initial(document, selectedNodeId = "main-background")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/search-bar"))
     val inserted =
@@ -575,8 +549,7 @@ class UiBuilderEditorStateTest {
     assertEquals("m3/search-input-field", inserted.document.nodes.getValue(inputId).componentId)
   }
 
-  @Test
-  fun `cyclic required slot defaults reject without applying partial nodes`() {
+  test("cyclic required slot defaults reject without applying partial nodes") {
     val box = catalog.componentsById.getValue("layout/box")
     val cyclicCatalog =
       catalog.copy(
@@ -608,8 +581,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.nodes, attempted.document.nodes)
   }
 
-  @Test
-  fun `layer tree follows authored slot order and records parents`() {
+  test("layer tree follows authored slot order and records parents") {
     val rows = reducer.treeRows(document)
 
     assertEquals(108, rows.size)
@@ -619,8 +591,7 @@ class UiBuilderEditorStateTest {
     assertEquals(ParentSlot("main-content", "children"), discover.parent)
   }
 
-  @Test
-  fun `duplicate copies a complete subtree in one validated batch`() {
+  test("duplicate copies a complete subtree in one validated batch") {
     val initial = reducer.initial(document, selectedNodeId = "main-episode-card")
     val sourceIds = subtreeIds(document, "main-episode-card")
     val duplicated = reducer.reduce(initial, UiBuilderEditorEvent.DuplicateSelected)
@@ -673,8 +644,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `delete and duplicate reject before violating roots or slot cardinality`() {
+  test("delete and duplicate reject before violating roots or slot cardinality") {
     val requiredChild = reducer.initial(document, selectedNodeId = "main-content")
 
     assertFalse(reducer.canDeleteSelected(requiredChild))
@@ -692,8 +662,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document, reducer.reduce(soleRoot, UiBuilderEditorEvent.DeleteSelected).document)
   }
 
-  @Test
-  fun `delete removes the selected subtree atomically and undo redo restore actor history`() {
+  test("delete removes the selected subtree atomically and undo redo restore actor history") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/text"))
     val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent("m3/text", target))
@@ -719,8 +688,7 @@ class UiBuilderEditorStateTest {
     assertFalse(redone.canRedo)
   }
 
-  @Test
-  fun `undo targets the latest active editor operation not another actor command`() {
+  test("undo targets the latest active editor operation not another actor command") {
     val initial = reducer.initial(document, selectedNodeId = "discover-grid")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/text"))
     val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent("m3/text", target))
@@ -756,18 +724,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  private fun subtreeIds(document: UiBuilderDocument, rootId: String): Set<String> = buildSet {
-    fun visit(nodeId: String) {
-      add(nodeId)
-      document.nodes.getValue(nodeId).slots.values.flatten().forEach(::visit)
-    }
-    visit(rootId)
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `a copied subtree pastes into a different parent, with fresh ids for every node`() {
+  test("a copied subtree pastes into a different parent, with fresh ids for every node") {
     val copied =
       reducer.reduce(reducer.initial(document, "discover-grid"), UiBuilderEditorEvent.CopySelected)
     val clipboard = assertIs<EditorClipboard>(copied.clipboard)
@@ -788,8 +745,7 @@ class UiBuilderEditorStateTest {
     assertEquals(clipboard.nodes.size, added.size, added.toString())
   }
 
-  @Test
-  fun `pasting twice from one clipboard makes two subtrees, not one silent failure`() {
+  test("pasting twice from one clipboard makes two subtrees, not one silent failure") {
     val copied =
       reducer.reduce(reducer.initial(document, "discover-grid"), UiBuilderEditorEvent.CopySelected)
     val once = reducer.reduce(copied, UiBuilderEditorEvent.Paste)
@@ -801,8 +757,7 @@ class UiBuilderEditorStateTest {
     assertTrue(first in twice.document.nodes && second in twice.document.nodes)
   }
 
-  @Test
-  fun `a cut subtree is still pasteable, because the clipboard is detached`() {
+  test("a cut subtree is still pasteable, because the clipboard is detached") {
     // The point of snapshotting rather than referencing by id: by paste time the source is gone.
     val initial = reducer.initial(document, "discover-grid")
     val cut = reducer.reduce(initial, UiBuilderEditorEvent.CutSelected)
@@ -816,8 +771,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `copying is not an undo step`() {
+  test("copying is not an undo step") {
     // Undo after a copy has to undo the edit before it, not the copy. Copying touches the editor,
     // never the document, so it must not consume a sequence number or record an operation.
     val initial = reducer.initial(document, "discover-grid")
@@ -828,8 +782,7 @@ class UiBuilderEditorStateTest {
     assertEquals(initial.canUndo, copied.canUndo)
   }
 
-  @Test
-  fun `a rejected cut leaves the clipboard alone`() {
+  test("a rejected cut leaves the clipboard alone") {
     // Otherwise the editor claims to hold a subtree the user can still see in the document.
     val root = document.roots.single()
     val initial = reducer.initial(document, root)
@@ -840,8 +793,7 @@ class UiBuilderEditorStateTest {
     assertTrue(root in cut.document.nodes)
   }
 
-  @Test
-  fun `paste is offered on the clipboard's component, not the selection's`() {
+  test("paste is offered on the clipboard's component, not the selection's") {
     val copied =
       reducer.reduce(reducer.initial(document, "discover-grid"), UiBuilderEditorEvent.CopySelected)
     assertTrue(reducer.canPaste(copied))
@@ -849,8 +801,7 @@ class UiBuilderEditorStateTest {
     assertFalse(reducer.canPaste(reducer.initial(document, "discover-grid")))
   }
 
-  @Test
-  fun `arrow selection walks the flattened tree, the way the layers panel reads`() {
+  test("arrow selection walks the flattened tree, the way the layers panel reads") {
     val rows = reducer.treeRows(document)
     val initial = reducer.initial(document, rows.first().nodeId)
 
@@ -863,8 +814,7 @@ class UiBuilderEditorStateTest {
     assertEquals(rows.first().nodeId, back.selectedNodeId)
   }
 
-  @Test
-  fun `selection steps that have nowhere to go stay put rather than wrapping`() {
+  test("selection steps that have nowhere to go stay put rather than wrapping") {
     val rows = reducer.treeRows(document)
     val top = reducer.initial(document, rows.first().nodeId)
     val bottom = reducer.initial(document, rows.last().nodeId)
@@ -883,8 +833,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `into a container selects its first child, and out selects the parent`() {
+  test("into a container selects its first child, and out selects the parent") {
     val rows = reducer.treeRows(document)
     val parentRow = rows.first { row -> rows.any { it.parent?.nodeId == row.nodeId } }
     val firstChild = rows.first { it.parent?.nodeId == parentRow.nodeId }
@@ -903,8 +852,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `moving into a container never selects a sibling by mistake`() {
+  test("moving into a container never selects a sibling by mistake") {
     // A leaf's next row is its sibling or its uncle, and "go into this" must select neither.
     val rows = reducer.treeRows(document)
     val leaf = rows.last { row -> rows.none { it.parent?.nodeId == row.nodeId } }
@@ -918,8 +866,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `selection by keyboard is not an undo step`() {
+  test("selection by keyboard is not an undo step") {
     val initial = reducer.initial(document, reducer.treeRows(document).first().nodeId)
     val moved =
       reducer.reduce(initial, UiBuilderEditorEvent.SelectRelative(EditorSelectionMove.Next))
@@ -928,8 +875,7 @@ class UiBuilderEditorStateTest {
     assertEquals(initial.document.revision, moved.document.revision)
   }
 
-  @Test
-  fun `a node reorders among its siblings from the keyboard, as dragging it would`() {
+  test("a node reorders among its siblings from the keyboard, as dragging it would") {
     val rows = reducer.treeRows(document)
     fun siblingsOf(parent: ParentSlot?, in_: List<EditorTreeRow>) =
       in_.filter { it.parent == parent }.map { it.nodeId }
@@ -950,8 +896,7 @@ class UiBuilderEditorStateTest {
     assertEquals(sibling.nodeId, moved.selectedNodeId)
   }
 
-  @Test
-  fun `a text layer is named by what it says, and still shows its type`() {
+  test("a text layer is named by what it says, and still shows its type") {
     val rows = reducer.treeRows(document)
     val texts = rows.filter { it.componentId == "m3/text" }
     assertTrue(texts.isNotEmpty(), "fixture should contain text nodes")
@@ -965,8 +910,7 @@ class UiBuilderEditorStateTest {
     assertTrue(texts.map { it.label }.toSet().size > 1, texts.map { it.label }.toString())
   }
 
-  @Test
-  fun `a component with nothing to say keeps its component name`() {
+  test("a component with nothing to say keeps its component name") {
     val rows = reducer.treeRows(document)
     val containers = rows.filter {
       it.componentId == "layout/column" || it.componentId == "m3/card"
@@ -977,14 +921,12 @@ class UiBuilderEditorStateTest {
     }
   }
 
-  @Test
-  fun `a layer name is one line, however much text the node holds`() {
+  test("a layer name is one line, however much text the node holds") {
     val texts = reducer.treeRows(document).filter { it.componentId == "m3/text" }
     texts.forEach { assertTrue(it.label.length <= 40, "${it.nodeId}: ${it.label.length}") }
   }
 
-  @Test
-  fun `toggling adds and removes without disturbing the rest of the selection`() {
+  test("toggling adds and removes without disturbing the rest of the selection") {
     val rows = reducer.treeRows(document)
     val a = rows[0].nodeId
     val b = rows[1].nodeId
@@ -1002,8 +944,7 @@ class UiBuilderEditorStateTest {
     assertEquals(listOf(a, c), without.selection)
   }
 
-  @Test
-  fun `a plain select replaces the selection rather than growing it`() {
+  test("a plain select replaces the selection rather than growing it") {
     val rows = reducer.treeRows(document)
     val two =
       reducer.reduce(
@@ -1015,8 +956,7 @@ class UiBuilderEditorStateTest {
     assertEquals(listOf(rows[2].nodeId), replaced.selection)
   }
 
-  @Test
-  fun `a range covers everything between the anchor and the click, in tree order`() {
+  test("a range covers everything between the anchor and the click, in tree order") {
     val rows = reducer.treeRows(document)
     val extended =
       reducer.reduce(
@@ -1029,8 +969,7 @@ class UiBuilderEditorStateTest {
     assertEquals(rows[3].nodeId, extended.selectedNodeId)
   }
 
-  @Test
-  fun `a range extends backwards too`() {
+  test("a range extends backwards too") {
     val rows = reducer.treeRows(document)
     val back =
       reducer.reduce(
@@ -1041,8 +980,7 @@ class UiBuilderEditorStateTest {
     assertEquals(rows.subList(1, 4).map { it.nodeId }.toSet(), back.selection.toSet())
   }
 
-  @Test
-  fun `deleting several nodes is one undo step`() {
+  test("deleting several nodes is one undo step") {
     val rows = reducer.treeRows(document)
     val siblings =
       rows
@@ -1059,8 +997,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision + 1, deleted.document.revision)
   }
 
-  @Test
-  fun `a selected descendant is not deleted twice by its selected ancestor`() {
+  test("a selected descendant is not deleted twice by its selected ancestor") {
     val rows = reducer.treeRows(document)
     val parentRow = rows.first { row -> rows.any { it.parent?.nodeId == row.nodeId } }
     val child = rows.first { it.parent?.nodeId == parentRow.nodeId }
@@ -1079,14 +1016,13 @@ class UiBuilderEditorStateTest {
     }
   }
 
-  @Test
-  fun `a slot at its minimum refuses the whole delete rather than half of it`() {
+  test("a slot at its minimum refuses the whole delete rather than half of it") {
     // Cumulative, not one-at-a-time: asking of each node separately says yes twice and the second
     // delete is rejected halfway through, leaving a partial delete nobody asked for.
     val rows = reducer.treeRows(document)
     val group =
       rows.groupBy { it.parent }.values.firstOrNull { it.size > 1 && it.first().parent != null }
-        ?: return
+        ?: return@test
     val all = group.map { it.nodeId }
     val everything =
       all.drop(1).fold(reducer.initial(document, all.first())) { state, id ->
@@ -1104,8 +1040,7 @@ class UiBuilderEditorStateTest {
     if (!reducer.canDeleteSelected(everything)) assertEquals(all.size, survivors)
   }
 
-  @Test
-  fun `copying a multi-node selection pastes all of it, in order`() {
+  test("copying a multi-node selection pastes all of it, in order") {
     val rows = reducer.treeRows(document)
     val siblings =
       rows.groupBy { it.parent }.values.first { it.size > 2 && it.first().parent != null }
@@ -1124,8 +1059,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision + 1, pasted.document.revision)
   }
 
-  @Test
-  fun `copying an ancestor and its descendant does not put the subtree on the clipboard twice`() {
+  test("copying an ancestor and its descendant does not put the subtree on the clipboard twice") {
     val rows = reducer.treeRows(document)
     val parentRow = rows.first { row -> rows.any { it.parent?.nodeId == row.nodeId } }
     val child = rows.first { it.parent?.nodeId == parentRow.nodeId }
@@ -1140,8 +1074,7 @@ class UiBuilderEditorStateTest {
     assertEquals(listOf(parentRow.nodeId), assertIs<EditorClipboard>(copied.clipboard).rootNodeIds)
   }
 
-  @Test
-  fun `duplicating a multi-node selection copies all of it, beside each original`() {
+  test("duplicating a multi-node selection copies all of it, beside each original") {
     val rows = reducer.treeRows(document)
     val siblings =
       rows.groupBy { it.parent }.values.first { it.size > 2 && it.first().parent != null }
@@ -1157,8 +1090,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision + 1, duplicated.document.revision)
   }
 
-  @Test
-  fun `editing one field changes every selected node that declares it`() {
+  test("editing one field changes every selected node that declares it") {
     val texts = reducer.treeRows(document).filter { it.componentId == "m3/text" }.take(2)
     assertEquals(2, texts.size)
     val selected =
@@ -1185,8 +1117,7 @@ class UiBuilderEditorStateTest {
     assertEquals(2, edited.selection.size)
   }
 
-  @Test
-  fun `a multi-selection offers only the properties every component declares`() {
+  test("a multi-selection offers only the properties every component declares") {
     val rows = reducer.treeRows(document)
     val text = rows.first { it.componentId == "m3/text" }
     val other = rows.first { it.componentId != "m3/text" && it.parent != null }
@@ -1204,8 +1135,7 @@ class UiBuilderEditorStateTest {
     assertEquals(textOnly.toSet() intersect otherOnly.toSet(), names)
   }
 
-  @Test
-  fun `a field whose nodes disagree reads as mixed and shows no value`() {
+  test("a field whose nodes disagree reads as mixed and shows no value") {
     val texts = reducer.treeRows(document).filter { it.componentId == "m3/text" }.take(2)
     val selected =
       reducer.reduce(
@@ -1220,8 +1150,7 @@ class UiBuilderEditorStateTest {
     assertEquals(2, field.nodeCount)
   }
 
-  @Test
-  fun `a single selection is unchanged by any of this`() {
+  test("a single selection is unchanged by any of this") {
     val text = reducer.treeRows(document).first { it.componentId == "m3/text" }
     val fields = reducer.propertyFields(reducer.initial(document, text.nodeId))
 
@@ -1232,8 +1161,7 @@ class UiBuilderEditorStateTest {
     }
   }
 
-  @Test
-  fun `a state-bound property refuses a literal rather than corrupting the binding`() {
+  test("a state-bound property refuses a literal rather than corrupting the binding") {
     // `search-input.value` is bound to `searchQuery` (`{"type": "state", "variable":
     // "searchQuery"}`); reusing that type for a literal commit would produce a state read naming no
     // variable, so it is refused.
@@ -1250,8 +1178,7 @@ class UiBuilderEditorStateTest {
     assertEquals(bound, edited.document.nodes.getValue("search-input").properties["value"])
   }
 
-  @Test
-  fun `a bound property can be unbound and bound again`() {
+  test("a bound property can be unbound and bound again") {
     // `m3/filter-chip.selected` is declared ["boolean", "string"], so the catalog admits both a
     // literal and a state read there. The fixture binds it with `stateEquals`.
     val state = reducer.initial(document, "chip-crime")
@@ -1288,8 +1215,7 @@ class UiBuilderEditorStateTest {
     assertEquals(variable, encoded.jsonObject["variable"]?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `a text property can bind a string state through scalar catalog metadata`() {
+  test("a text property can bind a string state through scalar catalog metadata") {
     val variable = "searchQuery"
     val text = reducer.treeRows(document).first { it.componentId == "m3/text" }
     val attempted =
@@ -1311,8 +1237,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `a search field's query unbinds to text`() {
+  test("a search field's query unbinds to text") {
     // `m3/search-input-field.value` is declared ["object", "string"]: a state read or literal text.
     // Unbinding produces a literal, as the catalog allows.
     val unbound =
@@ -1326,8 +1251,7 @@ class UiBuilderEditorStateTest {
     assertEquals("string", value.jsonObject["type"]?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `binding to a variable the design does not declare is refused`() {
+  test("binding to a variable the design does not declare is refused") {
     // A property bound to an undeclared name reads as null at render time and generates nothing at
     // export, so the builder must not be able to produce one.
     val attempted =
@@ -1348,8 +1272,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `wrapping puts the selection inside a new container, in one step`() {
+  test("wrapping puts the selection inside a new container, in one step") {
     val rows = reducer.treeRows(document)
     val siblings =
       rows.groupBy { it.parent }.values.first { it.size > 2 && it.first().parent != null }
@@ -1357,7 +1280,7 @@ class UiBuilderEditorStateTest {
     val selected =
       reducer.reduce(reducer.initial(document, two[0]), UiBuilderEditorEvent.ToggleNode(two[1]))
 
-    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return
+    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return@test
     val wrapped =
       reducer.reduce(selected, UiBuilderEditorEvent.WrapSelection(candidate.componentId))
     val containerId = assertIs<String>(wrapped.selectedNodeId)
@@ -1375,8 +1298,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision + 1, wrapped.document.revision)
   }
 
-  @Test
-  fun `wrapping keeps the selection's place in its parent`() {
+  test("wrapping keeps the selection's place in its parent") {
     val rows = reducer.treeRows(document)
     val siblings =
       rows.groupBy { it.parent }.values.first { it.size > 2 && it.first().parent != null }
@@ -1386,7 +1308,7 @@ class UiBuilderEditorStateTest {
     val before = siblings.map { it.nodeId }
     val selected =
       reducer.reduce(reducer.initial(document, two[0]), UiBuilderEditorEvent.ToggleNode(two[1]))
-    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return
+    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return@test
     val wrapped =
       reducer.reduce(selected, UiBuilderEditorEvent.WrapSelection(candidate.componentId))
 
@@ -1395,8 +1317,7 @@ class UiBuilderEditorStateTest {
     assertEquals(before.dropLast(2), after.dropLast(1))
   }
 
-  @Test
-  fun `a selection spread across two parents cannot be wrapped`() {
+  test("a selection spread across two parents cannot be wrapped") {
     // Leaves from two different parents (a node selected with its own ancestor is reduced away by
     // `selectionRoots`): wrapping would have to move nodes somewhere the document never put them,
     // so it's refused.
@@ -1419,8 +1340,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision, attempted.document.revision)
   }
 
-  @Test
-  fun `only containers whose slot accepts the whole selection are offered`() {
+  test("only containers whose slot accepts the whole selection are offered") {
     val rows = reducer.treeRows(document)
     val text = rows.first { it.componentId == "m3/text" && it.parent != null }
     val candidates = reducer.wrapCandidates(reducer.initial(document, text.nodeId))
@@ -1439,8 +1359,7 @@ class UiBuilderEditorStateTest {
     }
   }
 
-  @Test
-  fun `wrapping and unwrapping returns the document to where it started`() {
+  test("wrapping and unwrapping returns the document to where it started") {
     // Wrap without unwrap is a one-way door, and worse than for a binding: a container added by
     // mistake cannot be deleted either, because deleting it takes the children with it.
     val rows = reducer.treeRows(document)
@@ -1451,7 +1370,7 @@ class UiBuilderEditorStateTest {
     val two = siblings.take(2).map { it.nodeId }
     val selected =
       reducer.reduce(reducer.initial(document, two[0]), UiBuilderEditorEvent.ToggleNode(two[1]))
-    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return
+    val candidate = reducer.wrapCandidates(selected).firstOrNull() ?: return@test
 
     val wrapped =
       reducer.reduce(selected, UiBuilderEditorEvent.WrapSelection(candidate.componentId))
@@ -1464,8 +1383,7 @@ class UiBuilderEditorStateTest {
     assertFalse(wrapped.selectedNodeId!! in unwrapped.document.nodes)
   }
 
-  @Test
-  fun `unwrapping keeps the children rather than deleting them with their container`() {
+  test("unwrapping keeps the children rather than deleting them with their container") {
     // Deleting the container first would take its subtree; the move-then-delete order is the whole
     // correctness of this operation.
     val rows = reducer.treeRows(document)
@@ -1474,7 +1392,7 @@ class UiBuilderEditorStateTest {
     }
     val children = rows.filter { it.parent?.nodeId == container.nodeId }.map { it.nodeId }
     val state = reducer.initial(document, container.nodeId)
-    if (!reducer.canUnwrapSelected(state)) return
+    if (!reducer.canUnwrapSelected(state)) return@test
 
     val unwrapped = reducer.reduce(state, UiBuilderEditorEvent.UnwrapSelection)
 
@@ -1486,8 +1404,7 @@ class UiBuilderEditorStateTest {
     assertEquals(document.revision + 1, unwrapped.document.revision)
   }
 
-  @Test
-  fun `a node with no children cannot be unwrapped`() {
+  test("a node with no children cannot be unwrapped") {
     val rows = reducer.treeRows(document)
     val leaf = rows.first { row ->
       row.parent != null && rows.none { it.parent?.nodeId == row.nodeId }
@@ -1496,8 +1413,7 @@ class UiBuilderEditorStateTest {
     assertFalse(reducer.canUnwrapSelected(reducer.initial(document, leaf.nodeId)))
   }
 
-  @Test
-  fun `unwrap is offered only where the parent would accept the children`() {
+  test("unwrap is offered only where the parent would accept the children") {
     val rows = reducer.treeRows(document)
     rows
       .filter { it.parent != null }
@@ -1513,8 +1429,7 @@ class UiBuilderEditorStateTest {
       }
   }
 
-  @Test
-  fun `a state name that becomes a Kotlin keyword is refused at creation`() {
+  test("a state name that becomes a Kotlin keyword is refused at creation") {
     // `identifier()` does not escape keywords (`var when: Boolean`), and variables can't be renamed
     // later, so creation must refuse it.
     val failure =
@@ -1530,8 +1445,7 @@ class UiBuilderEditorStateTest {
     assertTrue(failure.message.orEmpty().contains("keyword"), failure.message.orEmpty())
   }
 
-  @Test
-  fun `two state names that export to one identifier are refused at creation`() {
+  test("two state names that export to one identifier are refused at creation") {
     // `identifier()` drops separators, so both of these become `fooBar` and declare the same
     // variable twice. Distinct on the wire, identical in the generated Kotlin.
     val failure =
@@ -1557,8 +1471,7 @@ class UiBuilderEditorStateTest {
    * The document from `/ui-builder/a`: with the blank scaffold selected, a lazy grid goes to the
    * body box, and the top bar is offered only to what belongs in one.
    */
-  @Test
-  fun `a grid added with the blank scaffold selected goes into the body and not the top bar`() {
+  test("a grid added with the blank scaffold selected goes into the body and not the top bar") {
     val blank = blankUiBuilderDocument("a", document.catalogPin, document.environment, emptyList())
     val scaffoldId = blank.roots.single()
     val bodyId = blank.nodes.getValue(scaffoldId).slots.getValue("content").single()
@@ -1582,8 +1495,7 @@ class UiBuilderEditorStateTest {
     assertEquals(blank.nodes, inserted.document.nodes)
   }
 
-  @Test
-  fun `a from-scratch design can declare state and bind a property to it`() {
+  test("a from-scratch design can declare state and bind a property to it") {
     // The whole point of declaring at creation: without it a new design has no state, nothing can
     // add one, and `BindPropertyToState` has nothing to offer. This is the end-to-end path.
     val blank =
@@ -1618,8 +1530,7 @@ class UiBuilderEditorStateTest {
     assertEquals("expanded", encoded["variable"]?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `a component can be inserted already wired to toggle a flag`() {
+  test("a component can be inserted already wired to toggle a flag") {
     // Completes the from-scratch story: declare state, bind something to read it, insert a control
     // that writes it. Insertion is the only moment the wire lets a client attach an event binding.
     val blank =
@@ -1651,8 +1562,7 @@ class UiBuilderEditorStateTest {
     assertEquals("expanded", action.getValue("variable").jsonPrimitive.content)
   }
 
-  @Test
-  fun `the action the editor writes is one the renderer actually performs`() {
+  test("the action the editor writes is one the renderer actually performs") {
     // The two halves have to agree, or the builder draws a button that does nothing when pressed.
     val blank =
       blankUiBuilderDocument(
@@ -1682,8 +1592,7 @@ class UiBuilderEditorStateTest {
     )
   }
 
-  @Test
-  fun `a counter button increments the canvas value and exports an addition`() {
+  test("a counter button increments the canvas value and exports an addition") {
     val blank =
       blankUiBuilderDocument(
         "counter",
@@ -1719,8 +1628,7 @@ class UiBuilderEditorStateTest {
     assertTrue("count += 2" in source, source)
   }
 
-  @Test
-  fun `incrementing something that is not a number is refused`() {
+  test("incrementing something that is not a number is refused") {
     val blank =
       blankUiBuilderDocument(
         "counter",
@@ -1742,8 +1650,7 @@ class UiBuilderEditorStateTest {
     assertIs<CommandOutcome.Rejected>(attempted.lastOutcome)
   }
 
-  @Test
-  fun `wiring a control to a variable the design does not declare is refused`() {
+  test("wiring a control to a variable the design does not declare is refused") {
     val blank = blankUiBuilderDocument("from-scratch", document.catalogPin, document.environment)
     val state = reducer.initial(blank, blank.roots.single())
     val target = requireNotNull(reducer.dropTarget(state, "m3/button"))
@@ -1762,8 +1669,7 @@ class UiBuilderEditorStateTest {
     assertEquals(blank.nodes.keys, attempted.document.nodes.keys)
   }
 
-  @Test
-  fun `wiring is offered only when the design has state to write`() {
+  test("wiring is offered only when the design has state to write") {
     val without = blankUiBuilderDocument("a", document.catalogPin, document.environment)
     val with =
       blankUiBuilderDocument(
@@ -1782,3 +1688,29 @@ class UiBuilderEditorStateTest {
     )
   }
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun subtreeIds(document: UiBuilderDocument, rootId: String): Set<String> = buildSet {
+  fun visit(nodeId: String) {
+    add(nodeId)
+    document.nodes.getValue(nodeId).slots.values.flatten().forEach(::visit)
+  }
+  visit(rootId)
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

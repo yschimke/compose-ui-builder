@@ -1,13 +1,13 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
 import kotlin.test.*
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The player proof reads exact output from the shared production exporter. */
-class RemoteDocumentJsonPlayerFixturesTest {
-  @Test
-  fun `write mutable string JSON for the real player proof`() {
+val RemoteDocumentJsonPlayerFixturesTest by testSuite {
+  test("write mutable string JSON for the real player proof") {
     val output = File("build/remote-json-strings").apply { mkdirs() }
     listOf("Ready", "Changed", "@second", "$" + "second", "", "Résumé 👋").forEachIndexed {
       index,
@@ -21,8 +21,7 @@ class RemoteDocumentJsonPlayerFixturesTest {
     }
   }
 
-  @Test
-  fun `write production JSON for the real player proof`() {
+  test("write production JSON for the real player proof") {
     val scenarios =
       mapOf(
         "Integer" to listOf(JsonPrimitive(10), JsonPrimitive(20)),
@@ -49,8 +48,7 @@ class RemoteDocumentJsonPlayerFixturesTest {
     }
   }
 
-  @Test
-  fun `write recipe JSON for the real player proof`() {
+  test("write recipe JSON for the real player proof") {
     val output = File("build/remote-json-recipes").apply { mkdirs() }
     val documents =
       mapOf(

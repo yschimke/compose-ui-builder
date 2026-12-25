@@ -1,15 +1,14 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 
-class CanvasNodeResolutionTest {
-  @Test
-  fun `component arguments and state resolve before an adapter reads properties`() {
+val CanvasNodeResolutionTest by testSuite {
+  test("component arguments and state resolve before an adapter reads properties") {
     val node =
       UiBuilderNode(
         id = "body",
@@ -42,8 +41,7 @@ class CanvasNodeResolutionTest {
     assertEquals(true, resolved.value("selected").boolean)
   }
 
-  @Test
-  fun `a colour expression may read a theme-colour argument`() {
+  test("a colour expression may read a theme-colour argument") {
     val node =
       UiBuilderNode(
         id = "button",
@@ -89,10 +87,10 @@ class CanvasNodeResolutionTest {
     assertEquals("colorToken", (colour.getValue("type") as JsonPrimitive).content)
     assertEquals("primary", resolved.value("containerColor").content)
   }
-
-  private fun wrapper(type: String, value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  private fun UiBuilderNode.value(name: String) =
-    (properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive
 }
+
+private fun wrapper(type: String, value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+private fun UiBuilderNode.value(name: String) =
+  (properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive

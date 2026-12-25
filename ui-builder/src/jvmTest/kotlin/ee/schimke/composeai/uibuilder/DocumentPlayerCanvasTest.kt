@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.compose.composeSupportReport
 import ee.schimke.composeai.rcplayer.protocol.RcAccessibilitySemantics
 import ee.schimke.composeai.rcplayer.protocol.RcCanvasLayout
@@ -44,7 +47,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -58,41 +60,15 @@ import kotlinx.serialization.json.JsonPrimitive
  * tagged component's box comes back as its node's bounds, and an export with no tags (or one the
  * player cannot read) is not played.
  */
-@OptIn(ExperimentalTestApi::class)
-class DocumentPlayerCanvasTest {
-  private val design =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "canvas",
-      title = "Canvas",
-      revision = 3,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("column"),
-      nodes =
-        mapOf(
-          "column" to
-            UiBuilderNode(
-              id = "column",
-              componentId = "layout/column",
-              slots = mapOf("children" to listOf("gauge", "button")),
-            ),
-          "gauge" to UiBuilderNode(id = "gauge", componentId = "vendor/gauge"),
-          "button" to UiBuilderNode(id = "button", componentId = "vendor/button"),
-        ),
-    )
-
-  @Test
-  fun `each tagged component is its node, and an untagged export is not played`() {
+val DocumentPlayerCanvasTest by testSuite {
+  test("each tagged component is its node, and an untagged export is not played") {
     val played = assertNotNull(playedCanvasDocument(design, encoded(tagged = true)))
     assertEquals(mapOf(3 to "column", 5 to "gauge", 6 to "button"), played.nodeOfComponent)
     assertNull(playedCanvasDocument(design, encoded(tagged = false)))
     assertNull(playedCanvasDocument(design, "bm90IGFuIHJj"))
   }
 
-  @Test
-  fun `a component clickable with no click of its own is still played`() {
+  test("a component clickable with no click of its own is still played") {
     val document = RcDocumentCodec.decode(Base64.Default.decode(encoded(true, clickable = true)))
     // The player's own report flags it; the editor, which takes no press, plays it anyway.
     assertEquals(1, document.composeSupportReport().issues.size)
@@ -100,8 +76,7 @@ class DocumentPlayerCanvasTest {
     assertEquals("button", played.nodeOfComponent[6])
   }
 
-  @Test
-  fun `the canvas asks for a tagged export and reports where each node drew`() =
+  test("the canvas asks for a tagged export and reports where each node drew") {
     runDesktopComposeUiTest(width = 200, height = 200) {
       val asked = mutableListOf<UiBuilderDocument>()
       var inspection: UiBuilderCanvasInspection? = null
@@ -144,9 +119,9 @@ class DocumentPlayerCanvasTest {
         boxes(inspection!!.editor),
       )
     }
+  }
 
-  @Test
-  fun `the selected node is outlined over the picture, and not while selection is off`() =
+  test("the selected node is outlined over the picture, and not while selection is off") {
     runDesktopComposeUiTest(width = 100, height = 100) {
       var inspection: UiBuilderCanvasInspection? = null
       var selectionEnabled by mutableStateOf(true)
@@ -176,9 +151,9 @@ class DocumentPlayerCanvasTest {
       waitForIdle()
       assertNotEquals(Color(0xff6750a4), pixel(15, 10))
     }
+  }
 
-  @Test
-  fun `a deleted node stops being selectable before the next export answers`() =
+  test("a deleted node stops being selectable before the next export answers") {
     runDesktopComposeUiTest(width = 100, height = 100) {
       var inspection: UiBuilderCanvasInspection? = null
       var current by mutableStateOf(design)
@@ -209,69 +184,91 @@ class DocumentPlayerCanvasTest {
       waitUntil { inspection?.editor?.nodes?.none { it.nodeId == "button" } == true }
       assertEquals(listOf("column", "gauge"), inspection!!.editor.nodes.map { it.nodeId }.sorted())
     }
+  }
+}
 
-  /** A column holding two fixed-size canvases, tagged as the export tags them where [tagged]. */
-  private fun encoded(tagged: Boolean, clickable: Boolean = false): String {
-    val end = RcNoArg(RcOpcodes.CONTAINER_END)
-    fun width(px: Float) = RcWidthModifier(RcDimensionType.EXACT, RcFloatWord.literal(px))
-    fun height(px: Float) = RcHeightModifier(RcDimensionType.EXACT, RcFloatWord.literal(px))
-    fun tag(textId: Int) =
-      if (!tagged) emptyList()
-      else
-        listOf(
-          RcAccessibilitySemantics(
-            contentDescriptionId = textId,
-            role = RcAccessibilitySemantics.ROLE_UNKNOWN,
-            textId = 0,
-            stateDescriptionId = 0,
-            mode = RcAccessibilitySemantics.MODE_SET,
-            enabled = true,
-            // The button says it is clickable, with no click of its own (an unwired Button).
-            clickable = clickable && textId == 12,
+private val CANVAS_SURFACE =
+  ee.schimke.composeai.uibuilder.editor.UiBuilderCanvasSurface(
+    widthDp = 100f,
+    heightDp = 100f,
+    density = 1f,
+    mode =
+      ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceModeV2.AUTHORING_UNROLLED,
+    interactive = false,
+  )
+
+private val design =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "canvas",
+    title = "Canvas",
+    revision = 3,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("column"),
+    nodes =
+      mapOf(
+        "column" to
+          UiBuilderNode(
+            id = "column",
+            componentId = "layout/column",
+            slots = mapOf("children" to listOf("gauge", "button")),
           ),
-        )
-    val document =
-      RcDocument(
-        RcHeader(RcVersion(1, 0, 0), legacyWidth = 100, legacyHeight = 100, modern = false),
-        listOf(
-          RcTextData(10, NativeNodeTags.tag("column")),
-          RcTextData(11, NativeNodeTags.tag("gauge")),
-          RcTextData(12, NativeNodeTags.tag("button")),
-          RcRootLayout(1),
-          RcLayoutContent(2),
-          RcColumnLayout(3, 30, 1, 4, RcFloatWord.literal(0f)),
-          width(60f),
-          height(50f),
-          *tag(10).toTypedArray(),
-          RcLayoutContent(4),
-          RcCanvasLayout(5, 50),
-          width(40f),
-          height(10f),
-          *tag(11).toTypedArray(),
-          end,
-          RcCanvasLayout(6, 60),
-          width(30f),
-          height(20f),
-          *tag(12).toTypedArray(),
-          end,
-          end,
-          end,
-          end,
-          end,
+        "gauge" to UiBuilderNode(id = "gauge", componentId = "vendor/gauge"),
+        "button" to UiBuilderNode(id = "button", componentId = "vendor/button"),
+      ),
+  )
+
+/** A column holding two fixed-size canvases, tagged as the export tags them where [tagged]. */
+private fun encoded(tagged: Boolean, clickable: Boolean = false): String {
+  val end = RcNoArg(RcOpcodes.CONTAINER_END)
+  fun width(px: Float) = RcWidthModifier(RcDimensionType.EXACT, RcFloatWord.literal(px))
+  fun height(px: Float) = RcHeightModifier(RcDimensionType.EXACT, RcFloatWord.literal(px))
+  fun tag(textId: Int) =
+    if (!tagged) emptyList()
+    else
+      listOf(
+        RcAccessibilitySemantics(
+          contentDescriptionId = textId,
+          role = RcAccessibilitySemantics.ROLE_UNKNOWN,
+          textId = 0,
+          stateDescriptionId = 0,
+          mode = RcAccessibilitySemantics.MODE_SET,
+          enabled = true,
+          // The button says it is clickable, with no click of its own (an unwired Button).
+          clickable = clickable && textId == 12,
         ),
       )
-    return Base64.Default.encode(RcDocumentCodec.encode(document))
-  }
-
-  private companion object {
-    val CANVAS_SURFACE =
-      ee.schimke.composeai.uibuilder.editor.UiBuilderCanvasSurface(
-        widthDp = 100f,
-        heightDp = 100f,
-        density = 1f,
-        mode =
-          ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceModeV2.AUTHORING_UNROLLED,
-        interactive = false,
-      )
-  }
+  val document =
+    RcDocument(
+      RcHeader(RcVersion(1, 0, 0), legacyWidth = 100, legacyHeight = 100, modern = false),
+      listOf(
+        RcTextData(10, NativeNodeTags.tag("column")),
+        RcTextData(11, NativeNodeTags.tag("gauge")),
+        RcTextData(12, NativeNodeTags.tag("button")),
+        RcRootLayout(1),
+        RcLayoutContent(2),
+        RcColumnLayout(3, 30, 1, 4, RcFloatWord.literal(0f)),
+        width(60f),
+        height(50f),
+        *tag(10).toTypedArray(),
+        RcLayoutContent(4),
+        RcCanvasLayout(5, 50),
+        width(40f),
+        height(10f),
+        *tag(11).toTypedArray(),
+        end,
+        RcCanvasLayout(6, 60),
+        width(30f),
+        height(20f),
+        *tag(12).toTypedArray(),
+        end,
+        end,
+        end,
+        end,
+        end,
+      ),
+    )
+  return Base64.Default.encode(RcDocumentCodec.encode(document))
 }

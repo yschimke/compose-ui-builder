@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.NewDesignLink
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
@@ -18,7 +21,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignScreen
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignTemplate
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -29,53 +31,27 @@ import kotlinx.serialization.json.jsonObject
  * reopens the form as it was, a bare home URL stays bare until someone picks, and "New mobile app"
  * creates without the form.
  */
-@OptIn(ExperimentalTestApi::class)
-class NewDesignLinkScreenTest {
-  private val catalogs =
-    listOf(
-      UiBuilderNewDesignCatalog(
-        systemId = "m3-catalog",
-        label = "Mobile app",
-        primary = true,
-        templates =
-          listOf(
-            UiBuilderNewDesignTemplate("blank", "Blank", ""),
-            UiBuilderNewDesignTemplate("jetcaster-discover", "Discover", ""),
-          ),
-      ),
-      UiBuilderNewDesignCatalog(
-        systemId = "wff-watchface",
-        label = "Watch face",
-        primary = true,
-        platform = UiBuilderCatalogPlatform.WATCH_FACE,
-        templates =
-          listOf(
-            UiBuilderNewDesignTemplate("analog-watch-face", "Analog Watch Face", ""),
-            UiBuilderNewDesignTemplate("digital-watch-face", "Digital Watch Face", ""),
-          ),
-      ),
-    )
-
-  @Test
-  fun `a link opens the form at its choices, and creating uses them`() = runComposeUiTest {
-    val created = mutableListOf<String>()
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        initialDesignId = "sunny-otter",
-        initialLink =
-          NewDesignLink(device = "watch", kind = "watchface", template = "digital-watch-face"),
-        onCreate = { catalog, _, template, _, _ -> created += "$catalog/$template" },
-      )
+val NewDesignLinkScreenTest by testSuite {
+  test("a link opens the form at its choices, and creating uses them") {
+    runComposeUiTest {
+      val created = mutableListOf<String>()
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          initialDesignId = "sunny-otter",
+          initialLink =
+            NewDesignLink(device = "watch", kind = "watchface", template = "digital-watch-face"),
+          onCreate = { catalog, _, template, _, _ -> created += "$catalog/$template" },
+        )
+      }
+      onNodeWithText("Digital Watch Face").performScrollTo().assertIsSelected()
+      onNodeWithText("Create").performScrollTo().performClick()
+      assertEquals(listOf("wff-watchface/digital-watch-face"), created)
     }
-    onNodeWithText("Digital Watch Face").performScrollTo().assertIsSelected()
-    onNodeWithText("Create").performScrollTo().performClick()
-    assertEquals(listOf("wff-watchface/digital-watch-face"), created)
   }
 
-  @Test
-  fun `a bare home page writes nothing until a choice changes, then every choice`() =
+  test("a bare home page writes nothing until a choice changes, then every choice") {
     runComposeUiTest {
       val written = mutableListOf<NewDesignLink>()
       setContent {
@@ -111,18 +87,21 @@ class NewDesignLinkScreenTest {
         written.last(),
       )
     }
+  }
 
-  @Test
-  fun `the overflow menu makes another design like this one in one click`() =
+  test("the overflow menu makes another design like this one in one click") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val catalog =
         CapabilityCatalogParser.parse(
-          checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+          checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+            .readText(),
         )
       val document =
         UiBuilderReducer.replay(
             Json.parseToJsonElement(
-                checkNotNull(javaClass.getResource("/jetcaster-discover-operations-v1.json"))
+                checkNotNull(
+                    object {}.javaClass.getResource("/jetcaster-discover-operations-v1.json"),
+                  )
                   .readText(),
               )
               .jsonObject,
@@ -153,4 +132,30 @@ class NewDesignLinkScreenTest {
       // No form on the way.
       onNodeWithText("Create a new design").assertDoesNotExist()
     }
+  }
 }
+
+private val catalogs =
+  listOf(
+    UiBuilderNewDesignCatalog(
+      systemId = "m3-catalog",
+      label = "Mobile app",
+      primary = true,
+      templates =
+        listOf(
+          UiBuilderNewDesignTemplate("blank", "Blank", ""),
+          UiBuilderNewDesignTemplate("jetcaster-discover", "Discover", ""),
+        ),
+    ),
+    UiBuilderNewDesignCatalog(
+      systemId = "wff-watchface",
+      label = "Watch face",
+      primary = true,
+      platform = UiBuilderCatalogPlatform.WATCH_FACE,
+      templates =
+        listOf(
+          UiBuilderNewDesignTemplate("analog-watch-face", "Analog Watch Face", ""),
+          UiBuilderNewDesignTemplate("digital-watch-face", "Digital Watch Face", ""),
+        ),
+    ),
+  )

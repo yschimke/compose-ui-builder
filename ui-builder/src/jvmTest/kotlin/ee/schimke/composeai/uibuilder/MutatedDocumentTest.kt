@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityIssueCode
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -29,29 +29,13 @@ import kotlinx.serialization.json.put
  * Mutations write the document directly, to test what the validator does with a bad document
  * however it arrived; the editor's own doors are tested at the bottom.
  */
-class MutatedDocumentTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val validator = CapabilityValidator(catalog)
-  private val generator = UiBuilderTreeGenerator(catalog, reducer)
-  private val jetcaster =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val blank = blankUiBuilderDocument("mutated", jetcaster.catalogPin, jetcaster.environment)
-
-  /** A generated document with a scaffold, a box and a few components under them. */
-  private val valid = generator.generate(seed = 7, inserts = 12, start = blank).document
-
-  @Test
-  fun `the document the mutations start from is itself valid`() {
+val MutatedDocumentTest by testSuite {
+  test("the document the mutations start from is itself valid") {
     assertEquals(emptyList(), validator.validate(valid).issues)
     assertEquals(emptyList(), validateDocumentForExport(valid, catalog))
   }
 
-  @Test
-  fun `a child in a slot that does not accept it is refused`() {
+  test("a child in a slot that does not accept it is refused") {
     // The `/ui-builder/a` shape: a lazy grid in a scaffold's top bar. The grid is a
     // `Container`, which is what the old rule took as enough; the missing `TopBar` is the finding.
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
@@ -67,8 +51,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.INCOMPATIBLE_SLOT_CHILD, scaffold.id)
   }
 
-  @Test
-  fun `a required slot emptied is refused`() {
+  test("a required slot emptied is refused") {
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
     val mutated =
       valid.copy(
@@ -82,8 +65,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.SLOT_CARDINALITY, scaffold.id)
   }
 
-  @Test
-  fun `a slot filled past its maximum is refused`() {
+  test("a slot filled past its maximum is refused") {
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
     val extra = UiBuilderNode(id = "extra-box", componentId = "layout/box")
     val content = scaffold.slots.getValue("content")
@@ -99,8 +81,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.SLOT_CARDINALITY, scaffold.id)
   }
 
-  @Test
-  fun `a slot naming a child that does not exist is refused`() {
+  test("a slot naming a child that does not exist is refused") {
     val box = valid.nodes.values.first { it.componentId == "layout/box" }
     val mutated =
       valid.copy(
@@ -119,8 +100,7 @@ class MutatedDocumentTest {
    * A child in an undeclared slot is refused; an empty entry is not, so a catalog can withdraw a
    * slot (like `m3/button.leadingIcon`) without invalidating stored documents.
    */
-  @Test
-  fun `a child in a slot the component does not declare is refused`() {
+  test("a child in a slot the component does not declare is refused") {
     val box = valid.nodes.values.first { it.componentId == "layout/box" }
     val stray = UiBuilderNode(id = "stray", componentId = "m3/icon")
     val mutated =
@@ -140,8 +120,7 @@ class MutatedDocumentTest {
     assertEquals(emptyList(), validator.validate(empty).issues)
   }
 
-  @Test
-  fun `a component the catalog does not declare is refused`() {
+  test("a component the catalog does not declare is refused") {
     val box = valid.nodes.values.first { it.componentId == "layout/box" }
     val mutated =
       valid.copy(nodes = valid.nodes + (box.id to box.copy(componentId = "m3/not-a-component")))
@@ -149,8 +128,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.UNKNOWN_COMPONENT, box.id)
   }
 
-  @Test
-  fun `a missing required property is refused`() {
+  test("a missing required property is refused") {
     val text = valid.nodes.values.first { it.componentId == "m3/text" }
     val mutated =
       valid.copy(
@@ -161,8 +139,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.MISSING_REQUIRED_PROPERTY, text.id)
   }
 
-  @Test
-  fun `an enum value the catalog does not allow is refused`() {
+  test("an enum value the catalog does not allow is refused") {
     val text = valid.nodes.values.first { it.componentId == "m3/text" }
     val mutated =
       valid.copy(
@@ -185,8 +162,7 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.INVALID_PROPERTY_VALUE, text.id)
   }
 
-  @Test
-  fun `a modifier the component does not allow is refused`() {
+  test("a modifier the component does not allow is refused") {
     val text = valid.nodes.values.first { it.componentId == "m3/text" }
     val mutated =
       valid.copy(
@@ -202,10 +178,9 @@ class MutatedDocumentTest {
     assertRefused(mutated, CapabilityIssueCode.UNKNOWN_MODIFIER, text.id)
   }
 
-  @Test
-  fun `a node in two slots at once is refused`() {
+  test("a node in two slots at once is refused") {
     val box = valid.nodes.values.first { it.componentId == "layout/box" }
-    val stolen = box.slots.getValue("children").firstOrNull() ?: return
+    val stolen = box.slots.getValue("children").firstOrNull() ?: return@test
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
     // The scaffold's top bar is not where it belongs either, but the point is the second parent:
     // any slot that accepts it would do, and `layout/box` is what a top bar takes.
@@ -222,8 +197,7 @@ class MutatedDocumentTest {
     assertGraphRefused(mutated, "DUPLICATE_NODE_REFERENCE")
   }
 
-  @Test
-  fun `a slot that leads back to an ancestor is refused`() {
+  test("a slot that leads back to an ancestor is refused") {
     val box = valid.nodes.values.first { it.componentId == "layout/box" }
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
     val mutated =
@@ -239,8 +213,7 @@ class MutatedDocumentTest {
    * Zero roots and two roots, which the export gate always refuses (see
    * yschimke/compose-preview-server#429).
    */
-  @Test
-  fun `a document without exactly one root is refused`() {
+  test("a document without exactly one root is refused") {
     assertGraphRefused(valid.copy(roots = emptyList()), "ROOT_CARDINALITY")
 
     val second = UiBuilderNode(id = "second-root", componentId = "layout/box")
@@ -250,8 +223,7 @@ class MutatedDocumentTest {
     )
   }
 
-  @Test
-  fun `a node nothing points at is refused`() {
+  test("a node nothing points at is refused") {
     val orphan = UiBuilderNode(id = "orphan", componentId = "layout/box")
 
     assertGraphRefused(valid.copy(nodes = valid.nodes + (orphan.id to orphan)), "UNREACHABLE_NODE")
@@ -261,8 +233,7 @@ class MutatedDocumentTest {
    * The same intent at the editor's door: a refused operation must leave the document exactly as it
    * was.
    */
-  @Test
-  fun `the editor refuses the same intents and changes nothing`() {
+  test("the editor refuses the same intents and changes nothing") {
     val scaffold = valid.nodes.values.first { it.componentId == "layout/scaffold" }
     val state = reducer.initial(valid, scaffold.id)
 
@@ -286,26 +257,59 @@ class MutatedDocumentTest {
     val deleted = reducer.reduce(selected, UiBuilderEditorEvent.DeleteSelected)
     assertEquals(valid.nodes, deleted.document.nodes)
   }
-
-  private fun assertRefused(
-    document: UiBuilderDocument,
-    code: CapabilityIssueCode,
-    nodeId: String,
-  ) {
-    val issues = validator.validate(document).issues
-    assertTrue(
-      issues.any { it.code == code && it.nodeId == nodeId },
-      "expected $code on $nodeId, got ${issues.map { "${it.code}@${it.nodeId}: ${it.message}" }}",
-    )
-  }
-
-  private fun assertGraphRefused(document: UiBuilderDocument, code: String) {
-    val issues = validateDocumentForExport(document, catalog)
-    assertTrue(
-      issues.any { it.code == code },
-      "expected $code, got ${issues.map { "${it.code}: ${it.message}" }}",
-    )
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val validator by lazy {
+  CapabilityValidator(catalog)
+}
+
+private val generator by lazy {
+  UiBuilderTreeGenerator(catalog, reducer)
+}
+
+private val jetcaster by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val blank by lazy {
+  blankUiBuilderDocument("mutated", jetcaster.catalogPin, jetcaster.environment)
+}
+
+/** A generated document with a scaffold, a box and a few components under them. */
+private val valid by lazy {
+  generator.generate(seed = 7, inserts = 12, start = blank).document
+}
+
+private fun assertRefused(
+  document: UiBuilderDocument,
+  code: CapabilityIssueCode,
+  nodeId: String,
+) {
+  val issues = validator.validate(document).issues
+  assertTrue(
+    issues.any { it.code == code && it.nodeId == nodeId },
+    "expected $code on $nodeId, got ${issues.map { "${it.code}@${it.nodeId}: ${it.message}" }}",
+  )
+}
+
+private fun assertGraphRefused(document: UiBuilderDocument, code: String) {
+  val issues = validateDocumentForExport(document, catalog)
+  assertTrue(
+    issues.any { it.code == code },
+    "expected $code, got ${issues.map { "${it.code}: ${it.message}" }}",
+  )
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

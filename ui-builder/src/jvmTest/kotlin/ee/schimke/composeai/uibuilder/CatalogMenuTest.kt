@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.ComponentMenu
 import ee.schimke.composeai.uibuilder.editor.EditorCatalogRow
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.menuVariantValues
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -25,22 +25,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * component. A pure function of the catalog and the open rows; rendering is covered by the chrome
  * previews.
  */
-class CatalogMenuTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val menu = catalog.componentMenu
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val state = reducer.initial(document, selectedNodeId = "discover-grid")
-
-  /** [state] with nothing in its design yet — the one place a root-only component can go. */
-  private val emptyDesign = reducer.initial(document.copy(roots = emptyList(), nodes = emptyMap()))
-
-  @Test
-  fun `the menu declaration covers this catalog and nothing else`() {
+val CatalogMenuTest by testSuite {
+  test("the menu declaration covers this catalog and nothing else") {
     // The shelf declaration lives in `statusSemantics` (see `ComponentMenu`) and can go stale; a
     // component with no shelf would silently fall back to its kind heading, so fail here.
     val known = catalog.components.map { it.componentId }.toSet()
@@ -62,8 +48,7 @@ class CatalogMenuTest {
     )
   }
 
-  @Test
-  fun `every declared variant property is an enum on the component that names it`() {
+  test("every declared variant property is an enum on the component that names it") {
     catalog.components.forEach { component ->
       val name = menu.variantPropertyOf(component.componentId) ?: return@forEach
       val property = component.propertiesByName[name]
@@ -80,8 +65,7 @@ class CatalogMenuTest {
     }
   }
 
-  @Test
-  fun `a catalog the table says nothing about keeps the kind headings`() {
+  test("a catalog the table says nothing about keeps the kind headings") {
     // What `wear-m3` and `remote-m3` get, and what this panel was before: a component with no
     // shelf falls back to its kind, so an unstyled catalog is unstyled rather than ungrouped.
     val unknown =
@@ -102,8 +86,7 @@ class CatalogMenuTest {
     )
   }
 
-  @Test
-  fun `families lead their components, in the order the catalog declares`() {
+  test("families lead their components, in the order the catalog declares") {
     val rows = reducer.catalogRows(state)
     val groups = rows.filterIsInstance<EditorCatalogRow.Group>().map { it.name }
 
@@ -123,8 +106,7 @@ class CatalogMenuTest {
     }
   }
 
-  @Test
-  fun `collapsing a family hides its components and keeps its count`() {
+  test("collapsing a family hides its components and keeps its count") {
     val collapsed =
       reducer.reduce(state, UiBuilderEditorEvent.ToggleCatalogGroup("Selection")).let(::rows)
     val selection =
@@ -141,8 +123,7 @@ class CatalogMenuTest {
     )
   }
 
-  @Test
-  fun `a card's variants are its catalog values, default first, and only when expanded`() {
+  test("a card's variants are its catalog values, default first, and only when expanded") {
     val card = component(rows(state), "m3/card")
 
     assertEquals(listOf("filled", "elevated", "outlined"), card.item.variants.map { it.value })
@@ -160,16 +141,14 @@ class CatalogMenuTest {
     assertEquals(0, variantRows(rows(expanded), "m3/text-field").size)
   }
 
-  @Test
-  fun `a component the catalog names no variant property for offers none`() {
+  test("a component the catalog names no variant property for offers none") {
     // `m3/icon.iconKey` is a large icon inventory, not a component variant. Declaring the variant
     // property rather than guessing from any enum is what keeps thousands of icons out of here.
     assertEquals(emptyList(), component(rows(state), "m3/icon").item.variants)
     assertEquals(emptyList(), component(rows(state), "layout/row").item.variants)
   }
 
-  @Test
-  fun `adding a variant inserts the component already carrying it`() {
+  test("adding a variant inserts the component already carrying it") {
     val outlined = component(rows(state), "m3/card").item.variants.single { it.value == "outlined" }
     val target = assertNotNull(reducer.dropTarget(state, "m3/card"))
 
@@ -188,8 +167,9 @@ class CatalogMenuTest {
     assertTrue(node.slots.getValue("content").isNotEmpty(), "outlined card arrived empty")
   }
 
-  @Test
-  fun `adding without a variant leaves the choice to the catalog, and the default row records it`() {
+  test(
+    "adding without a variant leaves the choice to the catalog, and the default row records it",
+  ) {
     val target = assertNotNull(reducer.dropTarget(state, "m3/card"))
 
     val plain = reducer.reduce(state, UiBuilderEditorEvent.InsertComponent("m3/card", target))
@@ -220,11 +200,7 @@ class CatalogMenuTest {
     )
   }
 
-  private fun inserted(state: UiBuilderEditorState) =
-    state.document.nodes.getValue(assertNotNull(state.selectedNodeId))
-
-  @Test
-  fun `a search opens what it matched and does not spend the collapse doing it`() {
+  test("a search opens what it matched and does not spend the collapse doing it") {
     val collapsed = reducer.reduce(state, UiBuilderEditorEvent.ToggleCatalogGroup("Containment"))
     val searching = reducer.reduce(collapsed, UiBuilderEditorEvent.SearchCatalog("outlined"))
 
@@ -238,8 +214,7 @@ class CatalogMenuTest {
     assertEquals(0, componentsUnder(rows(cleared), "Containment").size, "the collapse came back")
   }
 
-  @Test
-  fun `an exact component name leads broader search matches`() {
+  test("an exact component name leads broader search matches") {
     val searching = reducer.reduce(state, UiBuilderEditorEvent.SearchCatalog("Text"))
 
     assertEquals(
@@ -248,8 +223,7 @@ class CatalogMenuTest {
     )
   }
 
-  @Test
-  fun `a component the declaration does not know joins the shelf its kind names`() {
+  test("a component the declaration does not know joins the shelf its kind names") {
     // `remote-m3`'s real shape: its `widget-container-*` scaffolds fall back to the "Scaffolds"
     // kind label, which is also a declared shelf, so they join it rather than adding a second
     // heading.
@@ -289,8 +263,7 @@ class CatalogMenuTest {
     )
   }
 
-  @Test
-  fun `a second catalog declares its own shelves and gets them`() {
+  test("a second catalog declares its own shelves and gets them") {
     // `wear-m3`'s own ids, shelves and order, built as `wearM3Catalog` builds it: shelves come from
     // the catalog, not a table here.
     val wear =
@@ -331,8 +304,7 @@ class CatalogMenuTest {
     assertEquals(listOf("Screens", "Lists", "Content"), groups)
   }
 
-  @Test
-  fun `no two rows of one search answer to the same name`() {
+  test("no two rows of one search answer to the same name") {
     // `ui-builder-editor.spec.mjs` filters to "Text" and drags `getByRole("img", {name: "Drag
     // Text"})`; Playwright's strict mode fails on a second match, so variant rows qualify their
     // names. Checked for every possible query.
@@ -355,25 +327,57 @@ class CatalogMenuTest {
       )
     }
   }
-
-  private fun rows(state: UiBuilderEditorState) = reducer.catalogRows(state)
-
-  private fun componentsUnder(rows: List<EditorCatalogRow>, group: String) =
-    rows
-      .dropWhile { !(it is EditorCatalogRow.Group && it.name == group) }
-      .drop(1)
-      .takeWhile { it !is EditorCatalogRow.Group }
-      .filterIsInstance<EditorCatalogRow.Component>()
-
-  private fun component(rows: List<EditorCatalogRow>, componentId: String) =
-    rows.filterIsInstance<EditorCatalogRow.Component>().single {
-      it.item.componentId == componentId
-    }
-
-  private fun variantRows(rows: List<EditorCatalogRow>, componentId: String) =
-    rows.filterIsInstance<EditorCatalogRow.Variant>().filter {
-      it.variant.componentId == componentId
-    }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val menu by lazy {
+  catalog.componentMenu
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val state by lazy {
+  reducer.initial(document, selectedNodeId = "discover-grid")
+}
+
+/** [state] with nothing in its design yet — the one place a root-only component can go. */
+private val emptyDesign by lazy {
+  reducer.initial(document.copy(roots = emptyList(), nodes = emptyMap()))
+}
+
+private fun inserted(state: UiBuilderEditorState) =
+  state.document.nodes.getValue(assertNotNull(state.selectedNodeId))
+
+private fun rows(state: UiBuilderEditorState) = reducer.catalogRows(state)
+
+private fun componentsUnder(rows: List<EditorCatalogRow>, group: String) =
+  rows
+    .dropWhile { !(it is EditorCatalogRow.Group && it.name == group) }
+    .drop(1)
+    .takeWhile { it !is EditorCatalogRow.Group }
+    .filterIsInstance<EditorCatalogRow.Component>()
+
+private fun component(rows: List<EditorCatalogRow>, componentId: String) =
+  rows.filterIsInstance<EditorCatalogRow.Component>().single {
+    it.item.componentId == componentId
+  }
+
+private fun variantRows(rows: List<EditorCatalogRow>, componentId: String) =
+  rows.filterIsInstance<EditorCatalogRow.Variant>().filter {
+    it.variant.componentId == componentId
+  }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

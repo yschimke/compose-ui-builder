@@ -6,6 +6,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.compose.RcComposePlayer
 import ee.schimke.composeai.rcplayer.compose.RcTypefaceLoader
 import ee.schimke.composeai.rcplayer.protocol.RcCoreText
@@ -24,7 +25,6 @@ import ee.schimke.composeai.rcplayer.protocol.RcVersion
 import ee.schimke.composeai.uibuilder.canvas.hostTypefaces
 import ee.schimke.composeai.uibuilder.canvas.rememberHostTypefaces
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
@@ -35,50 +35,8 @@ import kotlin.test.assertSame
  * name (`orbitron`, `lobster two`); looked up verbatim the two never met, and every named face on a
  * Remote Compose canvas fell back to the default.
  */
-class CanvasTypefaceNamesTest {
-  private val fontsDir: File =
-    generateSequence(File(".").absoluteFile) { it.parentFile }
-      .map { File(it, "assets/rc-fonts") }
-      .first { File(it, "fonts.json").isFile }
-
-  private val orbitron =
-    FontFamily(Font("test:orbitron", File(fontsDir, "orbitron-variable.ttf").readBytes()))
-
-  private val end: RcOperation = RcNoArg(RcOpcodes.CONTAINER_END)
-
-  private fun document(family: String) =
-    RcDocument(
-      RcHeader(RcVersion(1, 1, 0)),
-      listOf(
-        RcTextData(50, family),
-        RcTextData(42, "Kitchen 21.5"),
-        RcRootLayout(-1),
-        RcLayoutContent(-2),
-        RcCoreText(
-          42,
-          listOf(IntValue(1, -7), FloatValue(5, RcFloatWord.literal(30f)), IntValue(8, 50)),
-        ),
-        RcLayoutContent(-107),
-        end,
-        end,
-        end,
-        end,
-      ),
-    )
-
-  private fun draw(document: RcDocument, typefaces: RcTypefaceLoader): Int {
-    val scene = ImageComposeScene(400, 100, Density(1f))
-    try {
-      scene.setContent { RcComposePlayer(document = document, typefaces = typefaces) }
-      scene.render()
-      return scene.render().encodeToData()!!.bytes.contentHashCode()
-    } finally {
-      scene.close()
-    }
-  }
-
-  @Test
-  fun aFaceKeyedByTheDocumentsSpellingIsTheOneThePlayerAsksFor() {
+val CanvasTypefaceNamesTest by testSuite {
+  test("a face keyed by the documents spelling is the one the player asks for") {
     val loaded = hostTypefaces(mapOf("google:Orbitron" to orbitron, "Lobster Two" to orbitron))
     assertSame(orbitron, loaded.typeface("orbitron"))
     assertSame(orbitron, loaded.typeface("lobster two"))
@@ -89,8 +47,7 @@ class CanvasTypefaceNamesTest {
    * A host map may load a family only when it is asked for it, listing none until then (the
    * production renderer's): the canvas still asks it.
    */
-  @Test
-  fun aFaceTheHostLoadsOnDemandIsUsed() {
+  test("a face the host loads on demand is used") {
     val onDemand =
       object : AbstractMap<String, FontFamily>() {
         override val entries: Set<Map.Entry<String, FontFamily>> = emptySet()
@@ -117,8 +74,7 @@ class CanvasTypefaceNamesTest {
   /**
    * The host's map fills in place as families load: a face that arrives later reaches the canvas.
    */
-  @Test
-  fun aFaceThatLoadsAfterTheCanvasComposesIsUsed() {
+  test("a face that loads after the canvas composes is used") {
     val fonts = mutableStateMapOf<String, FontFamily>()
     var loader: RcTypefaceLoader? = null
     val scene = ImageComposeScene(10, 10, Density(1f))
@@ -138,15 +94,59 @@ class CanvasTypefaceNamesTest {
     }
   }
 
-  @Test
-  fun theCanvasDrawsANamedFaceOnceItHasLoaded() {
+  testSuite("the canvas draws a named face once it has loaded") {
     for (family in listOf("google:Orbitron", "Orbitron")) {
-      val document = document(family)
-      assertNotEquals(
-        draw(document, hostTypefaces(emptyMap())),
-        draw(document, hostTypefaces(mapOf(family to orbitron))),
-        "$family drew in the default face with Orbitron loaded",
-      )
+      test(family) {
+        val document = document(family)
+        assertNotEquals(
+          draw(document, hostTypefaces(emptyMap())),
+          draw(document, hostTypefaces(mapOf(family to orbitron))),
+          "$family drew in the default face with Orbitron loaded",
+        )
+      }
     }
+  }
+}
+
+private val fontsDir: File by lazy {
+  generateSequence(File(".").absoluteFile) { it.parentFile }
+    .map { File(it, "assets/rc-fonts") }
+    .first { File(it, "fonts.json").isFile }
+}
+
+private val orbitron by lazy {
+  FontFamily(Font("test:orbitron", File(fontsDir, "orbitron-variable.ttf").readBytes()))
+}
+
+private val end: RcOperation = RcNoArg(RcOpcodes.CONTAINER_END)
+
+private fun document(family: String) =
+  RcDocument(
+    RcHeader(RcVersion(1, 1, 0)),
+    listOf(
+      RcTextData(50, family),
+      RcTextData(42, "Kitchen 21.5"),
+      RcRootLayout(-1),
+      RcLayoutContent(-2),
+      RcCoreText(
+        42,
+        listOf(IntValue(1, -7), FloatValue(5, RcFloatWord.literal(30f)), IntValue(8, 50)),
+      ),
+      RcLayoutContent(-107),
+      end,
+      end,
+      end,
+      end,
+    ),
+  )
+
+private fun draw(document: RcDocument, typefaces: RcTypefaceLoader): Int {
+  val scene = ImageComposeScene(400, 100, Density(1f))
+  try {
+    scene.setContent { RcComposePlayer(document = document, typefaces = typefaces) }
+    scene.render()
+    return scene.render().encodeToData()!!.bytes.contentHashCode()
+  } finally {
+    scene.close()
   }
 }

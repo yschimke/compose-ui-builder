@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.mcpapp
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignFiles
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlinx.serialization.json.Json
@@ -11,12 +11,8 @@ import kotlinx.serialization.json.Json
  * (source of the `state-actions.kt.txt` golden) has state, bindings and events: the fields a lossy
  * decode would drop first.
  */
-class McpAppUidRoundTripTest {
-  private val fixture: String =
-    checkNotNull(javaClass.classLoader.getResource("state-actions.uid")).readText()
-
-  @Test
-  fun `decoding and re-encoding the fixture loses nothing`() {
+val McpAppUidRoundTripTest by testSuite {
+  test("decoding and re-encoding the fixture loses nothing") {
     val encoded = UidDesignFiles.encode(UidDesignFiles.decode(fixture))
 
     // The same JSON, whatever the fixture's indentation: every field, every value.
@@ -25,8 +21,7 @@ class McpAppUidRoundTripTest {
     assertEquals(encoded, UidDesignFiles.encode(UidDesignFiles.decode(encoded)))
   }
 
-  @Test
-  fun `opening the fixture in the MCP App host and saving without an edit writes nothing`() {
+  test("opening the fixture in the MCP App host and saving without an edit writes nothing") {
     val uri = "host-resource://state-actions"
     val host = FakeMcpAppHost(uri, fixture)
     val session = McpAppDesignSession(host, McpAppFile("state-actions.uid", uri))
@@ -42,4 +37,8 @@ class McpAppUidRoundTripTest {
     assertEquals(emptyList(), host.writes)
     assertEquals(fixture, host.text)
   }
+}
+
+private val fixture: String by lazy {
+  checkNotNull(object {}.javaClass.classLoader.getResource("state-actions.uid")).readText()
 }

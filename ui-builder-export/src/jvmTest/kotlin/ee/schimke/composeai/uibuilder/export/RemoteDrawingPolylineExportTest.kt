@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,44 +14,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * A `draw/polyline` is a path built while the document is written, one segment per point, its
  * coordinates live formulas over the point's index.
  */
-class RemoteDrawingPolylineExportTest {
-  private fun formula(text: String) = UiExpressions.parseFormula(text, setOf("level")).toString()
-
-  private fun document(properties: String): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"plots","title":"Plots","revision":1,
-         "catalogPin":{},"environment":{},
-         "stateVariables":{"level":{"type":"value","valueType":"float","initialValue":0.5,
-           "nullable":false,"persistence":"session"}},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-            "slots":{"content":["canvas"]}},
-          "canvas":{"id":"canvas","componentId":"draw/canvas",
-            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
-            "slots":{"ops":["wave"]}},
-          "wave":{"id":"wave","componentId":"draw/polyline","properties":{$properties}}}}
-        """,
-      ) as JsonObject,
-    )
-
-  private val wave =
-    document(
-      """
-      "count":{"type":"float","value":12},
-      "pointXDp":${formula("@i * 8")},
-      "pointYDp":${formula("48 + sin(@i + time.continuousSecond) * 40 * level")},
-      "closed":{"type":"bool","value":true},
-      "style":{"type":"enum","value":"stroke"},
-      "strokeWidthDp":{"type":"float","value":2},
-      "color":{"type":"color","value":"#FF6750A4"}
-      """,
-    )
-
-  @Test
-  fun `points are a path built per index with live coordinates`() {
+val RemoteDrawingPolylineExportTest by testSuite {
+  test("points are a path built per index with live coordinates") {
     val source =
       assertIs<WearWidgetCodeExporter.Result.Emitted>(
           WearWidgetCodeExporter.export(wave, packageName = "proof.draw"),
@@ -71,8 +35,7 @@ class RemoteDrawingPolylineExportTest {
     assertContains(source, "import androidx.compose.remote.creation.compose.state.remotePath")
   }
 
-  @Test
-  fun `a polyline needs a literal count and both coordinates`() {
+  test("a polyline needs a literal count and both coordinates") {
     for ((properties, reason) in
       listOf(
         """"count":{"type":"float","value":1},"pointXDp":${formula("@i")},"pointYDp":${formula("@i")}""" to
@@ -90,8 +53,7 @@ class RemoteDrawingPolylineExportTest {
     }
   }
 
-  @Test
-  fun `the point formulas read the polyline's own index`() {
+  test("the point formulas read the polyline's own index") {
     assertEquals(UiValueKind.FLOAT, UiDrawing.indexKinds(wave, "wave")("i"))
     assertEquals(null, UiDrawing.indexKinds(wave, "canvas")("i"))
     assertTrue(
@@ -101,3 +63,38 @@ class RemoteDrawingPolylineExportTest {
     )
   }
 }
+
+private fun formula(text: String) = UiExpressions.parseFormula(text, setOf("level")).toString()
+
+private fun document(properties: String): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"plots","title":"Plots","revision":1,
+         "catalogPin":{},"environment":{},
+         "stateVariables":{"level":{"type":"value","valueType":"float","initialValue":0.5,
+           "nullable":false,"persistence":"session"}},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+            "slots":{"content":["canvas"]}},
+          "canvas":{"id":"canvas","componentId":"draw/canvas",
+            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
+            "slots":{"ops":["wave"]}},
+          "wave":{"id":"wave","componentId":"draw/polyline","properties":{$properties}}}}
+        """,
+    ) as JsonObject,
+  )
+
+private val wave =
+  document(
+    """
+      "count":{"type":"float","value":12},
+      "pointXDp":${formula("@i * 8")},
+      "pointYDp":${formula("48 + sin(@i + time.continuousSecond) * 40 * level")},
+      "closed":{"type":"bool","value":true},
+      "style":{"type":"enum","value":"stroke"},
+      "strokeWidthDp":{"type":"float","value":2},
+      "color":{"type":"color","value":"#FF6750A4"}
+      """,
+  )

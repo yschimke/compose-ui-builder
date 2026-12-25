@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation.Severity
 import java.io.File
 import kotlin.math.roundToInt
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -14,52 +14,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * The adaptive template (watchface-tools' `adaptive-watch-face`: the date, clock and step count
  * rise out of a 150 px bottom strip), broken one way at a time.
  */
-class WatchFaceAdaptiveValidationTest {
-  private val fixtures =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder") }
-      .first { it.isDirectory }
-
-  private fun design(catalog: String, name: String): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      File(fixtures, "$catalog/designs/$name.json").readText(),
-    )
-
-  private val template = design("rc-watchface", "adaptive-watch-face")
-
-  private fun value(v: Any): JsonObject =
-    JsonObject(
-      mapOf(
-        "type" to JsonPrimitive(if (v is String) "string" else "float"),
-        "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
-      ),
-    )
-
-  /** This design with [id]'s properties set to [values]. */
-  private fun UiBuilderDocument.with(
-    id: String,
-    vararg values: Pair<String, Any>,
-  ): UiBuilderDocument {
-    val node = nodes.getValue(id)
-    val properties = JsonObject(node.properties + values.map { (k, v) -> k to value(v) })
-    return copy(nodes = nodes + (id to node.copy(properties = properties)))
-  }
-
-  /** This design without the node [id] in [parent]'s slots. */
-  private fun UiBuilderDocument.without(parent: String, id: String): UiBuilderDocument {
-    val node = nodes.getValue(parent)
-    val slots = node.slots.mapValues { (_, ids) -> ids - id }
-    return copy(nodes = nodes - id + (parent to node.copy(slots = slots)))
-  }
-
-  private fun findings(document: UiBuilderDocument) = WatchFaceAdaptiveValidation.findings(document)
-
-  private fun codes(document: UiBuilderDocument, severity: Severity) =
-    findings(document).filter { it.severity == severity }.map { it.code to it.nodeId }
-
-  @Test
-  fun `the template's states keep its content clear, with one close fit to warn of`() {
+val WatchFaceAdaptiveValidationTest by testSuite {
+  test("the template's states keep its content clear, with one close fit to warn of") {
     val found = findings(template)
     assertEquals(emptyList(), found.filter { it.severity == Severity.ERROR }, found.toString())
     // The clock's 150 px text box, scaled to 0.75 and raised 60 px, ends 0.7 px above the step
@@ -71,8 +27,7 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue("0.7 px" in found.single().message, found.single().message)
   }
 
-  @Test
-  fun `the Remote Compose watch face format reports the findings as export diagnostics`() {
+  test("the Remote Compose watch face format reports the findings as export diagnostics") {
     val catalog =
       Json.parseToJsonElement(File(fixtures, "rc-watchface/ui-builder.json").readText())
         as JsonObject
@@ -87,13 +42,11 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals("steps", clearance.nodeId)
   }
 
-  @Test
-  fun `a face with no layout states has nothing to check`() {
+  test("a face with no layout states has nothing to check") {
     assertEquals(emptyList(), findings(design("rc-watchface", "remote-watch-face")))
   }
 
-  @Test
-  fun `content left in the strip is reported at the authored inset`() {
+  test("content left in the strip is reported at the authored inset") {
     // Without its pose, the step count stays at y 318..388, under the strip (y >= 300).
     val document = template.without("steps", "steps-inset")
     val errors =
@@ -102,38 +55,34 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue("150 px bottom strip" in errors.single().message, errors.single().message)
   }
 
-  @Test
-  fun `a pose that waits too long leaves content in a smaller strip`() {
+  test("a pose that waits too long leaves content in a smaller strip") {
     // Starting at 0.8, the slot has not moved when the host sends a 100 px strip (p 0.67).
-    val document = template.with("steps-inset", "windowStart" to 0.8)
+    val document = template.withWatchFaceAdaptiveValidation("steps-inset", "windowStart" to 0.8)
     val errors =
       findings(document).filter { it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE }
     assertTrue(errors.any { "100 px bottom strip" in it.message }, errors.toString())
   }
 
-  @Test
-  fun `text a pose shrinks below 24 px is an error once settled`() {
+  test("text a pose shrinks below 24 px is an error once settled") {
     // 104 px time text at 0.2 is 20.8 px.
-    val document = template.with("clock-group-inset", "scale" to 0.2)
+    val document = template.withWatchFaceAdaptiveValidation("clock-group-inset", "scale" to 0.2)
     assertTrue(
       (WatchFaceAdaptiveValidation.TEXT_SIZE to "time") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `a pose that moves content off the round face is an error`() {
-    val document = template.with("title-group-inset", "y" to -120)
+  test("a pose that moves content off the round face is an error") {
+    val document = template.withWatchFaceAdaptiveValidation("title-group-inset", "y" to -120)
     assertTrue(
       (WatchFaceAdaptiveValidation.SAFE_AREA to "title") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `content a pose moves into other content overlaps it`() {
+  test("content a pose moves into other content overlaps it") {
     // Raised to y 160, the step count lands on the clock's raised text.
-    val document = template.with("steps-inset", "y" to 160)
+    val document = template.withWatchFaceAdaptiveValidation("steps-inset", "y" to 160)
     assertTrue(
       findings(document).any {
         it.code == WatchFaceAdaptiveValidation.OVERLAP &&
@@ -144,18 +93,16 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `a complication's own text shrinks with its slot`() {
+  test("a complication's own text shrinks with its slot") {
     // The step count's 24 px text, in a slot scaled to 0.5, is 12 px.
-    val document = template.with("steps-inset", "scale" to 0.5)
+    val document = template.withWatchFaceAdaptiveValidation("steps-inset", "scale" to 0.5)
     assertTrue(
       (WatchFaceAdaptiveValidation.TEXT_SIZE to "steps-text") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `text with no stated size is checked at the size the export writes`() {
+  test("text with no stated size is checked at the size the export writes") {
     // The date's part text without a fontSize exports at 32 px: at 0.5 it is 16 px.
     val title = template.nodes.getValue("title")
     val unsized =
@@ -164,15 +111,14 @@ class WatchFaceAdaptiveValidationTest {
           template.nodes +
             ("title" to title.copy(properties = JsonObject(title.properties - "fontSize"))),
       )
-    val document = unsized.with("title-group-inset", "scale" to 0.5)
+    val document = unsized.withWatchFaceAdaptiveValidation("title-group-inset", "scale" to 0.5)
     assertTrue(
       (WatchFaceAdaptiveValidation.TEXT_SIZE to "title") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `a pose on a digital clock moves and scales its text`() {
+  test("a pose on a digital clock moves and scales its text") {
     // The clock's own pose (not its group's), as the source export wraps it in a group.
     val pose =
       UiBuilderNode(
@@ -196,11 +142,11 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `a pose that moves content into a neighbour still at rest says which to move first`() {
+  test("a pose that moves content into a neighbour still at rest says which to move first") {
     // The step count rises from the start of the inset, the clock only from 60%: the slot reaches
     // the clock's rest box (y 150..300) before the clock makes room.
-    val document = template.with("clock-group-inset", "windowStart" to 0.6)
+    val document =
+      template.withWatchFaceAdaptiveValidation("clock-group-inset", "windowStart" to 0.6)
     val hint = findings(document).single { it.code == WatchFaceAdaptiveValidation.ORDERING }
     assertEquals(Severity.WARNING, hint.severity)
     assertEquals("clock-group", hint.nodeId)
@@ -208,13 +154,18 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue("Start `clock-group` earlier or delay `steps`" in hint.message, hint.message)
   }
 
-  @Test
-  fun `a card that wholly covers other content overlaps it`() {
+  test("a card that wholly covers other content overlaps it") {
     // A card over most of the face holds the date and the clock inside it: a collision, however
     // whole the boxes are.
     val document =
       expandable(clockFades = false)
-        .with("expandable", "cardX" to 40, "cardY" to 40, "cardWidth" to 370, "cardHeight" to 370)
+        .withWatchFaceAdaptiveValidation(
+          "expandable",
+          "cardX" to 40,
+          "cardY" to 40,
+          "cardWidth" to 370,
+          "cardHeight" to 370,
+        )
     val overlaps =
       findings(document).filter {
         it.code == WatchFaceAdaptiveValidation.OVERLAP && it.severity == Severity.ERROR
@@ -225,109 +176,21 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `text left half faded at a settled pose is a warning`() {
-    val document = template.with("title-group-inset", "alpha" to 80)
+  test("text left half faded at a settled pose is a warning") {
+    val document = template.withWatchFaceAdaptiveValidation("title-group-inset", "alpha" to 80)
     assertTrue(
       (WatchFaceAdaptiveValidation.HALF_FADED to "title") in codes(document, Severity.WARNING),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `an inset slower than the system's strip is a warning`() {
-    val document = template.with("states", "insetDurationMs" to 400)
+  test("an inset slower than the system's strip is a warning") {
+    val document = template.withWatchFaceAdaptiveValidation("states", "insetDurationMs" to 400)
     val warning = findings(document).single { it.code == WatchFaceAdaptiveValidation.DURATION }
     assertTrue("400 ms" in warning.message, warning.message)
   }
 
-  /**
-   * The template with its step count wrapped in an expandable slot whose card (60, 140, 330 × 190)
-   * covers the clock and clears the date above it.
-   */
-  private fun expandable(clockFades: Boolean): UiBuilderDocument {
-    val scene = template.nodes.getValue(template.roots.single())
-    val card =
-      UiBuilderNode(
-        id = "expandable",
-        componentId = "rc/expandable-slot",
-        properties =
-          JsonObject(
-            mapOf(
-              "cardX" to value(60),
-              "cardY" to value(140),
-              "cardWidth" to value(330),
-              "cardHeight" to value(190),
-            ),
-          ),
-        slots = mapOf("compact" to listOf("steps")),
-      )
-    val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
-    var nodes =
-      template.nodes +
-        mapOf(
-          scene.id to scene.copy(slots = scene.slots + ("content" to content)),
-          "expandable" to card,
-        )
-    if (clockFades) {
-      val fade =
-        UiBuilderNode(
-          id = "clock-fade",
-          componentId = "rc/state-variant",
-          properties =
-            JsonObject(
-              mapOf(
-                "state" to value("complication.0.expanded"),
-                "alpha" to value(0),
-                "windowEnd" to value(0.4),
-              ),
-            ),
-        )
-      val clock = nodes.getValue("clock-group")
-      val clockContent = clock.slots.getValue("content") + "clock-fade"
-      nodes =
-        nodes +
-          mapOf(
-            "clock-fade" to fade,
-            "clock-group" to clock.copy(slots = clock.slots + ("content" to clockContent)),
-          )
-    }
-    return template.copy(nodes = nodes)
-  }
-
-  private fun pose(id: String, state: String, vararg values: Pair<String, Any>) =
-    UiBuilderNode(
-      id = id,
-      componentId = "rc/state-variant",
-      properties =
-        JsonObject((listOf("state" to state) + values).toMap().mapValues { value(it.value) }),
-    )
-
-  /**
-   * The template with the clock shrunk to [sessionScale] for the whole editing session and, while
-   * setting 0 is edited, set back to [settingScale].
-   */
-  private fun editing(sessionScale: Float, settingScale: Float): UiBuilderDocument {
-    val clock = template.nodes.getValue("clock-group")
-    return template.copy(
-      nodes =
-        template.nodes +
-          mapOf(
-            "clock-editing" to pose("clock-editing", "editing", "scale" to sessionScale),
-            "clock-setting" to pose("clock-setting", "editing.setting.0", "scale" to settingScale),
-            "clock-group" to
-              clock.copy(
-                slots =
-                  clock.slots +
-                    ("content" to
-                      clock.slots["content"].orEmpty() + "clock-editing" + "clock-setting"),
-              ),
-          ),
-    )
-  }
-
-  @Test
-  fun `a setting's pose holds the session's back while that setting is edited`() {
+  test("a setting's pose holds the session's back while that setting is edited") {
     // The session's 0.2 leaves the 104 px time at 20.8 px; setting 0's own pose keeps it at 104.
     val found =
       findings(editing(sessionScale = 0.2f, settingScale = 1f)).filter {
@@ -341,8 +204,7 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue(setting == null || setting.endInclusive < 0.2f, found.toString())
   }
 
-  @Test
-  fun `a setting is checked in its session and placed on its own lane`() {
+  test("a setting is checked in its session and placed on its own lane") {
     val found =
       findings(editing(sessionScale = 1f, settingScale = 0.2f)).filter {
         it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
@@ -356,13 +218,13 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals(104f * 0.2f, sampled.getValue("time")[4], 0.01f)
   }
 
-  @Test
-  fun `a setting is checked as it moves in an already open session`() {
+  test("a setting is checked as it moves in an already open session") {
     // The session hides the clock (scale 0, alpha 0); setting 0 shows it at 0.25, 26 px. Rising
     // together they never leave it small and visible, but in an open session the setting's
     // stage 0.6 leaves 104 × 0.15 = 15.6 px at opacity 0.6.
     val document =
-      editing(sessionScale = 0f, settingScale = 0.25f).with("clock-editing", "alpha" to 0)
+      editing(sessionScale = 0f, settingScale = 0.25f)
+        .withWatchFaceAdaptiveValidation("clock-editing", "alpha" to 0)
     val found =
       findings(document).filter {
         it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "time"
@@ -371,8 +233,7 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals(setOf("editing.setting.0"), found.single().ranges.keys, found.toString())
   }
 
-  @Test
-  fun `editing states are not held back by the inset, and an editing face has no slot duration`() {
+  test("editing states are not held back by the inset, and an editing face has no slot duration") {
     // In the session, the inset's raise of the clock is held back by the session's own pose.
     val document = editing(sessionScale = 0.9f, settingScale = 0.9f)
     val both =
@@ -380,22 +241,14 @@ class WatchFaceAdaptiveValidationTest {
     val alone = WatchFaceAdaptiveValidation.boxesAt(document, mapOf("editing" to 1f))
     assertEquals(alone.getValue("time"), both.getValue("time"))
     assertTrue(
-      findings(document.with("states", "expandedDurationMs" to 900)).none {
-        it.code == WatchFaceAdaptiveValidation.DURATION
-      },
+      findings(document.withWatchFaceAdaptiveValidation("states", "expandedDurationMs" to 900))
+        .none {
+          it.code == WatchFaceAdaptiveValidation.DURATION
+        },
     )
   }
 
-  private fun group(id: String, content: List<String>, vararg values: Pair<String, Any>) =
-    UiBuilderNode(
-      id = id,
-      componentId = "wff/group",
-      properties = JsonObject(values.toMap().mapValues { value(it.value) }),
-      slots = mapOf("content" to content),
-    )
-
-  @Test
-  fun `a card nested in scaled and moved groups is placed innermost first`() {
+  test("a card nested in scaled and moved groups is placed innermost first") {
     // outer (scaled to 0.5 about 225, 225 while expanded) > inner (x 50) > the expandable slot.
     val base = expandable(clockFades = true)
     val scene = base.nodes.getValue(base.roots.single())
@@ -420,22 +273,7 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals(listOf(167.5f, 182.5f, 332.5f, 277.5f), card.take(4))
   }
 
-  /** The template with the date's group wrapped in [outer]. */
-  private fun wrapped(outer: UiBuilderNode): UiBuilderDocument {
-    val scene = template.nodes.getValue(template.roots.single())
-    val content = scene.slots.getValue("content").map { if (it == "title-group") outer.id else it }
-    return template.copy(
-      nodes =
-        template.nodes +
-          mapOf(
-            scene.id to scene.copy(slots = scene.slots + ("content" to content)),
-            outer.id to outer,
-          ),
-    )
-  }
-
-  @Test
-  fun `a group's own scale and angle place its posed content`() {
+  test("a group's own scale and angle place its posed content") {
     val inset = mapOf("inset.bottom" to 1f)
     // scaleX 2 about x 0 doubles the date's box and its pose's offset horizontally.
     val stretched =
@@ -461,51 +299,56 @@ class WatchFaceAdaptiveValidationTest {
     assertEquals(200f, box[3] - box[1], 0.01f)
   }
 
-  @Test
-  fun `a text part's own scale counts toward its size`() {
+  test("a text part's own scale counts toward its size") {
     // 64 px at its own 0.5 is 32 px; its group's pose to 0.5 takes it to 16 px.
     val document =
       template
-        .with("title", "fontSize" to 64, "scaleX" to 0.5, "scaleY" to 0.5)
-        .with("title-group-inset", "scale" to 0.5)
+        .withWatchFaceAdaptiveValidation(
+          "title",
+          "fontSize" to 64,
+          "scaleX" to 0.5,
+          "scaleY" to 0.5,
+        )
+        .withWatchFaceAdaptiveValidation("title-group-inset", "scale" to 0.5)
     assertTrue(
       (WatchFaceAdaptiveValidation.TEXT_SIZE to "title") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `a clock's own scale counts even when its group holds the pose`() {
+  test("a clock's own scale counts even when its group holds the pose") {
     // The 104 px time in a clock at its own 0.5 is 52 px; the group's pose to 0.4 takes it to 20.8.
     val document =
       template
-        .with("clock", "scaleX" to 0.5, "scaleY" to 0.5)
-        .with("clock-group-inset", "scale" to 0.4)
+        .withWatchFaceAdaptiveValidation("clock", "scaleX" to 0.5, "scaleY" to 0.5)
+        .withWatchFaceAdaptiveValidation("clock-group-inset", "scale" to 0.4)
     assertTrue(
       (WatchFaceAdaptiveValidation.TEXT_SIZE to "time") in codes(document, Severity.ERROR),
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `a slot that draws nothing is not checked`() {
+  test("a slot that draws nothing is not checked") {
     // The step count's slot left in the strip, but EMPTY with no layout for it: nothing is drawn.
     val document =
       template
         .without("steps", "steps-inset")
         .without("steps", "steps-complication")
-        .with("steps", "defaultSystemProviderType" to "EMPTY", "supportedTypes" to "EMPTY")
+        .withWatchFaceAdaptiveValidation(
+          "steps",
+          "defaultSystemProviderType" to "EMPTY",
+          "supportedTypes" to "EMPTY",
+        )
     assertTrue(findings(document).none { it.nodeId == "steps" }, findings(document).toString())
   }
 
-  @Test
-  fun `a still node overlapped by two moving ones keeps both overlaps`() {
+  test("a still node overlapped by two moving ones keeps both overlaps") {
     // The title stays; the clock rises into it, and so does the step count.
     val document =
       template
         .without("title-group", "title-group-inset")
-        .with("clock-group-inset", "y" to -100, "scale" to 1)
-        .with("steps-inset", "y" to 60)
+        .withWatchFaceAdaptiveValidation("clock-group-inset", "y" to -100, "scale" to 1)
+        .withWatchFaceAdaptiveValidation("steps-inset", "y" to 60)
     val overlaps = findings(document).filter { it.code == WatchFaceAdaptiveValidation.OVERLAP }
     // The title's two overlaps are two findings, each with its own participant and range.
     val participants = overlaps.map { setOf(it.nodeId) + it.related }
@@ -513,12 +356,18 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue(setOf("title", "steps") in participants, "$overlaps")
   }
 
-  @Test
-  fun `a finding says where in the transition it fails`() {
+  test("a finding says where in the transition it fails") {
     // The date's pose drops it into the strip only late in the move: the clearance fails at the
     // end,
     // and the overlap with the clock (which rises) somewhere along the way.
-    val found = findings(template.with("title-group-inset", "y" to 260, "windowStart" to 0.5))
+    val found =
+      findings(
+        template.withWatchFaceAdaptiveValidation(
+          "title-group-inset",
+          "y" to 260,
+          "windowStart" to 0.5,
+        ),
+      )
     val sampled = found.filter { "inset.bottom" in it.ranges }
     assertTrue(sampled.isNotEmpty(), found.toString())
     for (finding in sampled) {
@@ -527,8 +376,7 @@ class WatchFaceAdaptiveValidationTest {
     }
   }
 
-  @Test
-  fun `nested scales that cancel out leave text at its size`() {
+  test("nested scales that cancel out leave text at its size") {
     // 32 px text in groups scaled (2, 1) and then (1, 2), under a pose to 0.5: it draws at 32 px.
     fun box(id: String, content: List<String>, vararg values: Pair<String, Any>) =
       group(id, content, "width" to 450, "height" to 450, *values)
@@ -545,7 +393,7 @@ class WatchFaceAdaptiveValidationTest {
                 ),
           )
         }
-        .with("title", "fontSize" to 32)
+        .withWatchFaceAdaptiveValidation("title", "fontSize" to 32)
     assertTrue(
       findings(document).none {
         it.code == WatchFaceAdaptiveValidation.TEXT_SIZE && it.nodeId == "title"
@@ -554,13 +402,16 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `a card is checked when its compact slot is empty`() {
+  test("a card is checked when its compact slot is empty") {
     // The steps slot EMPTY with no layout, but the card it grows into still covers the clock.
     val document =
       expandable(clockFades = false)
         .without("steps", "steps-complication")
-        .with("steps", "defaultSystemProviderType" to "EMPTY", "supportedTypes" to "EMPTY")
+        .withWatchFaceAdaptiveValidation(
+          "steps",
+          "defaultSystemProviderType" to "EMPTY",
+          "supportedTypes" to "EMPTY",
+        )
     val found = findings(document)
     assertTrue(
       found.any {
@@ -572,19 +423,19 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `an invisible compact slot is not checked`() {
+  test("an invisible compact slot is not checked") {
     // The step count's slot at alpha 0, left in the strip with no pose: nothing is drawn there.
     val document =
-      expandable(clockFades = true).without("steps", "steps-inset").with("steps", "alpha" to 0)
+      expandable(clockFades = true)
+        .without("steps", "steps-inset")
+        .withWatchFaceAdaptiveValidation("steps", "alpha" to 0)
     assertTrue(
       findings(document).none { it.nodeId == "steps" || it.nodeId == "steps-text" },
       findings(document).toString(),
     )
   }
 
-  @Test
-  fun `only the branch the export draws is checked`() {
+  test("only the branch the export draws is checked") {
     // A condition whose default branch holds the date, and whose comparison holds a clash.
     val clash =
       UiBuilderNode(
@@ -635,8 +486,7 @@ class WatchFaceAdaptiveValidationTest {
     assertTrue("clash" !in boxes, "the comparison's branch is not drawn: ${boxes.keys}")
   }
 
-  @Test
-  fun `a cue is checked at rest and as the badge it shrinks into`() {
+  test("a cue is checked at rest and as the badge it shrinks into") {
     // A label over the step slot (160, 318, 130 x 70) as the cue, 65 wide at (24, 24) in the card.
     // The validator measures text, so a cue's text is checked at the size it shrinks to.
     val base = expandable(clockFades = true)
@@ -685,8 +535,7 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `the card's own content is checked as it fades in`() {
+  test("the card's own content is checked as it fades in") {
     // A 30 px label inside the card, in a group that shrinks to 0.5 while the slot is expanded.
     val base = expandable(clockFades = true)
     val label =
@@ -728,8 +577,7 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `an expanded card over content that stays is an overlap`() {
+  test("an expanded card over content that stays is an overlap") {
     val found = findings(expandable(clockFades = false))
     assertTrue(
       found.any {
@@ -742,8 +590,7 @@ class WatchFaceAdaptiveValidationTest {
     )
   }
 
-  @Test
-  fun `content that fades out for the card leaves it room`() {
+  test("content that fades out for the card leaves it room") {
     val found = findings(expandable(clockFades = true))
     assertTrue(
       found.none {
@@ -754,4 +601,157 @@ class WatchFaceAdaptiveValidationTest {
       found.toString(),
     )
   }
+}
+
+private val fixtures by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder") }
+    .first { it.isDirectory }
+}
+
+private fun design(catalog: String, name: String): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    File(fixtures, "$catalog/designs/$name.json").readText(),
+  )
+
+private val template by lazy {
+  design("rc-watchface", "adaptive-watch-face")
+}
+
+private fun value(v: Any): JsonObject =
+  JsonObject(
+    mapOf(
+      "type" to JsonPrimitive(if (v is String) "string" else "float"),
+      "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+    ),
+  )
+
+/** This design with [id]'s properties set to [values]. */
+private fun UiBuilderDocument.withWatchFaceAdaptiveValidation(
+  id: String,
+  vararg values: Pair<String, Any>,
+): UiBuilderDocument {
+  val node = nodes.getValue(id)
+  val properties = JsonObject(node.properties + values.map { (k, v) -> k to value(v) })
+  return copy(nodes = nodes + (id to node.copy(properties = properties)))
+}
+
+/** This design without the node [id] in [parent]'s slots. */
+private fun UiBuilderDocument.without(parent: String, id: String): UiBuilderDocument {
+  val node = nodes.getValue(parent)
+  val slots = node.slots.mapValues { (_, ids) -> ids - id }
+  return copy(nodes = nodes - id + (parent to node.copy(slots = slots)))
+}
+
+private fun findings(document: UiBuilderDocument) = WatchFaceAdaptiveValidation.findings(document)
+
+private fun codes(document: UiBuilderDocument, severity: Severity) =
+  findings(document).filter { it.severity == severity }.map { it.code to it.nodeId }
+
+/**
+ * The template with its step count wrapped in an expandable slot whose card (60, 140, 330 × 190)
+ * covers the clock and clears the date above it.
+ */
+private fun expandable(clockFades: Boolean): UiBuilderDocument {
+  val scene = template.nodes.getValue(template.roots.single())
+  val card =
+    UiBuilderNode(
+      id = "expandable",
+      componentId = "rc/expandable-slot",
+      properties =
+        JsonObject(
+          mapOf(
+            "cardX" to value(60),
+            "cardY" to value(140),
+            "cardWidth" to value(330),
+            "cardHeight" to value(190),
+          ),
+        ),
+      slots = mapOf("compact" to listOf("steps")),
+    )
+  val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
+  var nodes =
+    template.nodes +
+      mapOf(
+        scene.id to scene.copy(slots = scene.slots + ("content" to content)),
+        "expandable" to card,
+      )
+  if (clockFades) {
+    val fade =
+      UiBuilderNode(
+        id = "clock-fade",
+        componentId = "rc/state-variant",
+        properties =
+          JsonObject(
+            mapOf(
+              "state" to value("complication.0.expanded"),
+              "alpha" to value(0),
+              "windowEnd" to value(0.4),
+            ),
+          ),
+      )
+    val clock = nodes.getValue("clock-group")
+    val clockContent = clock.slots.getValue("content") + "clock-fade"
+    nodes =
+      nodes +
+        mapOf(
+          "clock-fade" to fade,
+          "clock-group" to clock.copy(slots = clock.slots + ("content" to clockContent)),
+        )
+  }
+  return template.copy(nodes = nodes)
+}
+
+private fun pose(id: String, state: String, vararg values: Pair<String, Any>) =
+  UiBuilderNode(
+    id = id,
+    componentId = "rc/state-variant",
+    properties =
+      JsonObject((listOf("state" to state) + values).toMap().mapValues { value(it.value) }),
+  )
+
+/**
+ * The template with the clock shrunk to [sessionScale] for the whole editing session and, while
+ * setting 0 is edited, set back to [settingScale].
+ */
+private fun editing(sessionScale: Float, settingScale: Float): UiBuilderDocument {
+  val clock = template.nodes.getValue("clock-group")
+  return template.copy(
+    nodes =
+      template.nodes +
+        mapOf(
+          "clock-editing" to pose("clock-editing", "editing", "scale" to sessionScale),
+          "clock-setting" to pose("clock-setting", "editing.setting.0", "scale" to settingScale),
+          "clock-group" to
+            clock.copy(
+              slots =
+                clock.slots +
+                  ("content" to
+                    clock.slots["content"].orEmpty() + "clock-editing" + "clock-setting"),
+            ),
+        ),
+  )
+}
+
+private fun group(id: String, content: List<String>, vararg values: Pair<String, Any>) =
+  UiBuilderNode(
+    id = id,
+    componentId = "wff/group",
+    properties = JsonObject(values.toMap().mapValues { value(it.value) }),
+    slots = mapOf("content" to content),
+  )
+
+/** The template with the date's group wrapped in [outer]. */
+private fun wrapped(outer: UiBuilderNode): UiBuilderDocument {
+  val scene = template.nodes.getValue(template.roots.single())
+  val content = scene.slots.getValue("content").map { if (it == "title-group") outer.id else it }
+  return template.copy(
+    nodes =
+      template.nodes +
+        mapOf(
+          scene.id to scene.copy(slots = scene.slots + ("content" to content)),
+          outer.id to outer,
+        ),
+  )
 }

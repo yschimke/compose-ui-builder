@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.protocol.RcDocument
 import ee.schimke.composeai.rcplayer.protocol.RcDocumentCodec
 import ee.schimke.composeai.rcplayer.protocol.RcHeader
@@ -18,7 +19,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
 import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -36,17 +36,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * `docs/design/UI_BUILDER_CANVAS_FRAMES_VARIANTS.md`): one root, the arrangement is an ordinary
  * editable `layout/column`, and the wrap plus its item are one command so they undo together.
  */
-class BoardInsertTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `an add beside wraps the existing root in a board and stays at one root`() {
+val BoardInsertTest by testSuite {
+  test("an add beside wraps the existing root in a board and stays at one root") {
     val initial = reducer.initial(document, selectedNodeId = null)
     val originalRoot = initial.document.roots.single()
 
@@ -65,8 +56,7 @@ class BoardInsertTest {
   }
 
   /** The arrangement is in the document, so "make the gap smaller" is an ordinary property edit. */
-  @Test
-  fun `the board carries its spacing and alignment as editable properties`() {
+  test("the board carries its spacing and alignment as editable properties") {
     val added =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -84,8 +74,7 @@ class BoardInsertTest {
     )
   }
 
-  @Test
-  fun `a second add beside appends to the board rather than nesting another one`() {
+  test("a second add beside appends to the board rather than nesting another one") {
     val first =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -105,8 +94,7 @@ class BoardInsertTest {
   }
 
   /** One command, so one undo: the board disappears when the Add that created it is undone. */
-  @Test
-  fun `undo takes back the wrap and the item together`() {
+  test("undo takes back the wrap and the item together") {
     val initial = reducer.initial(document, selectedNodeId = null)
     val added = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponentBeside("m3/card"))
 
@@ -118,8 +106,7 @@ class BoardInsertTest {
   }
 
   /** A board with one item is just a screen in a column, not "a board of several items". */
-  @Test
-  fun `one item is not yet a board`() {
+  test("one item is not yet a board") {
     val added =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -138,8 +125,7 @@ class BoardInsertTest {
    * An empty design gets no board: the component becomes the root. Record-free emitters route on
    * the root id, so a Wear screen as a board item would stop being a Wear screen.
    */
-  @Test
-  fun `an empty design takes the component as its root rather than a board`() {
+  test("an empty design takes the component as its root rather than a board") {
     val empty = document.copy(roots = emptyList(), nodes = emptyMap())
 
     val added =
@@ -158,8 +144,7 @@ class BoardInsertTest {
    * The theme lives on a root `m3/surface`; lookups must still find it after a themed screen is
    * wrapped in a board.
    */
-  @Test
-  fun `wrapping a themed screen keeps its theme`() {
+  test("wrapping a themed screen keeps its theme") {
     val rootId = document.roots.single()
     val root = document.nodes.getValue(rootId)
     assertEquals("m3/surface", root.componentId)
@@ -206,8 +191,7 @@ class BoardInsertTest {
    * Every accepted edit and collaborator delta rebuilds the editor from the authoritative document,
    * so tool modes (Add beside) must carry across.
    */
-  @Test
-  fun `the tool modes survive a document arriving`() {
+  test("the tool modes survive a document arriving") {
     val state =
       reducer
         .initial(document, selectedNodeId = null)
@@ -223,8 +207,7 @@ class BoardInsertTest {
    * A root-only component (a Wear scaffold) must also be refused as an item of an existing board;
    * `RecordFreeExport` routes on the root id.
    */
-  @Test
-  fun `a component its emitter wants at the root is refused even onto an existing board`() {
+  test("a component its emitter wants at the root is refused even onto an existing board") {
     val onBoard =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -251,8 +234,9 @@ class BoardInsertTest {
    * so on a not-yet-board Wear screen it returns the wrap refusal for every id. Callers wanting a
    * per-component answer (e.g. the insert panel) must ask `besideRefusal(state)` first.
    */
-  @Test
-  fun `a component refusal falls through to the document's, so a per-component caller must ask both`() {
+  test(
+    "a component refusal falls through to the document's, so a per-component caller must ask both",
+  ) {
     val wearScreen =
       reducer.initial(
         document.copy(
@@ -277,8 +261,7 @@ class BoardInsertTest {
    * Played Remote Compose document rows under Add beside must place beside, not resolve an ordinary
    * drop target.
    */
-  @Test
-  fun `a remote compose document can be added beside the design`() {
+  test("a remote compose document can be added beside the design") {
     val initial = reducer.initial(document, selectedNodeId = null)
     val source = RemoteComposeSource("appcard__ideal__default__compact", "App card", "appcard")
     val encoded =
@@ -313,8 +296,7 @@ class BoardInsertTest {
    * The refusal must hold on every path in, including plain Add and dragging onto the board via
    * `dropTarget` (a column's `children` accepts the `Scaffold` role).
    */
-  @Test
-  fun `a root-only component has no slot destination at all`() {
+  test("a root-only component has no slot destination at all") {
     val onBoard =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -329,6 +311,22 @@ class BoardInsertTest {
     // The board still takes everything else, so this refuses the component rather than the board.
     assertNotNull(reducer.dropTarget(selected, "m3/text"))
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

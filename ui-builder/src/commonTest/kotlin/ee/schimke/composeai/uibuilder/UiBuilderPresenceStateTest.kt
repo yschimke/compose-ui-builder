@@ -1,18 +1,17 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.UI_BUILDER_PRESENCE_EXPIRY_MILLIS
 import ee.schimke.composeai.uibuilder.editor.UI_BUILDER_PRESENCE_HEARTBEAT_MILLIS
 import ee.schimke.composeai.uibuilder.editor.UiBuilderPresenceState
 import ee.schimke.composeai.uibuilder.protocol.PresenceLeaveV1
 import ee.schimke.composeai.uibuilder.protocol.PresenceUpsertV1
 import ee.schimke.composeai.uibuilder.protocol.PresenceV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class UiBuilderPresenceStateTest {
-  @Test
-  fun `snapshot upsert and leave produce a deterministic remote roster`() {
+val UiBuilderPresenceStateTest by testSuite {
+  test("snapshot upsert and leave produce a deterministic remote roster") {
     val initial = UiBuilderPresenceState().replace(listOf(presence("local"), presence("b")), 10)
     val updated =
       initial
@@ -26,8 +25,7 @@ class UiBuilderPresenceStateTest {
     assertEquals("Ada", updated.collaborators("local").single().displayName)
   }
 
-  @Test
-  fun `presence expires without advancing any durable cursor`() {
+  test("presence expires without advancing any durable cursor") {
     val fresh = UiBuilderPresenceState().replace(listOf(presence("remote")), 100)
 
     assertEquals(
@@ -40,20 +38,19 @@ class UiBuilderPresenceStateTest {
     assertTrue(UI_BUILDER_PRESENCE_HEARTBEAT_MILLIS < UI_BUILDER_PRESENCE_EXPIRY_MILLIS)
   }
 
-  @Test
-  fun `the authenticated local actor is never rendered as a collaborator`() {
+  test("the authenticated local actor is never rendered as a collaborator") {
     val state = UiBuilderPresenceState().replace(listOf(presence("local"), presence("remote")), 0)
 
     assertEquals(listOf("remote"), state.collaborators("local").map { it.actorId })
   }
-
-  private fun presence(actorId: String, displayName: String = actorId) =
-    PresenceV1(
-      actorId = actorId,
-      clientId = "browser-$actorId",
-      displayName = displayName,
-      colorArgbHex = "#FF7788AA",
-      selectedNodeIds = listOf("node-$actorId"),
-      observedRevision = 4,
-    )
 }
+
+private fun presence(actorId: String, displayName: String = actorId) =
+  PresenceV1(
+    actorId = actorId,
+    clientId = "browser-$actorId",
+    displayName = displayName,
+    colorArgbHex = "#FF7788AA",
+    selectedNodeIds = listOf("node-$actorId"),
+    observedRevision = 4,
+  )

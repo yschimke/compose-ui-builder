@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorLibrarySource
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -8,7 +9,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -24,25 +24,8 @@ import kotlinx.serialization.json.jsonObject
  * commit (one component, its body the only root); what comes back is a digest, recorded as the
  * component's `source` so drift can be followed.
  */
-class LocalComponentsPublishTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun made(document: UiBuilderDocument = inbox()): UiBuilderEditorState {
-    val made =
-      reducer.reduce(
-        reducer.initial(document, "email-1"),
-        UiBuilderEditorEvent.MakeComponent("Inbox email"),
-      )
-    assertIs<CommandOutcome.Accepted>(made.lastOutcome, "${made.lastOutcome}")
-    return made
-  }
-
-  @Test
-  fun `a publication is the one-component document a project would commit`() {
+val LocalComponentsPublishTest by testSuite {
+  test("a publication is the one-component document a project would commit") {
     val made = made()
 
     val publication = assertNotNull(reducer.libraryPublication(made, "inbox-email"))
@@ -69,8 +52,7 @@ class LocalComponentsPublishTest {
     assertEquals("m3-catalog", wire.catalogPin.systemId)
   }
 
-  @Test
-  fun `a published component records where the library holds it, and updates name that version`() {
+  test("a published component records where the library holds it, and updates name that version") {
     val made = made()
     val source = EditorLibrarySource("m3-catalog", "inbox-email", "sha256:one")
 
@@ -89,8 +71,7 @@ class LocalComponentsPublishTest {
     assertNull(reducer.localComponents(undone).single().source)
   }
 
-  @Test
-  fun `an imported component is published back under the id it came from`() {
+  test("an imported component is published back under the id it came from") {
     val made = made()
     val renamedKey =
       made.document.copy(
@@ -130,8 +111,7 @@ class LocalComponentsPublishTest {
     assertEquals(setOf("shared-row"), publication.document.components.keys)
   }
 
-  @Test
-  fun `a component that places another is refused before it is sent`() {
+  test("a component that places another is refused before it is sent") {
     // The list made a component of its own needs a screen around it: a root is the whole screen.
     val screen =
       inbox().let { document ->
@@ -163,54 +143,75 @@ class LocalComponentsPublishTest {
     assertTrue("InboxEmail" in refusal, refusal)
     assertNotNull(reducer.libraryPublication(outer, "inbox-email"))
   }
+}
 
-  private fun inbox(): UiBuilderDocument {
-    fun literal(value: String) =
-      JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-    fun text(nodeId: String, value: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal(value))),
-      )
-    fun row(nodeId: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "layout/row",
-        slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
-      )
-    val nodes =
-      listOf(
-          UiBuilderNode(
-            id = "inbox",
-            componentId = "layout/column",
-            slots = mapOf("children" to listOf("email-1", "email-2")),
-          ),
-          row("email-1"),
-          text("email-1-sender", "Sender"),
-          text("email-1-subject", "Subject"),
-          row("email-2"),
-          text("email-2-sender", "Ada Lovelace"),
-          text("email-2-subject", "Notes on the engine"),
-        )
-        .associateBy { it.id }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "inbox",
-      title = "Inbox",
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private fun made(document: UiBuilderDocument = inbox()): UiBuilderEditorState {
+  val made =
+    reducer.reduce(
+      reducer.initial(document, "email-1"),
+      UiBuilderEditorEvent.MakeComponent("Inbox email"),
+    )
+  assertIs<CommandOutcome.Accepted>(made.lastOutcome, "${made.lastOutcome}")
+  return made
+}
+
+private fun inbox(): UiBuilderDocument {
+  fun literal(value: String) =
+    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+  fun text(nodeId: String, value: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal(value))),
+    )
+  fun row(nodeId: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "layout/row",
+      slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
+    )
+  val nodes =
+    listOf(
+        UiBuilderNode(
+          id = "inbox",
+          componentId = "layout/column",
+          slots = mapOf("children" to listOf("email-1", "email-2")),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+        row("email-1"),
+        text("email-1-sender", "Sender"),
+        text("email-1-subject", "Subject"),
+        row("email-2"),
+        text("email-2-sender", "Ada Lovelace"),
+        text("email-2-subject", "Notes on the engine"),
+      )
+      .associateBy { it.id }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "inbox",
+    title = "Inbox",
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
@@ -219,11 +220,10 @@ class LocalComponentsPublishTest {
               "networkAccess": false
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes = nodes,
-    )
-  }
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes = nodes,
+  )
 }

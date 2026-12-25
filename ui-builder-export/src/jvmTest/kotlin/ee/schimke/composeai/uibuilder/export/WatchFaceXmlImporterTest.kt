@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.watchface.wff.WffXmlParser
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -13,68 +13,41 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class WatchFaceXmlImporterTest {
-  private val fixtures: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
-      .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
-
-  private val samples =
-    listOf(
-      "SimpleAnalog",
-      "SimpleDigital",
-      "Complications",
-      "Flavors",
-      "Weather",
-      "PhotosMulti",
-      "PhotosMask",
-    )
-
-  private fun sample(name: String): String =
-    checkNotNull(javaClass.getResource("/wear-os-samples/$name/raw/watchface.xml")).readText()
-
-  private fun imported(
-    xml: String,
-    // The samples use elements up to version 4 and the export judges them at the stated version.
-    options: WatchFaceXmlImporter.Options = WatchFaceXmlImporter.Options(wffVersion = 5),
-  ) = assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml, options))
-
-  private fun exported(document: UiBuilderDocument) =
-    assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document))
-
-  @Test
-  fun `every wear-os-samples watch face imports and exports to the same XML tree`() {
+val WatchFaceXmlImporterTest by testSuite {
+  testSuite("every wear-os-samples watch face imports and exports to the same XML tree") {
     for (name in samples) {
-      val xml = sample(name)
-      val result = imported(xml)
-      val emitted = exported(result.document)
-      // Parsed with the same parser: element names, attribute order and values, text, comments.
-      assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(emitted.xml), name)
-      val builtins =
-        result.document.nodes.values.count { it.componentId != WatchFaceXmlExporter.RAW }
-      val raws = result.document.nodes.values.count { it.componentId == WatchFaceXmlExporter.RAW }
-      println("WFF-IMPORT $name: $builtins builtin nodes, $raws raw nodes; ${result.warnings}")
-      assertTrue(builtins >= 1, name)
+      test(name) {
+        val xml = sample(name)
+        val result = imported(xml)
+        val emitted = exported(result.document)
+        // Parsed with the same parser: element names, attribute order and values, text, comments.
+        assertEquals(WffXmlParser.parse(xml), WffXmlParser.parse(emitted.xml), name)
+        val builtins =
+          result.document.nodes.values.count { it.componentId != WatchFaceXmlExporter.RAW }
+        val raws = result.document.nodes.values.count { it.componentId == WatchFaceXmlExporter.RAW }
+        println("WFF-IMPORT $name: $builtins builtin nodes, $raws raw nodes; ${result.warnings}")
+        assertTrue(builtins >= 1, name)
+      }
     }
   }
 
-  @Test
-  fun `import is stable under a second round trip and a persisted reload`() {
+  testSuite("import is stable under a second round trip and a persisted reload") {
     for (name in samples) {
-      val first = exported(imported(sample(name)).document).xml
-      val again = imported(first)
-      assertEquals(first, exported(again.document).xml, name)
-      val reloaded =
-        Json.decodeFromString(
-          UiBuilderDocument.serializer(),
-          Json.encodeToString(UiBuilderDocument.serializer(), again.document),
-        )
-      assertEquals(first, exported(reloaded).xml, name)
+      test(name) {
+        val first = exported(imported(sample(name)).document).xml
+        val again = imported(first)
+        assertEquals(first, exported(again.document).xml, name)
+        val reloaded =
+          Json.decodeFromString(
+            UiBuilderDocument.serializer(),
+            Json.encodeToString(UiBuilderDocument.serializer(), again.document),
+          )
+        assertEquals(first, exported(reloaded).xml, name)
+      }
     }
   }
 
-  @Test
-  fun `the licence header and other comments survive as raw nodes`() {
+  test("the licence header and other comments survive as raw nodes") {
     val document = imported(sample("SimpleAnalog")).document
     val scene = document.nodes.getValue(WatchFaceXmlImporter.SCENE_ID)
     val prolog = scene.slots.getValue("prolog").map { document.nodes.getValue(it) }
@@ -91,27 +64,27 @@ class WatchFaceXmlImporterTest {
     )
   }
 
-  @Test
-  fun `the templates round-trip export to import to export byte for byte`() {
+  testSuite("the templates round-trip export to import to export byte for byte") {
     for (name in listOf("analog-watch-face", "digital-watch-face")) {
-      val template =
-        Json.decodeFromString(
-          UiBuilderDocument.serializer(),
-          File(fixtures, "designs/$name.json").readText(),
-        )
-      val xml = exported(template).xml
-      val result = imported(xml)
-      assertEquals(xml, exported(result.document).xml, name)
-      // The parts the exporter writes are taken back as nodes, not kept as XML.
-      val components = result.document.nodes.values.map { it.componentId }.toSet()
-      assertTrue(WatchFaceXmlExporter.GROUP in components || name.startsWith("digital"), name)
-      assertTrue(WatchFaceXmlExporter.COMPLICATION_SLOT in components, name)
-      assertTrue(WatchFaceXmlExporter.PART_TEXT in components || name.startsWith("analog"), name)
+      test(name) {
+        val template =
+          Json.decodeFromString(
+            UiBuilderDocument.serializer(),
+            File(fixtures, "designs/$name.json").readText(),
+          )
+        val xml = exported(template).xml
+        val result = imported(xml)
+        assertEquals(xml, exported(result.document).xml, name)
+        // The parts the exporter writes are taken back as nodes, not kept as XML.
+        val components = result.document.nodes.values.map { it.componentId }.toSet()
+        assertTrue(WatchFaceXmlExporter.GROUP in components || name.startsWith("digital"), name)
+        assertTrue(WatchFaceXmlExporter.COMPLICATION_SLOT in components, name)
+        assertTrue(WatchFaceXmlExporter.PART_TEXT in components || name.startsWith("analog"), name)
+      }
     }
   }
 
-  @Test
-  fun `an imported node stays editable and keeps its place and attribute order`() {
+  test("an imported node stays editable and keeps its place and attribute order") {
     val result = imported(sample("PhotosMulti"))
     val group =
       result.document.nodes.values.first {
@@ -149,8 +122,7 @@ class WatchFaceXmlImporterTest {
     )
   }
 
-  @Test
-  fun `an element with no builtin survives as raw xml at the same position`() {
+  test("an element with no builtin survives as raw xml at the same position") {
     val xml =
       """
       <WatchFace width="450" height="450">
@@ -189,8 +161,7 @@ class WatchFaceXmlImporterTest {
     )
   }
 
-  @Test
-  fun `the version is an option and lands on the scene`() {
+  test("the version is an option and lands on the scene") {
     val xml = sample("SimpleDigital")
     val default =
       imported(xml, WatchFaceXmlImporter.Options()).document.nodes.getValue("scene").properties
@@ -207,8 +178,7 @@ class WatchFaceXmlImporterTest {
     )
   }
 
-  @Test
-  fun `malformed xml fails with a line and column and never throws`() {
+  test("malformed xml fails with a line and column and never throws") {
     val malformed = "<WatchFace width=\"450\">\n  <Scene>\n    <Group>\n  </Scene>\n</WatchFace>"
     val failed =
       assertIs<WatchFaceXmlImporter.Result.Failed>(WatchFaceXmlImporter.import(malformed))
@@ -223,8 +193,7 @@ class WatchFaceXmlImporterTest {
     }
   }
 
-  @Test
-  fun `a property set after import is written even though the face never had the attribute`() {
+  test("a property set after import is written even though the face never had the attribute") {
     val template =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -259,8 +228,7 @@ class WatchFaceXmlImporterTest {
     )
   }
 
-  @Test
-  fun `imported nodes carry only properties the published catalog declares`() {
+  test("imported nodes carry only properties the published catalog declares") {
     val catalog =
       Json.parseToJsonElement(
         File(fixtures.parentFile, "wff-watchface-published-v1.json").readText(),
@@ -320,8 +288,7 @@ class WatchFaceXmlImporterTest {
     }
   }
 
-  @Test
-  fun `complication slot pivot, angle and alpha are written, in order and when set after import`() {
+  test("complication slot pivot, angle and alpha are written, in order and when set after import") {
     val template =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -379,8 +346,7 @@ class WatchFaceXmlImporterTest {
     assertTrue(Regex("""<ComplicationSlot [^>]*alpha="0">""").containsMatchIn(exported(edited).xml))
   }
 
-  @Test
-  fun `scene previewTime and clockType rewrite the preserved Metadata, or add it`() {
+  test("scene previewTime and clockType rewrite the preserved Metadata, or add it") {
     val digital =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -416,3 +382,33 @@ class WatchFaceXmlImporterTest {
     assertTrue("""<Metadata key="CLOCK_TYPE" value="ANALOG"/>""" in added, added)
   }
 }
+
+private val fixtures: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+    .let { File(it, "docs/design/fixtures/ui-builder/wff-watchface") }
+}
+
+private val samples =
+  listOf(
+    "SimpleAnalog",
+    "SimpleDigital",
+    "Complications",
+    "Flavors",
+    "Weather",
+    "PhotosMulti",
+    "PhotosMask",
+  )
+
+private fun sample(name: String): String =
+  checkNotNull(object {}.javaClass.getResource("/wear-os-samples/$name/raw/watchface.xml"))
+    .readText()
+
+private fun imported(
+  xml: String,
+  // The samples use elements up to version 4 and the export judges them at the stated version.
+  options: WatchFaceXmlImporter.Options = WatchFaceXmlImporter.Options(wffVersion = 5),
+) = assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml, options))
+
+private fun exported(document: UiBuilderDocument) =
+  assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(document))

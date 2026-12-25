@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
 import androidx.compose.ui.graphics.vector.PathNode
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -9,9 +9,8 @@ import kotlin.test.assertTrue
  * The browser draws Material icons from [MaterialIconData], not from the compiled builders, so the
  * data has to be the builders exactly: every icon, every path node, every float bit.
  */
-class MaterialIconDataTest {
-  @Test
-  fun `every icon round-trips through its shard file to the compiled vector`() {
+val MaterialIconDataTest by testSuite {
+  test("every icon round-trips through its shard file to the compiled vector") {
     GoogleMaterialIcons.chunked(MaterialIconData.SHARD_SIZE).forEachIndexed { shard, icons ->
       val compiled = icons.associate { it.key to it.imageVector }
       val decoded = MaterialIconData.decodeShard(MaterialIconData.encodeShard(compiled))
@@ -20,8 +19,7 @@ class MaterialIconDataTest {
     }
   }
 
-  @Test
-  fun `every key's shard is the file that holds it`() {
+  test("every key's shard is the file that holds it") {
     assertEquals(11_431, GoogleMaterialIcons.size)
     assertEquals(64, MaterialIconData.shardCount)
     GoogleMaterialIcons.forEachIndexed { index, icon ->
@@ -30,14 +28,12 @@ class MaterialIconDataTest {
     assertEquals(null, MaterialIconData.shardOf("not/an-icon"))
   }
 
-  @Test
-  fun `the picker's first page is one file`() {
+  test("the picker's first page is one file") {
     val firstPage = SelectableGoogleMaterialIcons.take(80)
     assertEquals(setOf(0), firstPage.mapNotNull { MaterialIconData.shardOf(it.key) }.toSet())
   }
 
-  @Test
-  fun `path text keeps negative zero and exponents`() {
+  test("path text keeps negative zero and exponents") {
     val nodes =
       listOf(
         PathNode.MoveTo(-0f, 0f),

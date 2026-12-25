@@ -3,11 +3,11 @@ package ee.schimke.composeai.uibuilder
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorPane
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import java.io.File
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
@@ -15,11 +15,9 @@ import kotlin.test.assertTrue
  * `TransformingLazyColumn` is a `Column`, which must hand rows the full width and centre them as
  * the real list does, so a `ListHeader` centres its label.
  */
-class WearUnrolledListAlignmentTest {
-
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `the canvas centres a list header the way the watch does`() =
+@OptIn(ExperimentalTestApi::class)
+val WearUnrolledListAlignmentTest by testSuite {
+  test("the canvas centres a list header the way the watch does") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       val root =
         generateSequence(File("").absoluteFile) { it.parentFile }
@@ -45,4 +43,5 @@ class WearUnrolledListAlignmentTest {
         "the header is centred at ${header.center.x}, the list at ${row.center.x}",
       )
     }
+  }
 }

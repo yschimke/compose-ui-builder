@@ -1,12 +1,11 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class UiBuilderSemanticActionControllerTest {
-  @Test
-  fun `overlapping nodes activate only the exact semantic target`() {
+val UiBuilderSemanticActionControllerTest by testSuite {
+  test("overlapping nodes activate only the exact semantic target") {
     var first = 0
     var second = 0
     val controller =
@@ -20,8 +19,7 @@ class UiBuilderSemanticActionControllerTest {
     assertEquals(1, second)
   }
 
-  @Test
-  fun `disabled and clipped nodes reject activation`() {
+  test("disabled and clipped nodes reject activation") {
     val controller = controller("target" to UiBuilderSemanticActionEntry(activate = {}))
     val disabled = snapshot("target", enabled = false)
     assertEquals(
@@ -41,8 +39,7 @@ class UiBuilderSemanticActionControllerTest {
     )
   }
 
-  @Test
-  fun `vertical scroll uses the registered Compose scroll state`() {
+  test("vertical scroll uses the registered Compose scroll state") {
     var delta = 0f
     val controller =
       controller(
@@ -60,8 +57,7 @@ class UiBuilderSemanticActionControllerTest {
     assertEquals(240f, delta)
   }
 
-  @Test
-  fun `stale snapshot and unavailable action reject`() {
+  test("stale snapshot and unavailable action reject") {
     val controller = controller()
     assertEquals(
       "STALE_DOCUMENT",
@@ -81,52 +77,52 @@ class UiBuilderSemanticActionControllerTest {
         .code,
     )
   }
-
-  private fun controller(vararg entries: Pair<String, UiBuilderSemanticActionEntry>) =
-    UiBuilderSemanticActionController().also {
-      it.install(entries.toMap(), UiBuilderPixelBounds(0f, 0f, 100f, 100f))
-    }
-
-  private fun action(nodeId: String, kind: String, deltaY: Double? = null) =
-    CatalogRuntimeAction(
-      documentId = "design",
-      documentRevision = 1,
-      nodeId = nodeId,
-      kind = kind,
-      deltaX = if (kind == "scrollBy") 0.0 else null,
-      deltaY = deltaY,
-    )
-
-  private fun snapshot(
-    vararg nodeIds: String,
-    enabled: Boolean = true,
-    bounds: UiBuilderPixelBounds = UiBuilderPixelBounds(0f, 0f, 50f, 50f),
-  ) =
-    UiBuilderInspectionSnapshot(
-      documentId = "design",
-      documentRevision = 1,
-      generation =
-        UiBuilderInspectionGeneration(
-          "design@1",
-          expectedAuthoredNodeIds = nodeIds.toList(),
-          expectedAuthoredTextNodeIds = emptyList(),
-          measuredNodeIds = nodeIds.toList(),
-          measuredTextNodeIds = emptyList(),
-        ),
-      nodes =
-        nodeIds.map { nodeId ->
-          UiBuilderNodeInspection(
-            nodeId,
-            "m3/button",
-            bounds,
-            semantics =
-              UiBuilderSemanticsInspection(
-                role = "button",
-                enabled = enabled,
-                actions = listOf("click"),
-              ),
-          )
-        },
-      slots = emptyList(),
-    )
 }
+
+private fun controller(vararg entries: Pair<String, UiBuilderSemanticActionEntry>) =
+  UiBuilderSemanticActionController().also {
+    it.install(entries.toMap(), UiBuilderPixelBounds(0f, 0f, 100f, 100f))
+  }
+
+private fun action(nodeId: String, kind: String, deltaY: Double? = null) =
+  CatalogRuntimeAction(
+    documentId = "design",
+    documentRevision = 1,
+    nodeId = nodeId,
+    kind = kind,
+    deltaX = if (kind == "scrollBy") 0.0 else null,
+    deltaY = deltaY,
+  )
+
+private fun snapshot(
+  vararg nodeIds: String,
+  enabled: Boolean = true,
+  bounds: UiBuilderPixelBounds = UiBuilderPixelBounds(0f, 0f, 50f, 50f),
+) =
+  UiBuilderInspectionSnapshot(
+    documentId = "design",
+    documentRevision = 1,
+    generation =
+      UiBuilderInspectionGeneration(
+        "design@1",
+        expectedAuthoredNodeIds = nodeIds.toList(),
+        expectedAuthoredTextNodeIds = emptyList(),
+        measuredNodeIds = nodeIds.toList(),
+        measuredTextNodeIds = emptyList(),
+      ),
+    nodes =
+      nodeIds.map { nodeId ->
+        UiBuilderNodeInspection(
+          nodeId,
+          "m3/button",
+          bounds,
+          semantics =
+            UiBuilderSemanticsInspection(
+              role = "button",
+              enabled = enabled,
+              actions = listOf("click"),
+            ),
+        )
+      },
+    slots = emptyList(),
+  )

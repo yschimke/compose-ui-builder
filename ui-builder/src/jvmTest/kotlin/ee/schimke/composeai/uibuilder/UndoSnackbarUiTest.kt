@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -18,12 +20,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -36,19 +38,8 @@ import org.jetbrains.skia.Image
  * The undo offer in the running editor: a delete puts it up, its action brings the node back, and
  * an undo from the keyboard takes it down because there is nothing left for it to undo.
  */
-@OptIn(ExperimentalTestApi::class)
-class UndoSnackbarUiTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val deleted = "main-episode-title"
-  private val title = "Episode 140: Lorem ipsum dolor"
-
-  @Test
-  fun `the snackbar's action undoes the delete it names`() =
+val UndoSnackbarUiTest by testSuite {
+  test("the snackbar's action undoes the delete it names") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var state: UiBuilderEditorState? = null
       setContent {
@@ -78,9 +69,9 @@ class UndoSnackbarUiTest {
       assertTrue(deleted in state!!.document.nodes)
       onNodeWithText("Deleted Text").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `undoing from the keyboard takes the offer down`() =
+  test("undoing from the keyboard takes the offer down") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var state: UiBuilderEditorState? = null
       setContent {
@@ -112,9 +103,9 @@ class UndoSnackbarUiTest {
       assertTrue(deleted in state!!.document.nodes)
       onNodeWithText("Deleted Text").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `an authoritative document takes the offer down`() =
+  test("an authoritative document takes the offer down") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var generation by mutableStateOf(0)
       deleteThenAssertOffer {
@@ -132,9 +123,9 @@ class UndoSnackbarUiTest {
       waitForIdle()
       onNodeWithText("Deleted Text").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `opening another design takes the offer down`() =
+  test("opening another design takes the offer down") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var shown by mutableStateOf(document)
       deleteThenAssertOffer {
@@ -149,32 +140,48 @@ class UndoSnackbarUiTest {
       waitForIdle()
       onNodeWithText("Deleted Text").assertDoesNotExist()
     }
-
-  /** Mounts [editor], deletes the title from the canvas and checks the offer is up. */
-  private fun ComposeUiTest.deleteThenAssertOffer(
-    editor: @Composable ((UiBuilderEditorState) -> Unit) -> Unit,
-  ) {
-    var state: UiBuilderEditorState? = null
-    setContent { MaterialTheme { editor { state = it } } }
-    waitForIdle()
-    onAllNodesWithText(title).onFirst().performClick()
-    waitForIdle()
-    onRoot().performKeyInput { pressKey(Key.Delete) }
-    waitForIdle()
-    assertFalse(deleted in state!!.document.nodes)
-    onNodeWithText("Deleted Text").assertExists()
   }
-
-  private fun ComposeUiTest.capture(name: String) {
-    val bitmap = onRoot().captureToImage().asSkiaBitmap()
-    File(System.getProperty("uiBuilderProjectDir"), "build/undo-snackbar-evidence/$name.png")
-      .apply {
-        parentFile.mkdirs()
-        writeBytes(
-          requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
-        )
-      }
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val deleted = "main-episode-title"
+
+private val title = "Episode 140: Lorem ipsum dolor"
+
+/** Mounts [editor], deletes the title from the canvas and checks the offer is up. */
+private fun ComposeUiTest.deleteThenAssertOffer(
+  editor: @Composable ((UiBuilderEditorState) -> Unit) -> Unit,
+) {
+  var state: UiBuilderEditorState? = null
+  setContent { MaterialTheme { editor { state = it } } }
+  waitForIdle()
+  onAllNodesWithText(title).onFirst().performClick()
+  waitForIdle()
+  onRoot().performKeyInput { pressKey(Key.Delete) }
+  waitForIdle()
+  assertFalse(deleted in state!!.document.nodes)
+  onNodeWithText("Deleted Text").assertExists()
+}
+
+private fun ComposeUiTest.capture(name: String) {
+  val bitmap = onRoot().captureToImage().asSkiaBitmap()
+  File(System.getProperty("uiBuilderProjectDir"), "build/undo-snackbar-evidence/$name.png").apply {
+    parentFile.mkdirs()
+    writeBytes(
+      requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
+    )
+  }
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.BorderStroke
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalWearRowTransformation
 import ee.schimke.composeai.uibuilder.canvas.WearCanvasButton
 import ee.schimke.composeai.uibuilder.canvas.WearCanvasButtonGroup
@@ -23,7 +26,6 @@ import ee.schimke.composeai.uibuilder.canvas.WearCanvasCard
 import ee.schimke.composeai.uibuilder.canvas.WearCanvasListHeader
 import ee.schimke.composeai.uibuilder.canvas.WearCanvasTransformingLazyColumn
 import ee.schimke.composeai.uibuilder.canvas.WearRowTransformation
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -39,50 +41,8 @@ import kotlin.test.assertTrue
  * - a **component** applies what it is given, observed through a recording implementation whose
  *   `apply*` methods the library calls while drawing.
  */
-@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
-class WearListTransformationTest {
-
-  private class RecordingTransformation : SurfaceTransformation {
-    var containerApplications = 0
-
-    override fun createContainerPainter(
-      painter: Painter,
-      shape: Shape,
-      border: BorderStroke?,
-    ): Painter = painter
-
-    override fun GraphicsLayerScope.applyContainerTransformation() {
-      containerApplications += 1
-    }
-
-    override fun GraphicsLayerScope.applyContentTransformation() = Unit
-  }
-
-  /** Reports how many components apply [row] at draw time, which is when the list reads it. */
-  @androidx.compose.runtime.Composable
-  private fun AppliedWhileDrawn(row: WearRowTransformation, onDraw: (Int) -> Unit) {
-    Spacer(Modifier.fillMaxSize().drawBehind { onDraw(row.appliedBy) })
-  }
-
-  /** Renders [content] in a settled scene, so anything the draw path applies has been applied. */
-  private fun render(content: @androidx.compose.runtime.Composable () -> Unit) {
-    val scene =
-      ImageComposeScene(width = 384, height = 384, density = Density(2f)) {
-        MaterialTheme { content() }
-      }
-    try {
-      var nanos = 0L
-      repeat(5) {
-        nanos += 16_666_667L
-        scene.render(nanos)
-      }
-    } finally {
-      scene.close()
-    }
-  }
-
-  @Test
-  fun `a card applies the transformation it is given`() {
+val WearListTransformationTest by testSuite {
+  test("a card applies the transformation it is given") {
     val recorded = RecordingTransformation()
     render {
       CompositionLocalProvider(
@@ -99,8 +59,7 @@ class WearListTransformationTest {
     )
   }
 
-  @Test
-  fun `a button applies the transformation it is given`() {
+  test("a button applies the transformation it is given") {
     val recorded = RecordingTransformation()
     render {
       CompositionLocalProvider(
@@ -123,8 +82,7 @@ class WearListTransformationTest {
    * A `ButtonGroup` row takes the transformation; its buttons must not (upstream: applying to both
    * scales each button about its own centre).
    */
-  @Test
-  fun `a button group takes the transformation and hides it from its buttons`() {
+  test("a button group takes the transformation and hides it from its buttons") {
     val recorded = RecordingTransformation()
     val row = WearRowTransformation(recorded)
     var seenByButton: WearRowTransformation? = row
@@ -146,8 +104,7 @@ class WearListTransformationTest {
   }
 
   /** A list header takes it too, rather than getting shorter at the top while drawing full size. */
-  @Test
-  fun `a list header applies the transformation it is given`() {
+  test("a list header applies the transformation it is given") {
     val recorded = RecordingTransformation()
     val row = WearRowTransformation(recorded)
     var applied = -1
@@ -163,8 +120,7 @@ class WearListTransformationTest {
   }
 
   /** A row whose component takes no transformation is transformed whole by the list. */
-  @Test
-  fun `a plain text row leaves the transformation to the list`() {
+  test("a plain text row leaves the transformation to the list") {
     val row = WearRowTransformation(RecordingTransformation())
     var applied = -1
     render {
@@ -176,8 +132,7 @@ class WearListTransformationTest {
   }
 
   /** The list's half: a row inside the canvas's Wear list is handed the real transformation. */
-  @Test
-  fun `the list hands its rows a transformation`() {
+  test("the list hands its rows a transformation") {
     var handed: SurfaceTransformation? = null
     render {
       WearCanvasTransformingLazyColumn(
@@ -198,8 +153,7 @@ class WearListTransformationTest {
   }
 
   /** Outside a list there is none; the library's own default applies. */
-  @Test
-  fun `a card outside a list is handed no transformation`() {
+  test("a card outside a list is handed no transformation") {
     var handed: SurfaceTransformation? = null
     render {
       handed = LocalWearRowTransformation.current?.surface
@@ -207,5 +161,44 @@ class WearListTransformationTest {
     }
 
     assertEquals(null, handed)
+  }
+}
+
+private class RecordingTransformation : SurfaceTransformation {
+  var containerApplications = 0
+
+  override fun createContainerPainter(
+    painter: Painter,
+    shape: Shape,
+    border: BorderStroke?,
+  ): Painter = painter
+
+  override fun GraphicsLayerScope.applyContainerTransformation() {
+    containerApplications += 1
+  }
+
+  override fun GraphicsLayerScope.applyContentTransformation() = Unit
+}
+
+/** Reports how many components apply [row] at draw time, which is when the list reads it. */
+@androidx.compose.runtime.Composable
+private fun AppliedWhileDrawn(row: WearRowTransformation, onDraw: (Int) -> Unit) {
+  Spacer(Modifier.fillMaxSize().drawBehind { onDraw(row.appliedBy) })
+}
+
+/** Renders [content] in a settled scene, so anything the draw path applies has been applied. */
+private fun render(content: @androidx.compose.runtime.Composable () -> Unit) {
+  val scene =
+    ImageComposeScene(width = 384, height = 384, density = Density(2f)) {
+      MaterialTheme { content() }
+    }
+  try {
+    var nanos = 0L
+    repeat(5) {
+      nanos += 16_666_667L
+      scene.render(nanos)
+    }
+  } finally {
+    scene.close()
   }
 }

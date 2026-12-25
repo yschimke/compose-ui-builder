@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.protocol.UI_BUILDER_RENDERER_PROTOCOL_VERSION_V1
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceModeV2
 import ee.schimke.composeai.uibuilder.protocol.UiBuilderRendererSurfaceV2
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -18,9 +18,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-class CatalogRuntimeProtocolTest {
-  @Test
-  fun `inspection publishes a generation before browser layout`() {
+val CatalogRuntimeProtocolTest by testSuite {
+  test("inspection publishes a generation before browser layout") {
     val snapshots = mutableListOf<UiBuilderInspectionSnapshot>()
     val collector = UiBuilderInspectionCollector(document(), onSnapshot = snapshots::add)
 
@@ -31,8 +30,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals(emptyList(), snapshots.single().generation.measuredNodeIds)
   }
 
-  @Test
-  fun `render accepts persisted template metadata`() {
+  test("render accepts persisted template metadata") {
     val command =
       requestRender(
         initializedEndpoint(),
@@ -44,8 +42,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("hello-widget", command.document.template)
   }
 
-  @Test
-  fun `render accepts a document field this runtime was built before`() {
+  test("render accepts a document field this runtime was built before") {
     val endpoint = initializedEndpoint()
     val newer = buildJsonObject {
       put(
@@ -71,8 +68,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("design", assertIs<CatalogRuntimeCommand.Render>(command).document.id)
   }
 
-  @Test
-  fun `correlates render and semantic action with exact document`() {
+  test("correlates render and semantic action with exact document") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val render = requestRender(endpoint, host, "render-1", document())
@@ -92,8 +88,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("actionDispatched", host.accept("null", true, endpoint.encode(response))?.type)
   }
 
-  @Test
-  fun `v2 rejects a missing or invalid render surface`() {
+  test("v2 rejects a missing or invalid render surface") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val missing =
@@ -122,8 +117,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("INVALID_SURFACE", invalid.message.code())
   }
 
-  @Test
-  fun `v1 render remains accepted without a surface`() {
+  test("v1 render remains accepted without a surface") {
     val endpoint = CatalogRuntimeProtocolEndpoint(RUNTIME, UI_BUILDER_RENDERER_PROTOCOL_VERSION_V1)
     val host = CatalogRuntimeHostSession(RUNTIME, UI_BUILDER_RENDERER_PROTOCOL_VERSION_V1)
     endpoint.receive(ORIGIN, true, host.request("initialize-v1", "initialize"))
@@ -144,8 +138,7 @@ class CatalogRuntimeProtocolTest {
     assertNull(render.surface)
   }
 
-  @Test
-  fun `late render cannot complete a newer request`() {
+  test("late render cannot complete a newer request") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val first = requestRender(endpoint, host, "render-1", document(1))
@@ -157,8 +150,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("rendered", endpoint.rendered(second.requestId, snapshot(document(2))).type)
   }
 
-  @Test
-  fun `a completed render reports its later layout until a newer render starts`() {
+  test("a completed render reports its later layout until a newer render starts") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val render = requestRender(endpoint, host, "render-1", document())
@@ -178,8 +170,7 @@ class CatalogRuntimeProtocolTest {
     assertNull(endpoint.inspectionUpdated(render.requestId, taller))
   }
 
-  @Test
-  fun `the runtime announces inspection updates`() {
+  test("the runtime announces inspection updates") {
     val reply =
       assertIs<CatalogRuntimeCommand.Reply>(
         CatalogRuntimeProtocolEndpoint(RUNTIME)
@@ -195,8 +186,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `host accepts updates for the completed render only`() {
+  test("host accepts updates for the completed render only") {
     val host = CatalogRuntimeHostSession(RUNTIME)
     val taller = snapshot(document(), bottom = 180f)
     host.request(
@@ -244,8 +234,7 @@ class CatalogRuntimeProtocolTest {
     assertNull(host.accept("null", true, encode(response("render-1", taller, INSPECTION_UPDATED))))
   }
 
-  @Test
-  fun `an older render's late error keeps a newer completed render's updates`() {
+  test("an older render's late error keeps a newer completed render's updates") {
     val host = CatalogRuntimeHostSession(RUNTIME)
     host.request(
       "render-1",
@@ -283,8 +272,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `action cannot return a newer inspection revision`() {
+  test("action cannot return a newer inspection revision") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val first = requestRender(endpoint, host, "render-1", document(1))
@@ -304,8 +292,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `rejects malformed stale horizontal and unknown actions`() {
+  test("rejects malformed stale horizontal and unknown actions") {
     val endpoint = initializedEndpoint()
     val host = CatalogRuntimeHostSession(RUNTIME)
     val render = requestRender(endpoint, host, "render-1", document())
@@ -330,8 +317,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `a long editing session keeps a bounded replay record`() {
+  test("a long editing session keeps a bounded replay record") {
     // One frame now lives for a whole session and takes a request per edit; the record of accepted
     // ids that refuses a replay must not grow with every one of them.
     val endpoint = initializedEndpoint()
@@ -354,8 +340,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `rejects wrong source origin runtime protocol and duplicate`() {
+  test("rejects wrong source origin runtime protocol and duplicate") {
     val endpoint = CatalogRuntimeProtocolEndpoint(RUNTIME)
     val host = CatalogRuntimeHostSession(RUNTIME)
     val initialize = host.request("initialize", "initialize")
@@ -372,8 +357,7 @@ class CatalogRuntimeProtocolTest {
     )
   }
 
-  @Test
-  fun `host validates inspection before consuming correlation`() {
+  test("host validates inspection before consuming correlation") {
     val host = CatalogRuntimeHostSession(RUNTIME)
     host.request(
       "render-1",
@@ -416,8 +400,7 @@ class CatalogRuntimeProtocolTest {
     assertNull(host.accept("null", true, encode(response("render-1", snapshot(document())))))
   }
 
-  @Test
-  fun `host rejects empty action completion without consuming request`() {
+  test("host rejects empty action completion without consuming request") {
     val host = CatalogRuntimeHostSession(RUNTIME)
     host.request("action-1", "dispatchAction", action("design", 1, "root", "activate"))
     val empty =
@@ -432,8 +415,7 @@ class CatalogRuntimeProtocolTest {
     assertEquals("actionDispatched", host.accept("null", true, encode(valid))?.type)
   }
 
-  @Test
-  fun `host rejects wrong source origin identity protocol and correlation`() {
+  test("host rejects wrong source origin identity protocol and correlation") {
     val host = CatalogRuntimeHostSession(RUNTIME)
     host.request("action-1", "dispatchAction", action("design", 1, "root", "activate"))
     val valid = response("action-1", snapshot(document()), "actionDispatched")
@@ -444,135 +426,134 @@ class CatalogRuntimeProtocolTest {
     assertNull(host.accept("null", true, encode(valid.copy(requestId = "not-pending"))))
     assertEquals("actionDispatched", host.accept("null", true, encode(valid))?.type)
   }
+}
 
-  private fun initializedEndpoint() =
-    CatalogRuntimeProtocolEndpoint(RUNTIME).also { endpoint ->
-      endpoint.receive(
-        ORIGIN,
-        true,
-        CatalogRuntimeHostSession(RUNTIME).request("initialize", "initialize"),
-      )
-    }
+private const val RUNTIME = "m3-2026.09"
 
-  private fun requestRender(
-    endpoint: CatalogRuntimeProtocolEndpoint,
-    host: CatalogRuntimeHostSession,
-    requestId: String,
-    document: UiBuilderDocument,
-  ): CatalogRuntimeCommand.Render =
-    assertIs(
-      endpoint.receive(
-        ORIGIN,
-        true,
-        host.request(
-          requestId,
-          "renderDocument",
-          renderPayload(document),
-        ),
+private const val ORIGIN = "https://preview.example"
+
+private fun initializedEndpoint() =
+  CatalogRuntimeProtocolEndpoint(RUNTIME).also { endpoint ->
+    endpoint.receive(
+      ORIGIN,
+      true,
+      CatalogRuntimeHostSession(RUNTIME).request("initialize", "initialize"),
+    )
+  }
+
+private fun requestRender(
+  endpoint: CatalogRuntimeProtocolEndpoint,
+  host: CatalogRuntimeHostSession,
+  requestId: String,
+  document: UiBuilderDocument,
+): CatalogRuntimeCommand.Render =
+  assertIs(
+    endpoint.receive(
+      ORIGIN,
+      true,
+      host.request(
+        requestId,
+        "renderDocument",
+        renderPayload(document),
       ),
+    ),
+  )
+
+private fun document(revision: Int = 1) =
+  UiBuilderDocument(
+    "compose-ui-builder-document/v1",
+    "design",
+    "Design",
+    revision,
+    buildJsonObject { put("nativeRuntimeId", RUNTIME) },
+    JsonObject(emptyMap()),
+    JsonObject(emptyMap()),
+    listOf("root"),
+    mapOf("root" to UiBuilderNode("root", "layout/box")),
+  )
+
+private fun snapshot(
+  document: UiBuilderDocument,
+  bottom: Float = 100f,
+): UiBuilderInspectionSnapshot {
+  val collector = UiBuilderInspectionCollector(document)
+  collector.recordNodeBounds("root", 0f, 0f, 100f, bottom)
+  return collector.snapshot()
+}
+
+private fun action(
+  documentId: String,
+  revision: Int,
+  nodeId: String,
+  kind: String,
+  deltaX: Double? = null,
+  deltaY: Double? = null,
+) =
+  RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
+      CatalogRuntimeAction.serializer(),
+      CatalogRuntimeAction(documentId, revision, nodeId, kind, deltaX, deltaY),
     )
+    .jsonObject
 
-  private fun document(revision: Int = 1) =
-    UiBuilderDocument(
-      "compose-ui-builder-document/v1",
-      "design",
-      "Design",
-      revision,
-      buildJsonObject { put("nativeRuntimeId", RUNTIME) },
-      JsonObject(emptyMap()),
-      JsonObject(emptyMap()),
-      listOf("root"),
-      mapOf("root" to UiBuilderNode("root", "layout/box")),
-    )
+private fun documentElement(document: UiBuilderDocument) =
+  RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderDocument.serializer(), document)
 
-  private fun snapshot(
-    document: UiBuilderDocument,
-    bottom: Float = 100f,
-  ): UiBuilderInspectionSnapshot {
-    val collector = UiBuilderInspectionCollector(document)
-    collector.recordNodeBounds("root", 0f, 0f, 100f, bottom)
-    return collector.snapshot()
-  }
+private fun renderPayload(
+  document: UiBuilderDocument,
+  surface: UiBuilderRendererSurfaceV2 = surface(),
+) = buildJsonObject {
+  put("document", documentElement(document))
+  put(
+    "surface",
+    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderRendererSurfaceV2.serializer(), surface),
+  )
+}
 
-  private fun action(
-    documentId: String,
-    revision: Int,
-    nodeId: String,
-    kind: String,
-    deltaX: Double? = null,
-    deltaY: Double? = null,
-  ) =
-    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
-        CatalogRuntimeAction.serializer(),
-        CatalogRuntimeAction(documentId, revision, nodeId, kind, deltaX, deltaY),
-      )
-      .jsonObject
+private fun surface() =
+  UiBuilderRendererSurfaceV2(
+    mode = UiBuilderRendererSurfaceModeV2.AUTHORING_UNROLLED,
+    widthDp = 192f,
+    heightDp = 354f,
+    density = 2f,
+    surfaceId = "editor",
+  )
 
-  private fun documentElement(document: UiBuilderDocument) =
-    RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderDocument.serializer(), document)
+private fun response(
+  requestId: String,
+  snapshot: UiBuilderInspectionSnapshot,
+  type: String = "rendered",
+) =
+  CatalogRuntimeMessage(
+    schema = CATALOG_RUNTIME_PROTOCOL_SCHEMA,
+    protocolVersion = CATALOG_RUNTIME_PROTOCOL_VERSION,
+    runtimeId = RUNTIME,
+    requestId = requestId,
+    type = type,
+    payload =
+      buildJsonObject {
+        put(
+          "inspection",
+          RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
+            UiBuilderInspectionSnapshot.serializer(),
+            snapshot,
+          ),
+        )
+      },
+  )
 
-  private fun renderPayload(
-    document: UiBuilderDocument,
-    surface: UiBuilderRendererSurfaceV2 = surface(),
-  ) = buildJsonObject {
-    put("document", documentElement(document))
-    put(
-      "surface",
-      RUNTIME_PROTOCOL_JSON.encodeToJsonElement(UiBuilderRendererSurfaceV2.serializer(), surface),
-    )
-  }
+private fun encode(message: CatalogRuntimeMessage) =
+  RUNTIME_PROTOCOL_JSON.encodeToString(CatalogRuntimeMessage.serializer(), message)
 
-  private fun surface() =
-    UiBuilderRendererSurfaceV2(
-      mode = UiBuilderRendererSurfaceModeV2.AUTHORING_UNROLLED,
-      widthDp = 192f,
-      heightDp = 354f,
-      density = 2f,
-      surfaceId = "editor",
-    )
-
-  private fun response(
-    requestId: String,
-    snapshot: UiBuilderInspectionSnapshot,
-    type: String = "rendered",
-  ) =
+private fun encodedRequest(requestId: String, type: String, payload: JsonObject) =
+  encode(
     CatalogRuntimeMessage(
       schema = CATALOG_RUNTIME_PROTOCOL_SCHEMA,
       protocolVersion = CATALOG_RUNTIME_PROTOCOL_VERSION,
       runtimeId = RUNTIME,
       requestId = requestId,
       type = type,
-      payload =
-        buildJsonObject {
-          put(
-            "inspection",
-            RUNTIME_PROTOCOL_JSON.encodeToJsonElement(
-              UiBuilderInspectionSnapshot.serializer(),
-              snapshot,
-            ),
-          )
-        },
-    )
+      payload = payload,
+    ),
+  )
 
-  private fun encode(message: CatalogRuntimeMessage) =
-    RUNTIME_PROTOCOL_JSON.encodeToString(CatalogRuntimeMessage.serializer(), message)
-
-  private fun encodedRequest(requestId: String, type: String, payload: JsonObject) =
-    encode(
-      CatalogRuntimeMessage(
-        schema = CATALOG_RUNTIME_PROTOCOL_SCHEMA,
-        protocolVersion = CATALOG_RUNTIME_PROTOCOL_VERSION,
-        runtimeId = RUNTIME,
-        requestId = requestId,
-        type = type,
-        payload = payload,
-      ),
-    )
-
-  private fun CatalogRuntimeMessage.code() = payload.getValue("code").toString().trim('"')
-
-  private companion object {
-    const val RUNTIME = "m3-2026.09"
-    const val ORIGIN = "https://preview.example"
-  }
-}
+private fun CatalogRuntimeMessage.code() = payload.getValue("code").toString().trim('"')

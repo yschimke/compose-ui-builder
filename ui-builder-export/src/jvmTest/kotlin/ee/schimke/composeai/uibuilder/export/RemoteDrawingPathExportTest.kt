@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -15,70 +15,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * A clip may follow an SVG path rather than a rectangle, and a `draw/morph` tweens between two
  * paths of the same shape as the player's `drawTweenPath` does.
  */
-class RemoteDrawingPathExportTest {
-  private fun document(nodes: String, ops: String): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"paths","title":"Paths","revision":1,
-         "catalogPin":{},"environment":{},
-         "stateVariables":{"open":{"type":"value","valueType":"float","initialValue":0.25,
-           "nullable":false,"persistence":"session"}},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-            "slots":{"content":["canvas"]}},
-          "canvas":{"id":"canvas","componentId":"draw/canvas",
-            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
-            "slots":{"ops":[$ops]}},
-          $nodes}}
-        """,
-      ) as JsonObject,
-    )
-
-  private fun exported(document: UiBuilderDocument, name: String): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-        (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
-          ?.reasons
-          ?.toString(),
-      )
-      .source
-      .also { source ->
-        File("build/draw-proof")
-          .apply { mkdirs() }
-          .resolve("${name}Widget.kt")
-          .writeText(source.replace("PathsWidget", "${name}Widget"))
-      }
-
-  private val clip =
-    document(
-      """
-      "lens":{"id":"lens","componentId":"draw/clip","properties":{
-        "pathData":{"type":"string","value":"M12 2 L22 22 L2 22 Z"}},
-        "slots":{"ops":["fill"]}},
-      "fill":{"id":"fill","componentId":"draw/rect","properties":{
-        "color":{"type":"color","value":"#FF6750A4"}}}
-      """,
-      "\"lens\"",
-    )
-
-  private val morph =
-    document(
-      """
-      "mouth":{"id":"mouth","componentId":"draw/morph","properties":{
-        "pathData":{"type":"string","value":"M4 12 Q12 12 20 12"},
-        "toPathData":{"type":"string","value":"M4 12 Q12 22 20 12"},
-        "progress":{"type":"state","variable":"open"},
-        "style":{"type":"enum","value":"stroke"},
-        "strokeWidthDp":{"type":"float","value":2},
-        "color":{"type":"color","value":"#FFFFFFFF"}}}
-      """,
-      "\"mouth\"",
-    )
-
-  @Test
-  fun `a path clip scales into its viewport, clips, and scales back out`() {
+val RemoteDrawingPathExportTest by testSuite {
+  test("a path clip scales into its viewport, clips, and scales back out") {
     val source = exported(clip, "PathClip")
 
     // `clipPath` is a draw-scope block in alpha24, so the scale back out is a transform inside it.
@@ -93,8 +31,7 @@ class RemoteDrawingPathExportTest {
     assertContains(source, "import androidx.compose.remote.creation.RemotePath")
   }
 
-  @Test
-  fun `an excluding path clip is refused`() {
+  test("an excluding path clip is refused") {
     val excluded =
       clip.copy(
         nodes =
@@ -117,8 +54,7 @@ class RemoteDrawingPathExportTest {
     assertTrue(refused.reasons.any { "lens.exclude" in it }, refused.reasons.toString())
   }
 
-  @Test
-  fun `a path's gradient spans its viewport, which the path's scale maps onto the canvas`() {
+  test("a path's gradient spans its viewport, which the path's scale maps onto the canvas") {
     val source =
       exported(
         document(
@@ -135,8 +71,7 @@ class RemoteDrawingPathExportTest {
     assertContains(source, "applyTo(this@RemotePaint, RemoteSize(24.rf, 24.rf))")
   }
 
-  @Test
-  fun `a path is built as the RemotePath the draw scope takes, once per file`() {
+  test("a path is built as the RemotePath the draw scope takes, once per file") {
     val source =
       exported(
         document(
@@ -162,8 +97,7 @@ class RemoteDrawingPathExportTest {
     assertEquals(1, Regex("private fun remotePathOf\\(").findAll(source).count(), source)
   }
 
-  @Test
-  fun `a file with no path carries no path helper`() {
+  test("a file with no path carries no path helper") {
     val source =
       exported(
         document(
@@ -178,8 +112,7 @@ class RemoteDrawingPathExportTest {
     assertTrue("PathParser" !in source, source)
   }
 
-  @Test
-  fun `a morph is a drawTweenPath driven by its progress`() {
+  test("a morph is a drawTweenPath driven by its progress") {
     val source = exported(morph, "Morph")
 
     assertContains(
@@ -189,8 +122,7 @@ class RemoteDrawingPathExportTest {
     )
   }
 
-  @Test
-  fun `a morph between paths of different shapes is refused`() {
+  test("a morph between paths of different shapes is refused") {
     val mismatched =
       morph.copy(
         nodes =
@@ -213,8 +145,7 @@ class RemoteDrawingPathExportTest {
     assertTrue(refused.reasons.any { "mouth.toPathData" in it }, refused.reasons.toString())
   }
 
-  @Test
-  fun `tweening interpolates numbers and keeps commands`() {
+  test("tweening interpolates numbers and keeps commands") {
     assertEquals(
       "M4.0 12.0 Q12.0 17.0 20.0 12.0",
       UiDrawing.tweenPathData("M4 12 Q12 12 20 12", "M4 12 Q12 22 20 12", 0.5f)?.trim(),
@@ -227,8 +158,7 @@ class RemoteDrawingPathExportTest {
    * A path's stroke divides its viewport-to-canvas scale back out, so strokeWidthDp is dp on the
    * canvas as on every other operation, rather than scaled with the path.
    */
-  @Test
-  fun `a stroked path divides its viewport scale out of its stroke`() {
+  test("a stroked path divides its viewport scale out of its stroke") {
     val source =
       exported(
         document(
@@ -249,3 +179,64 @@ class RemoteDrawingPathExportTest {
     )
   }
 }
+
+private fun document(nodes: String, ops: String): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"paths","title":"Paths","revision":1,
+         "catalogPin":{},"environment":{},
+         "stateVariables":{"open":{"type":"value","valueType":"float","initialValue":0.25,
+           "nullable":false,"persistence":"session"}},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+            "slots":{"content":["canvas"]}},
+          "canvas":{"id":"canvas","componentId":"draw/canvas",
+            "modifiers":[{"type":"size","widthDp":96,"heightDp":96}],
+            "slots":{"ops":[$ops]}},
+          $nodes}}
+        """,
+    ) as JsonObject,
+  )
+
+private fun exported(document: UiBuilderDocument, name: String): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
+      (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
+        ?.reasons
+        ?.toString(),
+    )
+    .source
+    .also { source ->
+      File("build/draw-proof")
+        .apply { mkdirs() }
+        .resolve("${name}Widget.kt")
+        .writeText(source.replace("PathsWidget", "${name}Widget"))
+    }
+
+private val clip =
+  document(
+    """
+      "lens":{"id":"lens","componentId":"draw/clip","properties":{
+        "pathData":{"type":"string","value":"M12 2 L22 22 L2 22 Z"}},
+        "slots":{"ops":["fill"]}},
+      "fill":{"id":"fill","componentId":"draw/rect","properties":{
+        "color":{"type":"color","value":"#FF6750A4"}}}
+      """,
+    "\"lens\"",
+  )
+
+private val morph =
+  document(
+    """
+      "mouth":{"id":"mouth","componentId":"draw/morph","properties":{
+        "pathData":{"type":"string","value":"M4 12 Q12 12 20 12"},
+        "toPathData":{"type":"string","value":"M4 12 Q12 22 20 12"},
+        "progress":{"type":"state","variable":"open"},
+        "style":{"type":"enum","value":"stroke"},
+        "strokeWidthDp":{"type":"float","value":2},
+        "color":{"type":"color","value":"#FFFFFFFF"}}}
+      """,
+    "\"mouth\"",
+  )

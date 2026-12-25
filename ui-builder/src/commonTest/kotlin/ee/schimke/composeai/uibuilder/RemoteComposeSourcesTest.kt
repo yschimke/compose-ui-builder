@@ -1,45 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class RemoteComposeSourcesTest {
-  private val previews =
-    """
-    {
-      "module": "remote-m3",
-      "previews": [
-        {
-          "id": "appcard__ideal__default__compact",
-          "label": "App card",
-          "modes": ["snapshot"],
-          "remoteCompose": true
-        },
-        {
-          "id": "button__ideal__filled__compact",
-          "label": "Filled button",
-          "modes": ["snapshot"],
-          "remoteCompose": true
-        },
-        {
-          "id": "appcard__ideal__icon__compact",
-          "label": "App card with icon",
-          "modes": ["snapshot"],
-          "remoteCompose": true
-        },
-        {
-          "id": "wearcompose__button__compact",
-          "label": "A Jetpack Compose preview",
-          "modes": ["snapshot", "live"]
-        }
-      ]
-    }
-    """
-      .trimIndent()
-
-  @Test
-  fun `only previews publishing a document become sources`() {
+val RemoteComposeSourcesTest by testSuite {
+  test("only previews publishing a document become sources") {
     val sources = parseRemoteComposeSources(previews)
 
     assertEquals(
@@ -56,8 +22,7 @@ class RemoteComposeSourcesTest {
     assertEquals("App card", sources.first().label)
   }
 
-  @Test
-  fun `an unknown field does not empty the palette`() {
+  test("an unknown field does not empty the palette") {
     val sources =
       parseRemoteComposeSources(
         """
@@ -69,16 +34,14 @@ class RemoteComposeSourcesTest {
     assertEquals(listOf("a__b"), sources.map(RemoteComposeSource::id))
   }
 
-  @Test
-  fun `a preview id with no family still lists`() {
+  test("a preview id with no family still lists") {
     val sources =
       parseRemoteComposeSources("""{"previews": [{"id": "solo", "remoteCompose": true}]}""")
 
     assertEquals(listOf(RemoteComposeSource("solo", "Solo", "documents")), sources)
   }
 
-  @Test
-  fun `machine labels become concise state names without losing the searchable id`() {
+  test("machine labels become concise state names without losing the searchable id") {
     val sources =
       parseRemoteComposeSources(
         """
@@ -109,8 +72,7 @@ class RemoteComposeSourcesTest {
     )
   }
 
-  @Test
-  fun `search matches label id and group`() {
+  test("search matches label id and group") {
     val sources = parseRemoteComposeSources(previews)
 
     assertEquals(sources, filterRemoteComposeSources(sources, "  "))
@@ -122,8 +84,7 @@ class RemoteComposeSourcesTest {
     assertTrue(filterRemoteComposeSources(sources, "nothing here").isEmpty())
   }
 
-  @Test
-  fun `capture frame variants collapse to one component choice`() {
+  test("capture frame variants collapse to one component choice") {
     val sources =
       parseRemoteComposeSources(
         """
@@ -143,3 +104,36 @@ class RemoteComposeSourcesTest {
     assertEquals(listOf("Disabled · Compact", "Filled"), sources.map(RemoteComposeSource::label))
   }
 }
+
+private val previews =
+  """
+  {
+    "module": "remote-m3",
+    "previews": [
+      {
+        "id": "appcard__ideal__default__compact",
+        "label": "App card",
+        "modes": ["snapshot"],
+        "remoteCompose": true
+      },
+      {
+        "id": "button__ideal__filled__compact",
+        "label": "Filled button",
+        "modes": ["snapshot"],
+        "remoteCompose": true
+      },
+      {
+        "id": "appcard__ideal__icon__compact",
+        "label": "App card with icon",
+        "modes": ["snapshot"],
+        "remoteCompose": true
+      },
+      {
+        "id": "wearcompose__button__compact",
+        "label": "A Jetpack Compose preview",
+        "modes": ["snapshot", "live"]
+      }
+    ]
+  }
+  """
+    .trimIndent()

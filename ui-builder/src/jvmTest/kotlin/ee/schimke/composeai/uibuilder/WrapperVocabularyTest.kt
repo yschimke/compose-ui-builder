@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.PropertyValueKinds
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -16,15 +16,14 @@ import kotlinx.serialization.json.JsonPrimitive
  * (like `{"type":"fixedGrid","columns":7}`, see #901) fails here rather than at the server's
  * deserializer.
  */
-class WrapperVocabularyTest {
+val WrapperVocabularyTest by testSuite {
 
   /**
    * Every wrapper the reducer has a branch for is named in the shared set. One direction only: the
    * set is wider, since `list` and `binding` arrive on inserts and are checked by
    * `inspectUiBuilderArgumentBindings`.
    */
-  @Test
-  fun `every wrapper the reducer accepts is named in the shared set`() {
+  test("every wrapper the reducer accepts is named in the shared set") {
     val acceptedByReducer = PropertyValueKinds.WRAPPER_TYPES.filterNot(::rejectsOutright)
     assertTrue(
       acceptedByReducer.toSet().size >= 17,
@@ -36,23 +35,20 @@ class WrapperVocabularyTest {
    * No committed fixture carries a wrapper the set doesn't name. Fixtures are hand-authored and
    * replayed rather than written through a reducer, so they're read directly.
    */
-  @Test
-  fun `every wrapper in a committed fixture is named in the shared set`() {
+  test("every wrapper in a committed fixture is named in the shared set") {
     val unknown =
       fixtureWrapperTypes().filterNot { it in PropertyValueKinds.WRAPPER_TYPES }.sorted()
     assertEquals(emptyList(), unknown, "fixtures carry wrappers WRAPPER_TYPES does not name")
   }
 
   /** The other direction, by sampling: an invented name is refused, and says so plainly. */
-  @Test
-  fun `an invented wrapper is refused by the reducer with a message naming it`() {
+  test("an invented wrapper is refused by the reducer with a message naming it") {
     val issue = propertyWrapperIssue("fixedGrid", wrapper("fixedGrid"))
     assertEquals("uses unsupported wrapper type fixedGrid", issue)
   }
 
   /** A catalog string resource is admitted by its shape, and a keyless one is refused. */
-  @Test
-  fun `a resource wrapper is accepted and a keyless one refused`() {
+  test("a resource wrapper is accepted and a keyless one refused") {
     assertNull(
       propertyWrapperIssue(
         "resource",
@@ -68,8 +64,7 @@ class WrapperVocabularyTest {
   }
 
   /** A well-formed literal still passes, so the pin above is not just rejecting everything. */
-  @Test
-  fun `a well formed literal is accepted`() {
+  test("a well formed literal is accepted") {
     assertNull(
       propertyWrapperIssue(
         "string",
@@ -79,44 +74,14 @@ class WrapperVocabularyTest {
   }
 
   /**
-   * Every `{"type": …}` a committed fixture writes as a property value, nested objects included.
-   */
-  private fun fixtureWrapperTypes(): Set<String> {
-    val directory =
-      java.io.File(
-        System.getProperty("uiBuilderDesignFixturesDir")
-          ?: "../docs/design/fixtures/ui-builder/designs",
-      )
-    val found = mutableSetOf<String>()
-    fun walk(properties: JsonObject) {
-      properties.values.forEach { value ->
-        val encoded = value as? JsonObject ?: return@forEach
-        (encoded["type"] as? JsonPrimitive)?.takeIf { it.isString }?.let { found += it.content }
-        (encoded["fields"] as? JsonObject)?.let(::walk)
-      }
-    }
-    directory
-      .listFiles { file -> file.extension == "json" }
-      ?.forEach { file ->
-        val fixture =
-          kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as JsonObject
-        (fixture["operations"] as? kotlinx.serialization.json.JsonArray)?.forEach { operation ->
-          val node = (operation as? JsonObject)?.get("node") as? JsonObject ?: return@forEach
-          (node["properties"] as? JsonObject)?.let(::walk)
-        }
-      }
-    return found
-  }
-
-  /**
    * The original case, end to end: a document that replays cleanly and does not validate (the path
    * `DesignFixturesTest` runs).
    */
-  @Test
-  fun `a replayed document carrying an invented wrapper is reported by the validator`() {
+  test("a replayed document carrying an invented wrapper is reported by the validator") {
     val catalog =
       ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser.parse(
-        checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+        checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+          .readText(),
       )
     val grid =
       UiBuilderNode(
@@ -159,14 +124,42 @@ class WrapperVocabularyTest {
     assertEquals("grid", wrapper.nodeId)
     assertTrue("fixedGrid" in wrapper.message, wrapper.message)
   }
-
-  /**
-   * Whether [type] is refused because the name is unknown, rather than because the probe's value
-   * has the wrong shape.
-   */
-  private fun rejectsOutright(type: String): Boolean =
-    propertyWrapperIssue(type, wrapper(type))?.startsWith("uses unsupported wrapper type") == true
-
-  private fun wrapper(type: String): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "columns" to JsonPrimitive(7)))
 }
+
+/** Every `{"type": …}` a committed fixture writes as a property value, nested objects included. */
+private fun fixtureWrapperTypes(): Set<String> {
+  val directory =
+    java.io.File(
+      System.getProperty("uiBuilderDesignFixturesDir")
+        ?: "../docs/design/fixtures/ui-builder/designs",
+    )
+  val found = mutableSetOf<String>()
+  fun walk(properties: JsonObject) {
+    properties.values.forEach { value ->
+      val encoded = value as? JsonObject ?: return@forEach
+      (encoded["type"] as? JsonPrimitive)?.takeIf { it.isString }?.let { found += it.content }
+      (encoded["fields"] as? JsonObject)?.let(::walk)
+    }
+  }
+  directory
+    .listFiles { file -> file.extension == "json" }
+    ?.forEach { file ->
+      val fixture =
+        kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as JsonObject
+      (fixture["operations"] as? kotlinx.serialization.json.JsonArray)?.forEach { operation ->
+        val node = (operation as? JsonObject)?.get("node") as? JsonObject ?: return@forEach
+        (node["properties"] as? JsonObject)?.let(::walk)
+      }
+    }
+  return found
+}
+
+/**
+ * Whether [type] is refused because the name is unknown, rather than because the probe's value has
+ * the wrong shape.
+ */
+private fun rejectsOutright(type: String): Boolean =
+  propertyWrapperIssue(type, wrapper(type))?.startsWith("uses unsupported wrapper type") == true
+
+private fun wrapper(type: String): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "columns" to JsonPrimitive(7)))

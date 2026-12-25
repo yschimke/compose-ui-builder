@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.capability.CompositeValueShape
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -28,51 +28,8 @@ import kotlinx.serialization.json.jsonObject
  * publishes them: a case picked, then that case's fields; `(none)` for a null; a `date-time` or
  * `hex` string checked as the codec will read it; and a `Long`'s full range in an `int` wrapper.
  */
-class TypedUnionNullablePropertyTest {
-  private val catalog = CapabilityCatalogParser.parse(CATALOG)
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun json(source: String): JsonElement = Json.parseToJsonElement(source)
-
-  private fun document(vararg properties: Pair<String, String>) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "device",
-      title = "Device",
-      revision = 1,
-      catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("acme"))),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("device"),
-      nodes =
-        mapOf(
-          "device" to
-            UiBuilderNode(
-              id = "device",
-              componentId = "acme/device",
-              properties =
-                JsonObject(properties.associate { (name, value) -> name to json(value) }),
-            ),
-        ),
-    )
-
-  private fun state(vararg properties: Pair<String, String>): UiBuilderEditorState =
-    reducer.initial(document(*properties), selectedNodeId = "device")
-
-  private fun issues(vararg properties: Pair<String, String>) =
-    CapabilityValidator(catalog).validate(document(*properties)).issues
-
-  private fun UiBuilderEditorState.status(): JsonObject =
-    assertNotNull(document.nodes.getValue("device").properties["status"]).jsonObject
-
-  private fun commit(state: UiBuilderEditorState, path: List<Field>, draft: String) =
-    reducer.reduce(
-      state,
-      UiBuilderEditorEvent.CommitPropertyPath("device", "status", path, draft),
-    )
-
-  @Test
-  fun `a union editor parses its cases, a field's format and nullability`() {
+val TypedUnionNullablePropertyTest by testSuite {
+  test("a union editor parses its cases, a field's format and nullability") {
     val status = catalog.componentsById.getValue("acme/device").propertiesByName.getValue("status")
     val editor = assertNotNull(status.editor)
     assertEquals(PropertyEditorControl.UNION, editor.control)
@@ -84,8 +41,7 @@ class TypedUnionNullablePropertyTest {
     assertTrue(seen.nullable)
   }
 
-  @Test
-  fun `cases, nulls, formats and long integers validate as the codec reads them`() {
+  test("cases, nulls, formats and long integers validate as the codec reads them") {
     assertEquals(emptyList(), issues("status" to IDLE))
     assertEquals(emptyList(), issues("status" to FAILED))
     assertEquals(
@@ -121,8 +77,7 @@ class TypedUnionNullablePropertyTest {
     }
   }
 
-  @Test
-  fun `the inspector shows a case picker and the stored case's fields`() {
+  test("the inspector shows a case picker and the stored case's fields") {
     val idle =
       reducer
         .propertyFields(state("status" to IDLE))
@@ -144,8 +99,7 @@ class TypedUnionNullablePropertyTest {
     assertEquals("2026-10-12T08:00:00Z", failed.getValue("status.seen").value)
   }
 
-  @Test
-  fun `picking a case seeds it, editing a field keeps it, and an empty nullable draft is null`() {
+  test("picking a case seeds it, editing a field keeps it, and an empty nullable draft is null") {
     val failed = commit(state("status" to IDLE), emptyList(), "failed")
     assertEquals(
       json(
@@ -183,8 +137,7 @@ class TypedUnionNullablePropertyTest {
     assertEquals(json(IDLE), idle.status())
   }
 
-  @Test
-  fun `a nullable object is picked between none and its type`() {
+  test("a nullable object is picked between none and its type") {
     val unset = reducer.propertyFields(state("owner" to """{"type": "null"}"""))
     val picker = unset.first { it.name == "owner" }
     assertEquals(EditorPropertyControl.Enum, picker.control)
@@ -219,8 +172,7 @@ class TypedUnionNullablePropertyTest {
     assertEquals("(none)", reducer.propertyFields(none).first { it.name == "owner" }.value)
   }
 
-  @Test
-  fun `a nullable Boolean is picked between none, true and false`() {
+  test("a nullable Boolean is picked between none, true and false") {
     fun owner(state: UiBuilderEditorState) =
       state.document.nodes.getValue("device").properties.getValue("owner").jsonObject
     fun verifiedRow(state: UiBuilderEditorState) =
@@ -258,8 +210,7 @@ class TypedUnionNullablePropertyTest {
     )
   }
 
-  @Test
-  fun `a started nullable list keeps its way back to none`() {
+  test("a started nullable list keeps its way back to none") {
     val started =
       reducer.reduce(
         state("tags" to """{"type": "null"}"""),
@@ -277,16 +228,17 @@ class TypedUnionNullablePropertyTest {
     val tags = none.document.nodes.getValue("device").properties["tags"]
     assertTrue(tags == null || tags == json("""{"type": "null"}"""), "tags is $tags")
   }
+}
 
-  private companion object {
-    const val IDLE = """{"type": "union", "case": "idle"}"""
-    const val FAILED =
-      """{"type": "union", "case": "failed", "fields": {
+private const val IDLE = """{"type": "union", "case": "idle"}"""
+
+private const val FAILED =
+  """{"type": "union", "case": "failed", "fields": {
         "message": {"type": "string", "value": "timeout"},
         "seen": {"type": "string", "value": "2026-10-12T08:00:00Z"}}}"""
 
-    const val STATUS_EDITOR =
-      """{"control": "union", "unionType": "com.example.Status", "cases": [
+private const val STATUS_EDITOR =
+  """{"control": "union", "unionType": "com.example.Status", "cases": [
         {"name": "idle", "objectType": "com.example.Status.Idle"},
         {"name": "failed", "objectType": "com.example.Status.Failed", "fields": [
           {"name": "message", "required": true, "jsonType": "string", "literalType": "string"},
@@ -295,12 +247,12 @@ class TypedUnionNullablePropertyTest {
           {"name": "storedKb", "required": false, "default": {"type": "int", "value": 0},
            "jsonType": "integer", "literalType": "int"}]}]}"""
 
-    const val OWNER_EDITOR =
-      """{"control": "object", "objectType": "com.example.Owner", "fields": [
+private const val OWNER_EDITOR =
+  """{"control": "object", "objectType": "com.example.Owner", "fields": [
         {"name": "name", "required": true, "jsonType": "string", "literalType": "string"}]}"""
 
-    const val CATALOG =
-      """{"schema": "compose-ui-builder-capability/v1",
+private const val CATALOG =
+  """{"schema": "compose-ui-builder-capability/v1",
         "benchmark": {"id": "acme", "sourceRevision": "source", "catalogSystemId": "acme",
           "catalogRevision": "revision", "nativeRuntimeId": "runtime"},
         "components": [{"componentId": "acme/device", "displayName": "Device", "role": "Leaf",
@@ -317,5 +269,45 @@ class TypedUnionNullablePropertyTest {
              "editor": {"control": "list", "element": {"jsonType": "string",
                "literalType": "string"}}}],
           "wasm": {"platformSupported": true, "adapterStatus": "supported"}}]}"""
-  }
-}
+
+private val catalog = CapabilityCatalogParser.parse(CATALOG)
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private fun json(source: String): JsonElement = Json.parseToJsonElement(source)
+
+private fun document(vararg properties: Pair<String, String>) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "device",
+    title = "Device",
+    revision = 1,
+    catalogPin = JsonObject(mapOf("catalogId" to JsonPrimitive("acme"))),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("device"),
+    nodes =
+      mapOf(
+        "device" to
+          UiBuilderNode(
+            id = "device",
+            componentId = "acme/device",
+            properties = JsonObject(properties.associate { (name, value) -> name to json(value) }),
+          ),
+      ),
+  )
+
+private fun state(vararg properties: Pair<String, String>): UiBuilderEditorState =
+  reducer.initial(document(*properties), selectedNodeId = "device")
+
+private fun issues(vararg properties: Pair<String, String>) =
+  CapabilityValidator(catalog).validate(document(*properties)).issues
+
+private fun UiBuilderEditorState.status(): JsonObject =
+  assertNotNull(document.nodes.getValue("device").properties["status"]).jsonObject
+
+private fun commit(state: UiBuilderEditorState, path: List<Field>, draft: String) =
+  reducer.reduce(
+    state,
+    UiBuilderEditorEvent.CommitPropertyPath("device", "status", path, draft),
+  )

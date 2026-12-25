@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.DesignTokenKind
 import ee.schimke.composeai.uibuilder.capability.DesignTokens
 import ee.schimke.composeai.uibuilder.editor.DesignTokenValue
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.editor.heldValue
 import ee.schimke.composeai.uibuilder.editor.tuned
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -26,50 +26,8 @@ import kotlinx.serialization.json.jsonObject
  * nullable default and applied by writing them into the theme host or into every node of the
  * components they bind.
  */
-class DesignTokensTest {
-  private val catalog = SyntheticCatalogs.wear
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val seed =
-    publishedTestSeed(
-      systemId = "wear-m3",
-      templateId = "wear-screen",
-      designId = "wear-tokens",
-      catalogRevision = "wear-screen-scaffold-v1",
-      nativeRuntimeId = "candidate",
-    )
-
-  /** A scaffold over a list of two buttons, with a column of one more inside the second. */
-  private val screen =
-    seed.copy(
-      roots = listOf("screen"),
-      nodes =
-        mapOf(
-          "screen" to
-            UiBuilderNode(
-              id = "screen",
-              componentId = WearScreenCodeExporter.SCAFFOLD,
-              slots = mapOf("content" to listOf("list")),
-            ),
-          "list" to
-            UiBuilderNode(
-              id = "list",
-              componentId = "wear-m3/transforming-lazy-column",
-              slots = mapOf("items" to listOf("cell-0", "cell-1")),
-            ),
-        ) + button("cell-0") + button("cell-1"),
-    )
-
-  private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
-    events.fold(this, reducer::reduce)
-
-  private fun token(id: String) = catalog.designTokens.single { it.id == id }
-
-  private fun row(state: UiBuilderEditorState, id: String) =
-    reducer.designTokenRows(state).single { it.token.id == id }
-
-  @Test
-  fun `wear-m3 declares theme and component tokens, every default null`() {
+val DesignTokensTest by testSuite {
+  test("wear-m3 declares theme and component tokens, every default null") {
     val tokens = catalog.designTokens
     assertTrue(tokens.any { it.id == "color.primary" && it.themed })
     assertTrue(tokens.any { it.id == "space.list" && !it.themed })
@@ -87,8 +45,7 @@ class DesignTokensTest {
     )
   }
 
-  @Test
-  fun `an unset token reads as the design system default`() {
+  test("an unset token reads as the design system default") {
     val state = reducer.initial(screen)
     assertEquals(DesignTokenValue.Unset, row(state, "color.primary").value)
     assertEquals(1, row(state, "color.primary").targetCount, "the scaffold is the theme host")
@@ -96,8 +53,7 @@ class DesignTokensTest {
     assertEquals(0, row(state, "size.icon").targetCount, "no icons yet")
   }
 
-  @Test
-  fun `a theme token lands on the theme host`() {
+  test("a theme token lands on the theme host") {
     val state =
       reducer.initial(screen).on(UiBuilderEditorEvent.ApplyDesignToken("color.primary", "#FF8800"))
 
@@ -112,8 +68,7 @@ class DesignTokensTest {
     )
   }
 
-  @Test
-  fun `a component token lands on every node of its components, as one edit`() {
+  test("a component token lands on every node of its components, as one edit") {
     val state =
       reducer
         .initial(screen)
@@ -132,8 +87,7 @@ class DesignTokensTest {
     assertEquals(DesignTokenValue.Unset, row(undone, "color.buttonContainer").value)
   }
 
-  @Test
-  fun `resetting a token with a null default unsets what it wrote`() {
+  test("resetting a token with a null default unsets what it wrote") {
     val reset =
       reducer
         .initial(screen)
@@ -147,8 +101,7 @@ class DesignTokensTest {
     assertEquals(DesignTokenValue.Unset, row(reset, "space.list").value)
   }
 
-  @Test
-  fun `a property edited by hand after the token makes it read mixed`() {
+  test("a property edited by hand after the token makes it read mixed") {
     val state =
       reducer
         .initial(screen)
@@ -159,8 +112,7 @@ class DesignTokensTest {
     assertEquals(DesignTokenValue.Mixed, row(state, "color.buttonContainer").value)
   }
 
-  @Test
-  fun `a value outside the token's range or kind is refused by name`() {
+  test("a value outside the token's range or kind is refused by name") {
     val state = reducer.initial(screen)
     val tooFar = state.on(UiBuilderEditorEvent.ApplyDesignToken("space.list", "99"))
     assertIs<CommandOutcome.Rejected>(tooFar.lastOutcome)
@@ -174,8 +126,7 @@ class DesignTokensTest {
     assertTrue("icon" in refusal.message, refusal.message)
   }
 
-  @Test
-  fun `a number token is tunable across every node it binds, including ones added later`() {
+  test("a number token is tunable across every node it binds, including ones added later") {
     var state = reducer.initial(screen).on(UiBuilderEditorEvent.TuneDesignToken("space.list"))
     val tunable = state.tunables.single()
     assertEquals("space.list", tunable.token)
@@ -204,15 +155,13 @@ class DesignTokensTest {
     )
   }
 
-  @Test
-  fun `a colour token has no slider`() {
+  test("a colour token has no slider") {
     val state = reducer.initial(screen).on(UiBuilderEditorEvent.TuneDesignToken("color.primary"))
     assertIs<CommandOutcome.Rejected>(state.lastOutcome)
     assertEquals(emptyList(), state.tunables)
   }
 
-  @Test
-  fun `the parser skips what is not a token`() {
+  test("the parser skips what is not a token") {
     val parsed =
       DesignTokens.from(
         Json.parseToJsonElement(
@@ -236,37 +185,79 @@ class DesignTokensTest {
     assertEquals(emptyList(), DesignTokens.from(JsonObject(emptyMap())))
   }
 
-  @Test
-  fun `the token's own target list matches the catalog binding`() {
+  test("the token's own target list matches the catalog binding") {
     assertEquals(
       listOf("wear-m3/transforming-lazy-column", "layout/column"),
       token("space.list").bindings.map { it.componentId },
     )
   }
-
-  private fun button(id: String) =
-    mapOf(
-      id to
-        UiBuilderNode(
-          id = id,
-          componentId = "wear-m3/button",
-          slots = mapOf("content" to listOf("$id-label")),
-        ),
-      "$id-label" to
-        UiBuilderNode(
-          id = "$id-label",
-          componentId = "wear-m3/text",
-          properties =
-            JsonObject(
-              mapOf(
-                "text" to
-                  JsonObject(
-                    mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("Start")),
-                  ),
-              ),
-            ),
-        ),
-    )
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog = SyntheticCatalogs.wear
+
+private val reducer = UiBuilderEditorReducer(catalog)
+
+private val seed =
+  publishedTestSeed(
+    systemId = "wear-m3",
+    templateId = "wear-screen",
+    designId = "wear-tokens",
+    catalogRevision = "wear-screen-scaffold-v1",
+    nativeRuntimeId = "candidate",
+  )
+
+/** A scaffold over a list of two buttons, with a column of one more inside the second. */
+private val screen =
+  seed.copy(
+    roots = listOf("screen"),
+    nodes =
+      mapOf(
+        "screen" to
+          UiBuilderNode(
+            id = "screen",
+            componentId = WearScreenCodeExporter.SCAFFOLD,
+            slots = mapOf("content" to listOf("list")),
+          ),
+        "list" to
+          UiBuilderNode(
+            id = "list",
+            componentId = "wear-m3/transforming-lazy-column",
+            slots = mapOf("items" to listOf("cell-0", "cell-1")),
+          ),
+      ) + button("cell-0") + button("cell-1"),
+  )
+
+private fun UiBuilderEditorState.on(vararg events: UiBuilderEditorEvent): UiBuilderEditorState =
+  events.fold(this, reducer::reduce)
+
+private fun token(id: String) = catalog.designTokens.single { it.id == id }
+
+private fun row(state: UiBuilderEditorState, id: String) =
+  reducer.designTokenRows(state).single { it.token.id == id }
+
+private fun button(id: String) =
+  mapOf(
+    id to
+      UiBuilderNode(
+        id = id,
+        componentId = "wear-m3/button",
+        slots = mapOf("content" to listOf("$id-label")),
+      ),
+    "$id-label" to
+      UiBuilderNode(
+        id = "$id-label",
+        componentId = "wear-m3/text",
+        properties =
+          JsonObject(
+            mapOf(
+              "text" to
+                JsonObject(
+                  mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("Start")),
+                ),
+            ),
+          ),
+      ),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

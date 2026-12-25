@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.decodeEditorClipboard
 import ee.schimke.composeai.uibuilder.editor.encodeEditorClipboard
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -26,25 +26,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * carries its component (declaration and body), so pasting brings `InboxEmail` along; the clipboard
  * also goes out as text for other tabs, windows or IDEs.
  */
-class LocalComponentsClipboardTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun made(): UiBuilderEditorState {
-    val made =
-      reducer.reduce(
-        reducer.initial(inbox("inbox"), "email-1"),
-        UiBuilderEditorEvent.MakeComponent("Inbox email"),
-      )
-    assertIs<CommandOutcome.Accepted>(made.lastOutcome, "${made.lastOutcome}")
-    return made
-  }
-
-  @Test
-  fun `a placement copied and pasted within a design places the same component again`() {
+val LocalComponentsClipboardTest by testSuite {
+  test("a placement copied and pasted within a design places the same component again") {
     val made = made()
     val placement = made.selection.single()
 
@@ -60,8 +43,7 @@ class LocalComponentsClipboardTest {
     assertEquals(2, reducer.localComponents(pasted).single().placements)
   }
 
-  @Test
-  fun `a placement pasted into another design brings its component`() {
+  test("a placement pasted into another design brings its component") {
     val clipboard =
       assertNotNull(reducer.reduce(made(), UiBuilderEditorEvent.CopySelected).clipboard)
     // Through the text the system clipboard carries, as another tab or IDE would read it.
@@ -87,8 +69,7 @@ class LocalComponentsClipboardTest {
     assertTrue(source.contains("private fun InboxEmail(sender: String, subject: String"), source)
   }
 
-  @Test
-  fun `a different component under the same key is imported beside it`() {
+  test("a different component under the same key is imported beside it") {
     val clipboard =
       assertNotNull(reducer.reduce(made(), UiBuilderEditorEvent.CopySelected).clipboard)
     // Another design that already defines `inbox-email` — as something else entirely.
@@ -126,8 +107,7 @@ class LocalComponentsClipboardTest {
     assertEquals("inbox-email-2", placed.component?.get("componentKey")?.jsonPrimitive?.content)
   }
 
-  @Test
-  fun `text that is not an editor clipboard is not one`() {
+  test("text that is not an editor clipboard is not one") {
     assertNull(decodeEditorClipboard("hello"))
     assertNull(decodeEditorClipboard("""{"format":"something-else","roots":["a"],"nodes":{}}"""))
     assertNull(
@@ -137,8 +117,7 @@ class LocalComponentsClipboardTest {
     )
   }
 
-  @Test
-  fun `renaming a parameter renames the body's read and every placement's argument`() {
+  test("renaming a parameter renames the body's read and every placement's argument") {
     val made = made()
     val target = assertNotNull(reducer.localComponentTarget(made, "inbox-email"))
     val two = reducer.reduce(made, UiBuilderEditorEvent.InsertLocalComponent("inbox-email", target))
@@ -166,8 +145,7 @@ class LocalComponentsClipboardTest {
     assertEquals(two.document.nodes, undone.document.nodes)
   }
 
-  @Test
-  fun `editing what a placement passes keeps the placement`() {
+  test("editing what a placement passes keeps the placement") {
     val made = made()
     val placement = made.selection.single()
 
@@ -184,8 +162,7 @@ class LocalComponentsClipboardTest {
     assertEquals(made.document.nodes, undone.document.nodes)
   }
 
-  @Test
-  fun `a parameter name the export could not write is refused`() {
+  test("a parameter name the export could not write is refused") {
     val made = made()
     for (name in listOf("modifier", "subject", "Author", "fun", "argument0", " ")) {
       val refused =
@@ -196,65 +173,85 @@ class LocalComponentsClipboardTest {
       assertIs<CommandOutcome.Rejected>(refused.lastOutcome, name)
     }
   }
+}
 
-  private fun inbox(id: String): UiBuilderDocument {
-    fun literal(value: String) =
-      JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-    fun text(nodeId: String, value: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal(value))),
-      )
-    fun row(nodeId: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "layout/row",
-        slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
-      )
-    val nodes =
-      listOf(
-          UiBuilderNode(
-            id = "inbox",
-            componentId = "layout/column",
-            slots = mapOf("children" to listOf("email-1", "email-2")),
-          ),
-          row("email-1"),
-          text("email-1-sender", "Sender"),
-          text("email-1-subject", "Subject"),
-          row("email-2"),
-          text("email-2-sender", "Ada Lovelace"),
-          text("email-2-subject", "Notes on the engine"),
-        )
-        .associateBy { it.id }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = id,
-      title = id,
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
-          ),
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private fun made(): UiBuilderEditorState {
+  val made =
+    reducer.reduce(
+      reducer.initial(inbox("inbox"), "email-1"),
+      UiBuilderEditorEvent.MakeComponent("Inbox email"),
+    )
+  assertIs<CommandOutcome.Accepted>(made.lastOutcome, "${made.lastOutcome}")
+  return made
+}
+
+private fun inbox(id: String): UiBuilderDocument {
+  fun literal(value: String) =
+    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+  fun text(nodeId: String, value: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal(value))),
+    )
+  fun row(nodeId: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "layout/row",
+      slots = mapOf("children" to listOf("$nodeId-sender", "$nodeId-subject")),
+    )
+  val nodes =
+    listOf(
+        UiBuilderNode(
+          id = "inbox",
+          componentId = "layout/column",
+          slots = mapOf("children" to listOf("email-1", "email-2")),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+        row("email-1"),
+        text("email-1-sender", "Sender"),
+        text("email-1-subject", "Subject"),
+        row("email-2"),
+        text("email-2-sender", "Ada Lovelace"),
+        text("email-2-subject", "Notes on the engine"),
+      )
+      .associateBy { it.id }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = id,
+    title = id,
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes = nodes,
-    )
-  }
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes = nodes,
+  )
 }

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityBenchmark
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
@@ -10,7 +11,6 @@ import ee.schimke.composeai.uibuilder.capability.WasmCapability
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocumentHome
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -25,9 +25,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class CollaborationReducerTest {
-  @Test
-  fun `canonical content excludes home identity metadata`() {
+val CollaborationReducerTest by testSuite {
+  test("canonical content excludes home identity metadata") {
     val document = document()
 
     assertEquals(
@@ -38,8 +37,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `a command can edit a document with a detached component body`() {
+  test("a command can edit a document with a detached component body") {
     val base = document()
     val placed =
       base.copy(
@@ -82,8 +80,7 @@ class CollaborationReducerTest {
     assertEquals(RejectionCode.CYCLE, assertIs<CommandOutcome.Rejected>(refused.outcome).code)
   }
 
-  @Test
-  fun `typed command schema round trips with stable operation discriminators`() {
+  test("typed command schema round trips with stable operation discriminators") {
     val command =
       command(
         "wire",
@@ -109,8 +106,7 @@ class CollaborationReducerTest {
     assertEquals(redo, Json.decodeFromString<RedoCommand>(Json.encodeToString(redo)))
   }
 
-  @Test
-  fun `an atomic batch commits one revision`() {
+  test("an atomic batch commits one revision") {
     val application =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -136,8 +132,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `insert can add the first child without an anchor`() {
+  test("insert can add the first child without an anchor") {
     val base = document()
     val emptyContainer =
       base.nodes
@@ -171,8 +166,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `property mutation without capability validator is rejected before the batch runs`() {
+  test("property mutation without capability validator is rejected before the batch runs") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -193,8 +187,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `an untyped property object rejects its whole batch with a located diagnostic`() {
+  test("an untyped property object rejects its whole batch with a located diagnostic") {
     val initial = CollaborationState(document())
     val malformed = buildJsonObject { put("value", false) }
     val application =
@@ -217,8 +210,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `nonsense property wrapper tag is rejected before catalog validation`() {
+  test("nonsense property wrapper tag is rejected before catalog validation") {
     val initial = CollaborationState(document())
     val nonsense = typed("executeKotlin", JsonPrimitive("println(1)"))
     val application =
@@ -240,8 +232,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `state wrapper with literal shape is rejected before catalog validation`() {
+  test("state wrapper with literal shape is rejected before catalog validation") {
     val initial = CollaborationState(document())
     val mismatched = typed("state", JsonPrimitive("selectedTrack"))
     val application =
@@ -262,8 +253,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `catalog hook rejects unknown property atomically`() {
+  test("catalog hook rejects unknown property atomically") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -284,8 +274,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `catalog hook rejects property value with wrong JSON type atomically`() {
+  test("catalog hook rejects property value with wrong JSON type atomically") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -305,8 +294,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(initial, application.state)
   }
 
-  @Test
-  fun `a failed later operation rolls back the whole batch`() {
+  test("a failed later operation rolls back the whole batch") {
     val initial = CollaborationState(document())
     val application =
       CollaborationReducer.apply(
@@ -334,8 +322,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `stale scalar writes commit in server order and accepted retries remain idempotent`() {
+  test("stale scalar writes commit in server order and accepted retries remain idempotent") {
     val initial = CollaborationState(document())
     val firstCommand =
       command(
@@ -388,8 +375,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `reusing an operation id for different content is rejected`() {
+  test("reusing an operation id for different content is rejected") {
     val first =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -418,8 +404,7 @@ class CollaborationReducerTest {
     assertSame(first.state, collision.state)
   }
 
-  @Test
-  fun `move uses stable neighbours and rejects cycles atomically`() {
+  test("move uses stable neighbours and rejects cycles atomically") {
     val moved =
       CollaborationReducer.apply(
         CollaborationState(document()),
@@ -448,8 +433,7 @@ class CollaborationReducerTest {
     assertNoDesignMutation(moved.state, cycle.state)
   }
 
-  @Test
-  fun `delete tombstones a subtree and restore uses its stable original location`() {
+  test("delete tombstones a subtree and restore uses its stable original location") {
     val initial = CollaborationState(document())
     val deleted =
       CollaborationReducer.apply(
@@ -493,8 +477,7 @@ class CollaborationReducerTest {
     assertTrue(restored.state.tombstones.isEmpty())
   }
 
-  @Test
-  fun `restore falls back to the surviving next neighbour when previous neighbour moved`() {
+  test("restore falls back to the surviving next neighbour when previous neighbour moved") {
     val initial = CollaborationState(documentWithSiblings())
     val deleted =
       CollaborationReducer.apply(initial, command("delete-a", 4, DesignOperation.DeleteNode("a")))
@@ -522,8 +505,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `restore falls back to the surviving next neighbour when previous neighbour was deleted`() {
+  test("restore falls back to the surviving next neighbour when previous neighbour was deleted") {
     val initial = CollaborationState(documentWithSiblings())
     val deleted =
       CollaborationReducer.apply(initial, command("delete-a", 4, DesignOperation.DeleteNode("a")))
@@ -545,8 +527,7 @@ class CollaborationReducerTest {
     )
   }
 
-  @Test
-  fun `the same command log replays to identical canonical state`() {
+  test("the same command log replays to identical canonical state") {
     val commands =
       listOf(
         command(
@@ -572,110 +553,110 @@ class CollaborationReducerTest {
     assertEquals(one.state.acceptedCommands, two.state.acceptedCommands)
     assertEquals(canonicalDocument(one.state.document), canonicalDocument(two.state.document))
   }
+}
 
-  private fun command(
-    operationId: String,
-    baseRevision: Int,
-    vararg operations: DesignOperation,
-  ): DesignCommand =
-    DesignCommand(
-      designId = "design",
-      operationId = operationId,
-      actorId = "actor-a",
-      clientId = "browser-a",
-      baseRevision = baseRevision,
-      operations = operations.toList(),
+private fun command(
+  operationId: String,
+  baseRevision: Int,
+  vararg operations: DesignOperation,
+): DesignCommand =
+  DesignCommand(
+    designId = "design",
+    operationId = operationId,
+    actorId = "actor-a",
+    clientId = "browser-a",
+    baseRevision = baseRevision,
+    operations = operations.toList(),
+  )
+
+private fun assertNoDesignMutation(before: CollaborationState, after: CollaborationState) {
+  assertEquals(before, after.copy(rejectedOperations = before.rejectedOperations))
+}
+
+private fun document(): UiBuilderDocument {
+  val child = UiBuilderNode(id = "child", componentId = "text")
+  val a =
+    UiBuilderNode(
+      id = "a",
+      componentId = "column",
+      properties = JsonObject(mapOf("text" to typed("string", JsonPrimitive("original")))),
+      slots = mapOf("content" to listOf("child")),
     )
-
-  private fun assertNoDesignMutation(before: CollaborationState, after: CollaborationState) {
-    assertEquals(before, after.copy(rejectedOperations = before.rejectedOperations))
-  }
-
-  private fun document(): UiBuilderDocument {
-    val child = UiBuilderNode(id = "child", componentId = "text")
-    val a =
-      UiBuilderNode(
-        id = "a",
-        componentId = "column",
-        properties = JsonObject(mapOf("text" to typed("string", JsonPrimitive("original")))),
-        slots = mapOf("content" to listOf("child")),
-      )
-    val b = UiBuilderNode(id = "b", componentId = "button")
-    // One root (a second is refused, see yschimke/compose-preview-server#429), so `b` is a second
-    // slot of the container, giving the moves below somewhere to move from.
-    val container =
-      UiBuilderNode(
-        id = "container",
-        componentId = "column",
-        slots = mapOf("items" to listOf("a"), "extras" to listOf("b")),
-      )
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "design",
-      title = "Collaboration",
-      revision = 4,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("container"),
-      nodes = mapOf("container" to container, "a" to a, "child" to child, "b" to b),
+  val b = UiBuilderNode(id = "b", componentId = "button")
+  // One root (a second is refused, see yschimke/compose-preview-server#429), so `b` is a second
+  // slot of the container, giving the moves below somewhere to move from.
+  val container =
+    UiBuilderNode(
+      id = "container",
+      componentId = "column",
+      slots = mapOf("items" to listOf("a"), "extras" to listOf("b")),
     )
-  }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "design",
+    title = "Collaboration",
+    revision = 4,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("container"),
+    nodes = mapOf("container" to container, "a" to a, "child" to child, "b" to b),
+  )
+}
 
-  private fun documentWithSiblings(): UiBuilderDocument {
-    val base = document()
-    val container = base.nodes.getValue("container")
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            "anchor" to UiBuilderNode(id = "anchor", componentId = "button"),
-            "tail" to UiBuilderNode(id = "tail", componentId = "button"),
-            "container" to
-              container.copy(slots = container.slots + ("items" to listOf("anchor", "a", "tail"))),
-          ),
+private fun documentWithSiblings(): UiBuilderDocument {
+  val base = document()
+  val container = base.nodes.getValue("container")
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          "anchor" to UiBuilderNode(id = "anchor", componentId = "button"),
+          "tail" to UiBuilderNode(id = "tail", componentId = "button"),
+          "container" to
+            container.copy(slots = container.slots + ("items" to listOf("anchor", "a", "tail"))),
+        ),
+  )
+}
+
+private fun typed(type: String, value: JsonPrimitive): JsonObject = buildJsonObject {
+  put("type", type)
+  put("value", value)
+}
+
+private fun catalogPropertyValidator(): CapabilityPropertyWriteValidator {
+  fun component(id: String, vararg properties: Pair<String, String>) =
+    ComponentCapability(
+      componentId = id,
+      displayName = id,
+      role = "Container",
+      properties =
+        properties.map { (name, type) ->
+          PropertyCapability(name = name, jsonType = JsonPrimitive(type))
+        },
+      wasm =
+        WasmCapability(
+          platformSupported = JsonPrimitive(true),
+          adapterStatus = WasmAdapterStatus.SUPPORTED,
+        ),
     )
-  }
-
-  private fun typed(type: String, value: JsonPrimitive): JsonObject = buildJsonObject {
-    put("type", type)
-    put("value", value)
-  }
-
-  private fun catalogPropertyValidator(): CapabilityPropertyWriteValidator {
-    fun component(id: String, vararg properties: Pair<String, String>) =
-      ComponentCapability(
-        componentId = id,
-        displayName = id,
-        role = "Container",
-        properties =
-          properties.map { (name, type) ->
-            PropertyCapability(name = name, jsonType = JsonPrimitive(type))
-          },
-        wasm =
-          WasmCapability(
-            platformSupported = JsonPrimitive(true),
-            adapterStatus = WasmAdapterStatus.SUPPORTED,
-          ),
-      )
-    val catalog =
-      CapabilityCatalog(
-        schema = "compose-ui-builder-capabilities/v1",
-        benchmark =
-          CapabilityBenchmark(
-            id = "collaboration-test",
-            sourceRevision = "test",
-            catalogSystemId = "test-catalog",
-            catalogRevision = "1",
-            nativeRuntimeId = "test-runtime",
-          ),
-        components =
-          listOf(
-            component("column", "text" to "string"),
-            component("button", "enabled" to "boolean"),
-            component("text"),
-          ),
-      )
-    return CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
-  }
+  val catalog =
+    CapabilityCatalog(
+      schema = "compose-ui-builder-capabilities/v1",
+      benchmark =
+        CapabilityBenchmark(
+          id = "collaboration-test",
+          sourceRevision = "test",
+          catalogSystemId = "test-catalog",
+          catalogRevision = "1",
+          nativeRuntimeId = "test-runtime",
+        ),
+      components =
+        listOf(
+          component("column", "text" to "string"),
+          component("button", "enabled" to "boolean"),
+          component("text"),
+        ),
+    )
+  return CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
 }

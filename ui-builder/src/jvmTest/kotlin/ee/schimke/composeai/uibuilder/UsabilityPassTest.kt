@@ -1,19 +1,18 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.catalogFormFactorLabel
 import ee.schimke.composeai.uibuilder.editor.firstLineAfterImports
 import ee.schimke.composeai.uibuilder.export.AdaptiveWearWidget
 import ee.schimke.composeai.uibuilder.export.newDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The small answers the usability pass (#356, #358) added, pinned. */
-class UsabilityPassTest {
-  @Test
-  fun `the code pane opens at the code, past the package and imports`() {
+val UsabilityPassTest by testSuite {
+  test("the code pane opens at the code, past the package and imports") {
     val source =
       """
       package com.example
@@ -28,14 +27,12 @@ class UsabilityPassTest {
     assertEquals(5, firstLineAfterImports(source))
   }
 
-  @Test
-  fun `source with no header is shown from its first line`() {
+  test("source with no header is shown from its first line") {
     assertEquals(0, firstLineAfterImports("@Composable\nfun Hello() {}"))
     assertEquals(0, firstLineAfterImports("import a.B\n\n"))
   }
 
-  @Test
-  fun `a design names its form factor the way the new design form does`() {
+  test("a design names its form factor the way the new design form does") {
     val widget =
       AdaptiveWearWidget.newDocument(
         "adaptive",

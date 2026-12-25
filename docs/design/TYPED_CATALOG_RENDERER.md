@@ -10,9 +10,9 @@ is now ignored). Its checks:
 
 ```sh
 build-brief ./gradlew \
-  :ui-builder-renderer-sdk:jvmTest --tests '*TypedCanvasAdapterTest' \
-  :ui-builder-runtime:test --tests '*TypedCatalogPublicationTest' \
-  :ui-builder:jvmTest --tests '*TypedCatalogCanvasTest'
+  :ui-builder-renderer-sdk:jvmTest --tests '*TypedCanvasAdapterTest*' \
+  :ui-builder-runtime:test --tests '*TypedCatalogPublicationTest*' \
+  :ui-builder:jvmTest --tests '*TypedCatalogCanvasTest*'
 ```
 
 `scripts/validate-typed-catalog.sh` runs these checks, the bundle installer's unit tests and Wasm
@@ -42,7 +42,7 @@ process with no app implementation on its classpath. After generating the app's 
 ```sh
 build-brief ./gradlew \
   -PtypedCatalogSmokeDirectory=../meshcore-mobile/ui-builder-catalog/build/catalog \
-  :ui-builder-runtime:test --tests '*ExternalTypedCatalogSmokeTest'
+  :ui-builder-runtime:test --tests '*ExternalTypedCatalogSmokeTest*'
 ```
 
 Home Assistant's native export writes `ui-builder-catalog/build/catalog/testDebugUnitTest` instead.
@@ -71,7 +71,7 @@ excluded unless `typedCatalogJvmBundle` is supplied; paths resolve from the buil
 
 ```sh
 ./gradlew -PtypedCatalogJvmBundle=/absolute/path/to/unzipped-bundle \
-  :ui-builder:jvmTest --tests '*ExternalJvmCatalogEndToEndTest'
+  :ui-builder:jvmTest --tests '*ExternalJvmCatalogEndToEndTest*'
 ```
 
 The bundle is produced and this cross-repository test is run by Meshcore's pinned catalog CI.

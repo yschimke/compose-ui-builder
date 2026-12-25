@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -11,28 +11,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /** What a host-logic program is handed, and what of its answer the canvas may draw. */
-class HostLogicTest {
-  private val document =
-    Json.decodeFromJsonElement<UiBuilderDocument>(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"calc","title":"Calc","revision":1,
-         "catalogPin":{},"environment":{"fixedTime":"2024-05-16T12:00:00Z","locale":"en-US"},
-         "stateVariables":{
-           "calc.display":{"type":"text","valueType":"string","initialValue":"0",
-             "nullable":false,"persistence":"host"},
-           "calc.memory":{"type":"value","valueType":"float","initialValue":null,
-             "nullable":true,"persistence":"host"},
-           "pressed":{"type":"value","valueType":"bool","initialValue":false,
-             "nullable":false,"persistence":"session"}},
-         "roots":[],"nodes":{},
-         "hostLogic":{"language":"javascript","source":"export function init() {}"}}
-        """,
-      ) as JsonObject,
-    )
-
-  @Test
-  fun `a program is read off the document, and one an engine cannot take is not`() {
+val HostLogicTest by testSuite {
+  test("a program is read off the document, and one an engine cannot take is not") {
     assertEquals(
       HostLogic.Program("javascript", "export function init() {}"),
       HostLogic.of(document),
@@ -46,8 +26,7 @@ class HostLogicTest {
     assertContains(HostLogic.issue(huge)!!, "at most 64 KiB")
   }
 
-  @Test
-  fun `the program sees its host inputs typed, the environment and a fixed clock`() {
+  test("the program sees its host inputs typed, the environment and a fixed clock") {
     val env = HostLogic.environment(document, mapOf("calc.display" to "12", "calc.memory" to "1.5"))
 
     assertEquals(
@@ -72,8 +51,7 @@ class HostLogicTest {
     )
   }
 
-  @Test
-  fun `an answer sets host inputs as the canvas holds them`() {
+  test("an answer sets host inputs as the canvas holds them") {
     val step =
       assertIs<HostLogic.Step.Ok>(
         HostLogic.step(
@@ -92,8 +70,7 @@ class HostLogicTest {
     )
   }
 
-  @Test
-  fun `an answer that is not the host's to give is refused by name`() {
+  test("an answer that is not the host's to give is refused by name") {
     fun failure(json: String) =
       assertIs<HostLogic.Step.Failed>(HostLogic.step(document, json)).message
 
@@ -105,3 +82,22 @@ class HostLogicTest {
     assertContains(failure("""{"values":{"calc.memory":"lots"}}"""), "float host input")
   }
 }
+
+private val document =
+  Json.decodeFromJsonElement<UiBuilderDocument>(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"calc","title":"Calc","revision":1,
+         "catalogPin":{},"environment":{"fixedTime":"2024-05-16T12:00:00Z","locale":"en-US"},
+         "stateVariables":{
+           "calc.display":{"type":"text","valueType":"string","initialValue":"0",
+             "nullable":false,"persistence":"host"},
+           "calc.memory":{"type":"value","valueType":"float","initialValue":null,
+             "nullable":true,"persistence":"host"},
+           "pressed":{"type":"value","valueType":"bool","initialValue":false,
+             "nullable":false,"persistence":"session"}},
+         "roots":[],"nodes":{},
+         "hostLogic":{"language":"javascript","source":"export function init() {}"}}
+        """,
+    ) as JsonObject,
+  )

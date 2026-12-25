@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -15,64 +15,21 @@ import kotlinx.serialization.json.JsonPrimitive
  * `wff-watchface` templates, and the `rc-watchface` superset's template whose `rc/…` components
  * have no WFF form at all. The goldens are what `ee.schimke.watchface:watchface-remote` compiles.
  */
-class WatchFaceRemoteComposeExporterTest {
-  private val fixtures: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder") }
-      .first { it.isDirectory }
-
-  private fun design(catalog: String, name: String): UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      File(fixtures, "$catalog/designs/$name.json").readText(),
-    )
-
-  /**
-   * The calls the `rc-watchface` catalog fixture (watchface-tools' generated catalog) publishes.
-   */
-  private val calls: Map<String, RemoteComponentCall> by lazy {
-    val catalog =
-      Json.parseToJsonElement(File(fixtures, "rc-watchface/ui-builder.json").readText())
-        as JsonObject
-    val semantics = catalog["statusSemantics"] as JsonObject
-    RemoteComponentCall.from(semantics["remoteComposeSource"] as JsonObject)
-  }
-
-  private fun emitted(
-    document: UiBuilderDocument,
-    options: WatchFaceRemoteComposeExporter.Options =
-      WatchFaceRemoteComposeExporter.Options(calls = calls),
-  ) =
-    WatchFaceRemoteComposeExporter.export(document, options).let {
-      assertIs<WatchFaceRemoteComposeExporter.Result.Emitted>(
-        it,
-        (it as? WatchFaceRemoteComposeExporter.Result.Refused)?.reasons.toString(),
-      )
-    }
-
-  private fun golden(catalog: String, name: String, actual: String) {
-    val file = File(fixtures, "$catalog/golden/$name.rc.kt")
-    if (System.getenv("WFF_UPDATE_GOLDENS") == "1") file.writeText(actual)
-    assertEquals(file.readText(), actual, "golden $name; rerun with WFF_UPDATE_GOLDENS=1 to update")
-  }
-
-  @Test
-  fun `the analog WFF template exports Remote Compose source`() {
+val WatchFaceRemoteComposeExporterTest by testSuite {
+  test("the analog WFF template exports Remote Compose source") {
     val result = emitted(design("wff-watchface", "analog-watch-face"))
     assertFalse(result.remoteOnly)
     assertEquals("AnalogWatchFace.kt", result.fileName)
     golden("wff-watchface", "analog-watch-face", result.source)
   }
 
-  @Test
-  fun `the digital WFF template exports Remote Compose source`() {
+  test("the digital WFF template exports Remote Compose source") {
     val result = emitted(design("wff-watchface", "digital-watch-face"))
     assertFalse(result.remoteOnly)
     golden("wff-watchface", "digital-watch-face", result.source)
   }
 
-  @Test
-  fun `the remote template exports what WFF cannot`() {
+  test("the remote template exports what WFF cannot") {
     val document = design("rc-watchface", "remote-watch-face")
     val result = emitted(document)
     assertTrue(result.remoteOnly)
@@ -89,8 +46,7 @@ class WatchFaceRemoteComposeExporterTest {
    * become `poses` over one bottom-inset state, read from `rc/layout-states`, and the same design
    * still exports to WFF, at rest, with the adaptive nodes noted rather than refused.
    */
-  @Test
-  fun `the adaptive template writes its bottom-inset poses and stays a WFF face at rest`() {
+  test("the adaptive template writes its bottom-inset poses and stays a WFF face at rest") {
     val document = design("rc-watchface", "adaptive-watch-face")
     val result = emitted(document)
     assertTrue(!result.remoteOnly, "layout states do not make a face Remote-only")
@@ -123,8 +79,7 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
-  @Test
-  fun `a state variant for a state this export does not know is noted, not written`() {
+  test("a state variant for a state this export does not know is noted, not written") {
     val document = design("rc-watchface", "adaptive-watch-face")
     val variant = document.nodes.getValue("steps-inset")
     val state =
@@ -140,229 +95,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("y = 222f" !in result.source)
   }
 
-  /**
-   * The adaptive template with its step count made expandable: the slot grows into a card while the
-   * host expands slot 0, the clock fades out for it, and the inset still outranks it.
-   */
-  private fun expandableDesign(): UiBuilderDocument {
-    val base =
-      Json.parseToJsonElement(
-          File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
-        )
-        .let { it as JsonObject }
-    fun value(v: Any): JsonObject =
-      JsonObject(
-        mapOf(
-          "type" to JsonPrimitive(if (v is String) "string" else "float"),
-          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
-        ),
-      )
-    fun node(
-      id: String,
-      component: String,
-      properties: Map<String, Any>,
-      slots: Map<String, List<String>> = emptyMap(),
-    ) =
-      JsonObject(
-        mapOf(
-          "id" to JsonPrimitive(id),
-          "componentId" to JsonPrimitive(component),
-          "properties" to JsonObject(properties.mapValues { value(it.value) }),
-          "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
-          "slots" to
-            JsonObject(
-              slots.mapValues { (_, ids) ->
-                kotlinx.serialization.json.JsonArray(ids.map(::JsonPrimitive))
-              },
-            ),
-        ),
-      )
-    val nodes = base["nodes"] as JsonObject
-    val scene = nodes["scene"] as JsonObject
-    val sceneSlots = scene["slots"] as JsonObject
-    val content =
-      (sceneSlots["content"] as kotlinx.serialization.json.JsonArray).map {
-        JsonPrimitive(if ((it as JsonPrimitive).content == "steps") "expandable" else it.content)
-      }
-    val clock = nodes["clock-group"] as JsonObject
-    val clockSlots = clock["slots"] as JsonObject
-    val clockContent =
-      (clockSlots["content"] as kotlinx.serialization.json.JsonArray) + JsonPrimitive("clock-fade")
-    val states = nodes["states"] as JsonObject
-    val edited =
-      nodes +
-        mapOf(
-          "scene" to
-            JsonObject(
-              scene +
-                ("slots" to
-                  JsonObject(
-                    sceneSlots + ("content" to kotlinx.serialization.json.JsonArray(content)),
-                  )),
-            ),
-          "clock-group" to
-            JsonObject(
-              clock +
-                ("slots" to
-                  JsonObject(
-                    clockSlots + ("content" to kotlinx.serialization.json.JsonArray(clockContent)),
-                  )),
-            ),
-          "clock-fade" to
-            node(
-              "clock-fade",
-              "rc/state-variant",
-              mapOf("state" to "complication.0.expanded", "alpha" to 0, "windowEnd" to 0.4),
-            ),
-          "states" to
-            JsonObject(
-              states +
-                ("properties" to
-                  JsonObject(
-                    (states["properties"] as JsonObject) + ("expandedDurationMs" to value(500)),
-                  )),
-            ),
-          "expandable" to
-            node(
-              "expandable",
-              "rc/expandable-slot",
-              mapOf(
-                "cardX" to 60,
-                "cardY" to 120,
-                "cardWidth" to 330,
-                "cardHeight" to 210,
-                "cardColor" to "#ff1e2a33",
-              ),
-              mapOf("compact" to listOf("steps"), "expanded" to listOf("card-title")),
-            ),
-          "card-title" to
-            node(
-              "card-title",
-              "wff/part-draw",
-              mapOf(
-                "shape" to "rectangle",
-                "x" to 20,
-                "y" to 20,
-                "width" to 290,
-                "height" to 40,
-                "fillColor" to "#ffffffff",
-              ),
-            ),
-        )
-    return Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      JsonObject(base + ("nodes" to JsonObject(edited))).toString(),
-    )
-  }
-
-  /** [expandableDesign] with a pink shape round the step slot as its cue, 65 wide at (24, 24). */
-  private fun cuedDesign(): UiBuilderDocument {
-    val base = expandableDesign()
-    fun value(v: Any): JsonObject =
-      JsonObject(
-        mapOf(
-          "type" to JsonPrimitive(if (v is String) "string" else "float"),
-          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
-        ),
-      )
-    val shape =
-      UiBuilderNode(
-        id = "cue-shape",
-        componentId = "wff/part-draw",
-        properties =
-          JsonObject(
-            mapOf(
-              "shape" to value("ellipse"),
-              "x" to value(160),
-              "y" to value(318),
-              "width" to value(130),
-              "height" to value(70),
-              "fillColor" to value("#ffffc4d6"),
-            ),
-          ),
-      )
-    val expandable = base.nodes.getValue("expandable")
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            "cue-shape" to shape,
-            "expandable" to
-              expandable.copy(
-                properties =
-                  JsonObject(
-                    expandable.properties +
-                      mapOf("cueX" to value(24), "cueY" to value(24), "cueSize" to value(65)),
-                  ),
-                slots = expandable.slots + ("cue" to listOf("cue-shape")),
-              ),
-          ),
-    )
-  }
-
-  /**
-   * The adaptive template taking part in editing: the clock fades for the whole session, the title
-   * shrinks while setting 1 is edited, `rc/layout-states` lists two settings and the step slot
-   * restyles its highlight ring.
-   */
-  private fun editingDesign(): UiBuilderDocument {
-    val base = design("rc-watchface", "adaptive-watch-face")
-    fun value(v: Any): JsonObject =
-      JsonObject(
-        mapOf(
-          "type" to JsonPrimitive(if (v is String) "string" else "float"),
-          "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
-        ),
-      )
-    fun node(id: String, component: String, properties: Map<String, Any>) =
-      UiBuilderNode(
-        id = id,
-        componentId = component,
-        properties = JsonObject(properties.mapValues { value(it.value) }),
-      )
-    fun withChild(id: String, slot: String, child: String): UiBuilderNode {
-      val at = base.nodes.getValue(id)
-      return at.copy(slots = at.slots + (slot to at.slots[slot].orEmpty() + child))
-    }
-    val states = base.nodes.getValue("states")
-    return base.copy(
-      nodes =
-        base.nodes +
-          mapOf(
-            "clock-editing" to
-              node(
-                "clock-editing",
-                "rc/state-variant",
-                mapOf("state" to "editing", "alpha" to 102),
-              ),
-            "title-setting" to
-              node(
-                "title-setting",
-                "rc/state-variant",
-                mapOf("state" to "editing.setting.1", "scale" to 0.8),
-              ),
-            "steps-ring" to
-              node("steps-ring", "rc/edit-highlight", mapOf("shape" to "roundRect", "stroke" to 3)),
-            "clock-group" to withChild("clock-group", "content", "clock-editing"),
-            "title-group" to withChild("title-group", "content", "title-setting"),
-            "steps" to withChild("steps", "variants", "steps-ring"),
-            "states" to
-              states.copy(
-                properties =
-                  JsonObject(
-                    states.properties +
-                      mapOf(
-                        "editingSettings" to value("style, accent"),
-                        "editingDurationMs" to value(350),
-                      ),
-                  ),
-              ),
-          ),
-    )
-  }
-
-  @Test
-  fun `editing states are written above the inset, with the settings the host steps through`() {
+  test("editing states are written above the inset, with the settings the host steps through") {
     val result = emitted(editingDesign())
     val source = result.source
     for (expected in
@@ -383,8 +116,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue(result.notes.none { "no layout state" in it }, result.notes.toString())
   }
 
-  @Test
-  fun `a face with an edit highlight is still written to WFF, at rest`() {
+  test("a face with an edit highlight is still written to WFF, at rest") {
     val result = WatchFaceXmlExporter.export(editingDesign())
     val wff =
       assertIs<WatchFaceXmlExporter.Result.Emitted>(
@@ -396,8 +128,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue(wff.notes.any { "steps-ring" in it }, wff.notes.toString())
   }
 
-  @Test
-  fun `a face that lists settings but poses nothing for them still tells its host`() {
+  test("a face that lists settings but poses nothing for them still tells its host") {
     val document = editingDesign()
     val bare =
       document.copy(nodes = document.nodes - "clock-editing" - "title-setting").let { d ->
@@ -423,8 +154,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceStates.editing(" !in source, source)
   }
 
-  @Test
-  fun `an expandable slot's cue is written to the source and kept at rest in WFF`() {
+  test("an expandable slot's cue is written to the source and kept at rest in WFF") {
     val document = cuedDesign()
     val source = emitted(document).source
     for (expected in
@@ -443,8 +173,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue(shape < wff.indexOf("<ComplicationSlot"), "before the slot it sits under: $wff")
   }
 
-  @Test
-  fun `an expandable slot writes its card, gated below the inset, and WFF keeps its slot`() {
+  test("an expandable slot writes its card, gated below the inset, and WFF keeps its slot") {
     val document = expandableDesign()
     val result = emitted(document)
     assertTrue(result.remoteOnly, "the card is Remote Compose only")
@@ -486,19 +215,20 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
-  @Test
-  fun `the archetype templates export from the catalog's calls`() {
+  testSuite("the archetype templates export from the catalog's calls") {
     for ((name, expected) in
       listOf(
         "dive-watch-face" to "RemoteDiveBezel(",
         "dress-watch-face" to "RemoteGuillocheDial(",
         "lcd-watch-face" to "RemoteSegmentTime(",
       )) {
-      val result = emitted(design("rc-watchface", name))
-      assertTrue(result.remoteOnly)
-      assertTrue(expected in result.source, "$name: no $expected")
-      assertEquals(emptyList(), result.notes.filter { "publishes no call" in it }, name)
-      golden("rc-watchface", name, result.source)
+      test(name) {
+        val result = emitted(design("rc-watchface", name))
+        assertTrue(result.remoteOnly)
+        assertTrue(expected in result.source, "$name: no $expected")
+        assertEquals(emptyList(), result.notes.filter { "publishes no call" in it }, name)
+        golden("rc-watchface", name, result.source)
+      }
     }
   }
 
@@ -506,8 +236,7 @@ class WatchFaceRemoteComposeExporterTest {
    * Every `rc/…` component the catalog publishes, from a node with no properties, one function
    * each: watchface-tools compiles this file and plays each function against its interpreter.
    */
-  @Test
-  fun `every rc component exports from its published call`() {
+  test("every rc component exports from its published call") {
     val template = design("rc-watchface", "remote-watch-face")
     val scene = template.nodes.getValue(template.roots.single())
     assertEquals(48, calls.size, calls.keys.toString())
@@ -550,8 +279,7 @@ class WatchFaceRemoteComposeExporterTest {
     golden("rc-watchface", "components", file)
   }
 
-  @Test
-  fun `an rc component the catalog publishes no call for is named, not guessed`() {
+  test("an rc component the catalog publishes no call for is named, not guessed") {
     val result =
       emitted(
         design("rc-watchface", "remote-watch-face"),
@@ -564,8 +292,7 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
-  @Test
-  fun `a property the call cannot write falls back to its default`() {
+  test("a property the call cannot write falls back to its default") {
     val template = design("rc-watchface", "dress-watch-face")
     val hands = template.nodes.getValue("hands")
     val odd =
@@ -594,8 +321,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("evil" in source)
   }
 
-  @Test
-  fun `a malformed call is not offered`() {
+  test("a malformed call is not offered") {
     val semantics =
       Json.parseToJsonElement(
         """{"calls":{
@@ -615,14 +341,12 @@ class WatchFaceRemoteComposeExporterTest {
     assertEquals(setOf("rc/ok"), RemoteComponentCall.from(semantics).keys)
   }
 
-  @Test
-  fun `no WFF XML is involved`() {
+  test("no WFF XML is involved") {
     val source = emitted(design("wff-watchface", "analog-watch-face")).source
     assertFalse("<WatchFace" in source || "<Scene" in source)
   }
 
-  @Test
-  fun `configuration colours take the default option's`() {
+  test("configuration colours take the default option's") {
     val source = emitted(design("wff-watchface", "analog-watch-face")).source
     // theme defaults to `ice`: #ff4fc3f7 #ffff5252.
     assertTrue("0xFF4FC3F7" in source, source)
@@ -630,14 +354,12 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("CONFIGURATION" in source.substringAfter("fun "))
   }
 
-  @Test
-  fun `what plays differently from a watch is named, not dropped`() {
+  test("what plays differently from a watch is named, not dropped") {
     val result = emitted(design("wff-watchface", "digital-watch-face"))
     assertTrue(result.notes.any { "watchface.complication.0" in it }, result.notes.toString())
   }
 
-  @Test
-  fun `a design from another catalog is refused`() {
+  test("a design from another catalog is refused") {
     val document = design("wff-watchface", "analog-watch-face")
     val other =
       document.copy(
@@ -648,8 +370,7 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
-  @Test
-  fun `function names come from the title`() {
+  test("function names come from the title") {
     assertEquals(
       "AnalogWatchFace",
       WatchFaceRemoteComposeExporter.functionName("Analog watch face"),
@@ -658,55 +379,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertEquals("WatchFace", WatchFaceRemoteComposeExporter.functionName("—"))
   }
 
-  /** The digital template's scene holding only [nodes] (id to component and properties). */
-  private fun sceneWith(vararg nodes: Triple<String, String, Map<String, Any>>): UiBuilderDocument {
-    val base =
-      Json.parseToJsonElement(
-          File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
-        )
-        .let { it as JsonObject }
-    val scene = (base["nodes"] as JsonObject)["scene"] as JsonObject
-    fun node(id: String, component: String, properties: Map<String, Any>) =
-      JsonObject(
-        mapOf(
-          "id" to JsonPrimitive(id),
-          "componentId" to JsonPrimitive(component),
-          "properties" to
-            JsonObject(
-              properties.mapValues { (_, v) ->
-                JsonObject(
-                  mapOf(
-                    "type" to JsonPrimitive(if (v is String) "string" else "float"),
-                    "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
-                  ),
-                )
-              },
-            ),
-          "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
-          "slots" to JsonObject(emptyMap()),
-        ),
-      )
-    val newScene =
-      JsonObject(
-        scene +
-          ("slots" to
-            JsonObject(
-              mapOf(
-                "content" to
-                  kotlinx.serialization.json.JsonArray(nodes.map { JsonPrimitive(it.first) }),
-              ),
-            )),
-      )
-    val allNodes =
-      mapOf("scene" to newScene) + nodes.associate { (id, c, p) -> id to node(id, c, p) }
-    return Json.decodeFromJsonElement(
-      UiBuilderDocument.serializer(),
-      JsonObject(base + ("nodes" to JsonObject(allNodes))),
-    )
-  }
-
-  @Test
-  fun `parts keep their own pivot, size, arc direction and hand anchor`() {
+  test("parts keep their own pivot, size, arc direction and hand anchor") {
     val source =
       emitted(
           sceneWith(
@@ -816,8 +489,9 @@ class WatchFaceRemoteComposeExporterTest {
     }
   }
 
-  @Test
-  fun `ambient-only content plays only in ambient, and a missing configuration branch draws nothing`() {
+  test(
+    "ambient-only content plays only in ambient, and a missing configuration branch draws nothing",
+  ) {
     val json =
       Json.parseToJsonElement(
         File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
@@ -900,59 +574,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("0xFFFF0000" in source, source)
   }
 
-  /** A digital-template document whose scene content is [content], drawn from [nodes]. */
-  private fun documentOf(
-    content: List<String>,
-    vararg nodes: Pair<String, Triple<String, Map<String, String>, Map<String, List<String>>>>,
-    configurations: List<String> = emptyList(),
-  ): UiBuilderDocument {
-    val json =
-      Json.parseToJsonElement(
-        File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
-      ) as JsonObject
-    fun ids(list: List<String>) = kotlinx.serialization.json.JsonArray(list.map(::JsonPrimitive))
-    val scene = (json["nodes"] as JsonObject)["scene"] as JsonObject
-    val all =
-      mapOf(
-        "scene" to
-          JsonObject(
-            scene +
-              ("slots" to
-                JsonObject(
-                  mapOf("content" to ids(content)) +
-                    if (configurations.isEmpty()) emptyMap()
-                    else mapOf("configurations" to ids(configurations)),
-                )),
-          ),
-      ) +
-        nodes.associate { (id, n) ->
-          val (component, props, slots) = n
-          id to
-            JsonObject(
-              mapOf(
-                "id" to JsonPrimitive(id),
-                "componentId" to JsonPrimitive(component),
-                "properties" to
-                  JsonObject(
-                    props.mapValues { (_, v) ->
-                      JsonObject(
-                        mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(v)),
-                      )
-                    },
-                  ),
-                "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
-                "slots" to JsonObject(slots.mapValues { ids(it.value) }),
-              ),
-            )
-        }
-    return Json.decodeFromJsonElement(
-      UiBuilderDocument.serializer(),
-      JsonObject(json + ("nodes" to JsonObject(all))),
-    )
-  }
-
-  @Test
-  fun `a group's alpha fades its children and a complication's slot reaches nested text`() {
+  test("a group's alpha fades its children and a complication's slot reaches nested text") {
     val source =
       emitted(
           documentOf(
@@ -1001,8 +623,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("clip = true" in source, source)
   }
 
-  @Test
-  fun `a complication slot's own alpha and ambient variant hide what it draws`() {
+  test("a complication slot's own alpha and ambient variant hide what it draws") {
     val source =
       emitted(
           documentOf(
@@ -1029,8 +650,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("WatchFaceComplicationSlot(\n      1," in source, source)
   }
 
-  @Test
-  fun `a rotation replaces the static angle unless BY, and a slot keeps its own angle`() {
+  test("a rotation replaces the static angle unless BY, and a slot keeps its own angle") {
     fun bar(id: String, transform: String) =
       id to
         Triple(
@@ -1086,8 +706,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("angle = 90f" in source, source)
   }
 
-  @Test
-  fun `a BY rotation adds to the one before it`() {
+  test("a BY rotation adds to the one before it") {
     fun transform(id: String, rotateWith: String, mode: String?) =
       id to
         Triple(
@@ -1130,8 +749,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertFalse("angle = 45f" in source, source)
   }
 
-  @Test
-  fun `a slot clips to its stated bounding box and draws its default type's layout`() {
+  test("a slot clips to its stated bounding box and draws its default type's layout") {
     fun layout(id: String, type: String, fill: String) =
       id to Triple("wff/complication", mapOf("type" to type), mapOf("content" to listOf(fill)))
     fun fill(id: String, color: String) =
@@ -1177,8 +795,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("0xFFFF0000" in empty && "0xFF00FF00" !in empty, empty)
   }
 
-  @Test
-  fun `an omitted configuration default is resolved from its declaration`() {
+  test("an omitted configuration default is resolved from its declaration") {
     fun fill(id: String, color: String) =
       id to
         Triple(
@@ -1228,8 +845,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("0xFF00FF00" in source && "0xFFFF0000" !in source, source)
   }
 
-  @Test
-  fun `an arc without a size in a part without one fills the enclosing box`() {
+  test("an arc without a size in a part without one fills the enclosing box") {
     val source =
       emitted(
           documentOf(
@@ -1264,8 +880,7 @@ class WatchFaceRemoteComposeExporterTest {
     )
   }
 
-  @Test
-  fun `a shape without a type is an ellipse`() {
+  test("a shape without a type is an ellipse") {
     val source =
       emitted(
           documentOf(
@@ -1290,8 +905,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("0xFFFF0000" in source, source)
   }
 
-  @Test
-  fun `a clock's variant is no extra time text, and parameter-only text shows its parameter`() {
+  test("a clock's variant is no extra time text, and parameter-only text shows its parameter") {
     val source =
       emitted(
           documentOf(
@@ -1313,8 +927,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceTime.minute()" in source, source)
   }
 
-  @Test
-  fun `formatted and escaped template specifiers are filled`() {
+  test("formatted and escaped template specifiers are filled") {
     val source =
       emitted(
           documentOf(
@@ -1344,8 +957,7 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("WatchFaceTime.digits(WatchFaceTime.second(), 2)" in source, source)
   }
 
-  @Test
-  fun `a turned clock is wrapped, a none shape draws nothing and a gradient is noted`() {
+  test("a turned clock is wrapped, a none shape draws nothing and a gradient is noted") {
     val source =
       emitted(
           documentOf(
@@ -1399,4 +1011,360 @@ class WatchFaceRemoteComposeExporterTest {
     assertTrue("a wff/raw inside a shape is exported at its static value" in source, source)
     assertTrue("`endAngle` is the expression" in source, source)
   }
+}
+
+private val fixtures: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder") }
+    .first { it.isDirectory }
+}
+
+private fun design(catalog: String, name: String): UiBuilderDocument =
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    File(fixtures, "$catalog/designs/$name.json").readText(),
+  )
+
+/** The calls the `rc-watchface` catalog fixture (watchface-tools' generated catalog) publishes. */
+private val calls: Map<String, RemoteComponentCall> by lazy {
+  val catalog =
+    Json.parseToJsonElement(File(fixtures, "rc-watchface/ui-builder.json").readText()) as JsonObject
+  val semantics = catalog["statusSemantics"] as JsonObject
+  RemoteComponentCall.from(semantics["remoteComposeSource"] as JsonObject)
+}
+
+private fun emitted(
+  document: UiBuilderDocument,
+  options: WatchFaceRemoteComposeExporter.Options =
+    WatchFaceRemoteComposeExporter.Options(calls = calls),
+) =
+  WatchFaceRemoteComposeExporter.export(document, options).let {
+    assertIs<WatchFaceRemoteComposeExporter.Result.Emitted>(
+      it,
+      (it as? WatchFaceRemoteComposeExporter.Result.Refused)?.reasons.toString(),
+    )
+  }
+
+private fun golden(catalog: String, name: String, actual: String) {
+  val file = File(fixtures, "$catalog/golden/$name.rc.kt")
+  if (System.getenv("WFF_UPDATE_GOLDENS") == "1") file.writeText(actual)
+  assertEquals(file.readText(), actual, "golden $name; rerun with WFF_UPDATE_GOLDENS=1 to update")
+}
+
+/**
+ * The adaptive template with its step count made expandable: the slot grows into a card while the
+ * host expands slot 0, the clock fades out for it, and the inset still outranks it.
+ */
+private fun expandableDesign(): UiBuilderDocument {
+  val base =
+    Json.parseToJsonElement(
+        File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
+      )
+      .let { it as JsonObject }
+  fun value(v: Any): JsonObject =
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive(if (v is String) "string" else "float"),
+        "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+      ),
+    )
+  fun node(
+    id: String,
+    component: String,
+    properties: Map<String, Any>,
+    slots: Map<String, List<String>> = emptyMap(),
+  ) =
+    JsonObject(
+      mapOf(
+        "id" to JsonPrimitive(id),
+        "componentId" to JsonPrimitive(component),
+        "properties" to JsonObject(properties.mapValues { value(it.value) }),
+        "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+        "slots" to
+          JsonObject(
+            slots.mapValues { (_, ids) ->
+              kotlinx.serialization.json.JsonArray(ids.map(::JsonPrimitive))
+            },
+          ),
+      ),
+    )
+  val nodes = base["nodes"] as JsonObject
+  val scene = nodes["scene"] as JsonObject
+  val sceneSlots = scene["slots"] as JsonObject
+  val content =
+    (sceneSlots["content"] as kotlinx.serialization.json.JsonArray).map {
+      JsonPrimitive(if ((it as JsonPrimitive).content == "steps") "expandable" else it.content)
+    }
+  val clock = nodes["clock-group"] as JsonObject
+  val clockSlots = clock["slots"] as JsonObject
+  val clockContent =
+    (clockSlots["content"] as kotlinx.serialization.json.JsonArray) + JsonPrimitive("clock-fade")
+  val states = nodes["states"] as JsonObject
+  val edited =
+    nodes +
+      mapOf(
+        "scene" to
+          JsonObject(
+            scene +
+              ("slots" to
+                JsonObject(
+                  sceneSlots + ("content" to kotlinx.serialization.json.JsonArray(content)),
+                )),
+          ),
+        "clock-group" to
+          JsonObject(
+            clock +
+              ("slots" to
+                JsonObject(
+                  clockSlots + ("content" to kotlinx.serialization.json.JsonArray(clockContent)),
+                )),
+          ),
+        "clock-fade" to
+          node(
+            "clock-fade",
+            "rc/state-variant",
+            mapOf("state" to "complication.0.expanded", "alpha" to 0, "windowEnd" to 0.4),
+          ),
+        "states" to
+          JsonObject(
+            states +
+              ("properties" to
+                JsonObject(
+                  (states["properties"] as JsonObject) + ("expandedDurationMs" to value(500)),
+                )),
+          ),
+        "expandable" to
+          node(
+            "expandable",
+            "rc/expandable-slot",
+            mapOf(
+              "cardX" to 60,
+              "cardY" to 120,
+              "cardWidth" to 330,
+              "cardHeight" to 210,
+              "cardColor" to "#ff1e2a33",
+            ),
+            mapOf("compact" to listOf("steps"), "expanded" to listOf("card-title")),
+          ),
+        "card-title" to
+          node(
+            "card-title",
+            "wff/part-draw",
+            mapOf(
+              "shape" to "rectangle",
+              "x" to 20,
+              "y" to 20,
+              "width" to 290,
+              "height" to 40,
+              "fillColor" to "#ffffffff",
+            ),
+          ),
+      )
+  return Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    JsonObject(base + ("nodes" to JsonObject(edited))).toString(),
+  )
+}
+
+/** [expandableDesign] with a pink shape round the step slot as its cue, 65 wide at (24, 24). */
+private fun cuedDesign(): UiBuilderDocument {
+  val base = expandableDesign()
+  fun value(v: Any): JsonObject =
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive(if (v is String) "string" else "float"),
+        "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+      ),
+    )
+  val shape =
+    UiBuilderNode(
+      id = "cue-shape",
+      componentId = "wff/part-draw",
+      properties =
+        JsonObject(
+          mapOf(
+            "shape" to value("ellipse"),
+            "x" to value(160),
+            "y" to value(318),
+            "width" to value(130),
+            "height" to value(70),
+            "fillColor" to value("#ffffc4d6"),
+          ),
+        ),
+    )
+  val expandable = base.nodes.getValue("expandable")
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          "cue-shape" to shape,
+          "expandable" to
+            expandable.copy(
+              properties =
+                JsonObject(
+                  expandable.properties +
+                    mapOf("cueX" to value(24), "cueY" to value(24), "cueSize" to value(65)),
+                ),
+              slots = expandable.slots + ("cue" to listOf("cue-shape")),
+            ),
+        ),
+  )
+}
+
+/**
+ * The adaptive template taking part in editing: the clock fades for the whole session, the title
+ * shrinks while setting 1 is edited, `rc/layout-states` lists two settings and the step slot
+ * restyles its highlight ring.
+ */
+private fun editingDesign(): UiBuilderDocument {
+  val base = design("rc-watchface", "adaptive-watch-face")
+  fun value(v: Any): JsonObject =
+    JsonObject(
+      mapOf(
+        "type" to JsonPrimitive(if (v is String) "string" else "float"),
+        "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+      ),
+    )
+  fun node(id: String, component: String, properties: Map<String, Any>) =
+    UiBuilderNode(
+      id = id,
+      componentId = component,
+      properties = JsonObject(properties.mapValues { value(it.value) }),
+    )
+  fun withChild(id: String, slot: String, child: String): UiBuilderNode {
+    val at = base.nodes.getValue(id)
+    return at.copy(slots = at.slots + (slot to at.slots[slot].orEmpty() + child))
+  }
+  val states = base.nodes.getValue("states")
+  return base.copy(
+    nodes =
+      base.nodes +
+        mapOf(
+          "clock-editing" to
+            node(
+              "clock-editing",
+              "rc/state-variant",
+              mapOf("state" to "editing", "alpha" to 102),
+            ),
+          "title-setting" to
+            node(
+              "title-setting",
+              "rc/state-variant",
+              mapOf("state" to "editing.setting.1", "scale" to 0.8),
+            ),
+          "steps-ring" to
+            node("steps-ring", "rc/edit-highlight", mapOf("shape" to "roundRect", "stroke" to 3)),
+          "clock-group" to withChild("clock-group", "content", "clock-editing"),
+          "title-group" to withChild("title-group", "content", "title-setting"),
+          "steps" to withChild("steps", "variants", "steps-ring"),
+          "states" to
+            states.copy(
+              properties =
+                JsonObject(
+                  states.properties +
+                    mapOf(
+                      "editingSettings" to value("style, accent"),
+                      "editingDurationMs" to value(350),
+                    ),
+                ),
+            ),
+        ),
+  )
+}
+
+/** The digital template's scene holding only [nodes] (id to component and properties). */
+private fun sceneWith(vararg nodes: Triple<String, String, Map<String, Any>>): UiBuilderDocument {
+  val base =
+    Json.parseToJsonElement(
+        File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
+      )
+      .let { it as JsonObject }
+  val scene = (base["nodes"] as JsonObject)["scene"] as JsonObject
+  fun node(id: String, component: String, properties: Map<String, Any>) =
+    JsonObject(
+      mapOf(
+        "id" to JsonPrimitive(id),
+        "componentId" to JsonPrimitive(component),
+        "properties" to
+          JsonObject(
+            properties.mapValues { (_, v) ->
+              JsonObject(
+                mapOf(
+                  "type" to JsonPrimitive(if (v is String) "string" else "float"),
+                  "value" to if (v is String) JsonPrimitive(v) else JsonPrimitive(v as Number),
+                ),
+              )
+            },
+          ),
+        "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+        "slots" to JsonObject(emptyMap()),
+      ),
+    )
+  val newScene =
+    JsonObject(
+      scene +
+        ("slots" to
+          JsonObject(
+            mapOf(
+              "content" to
+                kotlinx.serialization.json.JsonArray(nodes.map { JsonPrimitive(it.first) }),
+            ),
+          )),
+    )
+  val allNodes = mapOf("scene" to newScene) + nodes.associate { (id, c, p) -> id to node(id, c, p) }
+  return Json.decodeFromJsonElement(
+    UiBuilderDocument.serializer(),
+    JsonObject(base + ("nodes" to JsonObject(allNodes))),
+  )
+}
+
+/** A digital-template document whose scene content is [content], drawn from [nodes]. */
+private fun documentOf(
+  content: List<String>,
+  vararg nodes: Pair<String, Triple<String, Map<String, String>, Map<String, List<String>>>>,
+  configurations: List<String> = emptyList(),
+): UiBuilderDocument {
+  val json =
+    Json.parseToJsonElement(
+      File(fixtures, "wff-watchface/designs/digital-watch-face.json").readText(),
+    ) as JsonObject
+  fun ids(list: List<String>) = kotlinx.serialization.json.JsonArray(list.map(::JsonPrimitive))
+  val scene = (json["nodes"] as JsonObject)["scene"] as JsonObject
+  val all =
+    mapOf(
+      "scene" to
+        JsonObject(
+          scene +
+            ("slots" to
+              JsonObject(
+                mapOf("content" to ids(content)) +
+                  if (configurations.isEmpty()) emptyMap()
+                  else mapOf("configurations" to ids(configurations)),
+              )),
+        ),
+    ) +
+      nodes.associate { (id, n) ->
+        val (component, props, slots) = n
+        id to
+          JsonObject(
+            mapOf(
+              "id" to JsonPrimitive(id),
+              "componentId" to JsonPrimitive(component),
+              "properties" to
+                JsonObject(
+                  props.mapValues { (_, v) ->
+                    JsonObject(
+                      mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(v)),
+                    )
+                  },
+                ),
+              "modifiers" to kotlinx.serialization.json.JsonArray(emptyList()),
+              "slots" to JsonObject(slots.mapValues { ids(it.value) }),
+            ),
+          )
+      }
+  return Json.decodeFromJsonElement(
+    UiBuilderDocument.serializer(),
+    JsonObject(json + ("nodes" to JsonObject(all))),
+  )
 }

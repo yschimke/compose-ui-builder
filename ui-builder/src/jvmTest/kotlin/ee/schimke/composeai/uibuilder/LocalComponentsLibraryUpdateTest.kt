@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.editor.EditorLibraryComponent
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -27,98 +27,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * automatically): the body is replaced, the recorded digest moves, and placements keep their
  * content minus what the new body no longer reads.
  */
-class LocalComponentsLibraryUpdateTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private val published =
-    EditorLibraryComponent(
-      system = "gmail",
-      componentId = "inbox-email",
-      paletteId = "project/inbox-email",
-      title = "Inbox email",
-    )
-
-  private fun binding(key: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
-
-  private fun text(id: String, parameter: String) =
-    UiBuilderNode(
-      id = id,
-      componentId = "m3/text",
-      properties = JsonObject(mapOf("text" to binding(parameter))),
-    )
-
-  /** The first version: a row reading a sender and a subject. */
-  private val versionOne =
-    EditorLibrarySymbol(
-      component = published,
-      digest = "sha256:one",
-      declaration =
-        JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("row"))),
-      nodes =
-        listOf(
-            UiBuilderNode(
-              id = "row",
-              componentId = "layout/row",
-              slots = mapOf("children" to listOf("sender", "subject")),
-            ),
-            text("sender", "sender"),
-            text("subject", "subject"),
-          )
-          .associateBy { it.id },
-    )
-
-  /** The next: a column that keeps the sender, drops the subject and adds a snippet. */
-  private val versionTwo =
-    EditorLibrarySymbol(
-      component = published,
-      digest = "sha256:two",
-      declaration =
-        JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("col"))),
-      nodes =
-        listOf(
-            UiBuilderNode(
-              id = "col",
-              componentId = "layout/column",
-              slots = mapOf("children" to listOf("from", "snippet")),
-            ),
-            text("from", "sender"),
-            text("snippet", "snippet"),
-          )
-          .associateBy { it.id },
-    )
-
-  /** An inbox holding two placements of version one, the first one given its own sender. */
-  private fun twoPlaced(): UiBuilderEditorState {
-    var state = reducer.initial(inbox(), "inbox")
-    repeat(2) {
-      val target = assertNotNull(reducer.libraryComponentTarget(state, versionOne))
-      state = reducer.reduce(state, UiBuilderEditorEvent.InsertLibraryComponent(versionOne, target))
-      assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
-    }
-    val first = placements(state).first()
-    state =
-      reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(first.id, "sender", "Ada Lovelace"))
-    assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
-    return state
-  }
-
-  private fun placements(state: UiBuilderEditorState): List<UiBuilderNode> {
-    val children = state.document.nodes.getValue("inbox").slots.getValue("children")
-    return children.mapNotNull { state.document.nodes[it] }.filter { it.component != null }
-  }
-
-  private fun arguments(node: UiBuilderNode): Map<String, String> =
-    node.component!!["arguments"]!!.jsonObject.mapValues { (_, value) ->
-      value.jsonObject["value"]!!.jsonPrimitive.content
-    }
-
-  @Test
-  fun `taking the newer version replaces the body and keeps every placement's content`() {
+val LocalComponentsLibraryUpdateTest by testSuite {
+  test("taking the newer version replaces the body and keeps every placement's content") {
     val before = twoPlaced()
     val oldBody = reducer.localComponents(before).single().rootNodeId
 
@@ -152,8 +62,7 @@ class LocalComponentsLibraryUpdateTest {
     assertEquals(before.document.components, undone.document.components)
   }
 
-  @Test
-  fun `the version the design already holds changes nothing`() {
+  test("the version the design already holds changes nothing") {
     val before = twoPlaced()
 
     val same =
@@ -162,8 +71,7 @@ class LocalComponentsLibraryUpdateTest {
     assertSame(before.document, same.document)
   }
 
-  @Test
-  fun `a symbol the component was not imported from is refused`() {
+  test("a symbol the component was not imported from is refused") {
     val before = twoPlaced()
     val other = versionTwo.copy(component = published.copy(componentId = "thread-row"))
 
@@ -174,8 +82,7 @@ class LocalComponentsLibraryUpdateTest {
     assertEquals(before.document, refused.document)
   }
 
-  @Test
-  fun `the inspector is told when the library holds a newer version`() {
+  test("the inspector is told when the library holds a newer version") {
     val before = twoPlaced()
     assertFalse(reducer.localComponents(before).single().newerInLibrary)
 
@@ -206,43 +113,136 @@ class LocalComponentsLibraryUpdateTest {
       )
     assertFalse(reducer.localComponents(updated).single().newerInLibrary)
   }
+}
 
-  private fun inbox(): UiBuilderDocument =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "inbox",
-      title = "Inbox",
-      revision = 1,
-      catalogPin =
-        JsonObject(
-          mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val published =
+  EditorLibraryComponent(
+    system = "gmail",
+    componentId = "inbox-email",
+    paletteId = "project/inbox-email",
+    title = "Inbox email",
+  )
+
+private fun binding(key: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("binding"), "value" to JsonPrimitive(key)))
+
+private fun text(id: String, parameter: String) =
+  UiBuilderNode(
+    id = id,
+    componentId = "m3/text",
+    properties = JsonObject(mapOf("text" to binding(parameter))),
+  )
+
+/** The first version: a row reading a sender and a subject. */
+private val versionOne =
+  EditorLibrarySymbol(
+    component = published,
+    digest = "sha256:one",
+    declaration =
+      JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("row"))),
+    nodes =
+      listOf(
+          UiBuilderNode(
+            id = "row",
+            componentId = "layout/row",
+            slots = mapOf("children" to listOf("sender", "subject")),
           ),
+          text("sender", "sender"),
+          text("subject", "subject"),
+        )
+        .associateBy { it.id },
+  )
+
+/** The next: a column that keeps the sender, drops the subject and adds a snippet. */
+private val versionTwo =
+  EditorLibrarySymbol(
+    component = published,
+    digest = "sha256:two",
+    declaration =
+      JsonObject(mapOf("name" to JsonPrimitive("InboxEmail"), "root" to JsonPrimitive("col"))),
+    nodes =
+      listOf(
+          UiBuilderNode(
+            id = "col",
+            componentId = "layout/column",
+            slots = mapOf("children" to listOf("from", "snippet")),
+          ),
+          text("from", "sender"),
+          text("snippet", "snippet"),
+        )
+        .associateBy { it.id },
+  )
+
+/** An inbox holding two placements of version one, the first one given its own sender. */
+private fun twoPlaced(): UiBuilderEditorState {
+  var state = reducer.initial(inbox(), "inbox")
+  repeat(2) {
+    val target = assertNotNull(reducer.libraryComponentTarget(state, versionOne))
+    state = reducer.reduce(state, UiBuilderEditorEvent.InsertLibraryComponent(versionOne, target))
+    assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
+  }
+  val first = placements(state).first()
+  state =
+    reducer.reduce(state, UiBuilderEditorEvent.CommitProperty(first.id, "sender", "Ada Lovelace"))
+  assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
+  return state
+}
+
+private fun placements(state: UiBuilderEditorState): List<UiBuilderNode> {
+  val children = state.document.nodes.getValue("inbox").slots.getValue("children")
+  return children.mapNotNull { state.document.nodes[it] }.filter { it.component != null }
+}
+
+private fun arguments(node: UiBuilderNode): Map<String, String> =
+  node.component!!["arguments"]!!.jsonObject.mapValues { (_, value) ->
+    value.jsonObject["value"]!!.jsonPrimitive.content
+  }
+
+private fun inbox(): UiBuilderDocument =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "inbox",
+    title = "Inbox",
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes =
-        mapOf(
-          "inbox" to
-            UiBuilderNode(
-              id = "inbox",
-              componentId = "layout/column",
-              slots = mapOf("children" to emptyList()),
-            ),
-        ),
-    )
-}
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes =
+      mapOf(
+        "inbox" to
+          UiBuilderNode(
+            id = "inbox",
+            componentId = "layout/column",
+            slots = mapOf("children" to emptyList()),
+          ),
+      ),
+  )

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +18,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditor
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -33,18 +35,8 @@ import org.jetbrains.skia.Image
  * Alt-hover redlines in the running editor: with a node selected, holding Alt over another node
  * draws the gaps between them, and letting go of Alt takes them away. The document never changes.
  */
-@OptIn(ExperimentalTestApi::class)
-class SpacingMeasureUiTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val title = "Episode 140: Lorem ipsum dolor"
-
-  @Test
-  fun `holding Alt over another node measures it against the selection`() =
+val SpacingMeasureUiTest by testSuite {
+  test("holding Alt over another node measures it against the selection") {
     runDesktopComposeUiTest(width = 1280, height = 800) {
       var state: UiBuilderEditorState? = null
       setContent {
@@ -95,30 +87,45 @@ class SpacingMeasureUiTest {
       assertTrue(measurements().isEmpty())
       assertEquals(before, state!!.document, "measuring never edits the document")
     }
-
-  private fun beside(bounds: Rect, by: Float) =
-    Offset(bounds.right + by, bounds.top + bounds.height * 0.85f)
-
-  private fun ComposeUiTest.measurements(): List<String> =
-    onAllNodesWithContentDescription("Spacing to ", substring = true, useUnmergedTree = true)
-      .fetchSemanticsNodes()
-      .flatMap { node ->
-        node.config.getOrElse(
-          androidx.compose.ui.semantics.SemanticsProperties.ContentDescription,
-        ) {
-          emptyList()
-        }
-      }
-
-  private fun ComposeUiTest.capture(name: String) {
-    val bitmap = onRoot().captureToImage().asSkiaBitmap()
-    File(System.getProperty("uiBuilderProjectDir"), "build/alt-measure-evidence/$name.png").apply {
-      parentFile.mkdirs()
-      writeBytes(
-        requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
-      )
-    }
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val title = "Episode 140: Lorem ipsum dolor"
+
+private fun beside(bounds: Rect, by: Float) =
+  Offset(bounds.right + by, bounds.top + bounds.height * 0.85f)
+
+private fun ComposeUiTest.measurements(): List<String> =
+  onAllNodesWithContentDescription("Spacing to ", substring = true, useUnmergedTree = true)
+    .fetchSemanticsNodes()
+    .flatMap { node ->
+      node.config.getOrElse(
+        androidx.compose.ui.semantics.SemanticsProperties.ContentDescription,
+      ) {
+        emptyList()
+      }
+    }
+
+private fun ComposeUiTest.capture(name: String) {
+  val bitmap = onRoot().captureToImage().asSkiaBitmap()
+  File(System.getProperty("uiBuilderProjectDir"), "build/alt-measure-evidence/$name.png").apply {
+    parentFile.mkdirs()
+    writeBytes(
+      requireNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
+    )
+  }
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.hostlogic
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.HostLogic
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -17,55 +17,8 @@ import kotlinx.serialization.json.jsonObject
 /**
  * The calculator from `UI_BUILDER_HOST_LOGIC.md`, run headless the way `simulate_action` runs it.
  */
-class HostLogicSimulatorTest {
-  private val calculator =
-    """
-    export function init(env) {
-      return { state: { acc: 0, op: null, shown: "0", fresh: true }, values: { "calc.display": "0" } };
-    }
-    export function onAction(state, action) {
-      const k = action.value;
-      if (action.name !== "calc.key") return { state };
-      let { acc, op, shown, fresh } = state;
-      if ("0123456789".includes(k)) {
-        shown = fresh || shown === "0" ? k : (shown + k).slice(0, 9);
-        fresh = false;
-      } else {
-        const n = Number(shown);
-        acc = op === "+" ? acc + n : op === "-" ? acc - n : n;
-        op = k === "=" ? null : k;
-        shown = String(acc);
-        fresh = true;
-      }
-      return { state: { acc, op, shown, fresh }, values: { "calc.display": shown } };
-    }
-    """
-      .trimIndent()
-
-  private fun design(source: String?) =
-    Json.decodeFromJsonElement<UiBuilderDocument>(
-      Json.parseToJsonElement(
-          """
-        {"schema":"ui-builder-design-v1","id":"calc","title":"Calculator","revision":1,
-         "catalogPin":{},"environment":{},
-         "stateVariables":{
-           "calc.display":{"type":"text","valueType":"string","initialValue":"–",
-             "nullable":false,"persistence":"host"},
-           "local":{"type":"text","valueType":"string","initialValue":"","nullable":false}},
-         "roots":[],"nodes":{}}
-        """,
-        )
-        .jsonObject
-        .let {
-          if (source == null) it else JsonObject(it + ("hostLogic" to HostLogic.encode(source)))
-        },
-    )
-
-  private fun key(k: String) =
-    JsonObject(mapOf("name" to JsonPrimitive("calc.key"), "value" to JsonPrimitive(k)))
-
-  @Test
-  fun `the calculator shows 1, 1, 2, 3 for 1 + 2 =`() {
+val HostLogicSimulatorTest by testSuite {
+  test("the calculator shows 1, 1, 2, 3 for 1 + 2 =") {
     val run = HostLogicSimulator.simulate(design(calculator), listOf("1", "+", "2", "=").map(::key))
     assertNull(run.stopped)
     assertEquals(
@@ -81,8 +34,7 @@ class HostLogicSimulatorTest {
     assertContains(json, "\"call\":\"onAction\"")
   }
 
-  @Test
-  fun `a failing step is reported and the next action still sent`() {
+  test("a failing step is reported and the next action still sent") {
     val source =
       """
       export function init() { return { state: 0, values: { "calc.display": "0" } }; }
@@ -103,8 +55,7 @@ class HostLogicSimulatorTest {
     assertEquals("2", run.steps[4].values["calc.display"])
   }
 
-  @Test
-  fun `a program that overruns its budget stops the simulation`() {
+  test("a program that overruns its budget stops the simulation") {
     val run =
       HostLogicSimulator.simulate(
         design("export function init() { for (;;) {} } export function onAction() {}"),
@@ -114,8 +65,7 @@ class HostLogicSimulatorTest {
     assertEquals(1, run.steps.size)
   }
 
-  @Test
-  fun `check reports what stops an engine, and a design without logic says nothing`() {
+  test("check reports what stops an engine, and a design without logic says nothing") {
     assertEquals(emptyList(), HostLogicSimulator.check(design(null)).diagnostics)
     assertNull(HostLogicSimulator.check(design(null)).digest)
 
@@ -134,8 +84,7 @@ class HostLogicSimulatorTest {
     assertContains(badInit.diagnostics.single().message, "init: host logic set `nope`")
   }
 
-  @Test
-  fun `actions a host action could not carry are refused before anything runs`() {
+  test("actions a host action could not carry are refused before anything runs") {
     assertFailsWith<IllegalArgumentException> {
       HostLogicSimulator.simulate(
         design(calculator),
@@ -148,3 +97,49 @@ class HostLogicSimulatorTest {
     )
   }
 }
+
+private val calculator =
+  """
+  export function init(env) {
+    return { state: { acc: 0, op: null, shown: "0", fresh: true }, values: { "calc.display": "0" } };
+  }
+  export function onAction(state, action) {
+    const k = action.value;
+    if (action.name !== "calc.key") return { state };
+    let { acc, op, shown, fresh } = state;
+    if ("0123456789".includes(k)) {
+      shown = fresh || shown === "0" ? k : (shown + k).slice(0, 9);
+      fresh = false;
+    } else {
+      const n = Number(shown);
+      acc = op === "+" ? acc + n : op === "-" ? acc - n : n;
+      op = k === "=" ? null : k;
+      shown = String(acc);
+      fresh = true;
+    }
+    return { state: { acc, op, shown, fresh }, values: { "calc.display": shown } };
+  }
+  """
+    .trimIndent()
+
+private fun design(source: String?) =
+  Json.decodeFromJsonElement<UiBuilderDocument>(
+    Json.parseToJsonElement(
+        """
+        {"schema":"ui-builder-design-v1","id":"calc","title":"Calculator","revision":1,
+         "catalogPin":{},"environment":{},
+         "stateVariables":{
+           "calc.display":{"type":"text","valueType":"string","initialValue":"–",
+             "nullable":false,"persistence":"host"},
+           "local":{"type":"text","valueType":"string","initialValue":"","nullable":false}},
+         "roots":[],"nodes":{}}
+        """,
+      )
+      .jsonObject
+      .let {
+        if (source == null) it else JsonObject(it + ("hostLogic" to HostLogic.encode(source)))
+      },
+  )
+
+private fun key(k: String) =
+  JsonObject(mapOf("name" to JsonPrimitive("calc.key"), "value" to JsonPrimitive(k)))

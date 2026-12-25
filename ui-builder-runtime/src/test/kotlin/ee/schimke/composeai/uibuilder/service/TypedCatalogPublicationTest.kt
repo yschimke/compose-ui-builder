@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.AdapterValueCodecs
 import ee.schimke.composeai.discovery.ComponentOrigin
 import ee.schimke.composeai.discovery.ComponentRecord
@@ -13,30 +14,14 @@ import ee.schimke.composeai.discovery.UiBuilderCatalogFile
 import ee.schimke.composeai.discovery.UiBuilderCatalogs
 import ee.schimke.composeai.discovery.UiBuilderPolicyFile
 import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
 /** A host that has no Acme implementation can load the portable metadata pair unchanged. */
-class TypedCatalogPublicationTest {
-  private data class Props(
-    val label: String,
-    val checked: Boolean,
-    val onCheckedChange: (Boolean) -> Unit,
-  )
-
-  private class Adapter(record: ComponentRecord) :
-    TypedComponentAdapter<Props>("acme/toggle", record) {
-    val label = property(Props::label, AdapterValueCodecs.String, "Toggle")
-    val checked = property(Props::checked, AdapterValueCodecs.Boolean, false)
-    val change = stateChange(Props::onCheckedChange, checked)
-    val content = slot("content", required = true)
-  }
-
-  @Test
-  fun `published typed catalog composes in an external builder without an app dependency`() {
+val TypedCatalogPublicationTest by testSuite {
+  test("published typed catalog composes in an external builder without an app dependency") {
     val record =
       ComponentRecord.Builder(
           ":app/acme.ToggleKt.Toggle",
@@ -104,4 +89,18 @@ class TypedCatalogPublicationTest {
     )
     assertEquals(record.canonicalId, result.records.getValue("acme/toggle").canonicalId)
   }
+}
+
+private data class Props(
+  val label: String,
+  val checked: Boolean,
+  val onCheckedChange: (Boolean) -> Unit,
+)
+
+private class Adapter(record: ComponentRecord) :
+  TypedComponentAdapter<Props>("acme/toggle", record) {
+  val label = property(Props::label, AdapterValueCodecs.String, "Toggle")
+  val checked = property(Props::checked, AdapterValueCodecs.Boolean, false)
+  val change = stateChange(Props::onCheckedChange, checked)
+  val content = slot("content", required = true)
 }

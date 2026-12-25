@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class LovelaceConfigExporterTest {
-  @Test
-  fun `future value spellings nulls and custom fields sharing known names remain opaque`() {
+val LovelaceConfigExporterTest by testSuite {
+  test("future value spellings nulls and custom fields sharing known names remain opaque") {
     val source =
       Json.parseToJsonElement(
           """{"title":null,"views":[{"type":"sections","sections":[{"cards":[
@@ -20,49 +20,7 @@ class LovelaceConfigExporterTest {
     )
   }
 
-  private val config =
-    Json.parseToJsonElement(
-        """
-        {
-          "title":"Home", "background":{"image":"/local/home.jpg"}, "x-host":{"version":7},
-          "views":[
-            {"type":"sections","title":"Downstairs","path":"home","max_columns":3,
-             "badges":[{"type":"entity","entity":"person.ada"}],"visible":[{"user":"fixture-user"}],
-             "sections":[
-               {"type":"grid","title":"Living room","column_span":2,"x-section":[1,null,true],
-                "cards":[
-                  {"type":"tile","entity":"light.sofa","name":"Sofa","tap_action":{"action":"toggle"},
-                   "features":[{"type":"light-brightness"}],"grid_options":{"columns":6,"rows":2,"x-grid":false}},
-                  {"type":"custom:mushroom-template-card","entity":"sensor.temperature","primary":"{{ states(entity) }}",
-                   "card_mod":{"style":"ha-card { color: red; }"},"nested":{"type":"state","value":null}}
-                ]},
-               {"cards":[{"type":"markdown","content":"## Welcome","text_only":true}]}
-             ]},
-            {"title":"Legacy","cards":[{"type":"custom:apexcharts-card","series":[{"entity":"sensor.power"}]}]},
-            {"type":"panel","title":"Map","cards":[{"type":"map","entities":["person.ada"]}]}
-          ]
-        }
-        """
-          .trimIndent(),
-      )
-      .jsonObject
-
-  private fun imported() =
-    LovelaceConfigExporter.import(
-      config,
-      "fixture",
-      buildJsonObject { put("systemId", "lovelace") },
-    )
-
-  private fun exported(document: UiBuilderDocument): JsonObject {
-    val result =
-      assertIs<LovelaceConfigExporter.Result.Emitted>(LovelaceConfigExporter.export(document))
-    assertEquals(result.config, Json.parseToJsonElement(result.source))
-    return result.config
-  }
-
-  @Test
-  fun `multiple views and every unknown field survive import export and persisted reload`() {
+  test("multiple views and every unknown field survive import export and persisted reload") {
     val document = imported()
     assertEquals(3, document.nodes.getValue("dashboard").slots.getValue("views").size)
     assertEquals("lovelace/card/custom", document.nodes.getValue("dashboard-0-0-1").componentId)
@@ -70,8 +28,7 @@ class LovelaceConfigExporterTest {
     assertEquals(config, exported(Json.decodeFromString(UiBuilderDocument.serializer(), persisted)))
   }
 
-  @Test
-  fun `property removal does not resurrect imported values and resize preserves grid extensions`() {
+  test("property removal does not resurrect imported values and resize preserves grid extensions") {
     val document = imported()
     val id = "dashboard-0-0-0"
     val card = document.nodes.getValue(id)
@@ -114,8 +71,7 @@ class LovelaceConfigExporterTest {
     )
   }
 
-  @Test
-  fun `move between sections and delete update arrays without stale raw children`() {
+  test("move between sections and delete update arrays without stale raw children") {
     val doc = imported()
     val a = doc.nodes.getValue("dashboard-0-0")
     val b = doc.nodes.getValue("dashboard-0-1")
@@ -138,8 +94,7 @@ class LovelaceConfigExporterTest {
     assertEquals(2, sections[1].jsonObject["cards"]!!.jsonArray.size)
   }
 
-  @Test
-  fun `invalid structure shared children cycles and invalid grid are refused`() {
+  test("invalid structure shared children cycles and invalid grid are refused") {
     val doc = imported()
     fun refuses(node: UiBuilderNode) {
       assertIs<LovelaceConfigExporter.Result.Refused>(
@@ -180,20 +135,22 @@ class LovelaceConfigExporterTest {
     )
   }
 
-  @Test
-  fun `empty sections and dashboards without a views array remain exact`() {
+  testSuite("empty sections and dashboards without a views array remain exact") {
     for (source in
       listOf("{}", "{\"views\":[]}", "{\"views\":[{\"type\":\"sections\",\"sections\":[]}]}")) {
-      val obj = Json.parseToJsonElement(source).jsonObject
-      assertEquals(
-        obj,
-        exported(LovelaceConfigExporter.import(obj, "empty", JsonObject(emptyMap()))),
-      )
+      test(source) {
+        val obj = Json.parseToJsonElement(source).jsonObject
+        assertEquals(
+          obj,
+          exported(LovelaceConfigExporter.import(obj, "empty", JsonObject(emptyMap()))),
+        )
+      }
     }
   }
 
-  @Test
-  fun `unknown scalar representations remain opaque rather than acquiring invalid catalog properties`() {
+  test(
+    "unknown scalar representations remain opaque rather than acquiring invalid catalog properties",
+  ) {
     val config =
       Json.parseToJsonElement(
           """{"views":[{"type":"sections","max_columns":"future","sections":[{"cards":[{"type":"tile","min":"5","show_state":"true","future":9007199254740993},{"type":"gauge","min":9007199254740993,"max":0.12345678901234567890}]}]}]}""",
@@ -206,8 +163,7 @@ class LovelaceConfigExporterTest {
     assertEquals(config, exported(document))
   }
 
-  @Test
-  fun `strategy views stay opaque and new custom cards need an actual config type`() {
+  test("strategy views stay opaque and new custom cards need an actual config type") {
     val source =
       Json.parseToJsonElement(
           """{"views":[{"type":"sections","strategy":{"type":"custom:strategy"},"sections":[{"future":true}]}]}""",
@@ -230,4 +186,45 @@ class LovelaceConfigExporterTest {
       ),
     )
   }
+}
+
+private val config =
+  Json.parseToJsonElement(
+      """
+      {
+        "title":"Home", "background":{"image":"/local/home.jpg"}, "x-host":{"version":7},
+        "views":[
+          {"type":"sections","title":"Downstairs","path":"home","max_columns":3,
+           "badges":[{"type":"entity","entity":"person.ada"}],"visible":[{"user":"fixture-user"}],
+           "sections":[
+             {"type":"grid","title":"Living room","column_span":2,"x-section":[1,null,true],
+              "cards":[
+                {"type":"tile","entity":"light.sofa","name":"Sofa","tap_action":{"action":"toggle"},
+                 "features":[{"type":"light-brightness"}],"grid_options":{"columns":6,"rows":2,"x-grid":false}},
+                {"type":"custom:mushroom-template-card","entity":"sensor.temperature","primary":"{{ states(entity) }}",
+                 "card_mod":{"style":"ha-card { color: red; }"},"nested":{"type":"state","value":null}}
+              ]},
+             {"cards":[{"type":"markdown","content":"## Welcome","text_only":true}]}
+           ]},
+          {"title":"Legacy","cards":[{"type":"custom:apexcharts-card","series":[{"entity":"sensor.power"}]}]},
+          {"type":"panel","title":"Map","cards":[{"type":"map","entities":["person.ada"]}]}
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+
+private fun imported() =
+  LovelaceConfigExporter.import(
+    config,
+    "fixture",
+    buildJsonObject { put("systemId", "lovelace") },
+  )
+
+private fun exported(document: UiBuilderDocument): JsonObject {
+  val result =
+    assertIs<LovelaceConfigExporter.Result.Emitted>(LovelaceConfigExporter.export(document))
+  assertEquals(result.config, Json.parseToJsonElement(result.source))
+  return result.config
 }

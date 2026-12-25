@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalog
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CatalogPublishedPolicy
@@ -16,7 +17,6 @@ import ee.schimke.composeai.uibuilder.export.CatalogBuilderRoles
 import ee.schimke.composeai.uibuilder.export.FontSettings
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -36,19 +36,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * `statusSemantics` before the Kotlin table it replaces. A catalog publishing none of it is edited
  * as before; one that does is honoured, and an unusable declaration falls back to the table.
  */
-class CatalogPublishedPolicyTest {
-
-  private val base: JsonObject =
-    Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
-  private val catalog = CapabilityCatalogParser.parse(base)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  @Test
-  fun `no packaged catalog publishes any of it, so every table still answers`() {
+val CatalogPublishedPolicyTest by testSuite {
+  test("no packaged catalog publishes any of it, so every table still answers") {
     for (path in listOf("/m3-catalog-capabilities-v1.json")) {
       val parsed = CapabilityCatalogParser.parse(resource(path))
       parsed.components.forEach { component ->
@@ -69,8 +58,7 @@ class CatalogPublishedPolicyTest {
     }
   }
 
-  @Test
-  fun `a published editor range wins over the builder's own`() {
+  test("a published editor range wins over the builder's own") {
     val builtIn = catalog.editorOf("m3/slider", "steps")
     assertEquals(100.0, builtIn.maximum)
 
@@ -90,8 +78,7 @@ class CatalogPublishedPolicyTest {
     assertTrue(editor.integer)
   }
 
-  @Test
-  fun `an editor range this build cannot honour falls back to the builder's own`() {
+  testSuite("an editor range this build cannot honour falls back to the builder's own") {
     for (bad in
       listOf(
         """{"control":"number","minimum":10,"maximum":0}""",
@@ -100,13 +87,17 @@ class CatalogPublishedPolicyTest {
         """{"control":"dial"}""",
         """{}""",
       )) {
-      val published = publishing("m3/slider" to policy(propertyEditor("steps", bad)))
-      assertEquals(catalog.editorOf("m3/slider", "steps"), published.editorOf("m3/slider", "steps"))
+      test(bad) {
+        val published = publishing("m3/slider" to policy(propertyEditor("steps", bad)))
+        assertEquals(
+          catalog.editorOf("m3/slider", "steps"),
+          published.editorOf("m3/slider", "steps"),
+        )
+      }
     }
   }
 
-  @Test
-  fun `an object editor this build cannot draw falls back to the builder's own`() {
+  test("an object editor this build cannot draw falls back to the builder's own") {
     val builtIn = catalog.editorOf("layout/lazy-column", "contentPadding")
     assertEquals("padding", builtIn.objectKind)
 
@@ -118,8 +109,7 @@ class CatalogPublishedPolicyTest {
     assertEquals(builtIn, misspelt.editorOf("layout/lazy-column", "contentPadding"))
   }
 
-  @Test
-  fun `a published seed value of the wrong type is dropped, not the insert`() {
+  test("a published seed value of the wrong type is dropped, not the insert") {
     val published =
       publishing(
         "m3/button" to
@@ -147,8 +137,7 @@ class CatalogPublishedPolicyTest {
     )
   }
 
-  @Test
-  fun `published insert content is what the component arrives holding`() {
+  test("published insert content is what the component arrives holding") {
     val published =
       publishing(
         "m3/button" to
@@ -171,24 +160,24 @@ class CatalogPublishedPolicyTest {
     assertEquals("Go", insertedLabel(published))
   }
 
-  @Test
-  fun `insert content that does not decode or fit falls back to the starter table`() {
+  testSuite("insert content that does not decode or fit falls back to the starter table") {
     for (bad in
       listOf(
         """{"slots": {"content": "m3/text"}}""",
         """{"slots": {"content": [{"properties": {}}]}}""",
         """{"slots": {"content": [{"componentId": "m3/not-a-component"}]}}""",
       )) {
-      val published =
-        publishing(
-          "m3/button" to JsonObject(mapOf("insertContent" to Json.parseToJsonElement(bad))),
-        )
-      assertEquals("Button", insertedLabel(published), bad)
+      test(bad) {
+        val published =
+          publishing(
+            "m3/button" to JsonObject(mapOf("insertContent" to Json.parseToJsonElement(bad))),
+          )
+        assertEquals("Button", insertedLabel(published), bad)
+      }
     }
   }
 
-  @Test
-  fun `the text role gives a component the font settings its id never did`() {
+  test("the text role gives a component the font settings its id never did") {
     val leaf = catalog.components.first { it.slots.isEmpty() && it.componentId != "m3/text" }
     assertFalse(leaf.properties.any { it.name == FontSettings.VARIATION_PROPERTY })
 
@@ -200,8 +189,7 @@ class CatalogPublishedPolicyTest {
     )
   }
 
-  @Test
-  fun `the text role chooses what fills a text slot, and is absent today`() {
+  test("the text role chooses what fills a text slot, and is absent today") {
     val (owner, slot) =
       catalog.components.firstNotNullOf { component ->
         component.slots.firstOrNull { "TextContent" in it.acceptedTraits }?.let { component to it }
@@ -212,8 +200,7 @@ class CatalogPublishedPolicyTest {
     assertEquals("m3/text", roled.textComponentFor(slot, owner.componentId)?.componentId)
   }
 
-  @Test
-  fun `the scroller role makes a container pop out, beside the ids the canvas knew`() {
+  test("the scroller role makes a container pop out, beside the ids the canvas knew") {
     val (nodeId, node) =
       document.nodes.entries.first { (_, node) ->
         !document.isVerticalScroller(node.id) && node.componentId.startsWith("m3/")
@@ -224,65 +211,80 @@ class CatalogPublishedPolicyTest {
     assertTrue(document.isVerticalScroller(nodeId, roled.scrollers))
     assertEquals(nodeId, document.scrollingContainerOf(nodeId, roled.scrollers)?.nodeId)
   }
-
-  private fun CapabilityCatalog.editorOf(componentId: String, property: String) =
-    assertNotNull(
-      componentsById.getValue(componentId).properties.single { it.name == property }.editor,
-    )
-
-  private fun insertedLabel(catalog: CapabilityCatalog): String =
-    inserted(catalog)
-      .second
-      .properties
-      .getValue("text")
-      .jsonObject
-      .getValue("value")
-      .jsonPrimitive
-      .content
-
-  /** An `m3/button` inserted from the palette: its node and the one child in `content`. */
-  private fun inserted(catalog: CapabilityCatalog): Pair<UiBuilderNode, UiBuilderNode> {
-    val reducer = UiBuilderEditorReducer(catalog)
-    val initial = reducer.initial(document, selectedNodeId = "main-background")
-    val target = requireNotNull(reducer.dropTarget(initial, "m3/button"))
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent("m3/button", target))
-    assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
-    val root = inserted.document.nodes.getValue(assertNotNull(inserted.selectedNodeId))
-    return root to inserted.document.nodes.getValue(root.slots.getValue("content").single())
-  }
-
-  /** The packaged catalog, with [policies] published under `statusSemantics.components`. */
-  private fun publishing(vararg policies: Pair<String, JsonObject>): CapabilityCatalog {
-    val semantics = base["statusSemantics"]?.jsonObject.orEmpty()
-    return CapabilityCatalogParser.parse(
-      JsonObject(
-        base +
-          ("statusSemantics" to
-            JsonObject(semantics + ("components" to JsonObject(policies.toMap())))),
-      ),
-    )
-  }
-
-  /** The packaged catalog, with each component given one more trait. */
-  private fun withTraits(vararg traits: Pair<String, String>): CapabilityCatalog {
-    val added = traits.groupBy({ it.first }, { it.second })
-    val components =
-      (base.getValue("components") as JsonArray).map { element ->
-        val component = element.jsonObject
-        val id = component.getValue("componentId").jsonPrimitive.content
-        val extra = added[id] ?: return@map component
-        val existing = (component["traits"] as? JsonArray).orEmpty()
-        JsonObject(component + ("traits" to JsonArray(existing + extra.map(::JsonPrimitive))))
-      }
-    return CapabilityCatalogParser.parse(JsonObject(base + ("components" to JsonArray(components))))
-  }
-
-  private fun policy(vararg properties: JsonElement): JsonObject =
-    JsonObject(mapOf("propertyCapabilities" to JsonArray(properties.toList())))
-
-  private fun propertyEditor(name: String, editor: String): JsonElement =
-    JsonObject(mapOf("name" to JsonPrimitive(name), "editor" to Json.parseToJsonElement(editor)))
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val base: JsonObject by lazy {
+  Json.parseToJsonElement(resource("/m3-catalog-capabilities-v1.json")).jsonObject
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(base)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun CapabilityCatalog.editorOf(componentId: String, property: String) =
+  assertNotNull(
+    componentsById.getValue(componentId).properties.single { it.name == property }.editor,
+  )
+
+private fun insertedLabel(catalog: CapabilityCatalog): String =
+  inserted(catalog)
+    .second
+    .properties
+    .getValue("text")
+    .jsonObject
+    .getValue("value")
+    .jsonPrimitive
+    .content
+
+/** An `m3/button` inserted from the palette: its node and the one child in `content`. */
+private fun inserted(catalog: CapabilityCatalog): Pair<UiBuilderNode, UiBuilderNode> {
+  val reducer = UiBuilderEditorReducer(catalog)
+  val initial = reducer.initial(document, selectedNodeId = "main-background")
+  val target = requireNotNull(reducer.dropTarget(initial, "m3/button"))
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent("m3/button", target))
+  assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, inserted.lastOutcome.toString())
+  val root = inserted.document.nodes.getValue(assertNotNull(inserted.selectedNodeId))
+  return root to inserted.document.nodes.getValue(root.slots.getValue("content").single())
+}
+
+/** The packaged catalog, with [policies] published under `statusSemantics.components`. */
+private fun publishing(vararg policies: Pair<String, JsonObject>): CapabilityCatalog {
+  val semantics = base["statusSemantics"]?.jsonObject.orEmpty()
+  return CapabilityCatalogParser.parse(
+    JsonObject(
+      base +
+        ("statusSemantics" to
+          JsonObject(semantics + ("components" to JsonObject(policies.toMap())))),
+    ),
+  )
+}
+
+/** The packaged catalog, with each component given one more trait. */
+private fun withTraits(vararg traits: Pair<String, String>): CapabilityCatalog {
+  val added = traits.groupBy({ it.first }, { it.second })
+  val components =
+    (base.getValue("components") as JsonArray).map { element ->
+      val component = element.jsonObject
+      val id = component.getValue("componentId").jsonPrimitive.content
+      val extra = added[id] ?: return@map component
+      val existing = (component["traits"] as? JsonArray).orEmpty()
+      JsonObject(component + ("traits" to JsonArray(existing + extra.map(::JsonPrimitive))))
+    }
+  return CapabilityCatalogParser.parse(JsonObject(base + ("components" to JsonArray(components))))
+}
+
+private fun policy(vararg properties: JsonElement): JsonObject =
+  JsonObject(mapOf("propertyCapabilities" to JsonArray(properties.toList())))
+
+private fun propertyEditor(name: String, editor: String): JsonElement =
+  JsonObject(mapOf("name" to JsonPrimitive(name), "editor" to Json.parseToJsonElement(editor)))
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

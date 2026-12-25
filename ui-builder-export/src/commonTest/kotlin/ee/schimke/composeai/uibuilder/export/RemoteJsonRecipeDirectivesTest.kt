@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
@@ -7,38 +8,8 @@ import kotlinx.serialization.json.*
  * The directives a catalog of Kotlin `String`, `Float`, `Boolean` and `RemoteColor` parameters
  * needs (`ha-cards`), run on [haCardsRecipeBook]. Each assertion is the exact JSON written.
  */
-class RemoteJsonRecipeDirectivesTest {
-  private fun emitted(
-    document: UiBuilderDocument,
-    book: RemoteJsonRecipeBook = haCardsRecipeBook,
-  ): RemoteDocumentJsonExporter.Result.Emitted {
-    val result = RemoteDocumentJsonExporter.export(document, book)
-    assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
-    return result
-  }
-
-  private fun root(document: UiBuilderDocument): JsonArray =
-    Json.parseToJsonElement(emitted(document).source).jsonObject["root"]!!.jsonArray
-
-  private fun refusals(
-    document: UiBuilderDocument,
-    book: RemoteJsonRecipeBook = haCardsRecipeBook,
-  ) =
-    assertIs<RemoteDocumentJsonExporter.Result.Refused>(
-        RemoteDocumentJsonExporter.export(document, book),
-      )
-      .reasons
-
-  private fun json(text: String) = Json.parseToJsonElement(text)
-
-  private fun text(vararg properties: Pair<String, JsonObject>, density: Int = 1) =
-    haCardsDocument(
-      haNode("ha-cards/remote-text", "text" to haLiteral("string", "Sonos"), *properties),
-      density,
-    )
-
-  @Test
-  fun `a number, a string choice, a colour and a whole float are read from properties`() {
+val RemoteJsonRecipeDirectivesTest by testSuite {
+  test("a number, a string choice, a colour and a whole float are read from properties") {
     assertEquals(
       json(
         """{"type":"text","value":"Sonos","fontSize":36.0,"fontWeight":700,
@@ -56,8 +27,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `unset properties take each directive's default`() {
+  test("unset properties take each directive's default") {
     assertEquals(
       json(
         """{"type":"text","value":"Sonos","fontSize":24.0,"fontWeight":400,
@@ -67,8 +37,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a number without a unit is written as authored`() {
+  test("a number without a unit is written as authored") {
     val book =
       RemoteJsonRecipeBook.parse(
         $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/n":{
@@ -80,8 +49,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertEquals(json("""{"type":"box","alpha":0.5,"other":3}"""), source["root"]!!.jsonArray[1])
   }
 
-  @Test
-  fun `values the format cannot read are refused with their paths`() {
+  test("values the format cannot read are refused with their paths") {
     assertEquals(
       listOf("nodes.remote-text.properties.maxLines: expected an integer literal"),
       refusals(text("maxLines" to haLiteral("float", 1.5))),
@@ -129,17 +97,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  private fun chip(
-    vararg properties: Pair<String, JsonObject>,
-    stateVariables: JsonObject = JsonObject(emptyMap()),
-  ) =
-    haCardsDocument(
-      haNode("ha-cards/status-chip", "status" to haLiteral("string", "Playing"), *properties),
-      stateVariables = stateVariables,
-    )
-
-  @Test
-  fun `an entity id binds the states the component binds, declared verbatim`() {
+  test("an entity id binds the states the component binds, declared verbatim") {
     val result =
       emitted(
         chip(
@@ -181,8 +139,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a domain-qualified entity is declared under its full name`() {
+  test("a domain-qualified entity is declared under its full name") {
     val result = emitted(chip("entityId" to haLiteral("string", "HA:light.kitchen")))
     assertEquals(
       mapOf("HA:light.kitchen.is_on" to "bool", "HA:light.kitchen.state" to "string"),
@@ -192,8 +149,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertContains(result.source, """"HA:light.kitchen.is_on":{"value":0,"export":true}""")
   }
 
-  @Test
-  fun `without an entity id the properties are read, an unset Boolean at its default`() {
+  test("without an entity id the properties are read, an unset Boolean at its default") {
     val root = root(chip("entityId" to haLiteral("string", " ")))
     assertEquals(
       json(
@@ -208,8 +164,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a state the document declares keeps its own declaration`() {
+  test("a state the document declares keeps its own declaration") {
     val declared = buildJsonObject {
       putJsonObject("media_player.kitchen.is_on") {
         put("valueType", "bool")
@@ -229,8 +184,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertContains(source, """"media_player.kitchen.is_on":{"value":0,"export":true}""")
   }
 
-  @Test
-  fun `a bound state name that cannot be declared is refused`() {
+  test("a bound state name that cannot be declared is refused") {
     val declared = buildJsonObject {
       putJsonObject("media_player.kitchen.state") {
         put("valueType", "int")
@@ -253,8 +207,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a bar meter reads its numbers into an expression, or the entity's numeric state`() {
+  test("a bar meter reads its numbers into an expression, or the entity's numeric state") {
     val bar = haFixture("bar-meter", 0)
     val fill = root(bar)[1].jsonObject["children"]!!.jsonArray[0].jsonObject["modifiers"]!!
     assertEquals(
@@ -275,13 +228,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  private fun haFixture(component: String, index: Int) =
-    haCardsFixtures().filter { it.id == component }[index]
-
-  private fun JsonArray.column() = last().jsonObject
-
-  @Test
-  fun `a button's tap is the component's host action, chosen from its properties`() {
+  test("a button's tap is the component's host action, chosen from its properties") {
     val named = root(haFixture("button", 0)).column()
     assertEquals(
       json(
@@ -302,8 +249,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertEquals(JsonArray(emptyList()), root(haFixture("button", 2)).column()["modifiers"])
   }
 
-  @Test
-  fun `a Boolean switch chooses the children, and a null case writes nothing`() {
+  test("a Boolean switch chooses the children, and a null case writes nothing") {
     fun children(index: Int) =
       root(haFixture("button", index)).column()["children"]!!.jsonArray.map {
         it.jsonObject["type"]!!.jsonPrimitive.content
@@ -313,8 +259,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertEquals(listOf("box", "text"), children(2)) // unset: the default case, true
   }
 
-  @Test
-  fun `the component's own actions run before the authored ones`() {
+  test("the component's own actions run before the authored ones") {
     val document =
       haCardsDocument(
         haNode(
@@ -338,8 +283,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `string placeholders are escaped for JSON, and an unset one needs a default`() {
+  test("string placeholders are escaped for JSON, and an unset one needs a default") {
     val book =
       RemoteJsonRecipeBook.parse(
         $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/s":{
@@ -365,8 +309,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a state template must be text`() {
+  test("a state template must be text") {
     assertFailsWith<IllegalArgumentException> {
       RemoteJsonRecipeBook.parse(
         """{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/s":{
@@ -375,8 +318,7 @@ class RemoteJsonRecipeDirectivesTest {
     }
   }
 
-  @Test
-  fun `a bound number with an unset property reads the state, not the fallback`() {
+  test("a bound number with an unset property reads the state, not the fallback") {
     val bar = haFixture("bar-meter", 2)
     val source = emitted(bar).source
     assertContains(
@@ -391,8 +333,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a domain-qualified number state is read in an expression through an alias`() {
+  test("a domain-qualified number state is read in an expression through an alias") {
     val bar = root(haFixture("bar-meter", 3))
     assertEquals(
       json(
@@ -415,59 +356,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertEquals(JsonPrimitive("(@__rc_1) * 2.0"), text[2].jsonObject["fontSize"])
   }
 
-  /** A card that draws a whole card as itself and a surface, which turns its children's off. */
-  private val cards =
-    RemoteJsonRecipeBook.parse(
-      $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{
-        "x/card":{"unwrap":{"slot":"content","components":["x/tile"]},
-          "slots":{"content":{"context":{"chrome":"false"}}},
-          "body":{"type":"box","modifiers":[{"$modifiers":"authored"},{"padding":12}],
-            "children":[{"$slot":"content"}]}},
-        "x/tile":{"properties":{"name":"string"},
-          "body":{"type":"text","value":"{{string:name|}}","modifiers":[
-            {"$switch":"chrome","source":"context","default":"true",
-             "cases":{"true":[{"background":"#FF000000"},{"padding":1}],"false":null}}]}},
-        "x/label":{"properties":{"name":"string"},
-          "body":{"type":"text","value":"{{string:name|}}"}}}}""",
-    )
-
-  private fun nested(parent: UiBuilderNode, vararg children: UiBuilderNode) =
-    UiBuilderDocument(
-      "ui-builder-design-v1",
-      parent.id,
-      parent.id,
-      1,
-      buildJsonObject { put("systemId", "ha-cards") },
-      buildJsonObject {
-        put("widthDp", 320)
-        put("heightDp", 160)
-        put("density", 1)
-      },
-      JsonObject(emptyMap()),
-      listOf(parent.id),
-      (listOf(parent) + children).associateBy { it.id },
-    )
-
-  private fun card(vararg children: UiBuilderNode, modifiers: JsonArray = JsonArray(emptyList())) =
-    nested(
-      UiBuilderNode(
-        "card",
-        "x/card",
-        modifiers = modifiers,
-        slots = mapOf("content" to children.map { it.id }),
-      ),
-      *children,
-    )
-
-  private fun child(id: String, component: String) =
-    UiBuilderNode(
-      id,
-      component,
-      properties = buildJsonObject { put("name", haLiteral("string", id)) },
-    )
-
-  @Test
-  fun `a card holding one whole card is that card, which keeps its own chrome`() {
+  test("a card holding one whole card is that card, which keeps its own chrome") {
     assertEquals(
       json(
         """{"type":"text","value":"a","modifiers":[{"background":"#FF000000"},{"padding":1}]}""",
@@ -478,8 +367,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `anything else sits in the card, whose context turns a tile's chrome off`() {
+  test("anything else sits in the card, whose context turns a tile's chrome off") {
     assertEquals(
       json(
         """{"type":"box","modifiers":[{"padding":12}],"children":[
@@ -502,8 +390,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `a card with content in another slot is not unwrapped, and that content is refused`() {
+  test("a card with content in another slot is not unwrapped, and that content is refused") {
     val tile = child("a", "x/tile")
     val label = child("c", "x/label")
     val document =
@@ -524,8 +411,7 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 
-  @Test
-  fun `an unwrapped card's own modifiers come before the whole card's`() {
+  test("an unwrapped card's own modifiers come before the whole card's") {
     val modifiers =
       json("""[{"type":"padding","startDp":4,"topDp":4,"endDp":4,"bottomDp":4}]""").jsonArray
     val root =
@@ -539,8 +425,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertEquals(json("""{"background":"#FF000000"}"""), root["modifiers"]!!.jsonArray[1])
   }
 
-  @Test
-  fun `a reading drops a whole number's fraction and a seeded state starts at its template`() {
+  test("a reading drops a whole number's fraction and a seeded state starts at its template") {
     // `text` is no property: a seeded state needs none.
     val book =
       RemoteJsonRecipeBook.parse(
@@ -565,8 +450,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertContains(bound, """"value":"@sensor.t.state"""")
   }
 
-  @Test
-  fun `a seeded state that reads itself is refused, not expanded forever`() {
+  test("a seeded state that reads itself is refused, not expanded forever") {
     val book =
       RemoteJsonRecipeBook.parse(
         $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/s":{
@@ -588,8 +472,7 @@ class RemoteJsonRecipeDirectivesTest {
     assertTrue(reasons.any { "reads the state itself" in it }, "$reasons")
   }
 
-  @Test
-  fun `a dp placeholder is a length at the document's density`() {
+  test("a dp placeholder is a length at the document's density") {
     val book =
       RemoteJsonRecipeBook.parse(
         $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{"x/d":{
@@ -604,3 +487,97 @@ class RemoteJsonRecipeDirectivesTest {
     )
   }
 }
+
+private fun emitted(
+  document: UiBuilderDocument,
+  book: RemoteJsonRecipeBook = haCardsRecipeBook,
+): RemoteDocumentJsonExporter.Result.Emitted {
+  val result = RemoteDocumentJsonExporter.export(document, book)
+  assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
+  return result
+}
+
+private fun root(document: UiBuilderDocument): JsonArray =
+  Json.parseToJsonElement(emitted(document).source).jsonObject["root"]!!.jsonArray
+
+private fun refusals(
+  document: UiBuilderDocument,
+  book: RemoteJsonRecipeBook = haCardsRecipeBook,
+) =
+  assertIs<RemoteDocumentJsonExporter.Result.Refused>(
+      RemoteDocumentJsonExporter.export(document, book),
+    )
+    .reasons
+
+private fun json(text: String) = Json.parseToJsonElement(text)
+
+private fun text(vararg properties: Pair<String, JsonObject>, density: Int = 1) =
+  haCardsDocument(
+    haNode("ha-cards/remote-text", "text" to haLiteral("string", "Sonos"), *properties),
+    density,
+  )
+
+private fun chip(
+  vararg properties: Pair<String, JsonObject>,
+  stateVariables: JsonObject = JsonObject(emptyMap()),
+) =
+  haCardsDocument(
+    haNode("ha-cards/status-chip", "status" to haLiteral("string", "Playing"), *properties),
+    stateVariables = stateVariables,
+  )
+
+private fun haFixture(component: String, index: Int) =
+  haCardsFixtures().filter { it.id == component }[index]
+
+private fun JsonArray.column() = last().jsonObject
+
+/** A card that draws a whole card as itself and a surface, which turns its children's off. */
+private val cards =
+  RemoteJsonRecipeBook.parse(
+    $$"""{"schema":"compose-ui-builder-remote-json-recipes/v1","recipes":{
+        "x/card":{"unwrap":{"slot":"content","components":["x/tile"]},
+          "slots":{"content":{"context":{"chrome":"false"}}},
+          "body":{"type":"box","modifiers":[{"$modifiers":"authored"},{"padding":12}],
+            "children":[{"$slot":"content"}]}},
+        "x/tile":{"properties":{"name":"string"},
+          "body":{"type":"text","value":"{{string:name|}}","modifiers":[
+            {"$switch":"chrome","source":"context","default":"true",
+             "cases":{"true":[{"background":"#FF000000"},{"padding":1}],"false":null}}]}},
+        "x/label":{"properties":{"name":"string"},
+          "body":{"type":"text","value":"{{string:name|}}"}}}}""",
+  )
+
+private fun nested(parent: UiBuilderNode, vararg children: UiBuilderNode) =
+  UiBuilderDocument(
+    "ui-builder-design-v1",
+    parent.id,
+    parent.id,
+    1,
+    buildJsonObject { put("systemId", "ha-cards") },
+    buildJsonObject {
+      put("widthDp", 320)
+      put("heightDp", 160)
+      put("density", 1)
+    },
+    JsonObject(emptyMap()),
+    listOf(parent.id),
+    (listOf(parent) + children).associateBy { it.id },
+  )
+
+private fun card(vararg children: UiBuilderNode, modifiers: JsonArray = JsonArray(emptyList())) =
+  nested(
+    UiBuilderNode(
+      "card",
+      "x/card",
+      modifiers = modifiers,
+      slots = mapOf("content" to children.map { it.id }),
+    ),
+    *children,
+  )
+
+private fun child(id: String, component: String) =
+  UiBuilderNode(
+    id,
+    component,
+    properties = buildJsonObject { put("name", haLiteral("string", id)) },
+  )

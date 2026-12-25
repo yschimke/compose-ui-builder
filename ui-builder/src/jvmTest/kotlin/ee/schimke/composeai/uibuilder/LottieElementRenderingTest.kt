@@ -1,14 +1,16 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.test.Test
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonArray
@@ -26,10 +28,8 @@ import org.jetbrains.skia.EncodedImageFormat
  * 2. an element carrying only its URL draws differently from a resolved one, since the export will
  *    refuse it.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class LottieElementRenderingTest {
-  @Test
-  fun `a lottie element draws its source rather than an unsupported-component box`() {
+val LottieElementRenderingTest by testSuite {
+  test("a lottie element draws its source rather than an unsupported-component box") {
     val resolved = render(lottieDocument(json = ANIMATION))
     val unresolved = render(lottieDocument(url = "https://example.test/spin.json"))
     val empty = render(lottieDocument())
@@ -60,56 +60,54 @@ class LottieElementRenderingTest {
       resolved.encodeToData()!!.bytes.toList(),
     )
   }
+}
 
-  private fun render(document: UiBuilderDocument) =
-    renderComposeScene(WIDTH, HEIGHT, Density(1f)) { UiBuilderSurface(document) }
+private const val WIDTH = 216
 
-  private fun lottieDocument(json: String = "", url: String = ""): UiBuilderDocument {
-    val lottie =
-      UiBuilderNode(
-        id = "spinner",
-        componentId = LOTTIE_COMPONENT_ID,
-        properties =
-          JsonObject(
-            buildMap {
-              if (json.isNotEmpty()) put("json", property(json))
-              if (url.isNotEmpty()) put("url", property(url))
-            },
-          ),
-        modifiers = JsonArray(listOf(buildJsonObject { put("type", "fillMaxWidth") })),
-      )
-    return UiBuilderDocument(
-      schema = "ui-builder/document/v1",
-      id = "lottie-render-test",
-      title = "Lottie render test",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment =
-        buildJsonObject {
-          put("widthDp", WIDTH)
-          put("heightDp", HEIGHT)
-          put("density", 1)
-          put("fontScale", 1)
-          put("theme", "light")
-        },
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf(lottie.id),
-      nodes = mapOf(lottie.id to lottie),
+private const val HEIGHT = 76
+
+/** Enough of a Lottie for the placeholder to have a size to report. */
+private const val ANIMATION =
+  """{"v":"5.9.6","fr":30,"ip":0,"op":30,"w":64,"h":64,"layers":[{"ty":1,"sc":"#2196f3"}]}"""
+
+private fun render(document: UiBuilderDocument) =
+  renderComposeScene(WIDTH, HEIGHT, Density(1f)) { UiBuilderSurface(document) }
+
+private fun lottieDocument(json: String = "", url: String = ""): UiBuilderDocument {
+  val lottie =
+    UiBuilderNode(
+      id = "spinner",
+      componentId = LOTTIE_COMPONENT_ID,
+      properties =
+        JsonObject(
+          buildMap {
+            if (json.isNotEmpty()) put("json", property(json))
+            if (url.isNotEmpty()) put("url", property(url))
+          },
+        ),
+      modifiers = JsonArray(listOf(buildJsonObject { put("type", "fillMaxWidth") })),
     )
-  }
+  return UiBuilderDocument(
+    schema = "ui-builder/document/v1",
+    id = "lottie-render-test",
+    title = "Lottie render test",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment =
+      buildJsonObject {
+        put("widthDp", WIDTH)
+        put("heightDp", HEIGHT)
+        put("density", 1)
+        put("fontScale", 1)
+        put("theme", "light")
+      },
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf(lottie.id),
+    nodes = mapOf(lottie.id to lottie),
+  )
+}
 
-  private fun property(value: String) = buildJsonObject {
-    put("type", "string")
-    put("value", JsonPrimitive(value))
-  }
-
-  private companion object {
-    const val WIDTH = 216
-
-    const val HEIGHT = 76
-
-    /** Enough of a Lottie for the placeholder to have a size to report. */
-    const val ANIMATION =
-      """{"v":"5.9.6","fr":30,"ip":0,"op":30,"w":64,"h":64,"layers":[{"ty":1,"sc":"#2196f3"}]}"""
-  }
+private fun property(value: String) = buildJsonObject {
+  put("type", "string")
+  put("value", JsonPrimitive(value))
 }

@@ -1,15 +1,14 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CanvasNodePreparationTest {
-  @Test
-  fun `event actions observe earlier writes and retain navigation order`() {
+val CanvasNodePreparationTest by testSuite {
+  test("event actions observe earlier writes and retain navigation order") {
     val node =
       UiBuilderNode(
         id = "toggle",
@@ -52,8 +51,7 @@ class CanvasNodePreparationTest {
     assertEquals(listOf("details"), navigations)
   }
 
-  @Test
-  fun `unknown event and malformed actions do nothing`() {
+  test("unknown event and malformed actions do nothing") {
     val node =
       UiBuilderNode(
         id = "button",
@@ -72,8 +70,7 @@ class CanvasNodePreparationTest {
   }
 
   /** A host action goes to the host, in order with the writes around it, and writes nothing. */
-  @Test
-  fun `a host action is reported in order and writes no state`() {
+  test("a host action is reported in order and writes no state") {
     val node =
       UiBuilderNode(
         id = "key-7",
@@ -117,8 +114,7 @@ class CanvasNodePreparationTest {
   }
 
   /** `wear-m3/button.onClickAction` runs as one more click action, after the bound ones. */
-  @Test
-  fun `a click runs the bound actions and then onClickAction`() {
+  test("a click runs the bound actions and then onClickAction") {
     val node =
       UiBuilderNode(
         id = "start",
@@ -157,8 +153,7 @@ class CanvasNodePreparationTest {
     assertEquals(listOf<Pair<String, String?>>("label" to "Stop", "running" to "true"), writes)
   }
 
-  @Test
-  fun `onClickAction alone is a click and a null wrapper is none`() {
+  test("onClickAction alone is a click and a null wrapper is none") {
     val toggle =
       UiBuilderNode(
         id = "card",
@@ -195,25 +190,25 @@ class CanvasNodePreparationTest {
 
     assertEquals(listOf<Pair<String, String?>>("open" to "true"), writes)
   }
-
-  private fun literal(value: String): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  private fun action(type: String, variable: String, value: String? = null): JsonObject =
-    JsonObject(
-      buildMap {
-        put("type", JsonPrimitive(type))
-        put("variable", JsonPrimitive(variable))
-        if (value != null) put("value", JsonPrimitive(value))
-      },
-    )
-
-  private fun hostAction(name: String, value: JsonPrimitive? = null) =
-    JsonObject(
-      buildMap {
-        put("type", JsonPrimitive("hostAction"))
-        put("name", JsonPrimitive(name))
-        if (value != null) put("value", value)
-      },
-    )
 }
+
+private fun literal(value: String): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+private fun action(type: String, variable: String, value: String? = null): JsonObject =
+  JsonObject(
+    buildMap {
+      put("type", JsonPrimitive(type))
+      put("variable", JsonPrimitive(variable))
+      if (value != null) put("value", JsonPrimitive(value))
+    },
+  )
+
+private fun hostAction(name: String, value: JsonPrimitive? = null) =
+  JsonObject(
+    buildMap {
+      put("type", JsonPrimitive("hostAction"))
+      put("name", JsonPrimitive(name))
+      if (value != null) put("value", value)
+    },
+  )

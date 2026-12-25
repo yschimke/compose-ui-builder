@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -12,25 +12,8 @@ import kotlinx.serialization.json.jsonObject
  * A design holds the bodies of its imported components, so nothing in it can tell the library
  * moved; the Issues panel reports host-fetched findings instead.
  */
-class ComponentDriftProblemsTest {
-  private fun finding(
-    key: String,
-    state: ComponentDriftState,
-    componentId: String = key,
-    system: String = "m3-catalog",
-  ) =
-    ComponentDriftFinding(
-      componentKey = key,
-      system = system,
-      componentId = componentId,
-      paletteId = "project/$componentId",
-      state = state,
-      importedDigest = "sha256:imported",
-      currentDigest = if (state == ComponentDriftState.DRIFTED) "sha256:current" else null,
-    )
-
-  @Test
-  fun `a component that has not moved is not a row`() {
+val ComponentDriftProblemsTest by testSuite {
+  test("a component that has not moved is not a row") {
     // A panel that listed every component that is *fine* would bury the ones that are not, and the
     // library answers for every imported component precisely so the client need not ask per symbol.
     assertEquals(
@@ -44,13 +27,11 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `nothing fetched is nothing said`() {
+  test("nothing fetched is nothing said") {
     assertEquals(emptyList(), componentDriftProblems(emptyList()))
   }
 
-  @Test
-  fun `a drifted component says the design still draws what it imported`() {
+  test("a drifted component says the design still draws what it imported") {
     val problem =
       componentDriftProblems(listOf(finding("contribution-cell", ComponentDriftState.DRIFTED)))
         .single()
@@ -62,8 +43,7 @@ class ComponentDriftProblemsTest {
     assertTrue(problem.message.contains("m3-catalog"), problem.message)
   }
 
-  @Test
-  fun `withdrawn and unusable do not read the same`() {
+  test("withdrawn and unusable do not read the same") {
     // An unreachable branch is not a deletion; claiming removal would send people looking for a
     // symbol that still exists.
     val withdrawn =
@@ -81,8 +61,7 @@ class ComponentDriftProblemsTest {
     assertTrue(unusable.message.contains("unknown"), unusable.message)
   }
 
-  @Test
-  fun `every row names a node-less problem against the symbol on the palette`() {
+  test("every row names a node-less problem against the symbol on the palette") {
     // No `nodeId`: drift is a fact about the component, not about any one placement of it, and a
     // row that selected the first placement would suggest that placement is the broken thing.
     val problems =
@@ -99,8 +78,7 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `rows come out in key order whatever order the wire used`() {
+  test("rows come out in key order whatever order the wire used") {
     // The panel is a list somebody reads twice — once now and once after a re-fetch — and a stable
     // order is what makes the second reading a comparison rather than a re-read.
     val ordered =
@@ -118,8 +96,7 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `the palette id comes from the wire rather than being rebuilt here`() {
+  test("the palette id comes from the wire rather than being rebuilt here") {
     // The finding's own server-published `paletteId` lands on the problem, so the row selects the
     // right component.
     val problem =
@@ -133,45 +110,7 @@ class ComponentDriftProblemsTest {
     assertEquals("project-library/contribution-cell", problem.componentId)
   }
 
-  private fun documentDeclaring(components: JsonObject) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-design/v1",
-      id = "d1",
-      title = "Home",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = emptyList(),
-      nodes = emptyMap(),
-      components = components,
-    )
-
-  private fun declared(
-    digest: String?,
-    system: String = "m3-catalog",
-    componentId: String = "contribution-cell",
-  ): JsonObject =
-    Json.parseToJsonElement(
-        """
-        {
-          "contribution-cell": {
-            "name": "ContributionCell",
-            "root": "n1"
-            ${if (digest == null) "" else """,
-            "source": {
-              "system": "$system",
-              "componentId": "$componentId",
-              "digest": "$digest"
-            }"""}
-          }
-        }
-        """,
-      )
-      .jsonObject
-
-  @Test
-  fun `a finding survives an edit that left its component alone`() {
+  test("a finding survives an edit that left its component alone") {
     // Every accepted edit rebuilds the editor from a new document. Dropping findings there would
     // lose the panel's drift rows on the next keystroke anybody in the session made.
     val findings = listOf(finding("contribution-cell", ComponentDriftState.DRIFTED))
@@ -181,8 +120,7 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `a re-import drops the row it answered`() {
+  test("a re-import drops the row it answered") {
     // The arriving edit may be the re-import that resolves the drift; only the host's next fetch
     // can say what the library holds now.
     assertEquals(
@@ -192,8 +130,7 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `drift rows are never presented as export blockers`() {
+  test("drift rows are never presented as export blockers") {
     // Drift rows aren't export refusals: the design exports the bodies it holds.
     val problems =
       componentDriftProblems(
@@ -206,8 +143,7 @@ class ComponentDriftProblemsTest {
     assertTrue(problems.none { it.blocking }, problems.toString())
   }
 
-  @Test
-  fun `a key re-imported from elsewhere drops its row even when the content is identical`() {
+  test("a key re-imported from elsewhere drops its row even when the content is identical") {
     // The digest alone doesn't identify a finding: two projects can publish identical content, so a
     // re-pointed key must drop the row.
     val drifted = listOf(finding("contribution-cell", ComponentDriftState.DRIFTED))
@@ -223,11 +159,63 @@ class ComponentDriftProblemsTest {
     )
   }
 
-  @Test
-  fun `a component that is gone, or was never imported, keeps no verdict`() {
+  test("a component that is gone, or was never imported, keeps no verdict") {
     val drifted = listOf(finding("contribution-cell", ComponentDriftState.DRIFTED))
     assertEquals(emptyList(), drifted.stillDescribing(documentDeclaring(JsonObject(emptyMap()))))
     // Declared but authored here rather than imported: there is no source to have drifted from.
     assertEquals(emptyList(), drifted.stillDescribing(documentDeclaring(declared(null))))
   }
 }
+
+private fun finding(
+  key: String,
+  state: ComponentDriftState,
+  componentId: String = key,
+  system: String = "m3-catalog",
+) =
+  ComponentDriftFinding(
+    componentKey = key,
+    system = system,
+    componentId = componentId,
+    paletteId = "project/$componentId",
+    state = state,
+    importedDigest = "sha256:imported",
+    currentDigest = if (state == ComponentDriftState.DRIFTED) "sha256:current" else null,
+  )
+
+private fun documentDeclaring(components: JsonObject) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-design/v1",
+    id = "d1",
+    title = "Home",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = emptyList(),
+    nodes = emptyMap(),
+    components = components,
+  )
+
+private fun declared(
+  digest: String?,
+  system: String = "m3-catalog",
+  componentId: String = "contribution-cell",
+): JsonObject =
+  Json.parseToJsonElement(
+      """
+        {
+          "contribution-cell": {
+            "name": "ContributionCell",
+            "root": "n1"
+            ${if (digest == null) "" else """,
+            "source": {
+              "system": "$system",
+              "componentId": "$componentId",
+              "digest": "$digest"
+            }"""}
+          }
+        }
+        """,
+    )
+    .jsonObject

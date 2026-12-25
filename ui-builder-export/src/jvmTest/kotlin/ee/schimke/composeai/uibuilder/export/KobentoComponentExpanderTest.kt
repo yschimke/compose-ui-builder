@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -10,70 +10,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 
-class KobentoComponentExpanderTest {
-  /** A tiny library in Kobento's definition shape: what each rule below needs, nothing more. */
-  private val library =
-    KobentoComponentExpander.Library.parse(
-      definitions =
-        """
-        {"components": {
-          "Pill": {
-            "params": {
-              "label": {"type": "string", "required": true},
-              "size": {"type": "float", "default": 2, "static": true},
-              "style": {"type": "enum", "default": "filled", "values": ["filled", "outlined"]},
-              "onClick": {"type": "action"}
-            },
-            "slots": {"icon": {"optional": true}},
-            "locals": {"pad": "@theme.space_2 * @size"},
-            "body": {"row": {
-              "modifiers": [{"padding": "@pad"}, {"onClick": "@onClick"},
-                {"${'$'}if": "style == 'filled'", "then": {"background": "@colors.primary"}}],
-              "children": [{"${'$'}slot": "icon"}, {"text": {"value": "Go @label"}}]}}
-          },
-          "Dots": {
-            "params": {"items": {"type": "list", "required": true}, "value": {"type": "float", "default": 0}},
-            "locals": {
-              "n": {"${'$'}count": "items"},
-              "w": "componentWidth() / @n",
-              "eased": {"value": "@value", "anim": 1},
-              "shown": "1 - 0"
-            },
-            "body": {"canvas": {"modifiers": [{"visibility": "@shown"}], "commands": [
-              {"variable": {"name": "x", "value": "@eased * @w"}},
-              {"${'$'}each": "items", "as": "it", "index": "i",
-               "do": {"drawCircle": {"cx": "@x + @i", "cy": 0, "radius": "@it"}}}]}}
-          },
-          "Toggle": {
-            "params": {"checked": {"type": "variable", "initial": 1}},
-            "body": {"box": {"modifiers": [{"onClick": {"type": "valueFloatChange", "target": "@checked", "value": 0}}]}}
-          },
-          "Echo": {
-            "params": {"value": {"type": "float", "default": 0}, "size": {"type": "float", "default": "@theme.space_2"}},
-            "locals": {"twice": "@size * 2"},
-            "body": {"canvas": {"commands": [
-              {"variable": {"name": "x", "value": "@value"}},
-              {"variable": {"name": "now", "value": "@x"}},
-              {"drawCircle": {"cx": "@twice", "cy": 0, "radius": 1}}]}}
-          },
-          "Pair": {"body": [{"box": {}}, {"box": {}}]},
-          "Glyph": {"params": {"name": {"type": "string", "required": true}}, "body": {"canvas": {"commands": [{"${'$'}icon": "@name"}]}}}
-        }}
-        """,
-      theme =
-        """{"numbers": {"space_2": 8}, "colors": {"primary": {"light": "#FF1565D8", "dark": "#FF4DA3FF"}}}""",
-    )
-
-  private fun expanded(root: String): JsonObject {
-    val document =
-      Json.parseToJsonElement("""{"header": {"apiLevel": 7}, "root": $root}""").jsonObject
-    val result = KobentoComponentExpander.expand(document, library)
-    check(result is KobentoComponentExpander.Result.Expanded) { result.toString() }
-    return result.document
-  }
-
-  @Test
-  fun `a call is its body with its arguments, defaults, theme and locals written in`() {
+val KobentoComponentExpanderTest by testSuite {
+  test("a call is its body with its arguments, defaults, theme and locals written in") {
     val document =
       expanded(
         """{"column": {"children": [
@@ -96,8 +34,7 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `layout reads are tree variables, names a body declares are the call's, and each repeats`() {
+  test("layout reads are tree variables, names a body declares are the call's, and each repeats") {
     val document = expanded("""{"Dots": {"items": [3, 5], "value": "@level"}}""")
     kotlin.test.assertEquals(
       Json.parseToJsonElement(
@@ -117,8 +54,7 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `an unbound variable param is the call's own variable, starting at its initial value`() {
+  test("an unbound variable param is the call's own variable, starting at its initial value") {
     val document =
       expanded("""{"row": {"children": [{"Toggle": {}}, {"Toggle": {"checked": "@wifi"}}]}}""")
     kotlin.test.assertEquals(
@@ -133,16 +69,14 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `a caller's variable keeps its name where the body declares one of the same name`() {
+  test("a caller's variable keeps its name where the body declares one of the same name") {
     val root = expanded("""{"Echo": {"value": "@x"}}""")["root"].toString()
     // The body's x is the call's own; the caller's @x, its argument, stays the caller's.
     kotlin.test.assertTrue(""""name":"echo1_x","value":"@x"""" in root, root)
     kotlin.test.assertTrue(""""name":"echo1_now","value":"@echo1_x"""" in root, root)
   }
 
-  @Test
-  fun `a theme number reaches resources, and a root of several nodes is refused`() {
+  test("a theme number reaches resources, and a root of several nodes is refused") {
     val document = expanded("""{"Echo": {"value": 1}}""")
     // The local reads a body name, so it is a tree variable here; a theme default is its number.
     kotlin.test.assertTrue("@theme" !in document.toString(), document.toString())
@@ -157,8 +91,7 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `a local cannot read a name the body declares, and a grouped condition is one term`() {
+  test("a local cannot read a name the body declares, and a grouped condition is one term") {
     val ordered =
       KobentoComponentExpander.Library.parse(
         """{"components": {
@@ -191,8 +124,7 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `a body that calls a component keeps its tree variables and their readers in the tree`() {
+  test("a body that calls a component keeps its tree variables and their readers in the tree") {
     val nested =
       KobentoComponentExpander.Library.parse(
         """{"components": {
@@ -219,8 +151,7 @@ class KobentoComponentExpanderTest {
     kotlin.test.assertEquals(null, document.document["resources"])
   }
 
-  @Test
-  fun `a name the document already declares, and a definition that calls itself, are refused`() {
+  test("a name the document already declares, and a definition that calls itself, are refused") {
     val taken =
       Json.parseToJsonElement(
           """{"resources": {"variables": {"toggle1_checked": 0}}, "root": {"Toggle": {}}}""",
@@ -278,8 +209,7 @@ class KobentoComponentExpanderTest {
     )
   }
 
-  @Test
-  fun `what the expander cannot write is refused with its path`() {
+  test("what the expander cannot write is refused with its path") {
     val document = Json.parseToJsonElement("""{"root": {"Glyph": {"name": "home"}}}""").jsonObject
     val refused = KobentoComponentExpander.expand(document, library)
     kotlin.test.assertEquals(
@@ -302,9 +232,8 @@ class KobentoComponentExpanderTest {
    * Kobento's own expansion, writing `build/kobento-expansion/report.md`: how many match, and the
    * first difference in each that does not.
    */
-  @Test
-  fun `the corpus expands as Kobento expands it`() {
-    val corpus = System.getProperty("kobentoExpansionCorpus")?.let(::File) ?: return
+  test("the corpus expands as Kobento expands it") {
+    val corpus = System.getProperty("kobentoExpansionCorpus")?.let(::File) ?: return@test
     val library =
       KobentoComponentExpander.Library.parse(
         corpus.resolve("definitions.json").readText(),
@@ -349,44 +278,103 @@ class KobentoComponentExpanderTest {
     File("build/kobento-expansion").apply { mkdirs() }.resolve("report.md").writeText(report)
     println(report.lines().take(3).joinToString("\n"))
   }
-
-  private fun String.escaped() = replace("|", "\\|").replace("\n", " ")
-
-  /**
-   * The first place [actual] differs from [expected], as JSON values compare (numbers by value).
-   */
-  private fun firstDifference(expected: JsonElement, actual: JsonElement, path: String): String? {
-    if (expected is JsonObject && actual is JsonObject) {
-      (expected.keys + actual.keys).forEach { key ->
-        val e = expected[key]
-        val a = actual[key]
-        if (e == null) return "$path.$key: unexpected ${a.short()}"
-        if (a == null) return "$path.$key: missing ${e.short()}"
-        firstDifference(e, a, "$path.$key")?.let {
-          return it
-        }
-      }
-      return null
-    }
-    if (expected is JsonArray && actual is JsonArray) {
-      expected.indices.forEach { i ->
-        val a = actual.getOrNull(i) ?: return "$path[$i]: missing ${expected[i].short()}"
-        firstDifference(expected[i], a, "$path[$i]")?.let {
-          return it
-        }
-      }
-      if (actual.size > expected.size)
-        return "$path[${expected.size}]: unexpected ${actual[expected.size].short()}"
-      return null
-    }
-    if (expected is JsonPrimitive && actual is JsonPrimitive) {
-      if (expected == actual) return null
-      val e = expected.takeUnless { it.isString }?.doubleOrNull
-      val a = actual.takeUnless { it.isString }?.doubleOrNull
-      if (e != null && a != null && e == a) return null
-    }
-    return "$path: expected ${expected.short()}, got ${actual.short()}"
-  }
-
-  private fun JsonElement?.short() = toString().take(90)
 }
+
+/** A tiny library in Kobento's definition shape: what each rule below needs, nothing more. */
+private val library =
+  KobentoComponentExpander.Library.parse(
+    definitions =
+      """
+        {"components": {
+          "Pill": {
+            "params": {
+              "label": {"type": "string", "required": true},
+              "size": {"type": "float", "default": 2, "static": true},
+              "style": {"type": "enum", "default": "filled", "values": ["filled", "outlined"]},
+              "onClick": {"type": "action"}
+            },
+            "slots": {"icon": {"optional": true}},
+            "locals": {"pad": "@theme.space_2 * @size"},
+            "body": {"row": {
+              "modifiers": [{"padding": "@pad"}, {"onClick": "@onClick"},
+                {"${'$'}if": "style == 'filled'", "then": {"background": "@colors.primary"}}],
+              "children": [{"${'$'}slot": "icon"}, {"text": {"value": "Go @label"}}]}}
+          },
+          "Dots": {
+            "params": {"items": {"type": "list", "required": true}, "value": {"type": "float", "default": 0}},
+            "locals": {
+              "n": {"${'$'}count": "items"},
+              "w": "componentWidth() / @n",
+              "eased": {"value": "@value", "anim": 1},
+              "shown": "1 - 0"
+            },
+            "body": {"canvas": {"modifiers": [{"visibility": "@shown"}], "commands": [
+              {"variable": {"name": "x", "value": "@eased * @w"}},
+              {"${'$'}each": "items", "as": "it", "index": "i",
+               "do": {"drawCircle": {"cx": "@x + @i", "cy": 0, "radius": "@it"}}}]}}
+          },
+          "Toggle": {
+            "params": {"checked": {"type": "variable", "initial": 1}},
+            "body": {"box": {"modifiers": [{"onClick": {"type": "valueFloatChange", "target": "@checked", "value": 0}}]}}
+          },
+          "Echo": {
+            "params": {"value": {"type": "float", "default": 0}, "size": {"type": "float", "default": "@theme.space_2"}},
+            "locals": {"twice": "@size * 2"},
+            "body": {"canvas": {"commands": [
+              {"variable": {"name": "x", "value": "@value"}},
+              {"variable": {"name": "now", "value": "@x"}},
+              {"drawCircle": {"cx": "@twice", "cy": 0, "radius": 1}}]}}
+          },
+          "Pair": {"body": [{"box": {}}, {"box": {}}]},
+          "Glyph": {"params": {"name": {"type": "string", "required": true}}, "body": {"canvas": {"commands": [{"${'$'}icon": "@name"}]}}}
+        }}
+        """,
+    theme =
+      """{"numbers": {"space_2": 8}, "colors": {"primary": {"light": "#FF1565D8", "dark": "#FF4DA3FF"}}}""",
+  )
+
+private fun expanded(root: String): JsonObject {
+  val document =
+    Json.parseToJsonElement("""{"header": {"apiLevel": 7}, "root": $root}""").jsonObject
+  val result = KobentoComponentExpander.expand(document, library)
+  check(result is KobentoComponentExpander.Result.Expanded) { result.toString() }
+  return result.document
+}
+
+private fun String.escaped() = replace("|", "\\|").replace("\n", " ")
+
+/** The first place [actual] differs from [expected], as JSON values compare (numbers by value). */
+private fun firstDifference(expected: JsonElement, actual: JsonElement, path: String): String? {
+  if (expected is JsonObject && actual is JsonObject) {
+    (expected.keys + actual.keys).forEach { key ->
+      val e = expected[key]
+      val a = actual[key]
+      if (e == null) return "$path.$key: unexpected ${a.short()}"
+      if (a == null) return "$path.$key: missing ${e.short()}"
+      firstDifference(e, a, "$path.$key")?.let {
+        return it
+      }
+    }
+    return null
+  }
+  if (expected is JsonArray && actual is JsonArray) {
+    expected.indices.forEach { i ->
+      val a = actual.getOrNull(i) ?: return "$path[$i]: missing ${expected[i].short()}"
+      firstDifference(expected[i], a, "$path[$i]")?.let {
+        return it
+      }
+    }
+    if (actual.size > expected.size)
+      return "$path[${expected.size}]: unexpected ${actual[expected.size].short()}"
+    return null
+  }
+  if (expected is JsonPrimitive && actual is JsonPrimitive) {
+    if (expected == actual) return null
+    val e = expected.takeUnless { it.isString }?.doubleOrNull
+    val a = actual.takeUnless { it.isString }?.doubleOrNull
+    if (e != null && a != null && e == a) return null
+  }
+  return "$path: expected ${expected.short()}, got ${actual.short()}"
+}
+
+private fun JsonElement?.short() = toString().take(90)

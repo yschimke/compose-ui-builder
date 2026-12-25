@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
@@ -111,30 +112,8 @@ internal fun remoteJsonSelectionFixture(
   )
 }
 
-class RemoteDocumentJsonExporterTest {
-  private fun withClick(
-    document: UiBuilderDocument,
-    vararg actions: JsonObject,
-  ): UiBuilderDocument {
-    val root = document.nodes.getValue("switch")
-    return document.copy(
-      nodes =
-        document.nodes +
-          ("switch" to
-            root.copy(
-              eventBindings = buildJsonObject { put("click", JsonArray(actions.toList())) },
-            )),
-    )
-  }
-
-  private fun increment(amount: Number? = null) = buildJsonObject {
-    put("type", "increment")
-    put("variable", "page")
-    if (amount != null) put("amount", amount)
-  }
-
-  @Test
-  fun `an integer increment counts in the integer expression vocabulary`() {
+val RemoteDocumentJsonExporterTest by testSuite {
+  test("an integer increment counts in the integer expression vocabulary") {
     val emitted =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
         RemoteDocumentJsonExporter.export(
@@ -146,8 +125,7 @@ class RemoteDocumentJsonExporterTest {
     assertContains(text, "@page - 2")
   }
 
-  @Test
-  fun `a decimal or fractional increment is refused`() {
+  test("a decimal or fractional increment is refused") {
     val decimal = remoteJsonSelectionFixture(listOf(JsonPrimitive(0.5f), JsonPrimitive(1.5f)))
     assertIs<RemoteDocumentJsonExporter.Result.Refused>(
       RemoteDocumentJsonExporter.export(withClick(decimal, increment())),
@@ -157,8 +135,7 @@ class RemoteDocumentJsonExporterTest {
     )
   }
 
-  @Test
-  fun `decimal selection uses exact comparisons and the state compiler profile`() {
+  test("decimal selection uses exact comparisons and the state compiler profile") {
     val values = listOf(JsonPrimitive(1f), JsonPrimitive(Float.fromBits(1f.toBits() + 1)))
     val result =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
@@ -183,8 +160,7 @@ class RemoteDocumentJsonExporterTest {
     assertEquals("float", result.stateKinds["page"])
   }
 
-  @Test
-  fun `selection keeps the authored box and ordered actions`() {
+  test("selection keeps the authored box and ordered actions") {
     val document = remoteJsonSelectionFixture()
     val exported =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
@@ -205,8 +181,7 @@ class RemoteDocumentJsonExporterTest {
     assertEquals(exported, RemoteDocumentJsonExporter.export(document))
   }
 
-  @Test
-  fun `dimensions and padding use the captured density`() {
+  test("dimensions and padding use the captured density") {
     val exported =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
         RemoteDocumentJsonExporter.export(remoteJsonSelectionFixture(density = 2)),
@@ -246,8 +221,7 @@ class RemoteDocumentJsonExporterTest {
     )
   }
 
-  @Test
-  fun `boolean export identifies its integer host representation`() {
+  test("boolean export identifies its integer host representation") {
     val exported =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
         RemoteDocumentJsonExporter.export(
@@ -268,8 +242,7 @@ class RemoteDocumentJsonExporterTest {
     )
   }
 
-  @Test
-  fun `unsupported catalog calls and modifier fields are located`() {
+  test("unsupported catalog calls and modifier fields are located") {
     val original = remoteJsonSelectionFixture()
     val unsupported = original.nodes.getValue("case0").copy(componentId = "remote-m3/button")
     val result =
@@ -305,8 +278,7 @@ class RemoteDocumentJsonExporterTest {
     )
   }
 
-  @Test
-  fun `malformed selection and cycles return diagnostics rather than partial source`() {
+  test("malformed selection and cycles return diagnostics rather than partial source") {
     val original = remoteJsonSelectionFixture()
     val root = original.nodes.getValue("switch")
     val malformed = root.copy(properties = buildJsonObject { put(SHOW_BY_STATE, "bad") })
@@ -324,17 +296,7 @@ class RemoteDocumentJsonExporterTest {
     )
   }
 
-  private fun emitted(document: UiBuilderDocument): JsonObject =
-    Json.parseToJsonElement(
-        assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
-            RemoteDocumentJsonExporter.export(document),
-          )
-          .source,
-      )
-      .jsonObject
-
-  @Test
-  fun `a domain-qualified integer is declared and selected by its verbatim name`() {
+  test("a domain-qualified integer is declared and selected by its verbatim name") {
     val name = "HA:light.s0.state_int"
     val fixture = remoteJsonSelectionFixture(variable = name)
     val json =
@@ -359,8 +321,7 @@ class RemoteDocumentJsonExporterTest {
     assertContains(json.toString(), "\"expression\":\"@$aliasName - 2\"")
   }
 
-  @Test
-  fun `a domain-qualified boolean toggles through one alias`() {
+  test("a domain-qualified boolean toggles through one alias") {
     val name = "HA:light.s0.is_on"
     val json =
       emitted(
@@ -376,8 +337,7 @@ class RemoteDocumentJsonExporterTest {
     assertContains(json.toString(), "\"expression\":\"1 - @$aliasName\"")
   }
 
-  @Test
-  fun `a domain-qualified float is compared by its verbatim name`() {
+  test("a domain-qualified float is compared by its verbatim name") {
     val name = "HA:sun.sun.elevation"
     val json =
       emitted(
@@ -393,17 +353,17 @@ class RemoteDocumentJsonExporterTest {
     assertFalse(json.toString().contains("\"value\":\"@$name\""), "floats need no alias")
   }
 
-  @Test
-  fun `malformed state names are still refused`() {
+  testSuite("malformed state names are still refused") {
     for (name in listOf("HA:", "HA:sun:sun", ":sun", "sun.", "1sun", "a b", "HA:1sun")) {
-      val result = RemoteDocumentJsonExporter.export(remoteJsonSelectionFixture(variable = name))
-      val refused = assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, name)
-      assertTrue(refused.reasons.any { "state names must be" in it }, refused.reasons.toString())
+      test("'$name'") {
+        val result = RemoteDocumentJsonExporter.export(remoteJsonSelectionFixture(variable = name))
+        val refused = assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, name)
+        assertTrue(refused.reasons.any { "state names must be" in it }, refused.reasons.toString())
+      }
     }
   }
 
-  @Test
-  fun `mutable strings use independent state declarations and unambiguous action literals`() {
+  test("mutable strings use independent state declarations and unambiguous action literals") {
     val result =
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
         RemoteDocumentJsonExporter.export(remoteJsonStringFixture("@second")),
@@ -426,6 +386,36 @@ class RemoteDocumentJsonExporterTest {
     assertEquals("string", result.stateKinds["first"])
   }
 }
+
+private fun withClick(
+  document: UiBuilderDocument,
+  vararg actions: JsonObject,
+): UiBuilderDocument {
+  val root = document.nodes.getValue("switch")
+  return document.copy(
+    nodes =
+      document.nodes +
+        ("switch" to
+          root.copy(
+            eventBindings = buildJsonObject { put("click", JsonArray(actions.toList())) },
+          )),
+  )
+}
+
+private fun increment(amount: Number? = null) = buildJsonObject {
+  put("type", "increment")
+  put("variable", "page")
+  if (amount != null) put("amount", amount)
+}
+
+private fun emitted(document: UiBuilderDocument): JsonObject =
+  Json.parseToJsonElement(
+      assertIs<RemoteDocumentJsonExporter.Result.Emitted>(
+          RemoteDocumentJsonExporter.export(document),
+        )
+        .source,
+    )
+    .jsonObject
 
 internal fun remoteJsonStringFixture(value: String): UiBuilderDocument {
   val original = remoteJsonSelectionFixture()

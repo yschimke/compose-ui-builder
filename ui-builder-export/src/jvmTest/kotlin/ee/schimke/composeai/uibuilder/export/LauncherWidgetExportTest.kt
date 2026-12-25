@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentOrigin
 import ee.schimke.composeai.discovery.ComponentRecord
 import ee.schimke.composeai.discovery.ComponentSymbol
 import ee.schimke.composeai.discovery.TargetParameter
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,23 +18,8 @@ import kotlinx.serialization.json.Json
  * `counter-widget` template (AndroidX's `MyWidget` demo). Asserts the shape: creation-compose text,
  * a preview at the launcher grid size, nothing from Wear.
  */
-class LauncherWidgetExportTest {
-
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private fun counter(): UiBuilderDocument =
-    json.decodeFromString(UiBuilderDocument.serializer(), COUNTER_WIDGET)
-
-  private fun export(document: UiBuilderDocument = counter()): RecordFreeExport.Generated? =
-    RecordFreeExport.generate(
-      document,
-      UiBuilderCatalogPlatform.REMOTE_COMPOSE,
-      packageName = "ee.schimke.remotewidgets.generated",
-      packComponents = records,
-    )
-
-  @Test
-  fun `the widget is a RemoteComposeWidget and names no Wear library`() {
+val LauncherWidgetExportTest by testSuite {
+  test("the widget is a RemoteComposeWidget and names no Wear library") {
     val source = (export() as RecordFreeExport.Generated.Emitted).source
     assertContains(source, "class CounterWidget : RemoteComposeWidget() {")
     assertContains(source, "override fun Content(context: Context, widgetId: Int) {")
@@ -48,14 +33,12 @@ class LauncherWidgetExportTest {
     assertFalse("RemoteMaterialTheme" in source, source)
   }
 
-  @Test
-  fun `the preview is framed at the design's launcher grid size`() {
+  test("the preview is framed at the design's launcher grid size") {
     val source = (export() as RecordFreeExport.Generated.Emitted).source
     assertContains(source, "@Preview(name = \"3x2\", widthDp = 203, heightDp = 220)")
   }
 
-  @Test
-  fun `a theme colour is refused rather than written as Remote Material 3`() {
+  test("a theme colour is refused rather than written as Remote Material 3") {
     val document =
       json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -66,8 +49,7 @@ class LauncherWidgetExportTest {
     assertTrue(generated.reasons.any { "Remote Material 3" in it }, generated.reasons.toString())
   }
 
-  @Test
-  fun `the grid maps cell counts to Android's documented portrait sizes`() {
+  test("the grid maps cell counts to Android's documented portrait sizes") {
     assertEquals(LauncherWidgetGrid.Size(3, 2), LauncherWidgetGrid.of(203, 220))
     assertEquals(LauncherWidgetGrid.Size(2, 1), LauncherWidgetGrid.of(130, 102))
     assertEquals(LauncherWidgetGrid.Size(1, 1), LauncherWidgetGrid.of(57, 102))
@@ -77,8 +59,7 @@ class LauncherWidgetExportTest {
     assertNull(LauncherWidgetGrid.parse("0x2"))
   }
 
-  @Test
-  fun `a catalog's size label is escaped in the generated preview name`() {
+  test("a catalog's size label is escaped in the generated preview name") {
     val generated =
       LauncherWidgetCodeExporter.export(
         counter(),
@@ -89,8 +70,7 @@ class LauncherWidgetExportTest {
     assertContains(source, "@Preview(name = \"3\\\"x\\\$2\", widthDp = 203, heightDp = 220)")
   }
 
-  @Test
-  fun `the routed service-document export refuses what conversion would drop`() {
+  test("the routed service-document export refuses what conversion would drop") {
     val route =
       CatalogExportRouting.Route.RecordFree(
         CatalogExportRouting.LAUNCHER_WIDGET,
@@ -128,118 +108,129 @@ class LauncherWidgetExportTest {
       ),
     )
   }
-
-  /** `WidgetButton`, as the catalog's record names it. */
-  private val records =
-    mapOf(
-      "remote-widgets/widget-button" to
-        ComponentRecord.Builder(
-            canonicalId = "widget-catalog/ee.schimke.remotewidgets.WidgetComponentsKt.WidgetButton",
-            symbol =
-              ComponentSymbol.Builder(
-                  jvmOwner = "ee.schimke.remotewidgets.WidgetComponentsKt",
-                  callable = "ee.schimke.remotewidgets.WidgetButton",
-                  name = "WidgetButton",
-                  origin = ComponentOrigin.LIBRARY,
-                )
-                .build(),
-          )
-          .also { builder_ ->
-            builder_.componentIds = listOf("remote-widgets/widget-button")
-            builder_.parameters =
-              listOf(
-                TargetParameter.Builder(name = "text", type = "String")
-                  .also { b -> b.typeFqn = "kotlin.String" }
-                  .build(),
-                TargetParameter.Builder(name = "modifier", type = "RemoteModifier")
-                  .also { b ->
-                    b.typeFqn = "androidx.compose.remote.creation.compose.modifier.RemoteModifier"
-                    b.hasDefault = true
-                  }
-                  .build(),
-              )
-            builder_.slots = emptyList()
-            builder_.signatureKnown = true
-          }
-          .build(),
-    )
-
-  private companion object {
-    /** `counter-widget.json`, as the catalog publishes it. */
-    val COUNTER_WIDGET =
-      """
-      {
-        "schema": "compose-ui-builder-document/v1-candidate",
-        "id": "counter-widget",
-        "title": "Counter widget · 3x2 (203×220dp)",
-        "revision": 0,
-        "template": "counter-widget",
-        "catalogPin": {
-          "systemId": "remote-widgets",
-          "catalogRevision": "candidate",
-          "capabilityDigest": "candidate",
-          "nativeRuntimeId": "candidate"
-        },
-        "environment": {
-          "widthDp": 203,
-          "heightDp": 220,
-          "density": 2.75,
-          "theme": "light",
-          "dynamicColor": false,
-          "locale": "en-US",
-          "fontScale": 1,
-          "layoutDirection": "ltr",
-          "windowPosture": "flat",
-          "animations": "settled",
-          "networkAccess": false
-        },
-        "stateVariables": {},
-        "roots": ["launcher-widget"],
-        "nodes": {
-          "launcher-widget": {
-            "id": "launcher-widget",
-            "componentId": "remote-widgets/launcher-widget",
-            "properties": { "background": { "type": "string", "value": "#FFF3EDF7" } },
-            "modifiers": [],
-            "slots": { "content": ["counter-row"] }
-          },
-          "counter-row": {
-            "id": "counter-row",
-            "componentId": "layout/row",
-            "properties": {
-              "verticalAlignment": { "type": "string", "value": "centerVertically" }
-            },
-            "modifiers": [{ "type": "fillMaxSize" }],
-            "slots": { "children": ["minus", "count", "plus"] }
-          },
-          "minus": {
-            "id": "minus",
-            "componentId": "remote-widgets/widget-button",
-            "properties": { "text": { "type": "string", "value": "-" } },
-            "modifiers": [{ "type": "weight", "weight": 1 }],
-            "slots": {}
-          },
-          "count": {
-            "id": "count",
-            "componentId": "remote-widgets/remote-text",
-            "properties": {
-              "text": { "type": "string", "value": "0" },
-              "fontSize": { "type": "float", "value": 48 },
-              "color": { "type": "string", "value": "#FF1D1B20" }
-            },
-            "modifiers": [],
-            "slots": {}
-          },
-          "plus": {
-            "id": "plus",
-            "componentId": "remote-widgets/widget-button",
-            "properties": { "text": { "type": "string", "value": "+" } },
-            "modifiers": [{ "type": "weight", "weight": 1 }],
-            "slots": {}
-          }
-        }
-      }
-      """
-        .trimIndent()
-  }
 }
+
+/** `counter-widget.json`, as the catalog publishes it. */
+private val COUNTER_WIDGET =
+  """
+  {
+    "schema": "compose-ui-builder-document/v1-candidate",
+    "id": "counter-widget",
+    "title": "Counter widget · 3x2 (203×220dp)",
+    "revision": 0,
+    "template": "counter-widget",
+    "catalogPin": {
+      "systemId": "remote-widgets",
+      "catalogRevision": "candidate",
+      "capabilityDigest": "candidate",
+      "nativeRuntimeId": "candidate"
+    },
+    "environment": {
+      "widthDp": 203,
+      "heightDp": 220,
+      "density": 2.75,
+      "theme": "light",
+      "dynamicColor": false,
+      "locale": "en-US",
+      "fontScale": 1,
+      "layoutDirection": "ltr",
+      "windowPosture": "flat",
+      "animations": "settled",
+      "networkAccess": false
+    },
+    "stateVariables": {},
+    "roots": ["launcher-widget"],
+    "nodes": {
+      "launcher-widget": {
+        "id": "launcher-widget",
+        "componentId": "remote-widgets/launcher-widget",
+        "properties": { "background": { "type": "string", "value": "#FFF3EDF7" } },
+        "modifiers": [],
+        "slots": { "content": ["counter-row"] }
+      },
+      "counter-row": {
+        "id": "counter-row",
+        "componentId": "layout/row",
+        "properties": {
+          "verticalAlignment": { "type": "string", "value": "centerVertically" }
+        },
+        "modifiers": [{ "type": "fillMaxSize" }],
+        "slots": { "children": ["minus", "count", "plus"] }
+      },
+      "minus": {
+        "id": "minus",
+        "componentId": "remote-widgets/widget-button",
+        "properties": { "text": { "type": "string", "value": "-" } },
+        "modifiers": [{ "type": "weight", "weight": 1 }],
+        "slots": {}
+      },
+      "count": {
+        "id": "count",
+        "componentId": "remote-widgets/remote-text",
+        "properties": {
+          "text": { "type": "string", "value": "0" },
+          "fontSize": { "type": "float", "value": 48 },
+          "color": { "type": "string", "value": "#FF1D1B20" }
+        },
+        "modifiers": [],
+        "slots": {}
+      },
+      "plus": {
+        "id": "plus",
+        "componentId": "remote-widgets/widget-button",
+        "properties": { "text": { "type": "string", "value": "+" } },
+        "modifiers": [{ "type": "weight", "weight": 1 }],
+        "slots": {}
+      }
+    }
+  }
+  """
+    .trimIndent()
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private fun counter(): UiBuilderDocument =
+  json.decodeFromString(UiBuilderDocument.serializer(), COUNTER_WIDGET)
+
+private fun export(document: UiBuilderDocument = counter()): RecordFreeExport.Generated? =
+  RecordFreeExport.generate(
+    document,
+    UiBuilderCatalogPlatform.REMOTE_COMPOSE,
+    packageName = "ee.schimke.remotewidgets.generated",
+    packComponents = records,
+  )
+
+/** `WidgetButton`, as the catalog's record names it. */
+private val records =
+  mapOf(
+    "remote-widgets/widget-button" to
+      ComponentRecord.Builder(
+          canonicalId = "widget-catalog/ee.schimke.remotewidgets.WidgetComponentsKt.WidgetButton",
+          symbol =
+            ComponentSymbol.Builder(
+                jvmOwner = "ee.schimke.remotewidgets.WidgetComponentsKt",
+                callable = "ee.schimke.remotewidgets.WidgetButton",
+                name = "WidgetButton",
+                origin = ComponentOrigin.LIBRARY,
+              )
+              .build(),
+        )
+        .also { builder_ ->
+          builder_.componentIds = listOf("remote-widgets/widget-button")
+          builder_.parameters =
+            listOf(
+              TargetParameter.Builder(name = "text", type = "String")
+                .also { b -> b.typeFqn = "kotlin.String" }
+                .build(),
+              TargetParameter.Builder(name = "modifier", type = "RemoteModifier")
+                .also { b ->
+                  b.typeFqn = "androidx.compose.remote.creation.compose.modifier.RemoteModifier"
+                  b.hasDefault = true
+                }
+                .build(),
+            )
+          builder_.slots = emptyList()
+          builder_.signatureKnown = true
+        }
+        .build(),
+  )

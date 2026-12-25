@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -8,20 +10,18 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.NewDesignDialog
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignCatalog
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignScreen
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNewDesignTemplate
 import ee.schimke.composeai.uibuilder.export.NewDesignState
 import ee.schimke.composeai.uibuilder.export.NewDesignStateType
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonPrimitive
 
-@OptIn(ExperimentalTestApi::class)
-class NewDesignKeyboardTest {
-  @Test
-  fun `design id IME action creates the design`() =
+val NewDesignKeyboardTest by testSuite {
+  test("design id IME action creates the design") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       var createdId: String? = null
       setContent {
@@ -38,9 +38,9 @@ class NewDesignKeyboardTest {
 
       assertEquals("keyboard-design", createdId)
     }
+  }
 
-  @Test
-  fun `state value IME action adds the declaration`() =
+  test("state value IME action adds the declaration") {
     runDesktopComposeUiTest(width = 900, height = 900) {
       var state = emptyList<NewDesignState>()
       setContent {
@@ -63,9 +63,11 @@ class NewDesignKeyboardTest {
         state,
       )
     }
+  }
 
-  @Test
-  fun `creation defaults to private and uses the selected visibility for keyboard and button submit`() =
+  test(
+    "creation defaults to private and uses the selected visibility for keyboard and button submit",
+  ) {
     runDesktopComposeUiTest(width = 900, height = 1100) {
       val creations = mutableListOf<String>()
       setContent {
@@ -85,9 +87,9 @@ class NewDesignKeyboardTest {
       onNodeWithContentDescription("Create design").performScrollTo().performClick()
       assertEquals(listOf("private", "public", "public", "private"), creations)
     }
+  }
 
-  @Test
-  fun `short new design dialog scrolls to lower templates and state controls`() =
+  test("short new design dialog scrolls to lower templates and state controls") {
     runDesktopComposeUiTest(width = 600, height = 480) {
       var createdTemplate: String? = null
       var createdState = emptyList<NewDesignState>()
@@ -130,13 +132,12 @@ class NewDesignKeyboardTest {
         createdState,
       )
     }
-
-  private companion object {
-    val catalog =
-      UiBuilderNewDesignCatalog(
-        systemId = "m3",
-        label = "Material 3",
-        templates = listOf(UiBuilderNewDesignTemplate("blank", "Blank", "Empty screen")),
-      )
   }
 }
+
+private val catalog =
+  UiBuilderNewDesignCatalog(
+    systemId = "m3",
+    label = "Material 3",
+    templates = listOf(UiBuilderNewDesignTemplate("blank", "Blank", "Empty screen")),
+  )

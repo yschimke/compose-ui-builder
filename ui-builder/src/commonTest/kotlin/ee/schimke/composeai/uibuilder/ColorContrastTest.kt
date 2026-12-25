@@ -2,6 +2,7 @@ package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.ContrastKind
 import ee.schimke.composeai.uibuilder.editor.WcagGrade
 import ee.schimke.composeai.uibuilder.editor.contrastRatio
@@ -13,7 +14,6 @@ import ee.schimke.composeai.uibuilder.editor.wcagGrade
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -28,18 +28,13 @@ import kotlinx.serialization.json.JsonPrimitive
  * the walk that decides which background a colour is measured against — including when it refuses
  * to guess.
  */
-class ColorContrastTest {
-  private fun assertClose(expected: Double, actual: Double, tolerance: Double = 0.01) =
-    assertTrue(abs(expected - actual) <= tolerance, "expected $expected, was $actual")
-
-  @Test
-  fun luminanceSpansBlackToWhite() {
+val ColorContrastTest by testSuite {
+  test("luminance spans black to white") {
     assertClose(0.0, relativeLuminance(Color.Black), 1e-9)
     assertClose(1.0, relativeLuminance(Color.White), 1e-6)
   }
 
-  @Test
-  fun knownPairs() {
+  test("known pairs") {
     assertClose(21.0, contrastRatio(Color.Black, Color.White))
     // Symmetric: which one is the text does not change the ratio.
     assertClose(21.0, contrastRatio(Color.White, Color.Black))
@@ -51,8 +46,7 @@ class ColorContrastTest {
     assertClose(2.44, contrastRatio(Color(0xFF0000FF), Color.Black))
   }
 
-  @Test
-  fun gradesFollowTheTextSize() {
+  test("grades follow the text size") {
     assertEquals(WcagGrade.AAA, wcagGrade(21.0, largeText = false))
     assertEquals(WcagGrade.AAA, wcagGrade(7.0, largeText = false))
     assertEquals(WcagGrade.AA, wcagGrade(4.5, largeText = false))
@@ -66,8 +60,7 @@ class ColorContrastTest {
     assertEquals(WcagGrade.Low, wcagGrade(2.99, ContrastKind.NonText))
   }
 
-  @Test
-  fun ratioIsTruncatedNotRounded() {
+  test("ratio is truncated not rounded") {
     assertEquals("21:1", formatContrastRatio(21.0))
     assertEquals("4.5:1", formatContrastRatio(4.54))
     // 4.48 must not read as "4.5:1" beside a "Low" grade.
@@ -75,8 +68,7 @@ class ColorContrastTest {
     assertEquals("1:1", formatContrastRatio(1.0))
   }
 
-  @Test
-  fun onlyTextAndIconColoursAreForegrounds() {
+  test("only text and icon colours are foregrounds") {
     assertTrue(isForegroundColorProperty("m3/text", "color"))
     assertTrue(isForegroundColorProperty("wear-m3/icon", "color"))
     assertTrue(isForegroundColorProperty("remote-m3/remote-time-text", "color"))
@@ -87,58 +79,7 @@ class ColorContrastTest {
     assertFalse(isForegroundColorProperty("m3/card", "containerColor"))
   }
 
-  private val scheme = lightColorScheme(surface = Color.White, primary = Color(0xFF6750A4))
-
-  private fun color(value: String) =
-    JsonObject(
-      mapOf(
-        "type" to JsonPrimitive(if (value.startsWith("#")) "color" else "colorToken"),
-        "value" to JsonPrimitive(value),
-      ),
-    )
-
-  private fun enum(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-
-  private fun bool(value: Boolean) =
-    JsonObject(mapOf("type" to JsonPrimitive("boolean"), "value" to JsonPrimitive(value)))
-
-  private fun number(value: Double) =
-    JsonObject(mapOf("type" to JsonPrimitive("number"), "value" to JsonPrimitive(value)))
-
-  private fun backgroundModifier(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("background"), "color" to color(value)))
-
-  private fun node(
-    id: String,
-    componentId: String,
-    properties: Map<String, JsonObject> = emptyMap(),
-    children: List<String> = emptyList(),
-    modifiers: List<JsonObject> = emptyList(),
-  ) =
-    UiBuilderNode(
-      id = id,
-      componentId = componentId,
-      properties = JsonObject(properties),
-      modifiers = JsonArray(modifiers),
-      slots = if (children.isEmpty()) emptyMap() else mapOf("content" to children),
-    )
-
-  private fun document(vararg nodes: UiBuilderNode) =
-    UiBuilderDocument(
-      schema = "test",
-      id = "doc",
-      title = "Contrast",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf(nodes.first().id),
-      nodes = nodes.associateBy { it.id },
-    )
-
-  @Test
-  fun textOverNoContainerIsMeasuredAgainstTheThemeSurface() {
+  test("text over no container is measured against the theme surface") {
     val doc =
       document(node("column", "layout/column", children = listOf("t")), node("t", "m3/text"))
     val reading = assertNotNull(contrastReading(doc, "t", "color", "#FF000000", scheme))
@@ -147,8 +88,7 @@ class ColorContrastTest {
     assertEquals("the theme surface", reading.backgroundSource)
   }
 
-  @Test
-  fun nearestAncestorContainerWins() {
+  test("nearest ancestor container wins") {
     val doc =
       document(
         node(
@@ -166,23 +106,20 @@ class ColorContrastTest {
     assertTrue(reading.explanation.startsWith("Contrast "), reading.explanation)
   }
 
-  @Test
-  fun aComponentsOwnContainerIsItsBackground() {
+  test("a components own container is its background") {
     val doc = document(node("s", "m3/surface", mapOf("containerColor" to color("#FFFFFFFF"))))
     val reading = assertNotNull(contrastReading(doc, "s", "contentColor", "#FF767676", scheme))
     assertEquals(WcagGrade.AA, reading.grade)
     assertTrue(reading.backgroundSource.startsWith("its own container"))
   }
 
-  @Test
-  fun anUnsetButtonContainerIsItsPrimaryDefault() {
+  test("an unset button container is its primary default") {
     val doc = document(node("b", "m3/button", children = listOf("t")), node("t", "m3/text"))
     val reading = assertNotNull(contrastReading(doc, "t", "color", "onPrimary", scheme))
     assertClose(contrastRatio(scheme.onPrimary, scheme.primary), reading.ratio)
   }
 
-  @Test
-  fun displayTextIsGradedAsLarge() {
+  test("display text is graded as large") {
     val doc = document(node("t", "m3/text", mapOf("style" to enum("displaySmall"))))
     // #949494 on white is about 3:1 — AA only for large text.
     val reading = assertNotNull(contrastReading(doc, "t", "color", "#FF949494", scheme))
@@ -190,8 +127,7 @@ class ColorContrastTest {
     assertEquals(WcagGrade.AA, reading.grade)
   }
 
-  @Test
-  fun noBadgeWhenTheBackgroundCannotBeKnown() {
+  test("no badge when the background cannot be known") {
     val bound =
       JsonObject(mapOf("type" to JsonPrimitive("state"), "variable" to JsonPrimitive("bg")))
     val doc =
@@ -210,8 +146,7 @@ class ColorContrastTest {
     assertNull(contrastReading(doc, "t", "color", "", scheme))
   }
 
-  @Test
-  fun aComponentOutsideThePackagedFloorIsDeclined() {
+  test("a component outside the packaged floor is declined") {
     // A catalog the inspector knows nothing about: even a literal container colour is not trusted,
     // because that catalog's own renderer decides what it draws.
     val white =
@@ -224,16 +159,14 @@ class ColorContrastTest {
     assertNull(contrastReading(doc, "t", "color", "#FF000000", scheme))
   }
 
-  @Test
-  fun iconsAreGradedAsNonText() {
+  test("icons are graded as non text") {
     val doc = document(node("i", "m3/icon"))
     val reading = assertNotNull(contrastReading(doc, "i", "color", "#FF000000", scheme))
     assertEquals(ContrastKind.NonText, reading.kind)
     assertEquals("21:1 AA", reading.label)
   }
 
-  @Test
-  fun aBackgroundModifierIsWhatTheTextSitsOn() {
+  test("a background modifier is what the text sits on") {
     val doc =
       document(
         node(
@@ -253,8 +186,7 @@ class ColorContrastTest {
     assertClose(21.0, assertNotNull(contrastReading(own, "t", "color", "#FFFFFFFF", scheme)).ratio)
   }
 
-  @Test
-  fun theLastBackgroundModifierAndThenTheContainerAreOnTop() {
+  test("the last background modifier and then the container are on top") {
     val doc =
       document(
         node(
@@ -277,8 +209,7 @@ class ColorContrastTest {
     assertClose(21.0, assertNotNull(contrastReading(doc, "u", "color", "#FFFFFFFF", scheme)).ratio)
   }
 
-  @Test
-  fun noBadgeUnderAnUnreadableModifier() {
+  test("no badge under an unreadable modifier") {
     val bound =
       JsonObject(
         mapOf(
@@ -299,8 +230,7 @@ class ColorContrastTest {
     assertNull(contrastReading(doc, "u", "color", "#FF000000", scheme))
   }
 
-  @Test
-  fun aButtonsContainerFollowsItsStyle() {
+  test("a buttons container follows its style") {
     fun reading(vararg properties: Pair<String, JsonObject>) =
       contrastReading(
         document(node("b", "m3/button", mapOf(*properties), listOf("t")), node("t", "m3/text")),
@@ -324,8 +254,7 @@ class ColorContrastTest {
     assertNull(reading("enabled" to bool(false)))
   }
 
-  @Test
-  fun aTokensSizeAndWeightDecideLargeText() {
+  test("a tokens size and weight decide large text") {
     fun kind(vararg properties: Pair<String, JsonObject>) =
       assertNotNull(
           contrastReading(
@@ -355,3 +284,56 @@ class ColorContrastTest {
     assertEquals(ContrastKind.BodyText, kind())
   }
 }
+
+private fun assertClose(expected: Double, actual: Double, tolerance: Double = 0.01) =
+  assertTrue(abs(expected - actual) <= tolerance, "expected $expected, was $actual")
+
+private val scheme = lightColorScheme(surface = Color.White, primary = Color(0xFF6750A4))
+
+private fun color(value: String) =
+  JsonObject(
+    mapOf(
+      "type" to JsonPrimitive(if (value.startsWith("#")) "color" else "colorToken"),
+      "value" to JsonPrimitive(value),
+    ),
+  )
+
+private fun enum(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+
+private fun bool(value: Boolean) =
+  JsonObject(mapOf("type" to JsonPrimitive("boolean"), "value" to JsonPrimitive(value)))
+
+private fun number(value: Double) =
+  JsonObject(mapOf("type" to JsonPrimitive("number"), "value" to JsonPrimitive(value)))
+
+private fun backgroundModifier(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("background"), "color" to color(value)))
+
+private fun node(
+  id: String,
+  componentId: String,
+  properties: Map<String, JsonObject> = emptyMap(),
+  children: List<String> = emptyList(),
+  modifiers: List<JsonObject> = emptyList(),
+) =
+  UiBuilderNode(
+    id = id,
+    componentId = componentId,
+    properties = JsonObject(properties),
+    modifiers = JsonArray(modifiers),
+    slots = if (children.isEmpty()) emptyMap() else mapOf("content" to children),
+  )
+
+private fun document(vararg nodes: UiBuilderNode) =
+  UiBuilderDocument(
+    schema = "test",
+    id = "doc",
+    title = "Contrast",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf(nodes.first().id),
+    nodes = nodes.associateBy { it.id },
+  )

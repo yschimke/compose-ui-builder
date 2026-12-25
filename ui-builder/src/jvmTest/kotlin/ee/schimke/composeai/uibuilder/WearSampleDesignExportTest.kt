@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.RecordFreeExport
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -17,22 +17,13 @@ import kotlinx.serialization.json.jsonObject
  * `build/wear-sample-designs/` for reading. The findings against Wear Material 3 guidance are in
  * `docs/design/UI_BUILDER_WEAR_SAMPLES.md`; the fixed parts are asserted here.
  */
-class WearSampleDesignExportTest {
-  private val samples =
-    mapOf(
-      "wear-starter-greeting" to "StarterGreetingScreen",
-      "wear-starter-list" to "StarterListScreen",
-      "jetcaster-wear-library" to "JetcasterLibraryScreen",
-      "jetcaster-wear-episode" to "JetcasterEpisodeScreen",
-      "jetcaster-wear-queue" to "JetcasterQueueScreen",
-    )
+val WearSampleDesignExportTest by testSuite {
 
   /**
    * `AppCard`'s `content` has no default, so body-less cards (google-home-wear's camera cards) must
    * still pass a content lambda.
    */
-  @Test
-  fun `a two-line app card still passes its content lambda`() {
+  test("a two-line app card still passes its content lambda") {
     val file = File(designsDirectory(), "google-home-wear.json")
     val document =
       UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
@@ -54,8 +45,7 @@ class WearSampleDesignExportTest {
   }
 
   /** An outlined button draws no container, so it has none to recolour. */
-  @Test
-  fun `a container colour on an outlined button is refused`() {
+  test("a container colour on an outlined button is refused") {
     val file = File(designsDirectory(), "wear-starter-list.json")
     val document =
       UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
@@ -83,8 +73,7 @@ class WearSampleDesignExportTest {
    * An older design with an ordinary button in the edge slot keeps its colours on the generated
    * `EdgeButton`.
    */
-  @Test
-  fun `a legacy button in the edge slot keeps its colours`() {
+  test("a legacy button in the edge slot keeps its colours") {
     val file = File(designsDirectory(), "wear-starter-greeting.json")
     val document =
       UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
@@ -115,8 +104,7 @@ class WearSampleDesignExportTest {
     assertTrue("import androidx.wear.compose.material3.ButtonDefaults" in result.source)
   }
 
-  @Test
-  fun `every upstream Wear sample exports as a Wear screen`() {
+  test("every upstream Wear sample exports as a Wear screen") {
     val out = File("build/wear-sample-designs").apply { mkdirs() }
     samples.forEach { (design, screen) ->
       val source = export(design)
@@ -128,8 +116,7 @@ class WearSampleDesignExportTest {
   }
 
   /** The ComposeStarter greeting is two lines, and the literal it generates must stay on one. */
-  @Test
-  fun `the two-line greeting is an escaped literal`() {
+  test("the two-line greeting is an escaped literal") {
     val source = export("wear-starter-greeting")
     assertTrue("Text(text = \"From the Round world,\\nHello, Android!\")" in source, source)
     assertTrue("EdgeButton(onClick = {}, buttonSize = EdgeButtonSize.ExtraSmall)" in source, source)
@@ -139,8 +126,7 @@ class WearSampleDesignExportTest {
    * The findings of `UI_BUILDER_WEAR_SAMPLES.md`, each pinned against the sample that showed it,
    * all matching what the upstream sample writes.
    */
-  @Test
-  fun `the samples generate what the upstream screens call`() {
+  test("the samples generate what the upstream screens call") {
     val list = export("wear-starter-list")
     // The app root's, not the screen's: the previews supply AppScaffold and the frozen time.
     val screen = list.substringAfter("fun StarterListScreen() {").substringBefore("\n}\n")
@@ -212,21 +198,30 @@ class WearSampleDesignExportTest {
     assertFalse("Column {" in queue, queue)
     assertTrue("contentDescription = \"Delete queue\"," in queue, queue)
   }
-
-  private fun export(design: String): String {
-    val file = File(designsDirectory(), "$design.json")
-    val document =
-      UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
-    return when (val result = RecordFreeExport.generate(document, UiBuilderCatalogPlatform.WEAR)) {
-      is RecordFreeExport.Generated.Emitted -> result.source
-      is RecordFreeExport.Generated.Refused -> fail("$design was refused: ${result.reasons}")
-      null -> fail("$design did not route to a record-free generator")
-    }
-  }
-
-  private fun designsDirectory(): File =
-    File(
-      System.getProperty("uiBuilderDesignFixturesDir")
-        ?: "../docs/design/fixtures/ui-builder/designs",
-    )
 }
+
+private val samples =
+  mapOf(
+    "wear-starter-greeting" to "StarterGreetingScreen",
+    "wear-starter-list" to "StarterListScreen",
+    "jetcaster-wear-library" to "JetcasterLibraryScreen",
+    "jetcaster-wear-episode" to "JetcasterEpisodeScreen",
+    "jetcaster-wear-queue" to "JetcasterQueueScreen",
+  )
+
+private fun export(design: String): String {
+  val file = File(designsDirectory(), "$design.json")
+  val document =
+    UiBuilderReducer.replay(Json.parseToJsonElement(file.readText()).jsonObject).document
+  return when (val result = RecordFreeExport.generate(document, UiBuilderCatalogPlatform.WEAR)) {
+    is RecordFreeExport.Generated.Emitted -> result.source
+    is RecordFreeExport.Generated.Refused -> fail("$design was refused: ${result.reasons}")
+    null -> fail("$design did not route to a record-free generator")
+  }
+}
+
+private fun designsDirectory(): File =
+  File(
+    System.getProperty("uiBuilderDesignFixturesDir")
+      ?: "../docs/design/fixtures/ui-builder/designs",
+  )

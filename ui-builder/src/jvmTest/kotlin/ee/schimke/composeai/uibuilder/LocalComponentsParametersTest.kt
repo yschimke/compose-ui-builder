@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -22,30 +22,8 @@ import kotlinx.serialization.json.jsonObject
  * and demoted on request, and detaching an instance back into the layers it drew with the values it
  * passed.
  */
-class LocalComponentsParametersTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun twoPlaced(): UiBuilderEditorState {
-    var state =
-      reducer.reduce(
-        reducer.initial(inbox("inbox"), "email-1"),
-        UiBuilderEditorEvent.MakeComponent("Inbox email"),
-      )
-    val target = checkNotNull(reducer.localComponentTarget(state, "inbox-email"))
-    state = reducer.reduce(state, UiBuilderEditorEvent.InsertLocalComponent("inbox-email", target))
-    assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
-    return state
-  }
-
-  private fun placements(state: UiBuilderEditorState) =
-    state.document.nodes.values.filter { it.component?.get("componentKey") != null }
-
-  @Test
-  fun `a colour in the body becomes a parameter every placement passes`() {
+val LocalComponentsParametersTest by testSuite {
+  test("a colour in the body becomes a parameter every placement passes") {
     val placed = twoPlaced().let { it.copy(selection = listOf("email-1-avatar")) }
     val offered = reducer.componentActions(placed)
     val expose = offered.single { it.label.startsWith("Make") }
@@ -86,8 +64,7 @@ class LocalComponentsParametersTest {
     }
   }
 
-  @Test
-  fun `a colour passed to a placement is a recent colour like any other`() {
+  test("a colour passed to a placement is a recent colour like any other") {
     val placed = twoPlaced().let { it.copy(selection = listOf("email-1-avatar")) }
     val expose = reducer.componentActions(placed).single { it.label.startsWith("Make") }
     val exposed = reducer.reduce(placed, expose.event)
@@ -120,8 +97,7 @@ class LocalComponentsParametersTest {
     assertEquals(listOf("#FF1A73E8"), refused.recentColours)
   }
 
-  @Test
-  fun `a detached instance is ordinary layers holding what it passed`() {
+  test("a detached instance is ordinary layers holding what it passed") {
     val placed = twoPlaced()
     val second = placed.selection.single()
     val edited =
@@ -151,82 +127,107 @@ class LocalComponentsParametersTest {
     val undone = reducer.reduce(detached, UiBuilderEditorEvent.Undo)
     assertEquals(edited.document.nodes, undone.document.nodes)
   }
+}
 
-  private fun inbox(id: String): UiBuilderDocument {
-    fun literal(value: String) =
-      JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
-    fun text(nodeId: String, value: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal(value))),
-      )
-    fun row(nodeId: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "layout/row",
-        slots = mapOf("children" to listOf("$nodeId-avatar", "$nodeId-sender", "$nodeId-subject")),
-      )
-    fun avatar(nodeId: String) =
-      UiBuilderNode(
-        id = nodeId,
-        componentId = "m3/surface",
-        properties =
-          JsonObject(
-            mapOf(
-              "containerColor" to
-                JsonObject(
-                  mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive("#FF6750A4")),
-                ),
-            ),
-          ),
-        slots = mapOf("content" to emptyList()),
-      )
-    val nodes =
-      listOf(
-          UiBuilderNode(
-            id = "inbox",
-            componentId = "layout/column",
-            slots = mapOf("children" to listOf("email-1", "email-2")),
-          ),
-          row("email-1"),
-          avatar("email-1-avatar"),
-          text("email-1-sender", "Sender"),
-          text("email-1-subject", "Subject"),
-          row("email-2"),
-          avatar("email-2-avatar"),
-          text("email-2-sender", "Ada Lovelace"),
-          text("email-2-subject", "Notes on the engine"),
-        )
-        .associateBy { it.id }
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = id,
-      title = id,
-      revision = 1,
-      catalogPin =
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private fun twoPlaced(): UiBuilderEditorState {
+  var state =
+    reducer.reduce(
+      reducer.initial(inbox("inbox"), "email-1"),
+      UiBuilderEditorEvent.MakeComponent("Inbox email"),
+    )
+  val target = checkNotNull(reducer.localComponentTarget(state, "inbox-email"))
+  state = reducer.reduce(state, UiBuilderEditorEvent.InsertLocalComponent("inbox-email", target))
+  assertIs<CommandOutcome.Accepted>(state.lastOutcome, "${state.lastOutcome}")
+  return state
+}
+
+private fun placements(state: UiBuilderEditorState) =
+  state.document.nodes.values.filter { it.component?.get("componentKey") != null }
+
+private fun inbox(id: String): UiBuilderDocument {
+  fun literal(value: String) =
+    JsonObject(mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive(value)))
+  fun text(nodeId: String, value: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal(value))),
+    )
+  fun row(nodeId: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "layout/row",
+      slots = mapOf("children" to listOf("$nodeId-avatar", "$nodeId-sender", "$nodeId-subject")),
+    )
+  fun avatar(nodeId: String) =
+    UiBuilderNode(
+      id = nodeId,
+      componentId = "m3/surface",
+      properties =
         JsonObject(
           mapOf(
-            "systemId" to JsonPrimitive("m3-catalog"),
-            "catalogRevision" to JsonPrimitive("candidate"),
-            "capabilityDigest" to JsonPrimitive("candidate"),
-            "nativeRuntimeId" to JsonPrimitive("candidate"),
+            "containerColor" to
+              JsonObject(
+                mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive("#FF6750A4")),
+              ),
           ),
         ),
-      environment =
-        Json.parseToJsonElement(
-            """
+      slots = mapOf("content" to emptyList()),
+    )
+  val nodes =
+    listOf(
+        UiBuilderNode(
+          id = "inbox",
+          componentId = "layout/column",
+          slots = mapOf("children" to listOf("email-1", "email-2")),
+        ),
+        row("email-1"),
+        avatar("email-1-avatar"),
+        text("email-1-sender", "Sender"),
+        text("email-1-subject", "Subject"),
+        row("email-2"),
+        avatar("email-2-avatar"),
+        text("email-2-sender", "Ada Lovelace"),
+        text("email-2-subject", "Notes on the engine"),
+      )
+      .associateBy { it.id }
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = id,
+    title = id,
+    revision = 1,
+    catalogPin =
+      JsonObject(
+        mapOf(
+          "systemId" to JsonPrimitive("m3-catalog"),
+          "catalogRevision" to JsonPrimitive("candidate"),
+          "capabilityDigest" to JsonPrimitive("candidate"),
+          "nativeRuntimeId" to JsonPrimitive("candidate"),
+        ),
+      ),
+    environment =
+      Json.parseToJsonElement(
+          """
             {
               "widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "light",
               "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr",
               "animations": "settled"
             }
             """,
-          )
-          .jsonObject,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("inbox"),
-      nodes = nodes,
-    )
-  }
+        )
+        .jsonObject,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("inbox"),
+    nodes = nodes,
+  )
 }

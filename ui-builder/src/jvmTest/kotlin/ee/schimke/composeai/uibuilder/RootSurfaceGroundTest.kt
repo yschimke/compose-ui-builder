@@ -1,13 +1,15 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.RootSurfaceGround
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -22,11 +24,8 @@ import org.jetbrains.skia.Bitmap
  * frame, and [RootSurfaceGround] says so exactly when it doesn't. Pinned together (see
  * compose-preview-server#485) so renderer and notice can't diverge.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class RootSurfaceGroundTest {
-
-  @Test
-  fun `a root surface that fills the frame paints its containerColor to every corner`() {
+val RootSurfaceGroundTest by testSuite {
+  test("a root surface that fills the frame paints its containerColor to every corner") {
     val pixels = render(document(fillsFrame = true))
 
     for ((x, y) in corners()) {
@@ -35,8 +34,7 @@ class RootSurfaceGroundTest {
     assertNull(RootSurfaceGround.diagnose(document(fillsFrame = true)))
   }
 
-  @Test
-  fun `a root surface that wraps its content leaves the frame to the theme, and is reported`() {
+  test("a root surface that wraps its content leaves the frame to the theme, and is reported") {
     val document = document(fillsFrame = false)
     val pixels = render(document)
 
@@ -51,63 +49,62 @@ class RootSurfaceGroundTest {
     assertTrue("fillMaxSize" in notice.message, notice.message)
     assertTrue("environment.theme" in notice.message, notice.message)
   }
-
-  private fun render(document: UiBuilderDocument): Bitmap {
-    val image = renderComposeScene(SIZE, SIZE, Density(1f)) { UiBuilderSurface(document) }
-    return Bitmap().apply { allocN32Pixels(SIZE, SIZE) }.also(image::readPixels)
-  }
-
-  private fun corners() =
-    listOf(1 to 1, SIZE - 2 to 1, 1 to SIZE - 2, SIZE - 2 to SIZE - 2, SIZE / 2 to SIZE / 2)
-
-  private fun Bitmap.rgb(x: Int, y: Int): Int = getColor(x, y) and 0xFFFFFF
-
-  private fun document(fillsFrame: Boolean) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1-candidate",
-      id = "dark-chat",
-      title = "Dark chat",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("root"),
-      nodes =
-        mapOf(
-          "root" to
-            UiBuilderNode(
-              id = "root",
-              componentId = "m3/surface",
-              properties = JsonObject(mapOf("containerColor" to colour("#313338"))),
-              modifiers =
-                JsonArray(
-                  if (fillsFrame) listOf(JsonObject(mapOf("type" to JsonPrimitive("fillMaxSize"))))
-                  else emptyList(),
-                ),
-              slots = mapOf("content" to listOf("text")),
-            ),
-          "text" to
-            UiBuilderNode(
-              id = "text",
-              componentId = "m3/text",
-              properties =
-                JsonObject(
-                  mapOf(
-                    "text" to
-                      JsonObject(
-                        mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("hello")),
-                      ),
-                  ),
-                ),
-            ),
-        ),
-    )
-
-  private fun colour(value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive(value)))
-
-  private companion object {
-    const val SIZE = 64
-    const val GROUND = 0x313338
-  }
 }
+
+private const val SIZE = 64
+
+private const val GROUND = 0x313338
+
+private fun render(document: UiBuilderDocument): Bitmap {
+  val image = renderComposeScene(SIZE, SIZE, Density(1f)) { UiBuilderSurface(document) }
+  return Bitmap().apply { allocN32Pixels(SIZE, SIZE) }.also(image::readPixels)
+}
+
+private fun corners() =
+  listOf(1 to 1, SIZE - 2 to 1, 1 to SIZE - 2, SIZE - 2 to SIZE - 2, SIZE / 2 to SIZE / 2)
+
+private fun Bitmap.rgb(x: Int, y: Int): Int = getColor(x, y) and 0xFFFFFF
+
+private fun document(fillsFrame: Boolean) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1-candidate",
+    id = "dark-chat",
+    title = "Dark chat",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("root"),
+    nodes =
+      mapOf(
+        "root" to
+          UiBuilderNode(
+            id = "root",
+            componentId = "m3/surface",
+            properties = JsonObject(mapOf("containerColor" to colour("#313338"))),
+            modifiers =
+              JsonArray(
+                if (fillsFrame) listOf(JsonObject(mapOf("type" to JsonPrimitive("fillMaxSize"))))
+                else emptyList(),
+              ),
+            slots = mapOf("content" to listOf("text")),
+          ),
+        "text" to
+          UiBuilderNode(
+            id = "text",
+            componentId = "m3/text",
+            properties =
+              JsonObject(
+                mapOf(
+                  "text" to
+                    JsonObject(
+                      mapOf("type" to JsonPrimitive("string"), "value" to JsonPrimitive("hello")),
+                    ),
+                ),
+              ),
+          ),
+      ),
+  )
+
+private fun colour(value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive("color"), "value" to JsonPrimitive(value)))

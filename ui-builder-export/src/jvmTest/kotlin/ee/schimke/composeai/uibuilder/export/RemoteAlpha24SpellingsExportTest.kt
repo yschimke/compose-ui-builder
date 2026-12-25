@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -14,34 +14,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * alpha23 took Compose UI's own (`TextAlign`, `TextOverflow`, `FontVariation`, `ContentScale`). The
  * widgets are written under `build/draw-proof`, so experiments/remote-export-compile compiles them.
  */
-class RemoteAlpha24SpellingsExportTest {
-  private fun widget(body: String): UiBuilderDocument =
-    Json.decodeFromJsonElement(
-      Json.parseToJsonElement(
-        """
-        {"schema":"ui-builder-design-v1","id":"spellings","title":"Spellings","revision":1,
-         "catalogPin":{},"environment":{},"stateVariables":{},
-         "roots":["host"],
-         "nodes":{
-          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
-            "slots":{"content":["body"]}},
-          "body":$body}}
-        """,
-      ) as JsonObject,
-    )
-
-  private fun exported(document: UiBuilderDocument, file: String): String =
-    assertIs<WearWidgetCodeExporter.Result.Emitted>(
-        WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
-        (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
-          ?.reasons
-          ?.toString(),
-      )
-      .source
-      .also { File("build/draw-proof").apply { mkdirs() }.resolve(file).writeText(it) }
-
-  @Test
-  fun `a text's alignment, overflow and axes are the Remote text types`() {
+val RemoteAlpha24SpellingsExportTest by testSuite {
+  test("a text's alignment, overflow and axes are the Remote text types") {
     val source =
       exported(
         widget(
@@ -79,8 +53,7 @@ class RemoteAlpha24SpellingsExportTest {
     assertFalse("androidx.compose.ui.text." in source, source)
   }
 
-  @Test
-  fun `an image's scale is a RemoteContentScale`() {
+  test("an image's scale is a RemoteContentScale") {
     val source =
       exported(
         widget(
@@ -101,3 +74,28 @@ class RemoteAlpha24SpellingsExportTest {
     assertFalse("androidx.compose.ui.layout.ContentScale" in source, source)
   }
 }
+
+private fun widget(body: String): UiBuilderDocument =
+  Json.decodeFromJsonElement(
+    Json.parseToJsonElement(
+      """
+        {"schema":"ui-builder-design-v1","id":"spellings","title":"Spellings","revision":1,
+         "catalogPin":{},"environment":{},"stateVariables":{},
+         "roots":["host"],
+         "nodes":{
+          "host":{"id":"host","componentId":"remote-m3/widget-container-large",
+            "slots":{"content":["body"]}},
+          "body":$body}}
+        """,
+    ) as JsonObject,
+  )
+
+private fun exported(document: UiBuilderDocument, file: String): String =
+  assertIs<WearWidgetCodeExporter.Result.Emitted>(
+      WearWidgetCodeExporter.export(document, packageName = "proof.draw"),
+      (WearWidgetCodeExporter.export(document) as? WearWidgetCodeExporter.Result.Refused)
+        ?.reasons
+        ?.toString(),
+    )
+    .source
+    .also { File("build/draw-proof").apply { mkdirs() }.resolve(file).writeText(it) }

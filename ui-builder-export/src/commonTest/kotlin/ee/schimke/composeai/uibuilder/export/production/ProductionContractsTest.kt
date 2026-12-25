@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.export.production
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -114,26 +114,8 @@ internal fun productionDesign(root: String) =
     nodes = mapOf(root to UiBuilderNode(root, "m3/text")),
   )
 
-class ProductionContractsTest {
-  private fun validate(inputs: List<ProductionInput>) = ProductionContractValidator.validate(inputs)
-
-  private fun valid(inputs: List<ProductionInput>) =
-    assertIs<ProductionContractResult.Valid>(validate(inputs)).contract
-
-  private fun issue(inputs: List<ProductionInput>, code: String): ProductionContractIssue =
-    assertIs<ProductionContractResult.Invalid>(validate(inputs)).issues.firstOrNull {
-      it.code == code
-    } ?: error("no $code in ${validate(inputs)}")
-
-  private fun editScreen(change: (ProductionEntryPoint) -> ProductionEntryPoint) =
-    productionFixtureInputs().map { input ->
-      if (input.path == "Library.uid")
-        input.copy(file = input.file.copy(entryPoint = change(input.file.entryPoint!!)))
-      else input
-    }
-
-  @Test
-  fun `typed cross file contracts round trip without inferring their API`() {
+val ProductionContractsTest by testSuite {
+  test("typed cross file contracts round trip without inferring their API") {
     val inputs = productionFixtureInputs()
     inputs.forEach { input ->
       val encoded = ProductionUidFiles.encode(input.file)
@@ -144,8 +126,7 @@ class ProductionContractsTest {
     assertEquals("displayTitle", valid(inputs).models.getValue("external").fields.single().property)
   }
 
-  @Test
-  fun `unknown versions fields and type variants are refused`() {
+  test("unknown versions fields and type variants are refused") {
     val file = ProductionUidFiles.encode(productionFixtureInputs().last().file)
     assertFailsWith<IllegalArgumentException> {
       ProductionUidFiles.decode(
@@ -163,8 +144,7 @@ class ProductionContractsTest {
     }
   }
 
-  @Test
-  fun `generated files are deterministic and external models are not copied`() {
+  test("generated files are deterministic and external models are not copied") {
     val inputs = productionFixtureInputs()
     val generated = ProductionModelGenerator.generate(valid(inputs))
     assertEquals(
@@ -185,8 +165,7 @@ class ProductionContractsTest {
     assertFalse(source.contains("= null"))
   }
 
-  @Test
-  fun `layout changes and removal of a binding preserve declared model API`() {
+  test("layout changes and removal of a binding preserve declared model API") {
     val inputs = productionFixtureInputs()
     val before = ProductionModelGenerator.generate(valid(inputs))
     val changed = inputs.map { input ->
@@ -204,8 +183,7 @@ class ProductionContractsTest {
     assertContains(before.last().source, "subtitle")
   }
 
-  @Test
-  fun `missing and mistyped fields produce located diagnostics`() {
+  test("missing and mistyped fields produce located diagnostics") {
     val unknown =
       issue(
         editScreen {
@@ -249,8 +227,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `nullable objects cannot be dereferenced or silently assigned to nonnullable values`() {
+  test("nullable objects cannot be dereferenced or silently assigned to nonnullable values") {
     val inputs =
       productionFixtureInputs().map { input ->
         input.copy(
@@ -282,8 +259,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `callbacks must be explicitly forwarded with identical payload types`() {
+  test("callbacks must be explicitly forwarded with identical payload types") {
     issue(
       editScreen {
         it.copy(components = it.components.map { use -> use.copy(events = emptyMap()) })
@@ -310,8 +286,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `duplicate owners symbols and fields cannot generate competing files`() {
+  test("duplicate owners symbols and fields cannot generate competing files") {
     val inputs = productionFixtureInputs()
     val models = inputs.last()
     issue(inputs + models.copy(path = "Another.uid"), "DUPLICATE_MODEL")
@@ -355,8 +330,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `invalid Kotlin names and expression shaped property mappings are refused`() {
+  test("invalid Kotlin names and expression shaped property mappings are refused") {
     val inputs = productionFixtureInputs()
     fun changed(model: (ProductionModel) -> ProductionModel) = inputs.map {
       it.copy(file = it.file.copy(models = it.file.models.map(model)))
@@ -384,8 +358,7 @@ class ProductionContractsTest {
     assertFalse(isProductionIdentifier("__"))
   }
 
-  @Test
-  fun `recursive models and components are refused`() {
+  test("recursive models and components are refused") {
     val inputs = productionFixtureInputs()
     issue(
       inputs.map {
@@ -436,8 +409,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `preview application state cannot pass the production contract gate`() {
+  test("preview application state cannot pass the production contract gate") {
     val inputs =
       productionFixtureInputs().map { input ->
         if (input.path != "Library.uid") input
@@ -464,8 +436,7 @@ class ProductionContractsTest {
     )
   }
 
-  @Test
-  fun `declarations in unrelated inputs are not implicit imports`() {
+  test("declarations in unrelated inputs are not implicit imports") {
     val inputs =
       productionFixtureInputs().map { input ->
         if (input.path != "Library.uid") input
@@ -480,3 +451,20 @@ class ProductionContractsTest {
     )
   }
 }
+
+private fun validate(inputs: List<ProductionInput>) = ProductionContractValidator.validate(inputs)
+
+private fun valid(inputs: List<ProductionInput>) =
+  assertIs<ProductionContractResult.Valid>(validate(inputs)).contract
+
+private fun issue(inputs: List<ProductionInput>, code: String): ProductionContractIssue =
+  assertIs<ProductionContractResult.Invalid>(validate(inputs)).issues.firstOrNull {
+    it.code == code
+  } ?: error("no $code in ${validate(inputs)}")
+
+private fun editScreen(change: (ProductionEntryPoint) -> ProductionEntryPoint) =
+  productionFixtureInputs().map { input ->
+    if (input.path == "Library.uid")
+      input.copy(file = input.file.copy(entryPoint = change(input.file.entryPoint!!)))
+    else input
+  }

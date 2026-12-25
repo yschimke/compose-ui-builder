@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -15,13 +17,13 @@ import androidx.compose.ui.test.performMultiModalInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.PinnedDesignCanvas
 import ee.schimke.composeai.uibuilder.editor.anchorDrift
 import ee.schimke.composeai.uibuilder.editor.wheelZoom
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.reference.ReferenceOverlayState
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -32,12 +34,8 @@ import kotlinx.serialization.json.jsonObject
  * Pinch and Ctrl/Cmd + wheel zoom the canvas, through the real pointer on the real canvas; a plain
  * wheel and one finger are left to the scroll.
  */
-@OptIn(ExperimentalTestApi::class)
-class CanvasZoomGestureTest {
-  private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
-
-  @Test
-  fun `a wheel notch zooms by the same factor both ways, capped per event`() {
+val CanvasZoomGestureTest by testSuite {
+  test("a wheel notch zooms by the same factor both ways, capped per event") {
     val zoomedIn = wheelZoom(1f, -1f)
     assertTrue(zoomedIn > 1f)
     assertEquals(1f, wheelZoom(zoomedIn, 1f), 0.0001f)
@@ -45,8 +43,7 @@ class CanvasZoomGestureTest {
     assertEquals(wheelZoom(1f, -3f), wheelZoom(1f, -100f))
   }
 
-  @Test
-  fun `the drift is where the design point landed relative to the hand`() {
+  test("the drift is where the design point landed relative to the hand") {
     // The frame is at (100, 50) and the design point (100, 50) is drawn at 3x, so it lands at
     // (400, 200). The hand is at (300, 200): 100px right of it, level vertically.
     assertEquals(
@@ -55,8 +52,7 @@ class CanvasZoomGestureTest {
     )
   }
 
-  @Test
-  fun `ctrl and the wheel zoom in, and a plain wheel does not`() =
+  test("ctrl and the wheel zoom in, and a plain wheel does not") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var zoom: Float? = 1f
       setContent { MaterialTheme { Host { zoom = it } } }
@@ -80,9 +76,9 @@ class CanvasZoomGestureTest {
       waitForIdle()
       assertTrue((zoom ?: 0f) > 1f, "ctrl + wheel up zooms in: $zoom")
     }
+  }
 
-  @Test
-  fun `the design point under the pointer stays under it as ctrl and the wheel zoom`() =
+  test("the design point under the pointer stays under it as ctrl and the wheel zoom") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var snapshot: UiBuilderInspectionSnapshot? = null
       // Already bigger than the workspace, so there is scroll to anchor with.
@@ -109,9 +105,9 @@ class CanvasZoomGestureTest {
       assertEquals(before.x, after.x, 0.01f)
       assertEquals(before.y, after.y, 0.01f)
     }
+  }
 
-  @Test
-  fun `a design centred on one axis keeps the point under the pointer as it starts to overflow`() =
+  test("a design centred on one axis keeps the point under the pointer as it starts to overflow") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var snapshot: UiBuilderInspectionSnapshot? = null
       // 640px tall in a 700px workspace: centred with a 30px margin, which one notch (2.25x, 720px)
@@ -147,9 +143,9 @@ class CanvasZoomGestureTest {
         assertNotNull(snapshot?.nodes?.firstOrNull { it.nodeId == "plan-scaffold" }?.bounds)
       assertEquals(pointer.y, frame.y + before * frame.height, 1.5f)
     }
+  }
 
-  @Test
-  fun `a pinch that also moves carries the design point with the fingers`() =
+  test("a pinch that also moves carries the design point with the fingers") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var snapshot: UiBuilderInspectionSnapshot? = null
       setContent { MaterialTheme { Host(initial = 2f, onInspection = { snapshot = it }) {} } }
@@ -176,9 +172,9 @@ class CanvasZoomGestureTest {
       val end = frame()
       assertEquals(200f, end.y + fraction * end.height, 3f)
     }
+  }
 
-  @Test
-  fun `two fingers pinching together zoom out`() =
+  test("two fingers pinching together zoom out") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var zoom: Float? = 2f
       setContent { MaterialTheme { Host(initial = 2f) { zoom = it } } }
@@ -195,126 +191,127 @@ class CanvasZoomGestureTest {
       waitForIdle()
       assertTrue((zoom ?: 2f) < 2f, "a closing pinch zooms out: $zoom")
     }
-
-  @androidx.compose.runtime.Composable
-  private fun Host(
-    initial: Float = 1f,
-    centred: Boolean = false,
-    onInspection: ((UiBuilderInspectionSnapshot) -> Unit)? = null,
-    onZoom: (Float?) -> Unit,
-  ) {
-    var zoom by remember { mutableStateOf<Float?>(initial) }
-    PinnedDesignCanvas(
-      document = document,
-      selectedNodeId = null,
-      onNodeSelected = {},
-      onCanvasMetrics = { _, _, _ -> },
-      onCanvasBounds = {},
-      dropHovered = false,
-      showSelectionOverlay = true,
-      moveDragEnabled = true,
-      reference = ReferenceOverlayState(mintedIds = 0),
-      onMarkDrawn = { _, _ -> },
-      onPieceMoved = { _, _, _ -> },
-      collaborators = emptyList(),
-      commentThreads = emptyList(),
-      selectedThreadId = null,
-      onCommentThreadSelected = {},
-      onInspectionSnapshot = onInspection,
-      onInspectionInvalidated = null,
-      selectionMenu = { emptyList() },
-      hoverEditor = null,
-      zoom = zoom,
-      contentAlignment = if (centred) Alignment.Center else Alignment.TopStart,
-      onZoomChanged = {
-        zoom = it
-        onZoom(it)
-      },
-    )
   }
+}
 
-  private companion object {
-    private val FIXTURE =
-      Json.parseToJsonElement(
-          """
+private val FIXTURE =
+  Json.parseToJsonElement(
+      """
+      {
+        "documentSchema": "compose-ui-builder-document/v1-candidate",
+        "designId": "canvas-move-drag-fixture",
+        "operations": [
           {
-            "documentSchema": "compose-ui-builder-document/v1-candidate",
-            "designId": "canvas-move-drag-fixture",
-            "operations": [
-              {
-                "operationId": "create",
-                "type": "createDesign",
-                "title": "Move drag fixture",
-                "catalogPin": {
-                  "systemId": "m3-catalog",
-                  "catalogRevision": "candidate",
-                  "capabilityDigest": "candidate",
-                  "nativeRuntimeId": "candidate"
-                },
-                "environment": {
-                  "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
-                  "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
-                  "layoutDirection": "ltr", "windowPosture": "flat",
-                  "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
-                  "animations": "settled", "networkAccess": false
-                },
-                "stateVariables": {}
-              },
-              {
-                "operationId": "scaffold",
-                "type": "insertNode",
-                "parent": null,
-                "node": {"id": "plan-scaffold", "componentId": "layout/scaffold"}
-              },
-              {
-                "operationId": "column",
-                "type": "insertNode",
-                "parent": {"nodeId": "plan-scaffold", "slot": "content"},
-                "node": {"id": "plan-column", "componentId": "layout/column"}
-              },
-              {
-                "operationId": "a",
-                "type": "insertNode",
-                "parent": {"nodeId": "plan-column", "slot": "children"},
-                "node": {
-                  "id": "plan-a",
-                  "componentId": "m3/text",
-                  "properties": {"text": {"type": "string", "value": "A"}}
-                }
-              },
-              {
-                "operationId": "box",
-                "type": "insertNode",
-                "parent": {"nodeId": "plan-column", "slot": "children"},
-                "afterNodeId": "plan-a",
-                "node": {"id": "plan-box", "componentId": "layout/box"}
-              },
-              {
-                "operationId": "n1",
-                "type": "insertNode",
-                "parent": {"nodeId": "plan-box", "slot": "children"},
-                "node": {
-                  "id": "plan-n1",
-                  "componentId": "m3/text",
-                  "properties": {"text": {"type": "string", "value": "N1"}}
-                }
-              },
-              {
-                "operationId": "c",
-                "type": "insertNode",
-                "parent": {"nodeId": "plan-column", "slot": "children"},
-                "afterNodeId": "plan-box",
-                "node": {
-                  "id": "plan-c",
-                  "componentId": "m3/text",
-                  "properties": {"text": {"type": "string", "value": "C"}}
-                }
-              }
-            ]
+            "operationId": "create",
+            "type": "createDesign",
+            "title": "Move drag fixture",
+            "catalogPin": {
+              "systemId": "m3-catalog",
+              "catalogRevision": "candidate",
+              "capabilityDigest": "candidate",
+              "nativeRuntimeId": "candidate"
+            },
+            "environment": {
+              "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
+              "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
+              "layoutDirection": "ltr", "windowPosture": "flat",
+              "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
+              "animations": "settled", "networkAccess": false
+            },
+            "stateVariables": {}
+          },
+          {
+            "operationId": "scaffold",
+            "type": "insertNode",
+            "parent": null,
+            "node": {"id": "plan-scaffold", "componentId": "layout/scaffold"}
+          },
+          {
+            "operationId": "column",
+            "type": "insertNode",
+            "parent": {"nodeId": "plan-scaffold", "slot": "content"},
+            "node": {"id": "plan-column", "componentId": "layout/column"}
+          },
+          {
+            "operationId": "a",
+            "type": "insertNode",
+            "parent": {"nodeId": "plan-column", "slot": "children"},
+            "node": {
+              "id": "plan-a",
+              "componentId": "m3/text",
+              "properties": {"text": {"type": "string", "value": "A"}}
+            }
+          },
+          {
+            "operationId": "box",
+            "type": "insertNode",
+            "parent": {"nodeId": "plan-column", "slot": "children"},
+            "afterNodeId": "plan-a",
+            "node": {"id": "plan-box", "componentId": "layout/box"}
+          },
+          {
+            "operationId": "n1",
+            "type": "insertNode",
+            "parent": {"nodeId": "plan-box", "slot": "children"},
+            "node": {
+              "id": "plan-n1",
+              "componentId": "m3/text",
+              "properties": {"text": {"type": "string", "value": "N1"}}
+            }
+          },
+          {
+            "operationId": "c",
+            "type": "insertNode",
+            "parent": {"nodeId": "plan-column", "slot": "children"},
+            "afterNodeId": "plan-box",
+            "node": {
+              "id": "plan-c",
+              "componentId": "m3/text",
+              "properties": {"text": {"type": "string", "value": "C"}}
+            }
           }
-          """
-            .trimIndent(),
-        )
-        .jsonObject
-  }
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+
+private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+
+@androidx.compose.runtime.Composable
+private fun Host(
+  initial: Float = 1f,
+  centred: Boolean = false,
+  onInspection: ((UiBuilderInspectionSnapshot) -> Unit)? = null,
+  onZoom: (Float?) -> Unit,
+) {
+  var zoom by remember { mutableStateOf<Float?>(initial) }
+  PinnedDesignCanvas(
+    document = document,
+    selectedNodeId = null,
+    onNodeSelected = {},
+    onCanvasMetrics = { _, _, _ -> },
+    onCanvasBounds = {},
+    dropHovered = false,
+    showSelectionOverlay = true,
+    moveDragEnabled = true,
+    reference = ReferenceOverlayState(mintedIds = 0),
+    onMarkDrawn = { _, _ -> },
+    onPieceMoved = { _, _, _ -> },
+    collaborators = emptyList(),
+    commentThreads = emptyList(),
+    selectedThreadId = null,
+    onCommentThreadSelected = {},
+    onInspectionSnapshot = onInspection,
+    onInspectionInvalidated = null,
+    selectionMenu = { emptyList() },
+    hoverEditor = null,
+    zoom = zoom,
+    contentAlignment = if (centred) Alignment.Center else Alignment.TopStart,
+    onZoomChanged = {
+      zoom = it
+      onZoom(it)
+    },
+  )
 }

@@ -1,12 +1,11 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-class FontSettingsTest {
-  @Test
-  fun variationsParseEveryCssSpellingAndFormatCanonically() {
+val FontSettingsTest by testSuite {
+  test("variations parse every css spelling and format canonically") {
     val axes =
       FontSettings.parseVariations("\"wght\" 650, 'wdth' 87.5, GRAD -50, opsz=14, bad, 'wght' 700")
     assertEquals(
@@ -24,8 +23,7 @@ class FontSettingsTest {
     )
   }
 
-  @Test
-  fun featuresReadOnOffAndAlternates() {
+  test("features read on off and alternates") {
     val features = FontSettings.parseFeatures("'tnum', \"liga\" off, ss01 on, 'salt' 2, 'kern' -1")
     assertEquals(
       listOf(
@@ -40,8 +38,7 @@ class FontSettingsTest {
     assertEquals(emptyList(), FontSettings.parseFeatures(null))
   }
 
-  @Test
-  fun familyFollowsTheRoleTheThemeHostAndThePlatform() {
+  test("family follows the role the theme host and the platform") {
     val host = mapOf("themeDisplayTypeface" to "Michroma", "themeTextStyle" to "labelLarge")::get
     assertEquals("Michroma", FontSettings.familyFor("displaySmall", host, "Inter", wear = false))
     // No role of its own: the host's ambient role, which has no typeface, so the document's.
@@ -52,8 +49,7 @@ class FontSettingsTest {
     assertEquals("Roboto Flex", FontSettings.familyFor("bodySmall", host, null, wear = true))
   }
 
-  @Test
-  fun numbersDropTrailingZeros() {
+  test("numbers drop trailing zeros") {
     assertEquals("650", FontSettings.number(650f))
     assertEquals("87.5", FontSettings.number(87.5f))
     assertEquals("-0.25", FontSettings.number(-0.25f))

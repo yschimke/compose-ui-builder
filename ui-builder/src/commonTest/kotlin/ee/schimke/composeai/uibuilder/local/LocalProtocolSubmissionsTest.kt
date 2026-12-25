@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.local
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.DesignCommand
 import ee.schimke.composeai.uibuilder.DesignOperation
 import ee.schimke.composeai.uibuilder.ParentSlot
 import ee.schimke.composeai.uibuilder.client.toProtocolSubmission
 import ee.schimke.composeai.uibuilder.editor.EditorSubmission
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.serialization.json.Json
@@ -19,30 +19,8 @@ import kotlinx.serialization.json.jsonObject
  * The wire spelling, and back again: operations must survive the round trip, or an edit would
  * behave differently offline.
  */
-class LocalProtocolSubmissionsTest {
-  private fun roundTrip(operations: List<DesignOperation>): List<DesignOperation> {
-    val command =
-      DesignCommand(
-        designId = "d",
-        operationId = "op-1",
-        actorId = "tester",
-        clientId = "client",
-        baseRevision = 3,
-        operations = operations,
-      )
-    val wire =
-      EditorSubmission.Batch(command)
-        .toProtocolSubmission(actorId = "tester", clientId = "client", authoritativeRevision = 3)
-    val mapped = wire.toLocalSubmission()
-    assertIs<LocalSubmissionMapping.Mapped>(mapped)
-    val batch = mapped.record
-    assertIs<LocalSubmissionRecordV1.Batch>(batch)
-    assertEquals(command.copy(operations = batch.command.operations), batch.command)
-    return batch.command.operations
-  }
-
-  @Test
-  fun `structural operations survive the round trip unchanged`() {
+val LocalProtocolSubmissionsTest by testSuite {
+  test("structural operations survive the round trip unchanged") {
     val operations =
       listOf(
         DesignOperation.InsertNode(
@@ -58,8 +36,7 @@ class LocalProtocolSubmissionsTest {
     assertEquals(operations, roundTrip(operations))
   }
 
-  @Test
-  fun `a property write, its removal and a modifier chain survive the round trip`() {
+  test("a property write, its removal and a modifier chain survive the round trip") {
     val operations =
       listOf(
         DesignOperation.SetProperty(
@@ -85,8 +62,7 @@ class LocalProtocolSubmissionsTest {
     assertEquals(operations, roundTrip(operations))
   }
 
-  @Test
-  fun `a placement's arguments, and passing none, survive the round trip`() {
+  test("a placement's arguments, and passing none, survive the round trip") {
     val operations =
       listOf(
         DesignOperation.SetComponentArguments(
@@ -100,8 +76,7 @@ class LocalProtocolSubmissionsTest {
     assertEquals(operations, roundTrip(operations))
   }
 
-  @Test
-  fun `environment writes survive as the field-granular operations the reducer versions`() {
+  test("environment writes survive as the field-granular operations the reducer versions") {
     val operations =
       listOf(
         DesignOperation.SetEnvironment("widthDp", JsonPrimitive(412)),
@@ -120,8 +95,7 @@ class LocalProtocolSubmissionsTest {
     assertEquals(operations, roundTrip(operations))
   }
 
-  @Test
-  fun `undo and redo carry their target across`() {
+  test("undo and redo carry their target across") {
     val undo =
       EditorSubmission.Undo(
           ee.schimke.composeai.uibuilder.UndoCommand(
@@ -142,4 +116,25 @@ class LocalProtocolSubmissionsTest {
     assertEquals("op-1", record.command.targetOperationId)
     assertEquals(4, record.command.baseRevision)
   }
+}
+
+private fun roundTrip(operations: List<DesignOperation>): List<DesignOperation> {
+  val command =
+    DesignCommand(
+      designId = "d",
+      operationId = "op-1",
+      actorId = "tester",
+      clientId = "client",
+      baseRevision = 3,
+      operations = operations,
+    )
+  val wire =
+    EditorSubmission.Batch(command)
+      .toProtocolSubmission(actorId = "tester", clientId = "client", authoritativeRevision = 3)
+  val mapped = wire.toLocalSubmission()
+  assertIs<LocalSubmissionMapping.Mapped>(mapped)
+  val batch = mapped.record
+  assertIs<LocalSubmissionRecordV1.Batch>(batch)
+  assertEquals(command.copy(operations = batch.command.operations), batch.command)
+  return batch.command.operations
 }

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.mcpapp
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -15,26 +15,8 @@ import kotlinx.serialization.json.jsonObject
  * The wire half of the bridge: the exact JSON the MCP Apps host and the OpenAI extensions spec
  * (`openai/mcp-extensions` `docs/spec.md`) expect, and the answers they give.
  */
-class McpAppJsonRpcBridgeTest {
-  private class RecordingTransport(private val answer: (String, JsonObject) -> String) :
-    McpAppTransport {
-    val requests = mutableListOf<Pair<String, JsonObject>>()
-    val notifications = mutableListOf<Pair<String, JsonObject>>()
-
-    override suspend fun request(method: String, params: JsonObject): JsonElement {
-      requests += method to params
-      return Json.parseToJsonElement(answer(method, params))
-    }
-
-    override fun notify(method: String, params: JsonObject) {
-      notifications += method to params
-    }
-  }
-
-  private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
-
-  @Test
-  fun `initialize sends the handshake, then initialized, and reads the host capabilities`() {
+val McpAppJsonRpcBridgeTest by testSuite {
+  test("initialize sends the handshake, then initialized, and reads the host capabilities") {
     val transport = RecordingTransport { _, _ ->
       """{"protocolVersion":"2026-01-26","hostInfo":{"name":"chatgpt","version":"1"},
          "hostCapabilities":{"experimental":{"openai/resource":{}},"updateModelContext":{"text":{}}}}"""
@@ -55,8 +37,7 @@ class McpAppJsonRpcBridgeTest {
     assertEquals(listOf("ui/notifications/initialized"), transport.notifications.map { it.first })
   }
 
-  @Test
-  fun `a host on another protocol version is refused`() {
+  test("a host on another protocol version is refused") {
     val transport = RecordingTransport { _, _ -> """{"protocolVersion":"2025-01-01"}""" }
     assertFailsWith<IllegalArgumentException> {
       runImmediate { McpAppJsonRpcBridge(transport).initialize("dev") }
@@ -64,8 +45,7 @@ class McpAppJsonRpcBridgeTest {
     assertTrue(transport.notifications.isEmpty())
   }
 
-  @Test
-  fun `read asks for the text representation and returns the etag and writable flag`() {
+  test("read asks for the text representation and returns the etag and writable flag") {
     val transport = RecordingTransport { _, _ ->
       """{"contents":[{"uri":"host-resource://a","text":"{}",
           "_meta":{"openai/resource":{"etag":"version-1","writable":true}}}]}"""
@@ -82,8 +62,7 @@ class McpAppJsonRpcBridgeTest {
     )
   }
 
-  @Test
-  fun `a read without metadata is read-only, and a blob is decoded`() {
+  test("a read without metadata is read-only, and a blob is decoded") {
     val transport = RecordingTransport { _, _ ->
       // "{}\n" as base64: a host that ignored the representation hint.
       """{"contents":[{"uri":"host-resource://a","blob":"e30K"}]}"""
@@ -95,8 +74,7 @@ class McpAppJsonRpcBridgeTest {
     assertFalse(contents.writable)
   }
 
-  @Test
-  fun `write sends text and ifMatch and maps all three outcomes`() {
+  test("write sends text and ifMatch and maps all three outcomes") {
     var answer = """{"outcome":"saved","etag":"version-2"}"""
     val transport = RecordingTransport { _, _ -> answer }
     val bridge = McpAppJsonRpcBridge(transport)
@@ -129,8 +107,7 @@ class McpAppJsonRpcBridgeTest {
     )
   }
 
-  @Test
-  fun `tool input and resource updates reach their listeners`() {
+  test("tool input and resource updates reach their listeners") {
     val bridge = McpAppJsonRpcBridge(RecordingTransport { _, _ -> "{}" })
     val files = mutableListOf<McpAppFile>()
     val updates = mutableListOf<String>()
@@ -152,8 +129,9 @@ class McpAppJsonRpcBridgeTest {
     assertEquals(listOf("host-resource://home"), updates)
   }
 
-  @Test
-  fun `a message is ui-message to the active thread, sent at once, and the host says if it takes one`() {
+  test(
+    "a message is ui-message to the active thread, sent at once, and the host says if it takes one",
+  ) {
     val transport = RecordingTransport { method, _ ->
       if (method == "ui/initialize") {
         """{"protocolVersion":"2026-01-26","hostInfo":{"name":"codex"},
@@ -185,8 +163,7 @@ class McpAppJsonRpcBridgeTest {
     )
   }
 
-  @Test
-  fun `subscribe and model context use the standard methods`() {
+  test("subscribe and model context use the standard methods") {
     val transport = RecordingTransport { _, _ -> "{}" }
     val bridge = McpAppJsonRpcBridge(transport)
 
@@ -202,3 +179,20 @@ class McpAppJsonRpcBridgeTest {
     )
   }
 }
+
+private class RecordingTransport(private val answer: (String, JsonObject) -> String) :
+  McpAppTransport {
+  val requests = mutableListOf<Pair<String, JsonObject>>()
+  val notifications = mutableListOf<Pair<String, JsonObject>>()
+
+  override suspend fun request(method: String, params: JsonObject): JsonElement {
+    requests += method to params
+    return Json.parseToJsonElement(answer(method, params))
+  }
+
+  override fun notify(method: String, params: JsonObject) {
+    notifications += method to params
+  }
+}
+
+private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject

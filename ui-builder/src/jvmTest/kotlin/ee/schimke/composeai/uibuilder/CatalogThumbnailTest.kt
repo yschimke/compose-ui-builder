@@ -1,6 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.geometry.Size
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.editor.ContainerSchematic
@@ -19,7 +20,6 @@ import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderNodeInspection
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderPixelBounds
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderSemanticsInspection
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNotNull
@@ -30,12 +30,8 @@ import kotlin.test.assertTrue
  * the row's own Add reducer. So each must validate, hold the component and carry its starter
  * content; looks are the chrome previews' job.
  */
-class CatalogThumbnailTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  @Test
-  fun `every component in the catalog draws its own insert`() {
+val CatalogThumbnailTest by testSuite {
+  test("every component in the catalog draws its own insert") {
     // Every component lands and draws (`layout/box` accepts every role and `AnyContent`); a
     // component that stops drawing loses its picture silently otherwise.
     val undrawn =
@@ -44,8 +40,7 @@ class CatalogThumbnailTest {
     assertEquals(emptyList(), undrawn.sorted(), "components whose thumbnail could not be built")
   }
 
-  @Test
-  fun `a thumbnail document is a valid document holding the component`() {
+  test("a thumbnail document is a valid document holding the component") {
     catalog.components.forEach { component ->
       val document = reducer.previewDocument(component.componentId) ?: return@forEach
 
@@ -65,8 +60,7 @@ class CatalogThumbnailTest {
    * A catalog without `layout/box` (A2UI's `a2ui/<Component>` palette) frames thumbnails with its
    * own list container.
    */
-  @Test
-  fun `every A2UI component draws its own insert, framed by the catalog's own column`() {
+  test("every A2UI component draws its own insert, framed by the catalog's own column") {
     val a2ui = SyntheticCatalogs.a2ui
     val a2uiReducer = UiBuilderEditorReducer(a2ui)
     a2ui.components.forEach { component ->
@@ -83,8 +77,7 @@ class CatalogThumbnailTest {
     }
   }
 
-  @Test
-  fun `a variant's thumbnail carries the variant`() {
+  test("a variant's thumbnail carries the variant") {
     val outlined =
       EditorCatalogVariant("m3/card", "variant", "outlined", "Outlined", default = false)
 
@@ -99,8 +92,7 @@ class CatalogThumbnailTest {
     )
   }
 
-  @Test
-  fun `the same request returns the same document`() {
+  test("the same request returns the same document") {
     // The panel asks for these on every frame of a scroll, so they are cached; a cache that
     // returned a fresh document each time would make every scroll a recomposition of every row.
     assertTrue(
@@ -109,8 +101,7 @@ class CatalogThumbnailTest {
     )
   }
 
-  @Test
-  fun `a thumbnail insert cannot disturb the design being edited`() {
+  test("a thumbnail insert cannot disturb the design being edited") {
     // The frame is this reducer's own, and asking for a thumbnail is a question, not an edit. If
     // it ever became one, it would submit operations to the collaboration session.
     val document =
@@ -130,8 +121,7 @@ class CatalogThumbnailTest {
     assertEquals(before.operationSequence, after.operationSequence)
   }
 
-  @Test
-  fun `a small component is cropped and magnified no more than twice`() {
+  test("a small component is cropped and magnified no more than twice") {
     val transform =
       thumbnailContentTransform(
         contentBounds = UiBuilderPixelBounds(x = 76f, y = 52f, width = 24f, height = 24f),
@@ -146,16 +136,14 @@ class CatalogThumbnailTest {
     assertEquals(-71.5f, transform.translation.y)
   }
 
-  @Test
-  fun `an absent inspection keeps the full frame thumbnail`() {
+  test("an absent inspection keeps the full frame thumbnail") {
     val transform = thumbnailContentTransform(null, Size(44f, 33f), fallbackScale = .25f)
 
     assertEquals(.25f, transform.scale)
     assertEquals(androidx.compose.ui.geometry.Offset.Zero, transform.translation)
   }
 
-  @Test
-  fun `a margin keeps a wide component off the tile's edges`() {
+  test("a margin keeps a wide component off the tile's edges") {
     val transform =
       thumbnailContentTransform(
         contentBounds = UiBuilderPixelBounds(x = 40f, y = 40f, width = 96f, height = 48f),
@@ -170,8 +158,7 @@ class CatalogThumbnailTest {
     assertEquals(6f, 40f * transform.scale + transform.translation.x, 0.001f)
   }
 
-  @Test
-  fun `bounds read back a fraction of a pixel off are the same bounds`() {
+  test("bounds read back a fraction of a pixel off are the same bounds") {
     val measured = UiBuilderPixelBounds(x = 40f, y = 40f, width = 96f, height = 48f)
 
     assertTrue(sameThumbnailBounds(measured, measured.copy(x = 39.98f, width = 96.01f)))
@@ -180,24 +167,21 @@ class CatalogThumbnailTest {
     assertTrue(sameThumbnailBounds(null, null))
   }
 
-  @Test
-  fun `a picker that fills the frame's height is drawn as a miniature`() {
+  test("a picker that fills the frame's height is drawn as a miniature") {
     // The date picker, laid out in 176 × 128 and scaled by half: it takes every pixel it is given.
     val snapshot = snapshot(frame = bounds(0f, 0f, 88f, 64f), bounds(0f, 0f, 88f, 64f))
 
     assertTrue(thumbnailNeedsRoomyFrame(snapshot, Size(88f, 64f)))
   }
 
-  @Test
-  fun `a width-filling list item keeps the default frame`() {
+  test("a width-filling list item keeps the default frame") {
     // 176 × 72 of a 176 × 128 frame: full width is what a list item, text field or app bar does.
     val snapshot = snapshot(frame = bounds(0f, 0f, 88f, 64f), bounds(0f, 14f, 88f, 36f))
 
     assertTrue(!thumbnailNeedsRoomyFrame(snapshot, Size(88f, 64f)))
   }
 
-  @Test
-  fun `a frame clipped by the viewport is not judged`() {
+  test("a frame clipped by the viewport is not judged") {
     // A tile half scrolled out of the grid: the collector's bounds are clipped to what is on
     // screen, so the frame reads short and the list item inside it would look as if it filled it.
     val snapshot = snapshot(frame = bounds(0f, 0f, 88f, 30f), bounds(0f, 0f, 88f, 30f))
@@ -205,31 +189,7 @@ class CatalogThumbnailTest {
     assertTrue(!thumbnailNeedsRoomyFrame(snapshot, Size(88f, 64f)))
   }
 
-  private fun bounds(x: Float, y: Float, width: Float, height: Float) =
-    UiBuilderPixelBounds(x = x, y = y, width = width, height = height)
-
-  private fun snapshot(frame: UiBuilderPixelBounds, content: UiBuilderPixelBounds) =
-    UiBuilderInspectionSnapshot(
-      documentId = "catalog-thumbnail-frame",
-      documentRevision = 0,
-      generation =
-        UiBuilderInspectionGeneration(
-          "catalog-thumbnail-frame@0",
-          expectedAuthoredNodeIds = listOf(CELL, "component"),
-          expectedAuthoredTextNodeIds = emptyList(),
-          measuredNodeIds = listOf(CELL, "component"),
-          measuredTextNodeIds = emptyList(),
-        ),
-      nodes =
-        listOf(
-          UiBuilderNodeInspection(CELL, "layout/box", frame, semantics = semantics),
-          UiBuilderNodeInspection("component", "m3/date-picker", content, semantics = semantics),
-        ),
-      slots = emptyList(),
-    )
-
-  @Test
-  fun `a thumbnail can be sent to the host's service`() {
+  test("a thumbnail can be sent to the host's service") {
     // The canvas lays a thumbnail out at its own scale, so the document states none; the service
     // document requires one, and a component only the service compiles otherwise had no picture.
     val thumbnail = assertNotNull(reducer.previewDocument("m3/button"))
@@ -240,8 +200,7 @@ class CatalogThumbnailTest {
     assertEquals(thumbnail.nodes.keys, sent.nodes.keys)
   }
 
-  @Test
-  fun `only a layout holding nothing is sketched, not a component with optional slots`() {
+  test("only a layout holding nothing is sketched, not a component with optional slots") {
     val items = reducer.catalogItems("").associateBy { it.componentId }
     fun sketched(componentId: String) =
       items.getValue(componentId).layout &&
@@ -253,8 +212,7 @@ class CatalogThumbnailTest {
     assertEquals(false, items.getValue("m3/surface").layout)
   }
 
-  @Test
-  fun `an empty container sketches the arrangement its name promises`() {
+  test("an empty container sketches the arrangement its name promises") {
     assertEquals(ContainerSchematic.Stacked, emptyContainerSchematic("layout/column"))
     assertEquals(ContainerSchematic.Stacked, emptyContainerSchematic("layout/flow-column"))
     assertEquals(ContainerSchematic.SideBySide, emptyContainerSchematic("layout/row"))
@@ -263,23 +221,54 @@ class CatalogThumbnailTest {
     assertEquals(ContainerSchematic.Layered, emptyContainerSchematic("layout/box"))
     assertEquals(ContainerSchematic.Layered, emptyContainerSchematic("layout/supporting-pane"))
   }
-
-  private fun literalValue(encoded: kotlinx.serialization.json.JsonElement): String? =
-    (encoded as? kotlinx.serialization.json.JsonObject)
-      ?.get("value")
-      ?.let { it as? kotlinx.serialization.json.JsonPrimitive }
-      ?.content
-
-  private fun kotlinx.serialization.json.JsonElement.jsonObjectOrEmpty() =
-    (this as? kotlinx.serialization.json.JsonObject).orEmpty()
-
-  private fun kotlinx.serialization.json.JsonObject?.orEmpty() =
-    this ?: emptyMap<String, kotlinx.serialization.json.JsonElement>()
-
-  private companion object {
-    const val CELL = "catalog-thumbnail-cell"
-    val semantics = UiBuilderSemanticsInspection(role = "box", actions = emptyList())
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private const val CELL = "catalog-thumbnail-cell"
+
+private val semantics = UiBuilderSemanticsInspection(role = "box", actions = emptyList())
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private fun bounds(x: Float, y: Float, width: Float, height: Float) =
+  UiBuilderPixelBounds(x = x, y = y, width = width, height = height)
+
+private fun snapshot(frame: UiBuilderPixelBounds, content: UiBuilderPixelBounds) =
+  UiBuilderInspectionSnapshot(
+    documentId = "catalog-thumbnail-frame",
+    documentRevision = 0,
+    generation =
+      UiBuilderInspectionGeneration(
+        "catalog-thumbnail-frame@0",
+        expectedAuthoredNodeIds = listOf(CELL, "component"),
+        expectedAuthoredTextNodeIds = emptyList(),
+        measuredNodeIds = listOf(CELL, "component"),
+        measuredTextNodeIds = emptyList(),
+      ),
+    nodes =
+      listOf(
+        UiBuilderNodeInspection(CELL, "layout/box", frame, semantics = semantics),
+        UiBuilderNodeInspection("component", "m3/date-picker", content, semantics = semantics),
+      ),
+    slots = emptyList(),
+  )
+
+private fun literalValue(encoded: kotlinx.serialization.json.JsonElement): String? =
+  (encoded as? kotlinx.serialization.json.JsonObject)
+    ?.get("value")
+    ?.let { it as? kotlinx.serialization.json.JsonPrimitive }
+    ?.content
+
+private fun kotlinx.serialization.json.JsonElement.jsonObjectOrEmpty() =
+  (this as? kotlinx.serialization.json.JsonObject).orEmpty()
+
+private fun kotlinx.serialization.json.JsonObject?.orEmpty() =
+  this ?: emptyMap<String, kotlinx.serialization.json.JsonElement>()
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

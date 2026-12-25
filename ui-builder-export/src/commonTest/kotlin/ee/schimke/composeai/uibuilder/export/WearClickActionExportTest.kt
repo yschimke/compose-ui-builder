@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -14,12 +14,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * `eventBindings.click` is (see [ClickActions]): the generated `onClick` runs them, in the same
  * order the canvas does.
  */
-class WearClickActionExportTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
-
-  @Test
-  fun `a button's onClickAction is written into its onClick with the state it writes`() {
+val WearClickActionExportTest by testSuite {
+  test("a button's onClickAction is written into its onClick with the state it writes") {
     val source =
       export(
         screenWith(
@@ -36,8 +32,7 @@ class WearClickActionExportTest {
     assertTrue("onClick = { running = !running }," in source, source)
   }
 
-  @Test
-  fun `a card runs its bound click actions, then onClickAction`() {
+  test("a card runs its bound click actions, then onClickAction") {
     val source =
       export(
         screenWith(
@@ -79,15 +74,13 @@ class WearClickActionExportTest {
     assertTrue("onClick = { count += 1; opened = true }," in source, source)
   }
 
-  @Test
-  fun `a click with no actions stays an empty lambda`() {
+  test("a click with no actions stays an empty lambda") {
     val source = export(screenWith(emptyMap(), button("plain"), text("plain-label", "Go")))
 
     assertTrue("onClick = {}," in source, source)
   }
 
-  @Test
-  fun `an action the Wear lane cannot write is refused by name, not dropped`() {
+  test("an action the Wear lane cannot write is refused by name, not dropped") {
     val refused =
       assertIs<WearScreenCodeExporter.Result.Refused>(
         WearScreenCodeExporter.export(
@@ -107,8 +100,7 @@ class WearClickActionExportTest {
     assertTrue("`undeclared`" in refused.reasons.single(), refused.reasons.toString())
   }
 
-  @Test
-  fun `an increment by a formula is refused, not exported as a step of one`() {
+  test("an increment by a formula is refused, not exported as a step of one") {
     fun counter(amount: JsonElement?) =
       screenWith(
         mapOf("count" to number(0)),
@@ -146,77 +138,82 @@ class WearClickActionExportTest {
     assertTrue("onClick = { count += 3 }," in export(counter(JsonPrimitive(3))))
     assertTrue("onClick = { count += 1 }," in export(counter(null)))
   }
-
-  private fun export(document: UiBuilderDocument): String =
-    assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source
-
-  /** The sample screen, its list holding [nodes]' first node, and [state] declared. */
-  private fun screenWith(
-    state: Map<String, JsonObject>,
-    vararg nodes: UiBuilderNode,
-  ): UiBuilderDocument {
-    val base = wearScreenUiBuilderDocument("activity", pin, environment)
-    val list = base.nodes.getValue("wear-list")
-    return base.copy(
-      stateVariables = JsonObject(state),
-      nodes =
-        base.nodes +
-          ("wear-list" to list.copy(slots = mapOf("items" to listOf(nodes.first().id)))) +
-          nodes.associateBy { it.id },
-    )
-  }
-
-  private fun button(id: String, properties: Map<String, JsonElement> = emptyMap()) =
-    UiBuilderNode(
-      id = id,
-      componentId = WearScreenCodeExporter.BUTTON,
-      properties = JsonObject(properties),
-      slots = mapOf("content" to listOf("$id-label")),
-    )
-
-  private fun text(id: String, value: String) =
-    UiBuilderNode(
-      id = id,
-      componentId = WearScreenCodeExporter.TEXT,
-      properties = JsonObject(mapOf("text" to literal("string", value))),
-    )
-
-  private fun literal(type: String, value: String): JsonObject =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  /** An action as the reducer stores an `object` property: typed members under `fields`. */
-  private fun objectAction(type: String, variable: String, value: JsonPrimitive? = null) =
-    JsonObject(
-      mapOf(
-        "type" to JsonPrimitive("object"),
-        "fields" to
-          JsonObject(
-            buildMap {
-              put("type", literal("string", type))
-              put("variable", literal("string", variable))
-              if (value != null) {
-                put(
-                  "value",
-                  JsonObject(mapOf("type" to JsonPrimitive("boolean"), "value" to value)),
-                )
-              }
-            },
-          ),
-      ),
-    )
-
-  private fun flag(initial: Boolean) = declaration("bool", JsonPrimitive(initial))
-
-  private fun number(initial: Int) = declaration("int", JsonPrimitive(initial))
-
-  private fun declaration(valueType: String, initial: JsonPrimitive) =
-    JsonObject(
-      mapOf(
-        "type" to JsonPrimitive("value"),
-        "valueType" to JsonPrimitive(valueType),
-        "nullable" to JsonPrimitive(false),
-        "initialValue" to initial,
-        "persistence" to JsonPrimitive("preview"),
-      ),
-    )
 }
+
+private val pin = JsonObject(emptyMap())
+
+private val environment = JsonObject(emptyMap())
+
+private fun export(document: UiBuilderDocument): String =
+  assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source
+
+/** The sample screen, its list holding [nodes]' first node, and [state] declared. */
+private fun screenWith(
+  state: Map<String, JsonObject>,
+  vararg nodes: UiBuilderNode,
+): UiBuilderDocument {
+  val base = wearScreenUiBuilderDocument("activity", pin, environment)
+  val list = base.nodes.getValue("wear-list")
+  return base.copy(
+    stateVariables = JsonObject(state),
+    nodes =
+      base.nodes +
+        ("wear-list" to list.copy(slots = mapOf("items" to listOf(nodes.first().id)))) +
+        nodes.associateBy { it.id },
+  )
+}
+
+private fun button(id: String, properties: Map<String, JsonElement> = emptyMap()) =
+  UiBuilderNode(
+    id = id,
+    componentId = WearScreenCodeExporter.BUTTON,
+    properties = JsonObject(properties),
+    slots = mapOf("content" to listOf("$id-label")),
+  )
+
+private fun text(id: String, value: String) =
+  UiBuilderNode(
+    id = id,
+    componentId = WearScreenCodeExporter.TEXT,
+    properties = JsonObject(mapOf("text" to literal("string", value))),
+  )
+
+private fun literal(type: String, value: String): JsonObject =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+/** An action as the reducer stores an `object` property: typed members under `fields`. */
+private fun objectAction(type: String, variable: String, value: JsonPrimitive? = null) =
+  JsonObject(
+    mapOf(
+      "type" to JsonPrimitive("object"),
+      "fields" to
+        JsonObject(
+          buildMap {
+            put("type", literal("string", type))
+            put("variable", literal("string", variable))
+            if (value != null) {
+              put(
+                "value",
+                JsonObject(mapOf("type" to JsonPrimitive("boolean"), "value" to value)),
+              )
+            }
+          },
+        ),
+    ),
+  )
+
+private fun flag(initial: Boolean) =
+  declarationWearClickActionExport("bool", JsonPrimitive(initial))
+
+private fun number(initial: Int) = declarationWearClickActionExport("int", JsonPrimitive(initial))
+
+private fun declarationWearClickActionExport(valueType: String, initial: JsonPrimitive) =
+  JsonObject(
+    mapOf(
+      "type" to JsonPrimitive("value"),
+      "valueType" to JsonPrimitive(valueType),
+      "nullable" to JsonPrimitive(false),
+      "initialValue" to initial,
+      "persistence" to JsonPrimitive("preview"),
+    ),
+  )

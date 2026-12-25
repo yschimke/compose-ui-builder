@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.graphics.toPixelMap
@@ -5,8 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -14,32 +16,8 @@ import kotlin.test.assertTrue
  * On the editing canvas a path clip keeps its operations inside the path, and a morph draws the
  * path its progress has reached.
  */
-@OptIn(ExperimentalTestApi::class)
-class DrawPathCanvasRenderTest {
-  private fun red(ops: String, nodes: String): Int {
-    var count = 0
-    runDesktopComposeUiTest(width = 600, height = 400) {
-      setContent {
-        ProductionUiBuilderSurface(decodeProductionRendererDocument(document(ops, nodes)))
-      }
-      val pixels = onRoot().captureToImage().toPixelMap()
-      for (x in 0 until pixels.width step 2) {
-        for (y in 0 until pixels.height step 2) {
-          val pixel = pixels[x, y]
-          if (abs(pixel.red - 1f) < 0.1f && abs(pixel.green) < 0.1f && abs(pixel.blue) < 0.1f)
-            count++
-        }
-      }
-    }
-    return count
-  }
-
-  private val square =
-    """"square":{"id":"square","componentId":"draw/rect","properties":{
-      "color":{"type":"color","value":"#FFFF0000"}},"modifiers":[],"slots":{},"eventBindings":{}}"""
-
-  @Test
-  fun `a path clip keeps its operations inside the path`() {
+val DrawPathCanvasRenderTest by testSuite {
+  test("a path clip keeps its operations inside the path") {
     val whole = red("\"square\"", square)
     // A triangle on the diagonal: half the canvas.
     val clipped =
@@ -55,8 +33,7 @@ class DrawPathCanvasRenderTest {
     assertTrue(abs(clipped * 2 - whole) <= whole / 8, "whole $whole, clipped $clipped")
   }
 
-  @Test
-  fun `a morph draws the path its progress has reached`() {
+  test("a morph draws the path its progress has reached") {
     fun morph(progress: Float) =
       red(
         "\"grow\"",
@@ -80,8 +57,7 @@ class DrawPathCanvasRenderTest {
    * A stroked path is as wide as a line of the same `strokeWidthDp`: the stroke must not be scaled
    * by the path's viewport-to-canvas transform.
    */
-  @Test
-  fun `a stroked path is as wide as a line of the same width`() {
+  test("a stroked path is as wide as a line of the same width") {
     val line =
       red(
         "\"line\"",
@@ -106,9 +82,31 @@ class DrawPathCanvasRenderTest {
     assertTrue(line > 20, "the line is missing ($line samples)")
     assertTrue(abs(path - line) <= line / 4, "line $line, path $path")
   }
+}
 
-  private fun document(ops: String, nodes: String): String =
-    """
+private fun red(ops: String, nodes: String): Int {
+  var count = 0
+  runDesktopComposeUiTest(width = 600, height = 400) {
+    setContent {
+      ProductionUiBuilderSurface(decodeProductionRendererDocument(document(ops, nodes)))
+    }
+    val pixels = onRoot().captureToImage().toPixelMap()
+    for (x in 0 until pixels.width step 2) {
+      for (y in 0 until pixels.height step 2) {
+        val pixel = pixels[x, y]
+        if (abs(pixel.red - 1f) < 0.1f && abs(pixel.green) < 0.1f && abs(pixel.blue) < 0.1f) count++
+      }
+    }
+  }
+  return count
+}
+
+private val square =
+  """"square":{"id":"square","componentId":"draw/rect","properties":{
+      "color":{"type":"color","value":"#FFFF0000"}},"modifiers":[],"slots":{},"eventBindings":{}}"""
+
+private fun document(ops: String, nodes: String): String =
+  """
     {"schema":"compose-ui-builder-document/v1-candidate","id":"paths","title":"Paths",
      "revision":1,
      "catalogPin":{"systemId":"remote-m3","catalogRevision":"candidate",
@@ -125,5 +123,4 @@ class DrawPathCanvasRenderTest {
         "slots":{"ops":[$ops]},"eventBindings":{}},
       $nodes}}
     """
-      .trimIndent()
-}
+    .trimIndent()

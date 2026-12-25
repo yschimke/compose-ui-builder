@@ -1,21 +1,17 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.AdaptiveWearWidget
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.newDocument
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionCollector
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 
-class CatalogRuntimeDocumentTest {
-  private val adaptive =
-    AdaptiveWearWidget.newDocument("meeting", JsonObject(emptyMap()), JsonObject(emptyMap()))
-
-  @Test
-  fun `an adaptive widget reaches the runtime as the Large container it resolves to`() {
+val CatalogRuntimeDocumentTest by testSuite {
+  test("an adaptive widget reaches the runtime as the Large container it resolves to") {
     val sent = adaptive.forCatalogRuntime()
     val root = sent.nodes.getValue(sent.roots.single())
 
@@ -28,14 +24,12 @@ class CatalogRuntimeDocumentTest {
     assertEquals(adaptive.roots, sent.roots)
   }
 
-  @Test
-  fun `any other design is sent as it is`() {
+  test("any other design is sent as it is") {
     val small = AdaptiveWearWidget.resolve(adaptive, WearWidgetScaffoldSize.Small)
     assertSame(small, small.forCatalogRuntime())
   }
 
-  @Test
-  fun `the runtime's inspection keeps only the nodes and slots the designer placed`() {
+  test("the runtime's inspection keeps only the nodes and slots the designer placed") {
     val sent = adaptive.forCatalogRuntime()
     val synthesised = sent.nodes.keys - adaptive.nodes.keys
     assertTrue(synthesised.isNotEmpty(), "resolution adds the layout nodes this test is about")
@@ -54,3 +48,6 @@ class CatalogRuntimeDocumentTest {
     assertEquals(plain, plain.authoredIn(small), "a design sent as it is loses nothing")
   }
 }
+
+private val adaptive =
+  AdaptiveWearWidget.newDocument("meeting", JsonObject(emptyMap()), JsonObject(emptyMap()))

@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.figma
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -13,22 +13,8 @@ import kotlinx.serialization.json.jsonObject
  * A design exported as a Figma scene, read back as though Figma built it unchanged, is the same
  * design: every node keeps its id through the stamp, and everything the map covers survives.
  */
-class FigmaSceneExporterTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val map = FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
-  private val importer = FigmaSnapshotImporter(catalog, map)
-  private val exporter = FigmaSceneExporter(map)
-
-  private val checkout =
-    UiBuilderReducer.replay(
-        importer
-          .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
-          .operations,
-      )
-      .document
-
-  @Test
-  fun `export then import is the identity on the mapped vocabulary`() {
+val FigmaSceneExporterTest by testSuite {
+  test("export then import is the identity on the mapped vocabulary") {
     val scene = exporter.export(checkout)
     val back =
       UiBuilderReducer.replay(importer.import(scene.asSnapshot(), checkout.id).operations).document
@@ -39,8 +25,7 @@ class FigmaSceneExporterTest {
     assertEquals(checkout.nodes.keys, back.nodes.keys)
   }
 
-  @Test
-  fun `a Box child sits where the layout put it, padding included, in frame coordinates`() {
+  test("a Box child sits where the layout put it, padding included, in frame coordinates") {
     val box =
       ee.schimke.composeai.uibuilder.export.UiBuilderNode(
         id = "box",
@@ -99,8 +84,7 @@ class FigmaSceneExporterTest {
     assertEquals(90.0 to 40.0, measured.x to measured.y)
   }
 
-  @Test
-  fun `every scene node is stamped with the design, the revision and its builder id`() {
+  test("every scene node is stamped with the design, the revision and its builder id") {
     val scene = exporter.export(checkout)
     fun walk(node: FigmaSnapshotNode): List<FigmaSnapshotNode> =
       listOf(node) + node.children.flatMap(::walk)
@@ -114,8 +98,7 @@ class FigmaSceneExporterTest {
     }
   }
 
-  @Test
-  fun `a mapped component becomes a kit instance with its label as a property`() {
+  test("a mapped component becomes a kit instance with its label as a property") {
     val pay = exporter.export(checkout).root.children.single { it.id == "figma-10-13" }
     assertEquals("INSTANCE", pay.type)
     val instance = checkNotNull(pay.instance)
@@ -126,8 +109,7 @@ class FigmaSceneExporterTest {
     assertEquals(FigmaSizing.FILL, pay.sizing.horizontal)
   }
 
-  @Test
-  fun `tokens go out as the variables and styles the map names`() {
+  test("tokens go out as the variables and styles the map names") {
     val root = exporter.export(checkout).root
     assertEquals("Schemes/Surface", root.fill?.variable)
     val title = root.children.first()
@@ -135,8 +117,9 @@ class FigmaSceneExporterTest {
     assertEquals("Schemes/On Surface", title.fill?.variable)
   }
 
-  @Test
-  fun `a committed design exports, names what Figma has no counterpart for, and comes back valid`() {
+  test(
+    "a committed design exports, names what Figma has no counterpart for, and comes back valid",
+  ) {
     val gmail =
       UiBuilderReducer.replay(
           Json.parseToJsonElement(resource("/designs/google-gmail-tablet.json")).jsonObject,
@@ -162,7 +145,32 @@ class FigmaSceneExporterTest {
     assertEquals(gmail.nodes.keys, back.nodes.keys, "nothing is dropped")
     assertTrue(scene.diagnostics.any { it.code == FigmaSceneDiagnostic.NOT_REPRESENTABLE })
   }
-
-  private fun resource(path: String): String =
-    checkNotNull(javaClass.getResource(path)) { "missing resource $path" }.readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val map by lazy {
+  FigmaComponentMap.parse(resource("/m3-catalog-figma-map-v1.json"))
+}
+
+private val importer by lazy {
+  FigmaSnapshotImporter(catalog, map)
+}
+
+private val exporter by lazy {
+  FigmaSceneExporter(map)
+}
+
+private val checkout by lazy {
+  UiBuilderReducer.replay(
+      importer
+        .import(FigmaSnapshot.parse(resource("/figma/checkout-snapshot-v1.json")), "checkout")
+        .operations,
+    )
+    .document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()

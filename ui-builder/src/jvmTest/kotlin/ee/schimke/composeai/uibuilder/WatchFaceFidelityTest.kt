@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.WffGradient
 import ee.schimke.composeai.uibuilder.canvas.wffArcSweep
 import ee.schimke.composeai.uibuilder.svg.JvmDocumentRasterizer
@@ -10,7 +11,6 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -23,78 +23,12 @@ import org.jetbrains.skia.Image
  * found missing: gradients in a `<Fill>` or `<Stroke>` (yschimke/watchface-tools#23), an `<Arc>`'s
  * angles (#24), a rotated `<Group>` in the SVG (#25), and where a `<Stroke>` sits (#26).
  */
-class WatchFaceFidelityTest {
-  /** Canvas pixels to a face pixel: a 450px face drawn at 227dp, 2px to the dp. */
-  private val k = 454f / 450f
-
-  private fun export(document: ee.schimke.composeai.uibuilder.export.UiBuilderDocument): Bitmap {
-    val png = JvmDocumentRasterizer.renderPng(document)
-    return Bitmap.makeFromImage(Image.makeFromEncoded(png))
-  }
-
-  private fun svg(document: ee.schimke.composeai.uibuilder.export.UiBuilderDocument, name: String) =
-    JvmSkiaStructuredSvgRecorder.record(document).svg.also {
-      File("build/watchface-renders").mkdirs()
-      File("build/watchface-renders/$name.svg").writeText(it)
-    }
-
-  /** The canvas pixel at face pixel ([x], [y]). */
-  private fun Bitmap.at(x: Float, y: Float) = argb((x * k).roundToInt(), (y * k).roundToInt())
-
-  /** The face pixel [radius] from the centre at WFF angle [degrees] (12 o'clock, clockwise). */
-  private fun polar(radius: Float, degrees: Float): Pair<Float, Float> {
-    val radians = degrees * PI / 180
-    return (225f + radius * sin(radians).toFloat()) to (225f - radius * cos(radians).toFloat())
-  }
-
-  private fun Bitmap.atPolar(radius: Float, degrees: Float) =
-    polar(radius, degrees).let { (x, y) -> at(x, y) }
-
-  private fun close(expected: List<Int>, actual: List<Int>, tolerance: Int = 24) =
-    expected.zip(actual).all { (a, b) -> abs(a - b) <= tolerance }
-
-  /** A part over the whole face holding one `wff/shape` with a fill or stroke of [paint]. */
-  private fun paintedPart(
-    id: String,
-    shape: Map<String, Any>,
-    paint: String,
-    paintProps: Map<String, Any>,
-    gradientXml: String?,
-  ): List<String> = buildList {
-    add(
-      wffNode(
-        id,
-        "wff/part-draw",
-        mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450, "shape" to "none"),
-        mapOf("content" to listOf("$id-shape")),
-      ),
-    )
-    add(wffNode("$id-shape", "wff/shape", shape, mapOf("content" to listOf("$id-paint"))))
-    add(
-      wffNode(
-        "$id-paint",
-        paint,
-        paintProps,
-        if (gradientXml == null) emptyMap() else mapOf("content" to listOf("$id-gradient")),
-      ),
-    )
-    if (gradientXml != null) add(wffNode("$id-gradient", "wff/raw", mapOf("xml" to gradientXml)))
-  }
-
-  private val wholeEllipse =
-    mapOf("shape" to "ellipse", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
-
-  private fun gradientFace(gradientXml: String) =
-    wffFace(
-      listOf("dial"),
-      paintedPart("dial", wholeEllipse, "wff/fill", mapOf("color" to "#ff101214"), gradientXml)
-        .joinToString(","),
-    )
+val WatchFaceFidelityTest by testSuite {
 
   // yschimke/watchface-tools#23
-
-  @Test
-  fun `a radial gradient in a fill is drawn instead of the flat colour, in the canvas and the SVG`() {
+  test(
+    "a radial gradient in a fill is drawn instead of the flat colour, in the canvas and the SVG",
+  ) {
     val face =
       gradientFace(
         """<RadialGradient centerX="190" centerY="160" radius="300" """ +
@@ -120,8 +54,7 @@ class WatchFaceFidelityTest {
     assertFalse("#101214" in svg, "the flat fill colour is not painted under the gradient")
   }
 
-  @Test
-  fun `a linear gradient in a fill runs from its start to its end point`() {
+  test("a linear gradient in a fill runs from its start to its end point") {
     val face =
       gradientFace(
         """<LinearGradient startX="0" startY="225" endX="450" endY="225" """ +
@@ -136,8 +69,7 @@ class WatchFaceFidelityTest {
     assertTrue("<linearGradient" in svg(face, "gradient-linear"))
   }
 
-  @Test
-  fun `a sweep gradient turns clockwise from its start angle at twelve o'clock`() {
+  test("a sweep gradient turns clockwise from its start angle at twelve o'clock") {
     val face =
       gradientFace(
         """<SweepGradient centerX="225" centerY="225" startAngle="0" endAngle="360" """ +
@@ -163,8 +95,7 @@ class WatchFaceFidelityTest {
     assertTrue(fills.any { it and 0xff > 0xf0 && it shr 16 < 0x20 }, "the last colour, blue")
   }
 
-  @Test
-  fun `a translucent sweep is exported without bands where its wedges meet`() {
+  test("a translucent sweep is exported without bands where its wedges meet") {
     // A constant half-transparent red: over the black scene it is ≈128 red everywhere. Wedges that
     // overlapped would paint the overlap twice, ≈191 red, in bands round the dial.
     val face =
@@ -179,8 +110,7 @@ class WatchFaceFidelityTest {
     assertTrue(reds.all { it in 100..138 }, "reds ${reds.min()}..${reds.max()}")
   }
 
-  @Test
-  fun `a sweep on a line's stroke is exported as wedges too`() {
+  test("a sweep on a line's stroke is exported as wedges too") {
     val face =
       wffFace(
         listOf("hand"),
@@ -205,8 +135,7 @@ class WatchFaceFidelityTest {
     assertTrue(pixel[1] > 150 || pixel[3] > 150, "line $pixel")
   }
 
-  @Test
-  fun `a sweep-stroked hairline is exported a device pixel wide, as the editor draws it`() {
+  test("a sweep-stroked hairline is exported a device pixel wide, as the editor draws it") {
     // thickness 0: Skia draws a hairline, one device pixel wide, so the export band must not be
     // zero-area. A line and a rectangle, both white all round.
     val white =
@@ -255,8 +184,7 @@ class WatchFaceFidelityTest {
     }
   }
 
-  @Test
-  fun `a sweep stroke as wide as its shape is exported as wedges, not dropped`() {
+  test("a sweep stroke as wide as its shape is exported as wedges, not dropped") {
     // A 60px stroke on a 100px rectangle leaves no hole; it still paints the sweep in the SVG.
     val face =
       wffFace(
@@ -283,8 +211,7 @@ class WatchFaceFidelityTest {
     assertEquals(listOf(255, 0, 0, 0), bitmap.at(150f, 150f))
   }
 
-  @Test
-  fun `two sweep stops at one position make a hard edge, whichever way it turns`() {
+  test("two sweep stops at one position make a hard edge, whichever way it turns") {
     // Red for the first half turn, blue for the second, from three o'clock (WFF 90°).
     for (direction in listOf("CLOCKWISE", "COUNTER_CLOCKWISE")) {
       val face =
@@ -308,8 +235,7 @@ class WatchFaceFidelityTest {
     }
   }
 
-  @Test
-  fun `a sweep-stroked round rectangle has the editor's corners in the export`() {
+  test("a sweep-stroked round rectangle has the editor's corners in the export") {
     // 100px square, corner radius 20, stroke 10: the editor's outside corner is radius 25.
     val face =
       wffFace(
@@ -345,8 +271,7 @@ class WatchFaceFidelityTest {
     assertTrue(differing <= 1, "$differing pixels differ along the corner")
   }
 
-  @Test
-  fun `a sweep-stroked oval that is not a circle has the editor's outline in the export`() {
+  test("a sweep-stroked oval that is not a circle has the editor's outline in the export") {
     // A flat oval with a thick stroke: its edges are offset curves, not ovals.
     val face =
       wffFace(
@@ -376,8 +301,7 @@ class WatchFaceFidelityTest {
     assertTrue(differing < lit / 50, "$differing of $lit pixels differ")
   }
 
-  @Test
-  fun `a thick sweep-stroked elliptical arc keeps its square ends in the export`() {
+  test("a thick sweep-stroked elliptical arc keeps its square ends in the export") {
     // 400×160, stroke 80 (it fills the hole), 135° to 225°: the ends are cut along the oval's
     // normals, not through its centre.
     val face =
@@ -415,8 +339,7 @@ class WatchFaceFidelityTest {
     assertTrue(differing < lit / 25, "$differing of $lit pixels differ")
   }
 
-  @Test
-  fun `a thick sweep-stroked circular arc past half a turn keeps its stroke near the centre`() {
+  test("a thick sweep-stroked circular arc past half a turn keeps its stroke near the centre") {
     // 300×300, stroke 180: the centre line's radius (60) is under the half width (90), so the
     // stroke covers points near the centre at angles outside the arc's sector.
     val face =
@@ -454,8 +377,7 @@ class WatchFaceFidelityTest {
     assertTrue(differing < lit / 25, "$differing of $lit pixels differ")
   }
 
-  @Test
-  fun `a gradient in a stroke paints the stroke`() {
+  test("a gradient in a stroke paints the stroke") {
     val face =
       wffFace(
         listOf("ring"),
@@ -477,8 +399,7 @@ class WatchFaceFidelityTest {
     assertEquals(listOf(255, 0, 0, 0), bitmap.at(225f, 225f))
   }
 
-  @Test
-  fun `a gradient's attributes are read with their XML entities decoded`() {
+  test("a gradient's attributes are read with their XML entities decoded") {
     // `<` and `&` in an expression are written as entities in the XML the node carries. At the
     // preview's 10:08:32, [SECOND] < 30 is false, so the radius is 50.
     val radial =
@@ -510,8 +431,7 @@ class WatchFaceFidelityTest {
     assertEquals(2, literal.colors.size)
   }
 
-  @Test
-  fun `a gradient whose colours are configuration references falls back to the flat colour`() {
+  test("a gradient whose colours are configuration references falls back to the flat colour") {
     assertEquals(
       null,
       WffGradient.parse(
@@ -525,8 +445,7 @@ class WatchFaceFidelityTest {
     assertTrue(close(listOf(255, 0x10, 0x12, 0x14), renderWffFace(face).at(225f, 225f), 2))
   }
 
-  @Test
-  fun `positions are spread evenly when absent and ignored when they do not match the colours`() {
+  test("positions are spread evenly when absent and ignored when they do not match the colours") {
     val even =
       assertNotNull(
         WffGradient.parse("""<LinearGradient colors="#ff000000 #ff111111 #ff222222"/>"""),
@@ -539,35 +458,7 @@ class WatchFaceFidelityTest {
     assertEquals(listOf(0f, 1f), mismatched.positions)
   }
 
-  // yschimke/watchface-tools#24
-
-  /** The issue's repro: a part over the face with an inline `arc`, 0° to 90°. */
-  private fun legacyArc(extra: Map<String, Any> = emptyMap()) =
-    wffFace(
-      listOf("arc"),
-      wffNode(
-        "arc",
-        "wff/part-draw",
-        mapOf(
-          "shape" to "arc",
-          "x" to 0,
-          "y" to 0,
-          "width" to 450,
-          "height" to 450,
-          "centerX" to 225,
-          "centerY" to 225,
-          "shapeWidth" to 401,
-          "shapeHeight" to 401,
-          "startAngle" to 0,
-          "endAngle" to 90,
-          "strokeColor" to "#ff00a19c",
-          "strokeWidth" to 25,
-        ) + extra,
-      ),
-    )
-
-  @Test
-  fun `an arc is drawn from twelve to three o'clock, not as a whole ring`() {
+  test("an arc is drawn from twelve to three o'clock, not as a whole ring") {
     val face = legacyArc()
     val teal = listOf(255, 0x00, 0xa1, 0x9c)
     // The stroke sits inside the arc's 401px oval, as an ellipse's does: radius 200.5 - 12.5.
@@ -589,8 +480,7 @@ class WatchFaceFidelityTest {
     assertTrue(Regex("<path[^>]*stroke=\"#00A19C\"").containsMatchIn(svg), svg)
   }
 
-  @Test
-  fun `a counter-clockwise arc runs the other way round from its start to its end`() {
+  test("a counter-clockwise arc runs the other way round from its start to its end") {
     val face = legacyArc(mapOf("direction" to "COUNTER_CLOCKWISE"))
     val bitmap = renderWffFace(face, "arc-ccw")
     val teal = listOf(255, 0x00, 0xa1, 0x9c)
@@ -601,8 +491,7 @@ class WatchFaceFidelityTest {
     assertEquals(listOf(255, 0, 0, 0), bitmap.atPolar(188f, 45f))
   }
 
-  @Test
-  fun `a wff shape arc reads its oval from its centre and size`() {
+  test("a wff shape arc reads its oval from its centre and size") {
     val face =
       wffFace(
         listOf("gauge"),
@@ -633,8 +522,7 @@ class WatchFaceFidelityTest {
     assertEquals(listOf(255, 0, 0, 0), bitmap.atPolar(140f, 180f))
   }
 
-  @Test
-  fun `arc sweeps follow the WFF conventions`() {
+  test("arc sweeps follow the WFF conventions") {
     assertEquals(90f, wffArcSweep(0f, 90f, clockwise = true))
     assertEquals(300f, wffArcSweep(-150f, 150f, clockwise = true))
     assertEquals(360f, wffArcSweep(0f, 360f, clockwise = true))
@@ -648,44 +536,7 @@ class WatchFaceFidelityTest {
     assertEquals(0f, wffArcSweep(90f, 90f, clockwise = false))
   }
 
-  // yschimke/watchface-tools#25
-
-  private fun rotatedTickFace() =
-    wffFace(
-      listOf("group"),
-      listOf(
-          wffNode(
-            "group",
-            "wff/group",
-            mapOf(
-              "x" to 0,
-              "y" to 0,
-              "width" to 450,
-              "height" to 450,
-              "angle" to 90,
-              "pivotX" to 0.5,
-              "pivotY" to 0.5,
-            ),
-            mapOf("content" to listOf("tick")),
-          ),
-          wffNode(
-            "tick",
-            "wff/part-draw",
-            mapOf(
-              "x" to 215,
-              "y" to 10,
-              "width" to 20,
-              "height" to 60,
-              "shape" to "rectangle",
-              "fillColor" to "#ffffffff",
-            ),
-          ),
-        )
-        .joinToString(","),
-    )
-
-  @Test
-  fun `a rotated group is drawn rotated by the editor and both exports`() {
+  test("a rotated group is drawn rotated by the editor and both exports") {
     val face = rotatedTickFace()
     // The tick is authored at twelve o'clock and the group turns it a quarter to three.
     for ((name, bitmap) in
@@ -695,8 +546,7 @@ class WatchFaceFidelityTest {
     }
   }
 
-  @Test
-  fun `an export turns a group with a canvas transform the SVG keeps, not a layer`() {
+  test("an export turns a group with a canvas transform the SVG keeps, not a layer") {
     val face = rotatedTickFace()
     val svg = svg(face, "group-rotated")
     // A quarter turn: matrix(0 1 -1 0 …), however Skia rounds the zeros.
@@ -715,8 +565,7 @@ class WatchFaceFidelityTest {
     assertEquals(10 * 227 / 450.0, tick.y, 0.6)
   }
 
-  @Test
-  fun `a translucent turned part keeps the ends that leave its own box in the export`() {
+  test("a translucent turned part keeps the ends that leave its own box in the export") {
     // A 20×60 tick at 215..235 × 10..70, turned a quarter about its centre (225, 40) at half
     // opacity: it lies across 195..255 × 30..50, mostly outside its own box.
     val face =
@@ -748,8 +597,7 @@ class WatchFaceFidelityTest {
     }
   }
 
-  @Test
-  fun `a thick sweep-stroked full-turn arc is exported as the editor strokes it`() {
+  test("a thick sweep-stroked full-turn arc is exported as the editor strokes it") {
     // 300×300, stroke 180, all the way round: the centre line's radius (60) is under the half
     // width (90). The editor's stroke (Skia's, as a device's is) leaves a hole of radius 30 at
     // the centre, and the export has the same one.
@@ -788,8 +636,7 @@ class WatchFaceFidelityTest {
     }
   }
 
-  @Test
-  fun `a scaled group is drawn scaled by the editor and both exports`() {
+  test("a scaled group is drawn scaled by the editor and both exports") {
     // The tick at 215..235 × 10..70, halved about the face's centre, lands at 220..230 × 117..147.
     val face =
       wffFace(
@@ -832,9 +679,7 @@ class WatchFaceFidelityTest {
   }
 
   // yschimke/watchface-tools#26
-
-  @Test
-  fun `an ellipse's stroke lies inside its bounds, as the format's samples lay out rings`() {
+  test("an ellipse's stroke lies inside its bounds, as the format's samples lay out rings") {
     // As `Weather`'s BackgroundContour: a 10px stroke on the 450px ellipse, its content group at
     // x=10. The ring covers radius 215 to 225, not 220 to 230.
     val face =
@@ -856,3 +701,133 @@ class WatchFaceFidelityTest {
     }
   }
 }
+
+/** Canvas pixels to a face pixel: a 450px face drawn at 227dp, 2px to the dp. */
+private val k = 454f / 450f
+
+private fun export(document: ee.schimke.composeai.uibuilder.export.UiBuilderDocument): Bitmap {
+  val png = JvmDocumentRasterizer.renderPng(document)
+  return Bitmap.makeFromImage(Image.makeFromEncoded(png))
+}
+
+private fun svg(document: ee.schimke.composeai.uibuilder.export.UiBuilderDocument, name: String) =
+  JvmSkiaStructuredSvgRecorder.record(document).svg.also {
+    File("build/watchface-renders").mkdirs()
+    File("build/watchface-renders/$name.svg").writeText(it)
+  }
+
+/** The canvas pixel at face pixel ([x], [y]). */
+private fun Bitmap.at(x: Float, y: Float) = argb((x * k).roundToInt(), (y * k).roundToInt())
+
+/** The face pixel [radius] from the centre at WFF angle [degrees] (12 o'clock, clockwise). */
+private fun polar(radius: Float, degrees: Float): Pair<Float, Float> {
+  val radians = degrees * PI / 180
+  return (225f + radius * sin(radians).toFloat()) to (225f - radius * cos(radians).toFloat())
+}
+
+private fun Bitmap.atPolar(radius: Float, degrees: Float) =
+  polar(radius, degrees).let { (x, y) -> at(x, y) }
+
+private fun close(expected: List<Int>, actual: List<Int>, tolerance: Int = 24) =
+  expected.zip(actual).all { (a, b) -> abs(a - b) <= tolerance }
+
+/** A part over the whole face holding one `wff/shape` with a fill or stroke of [paint]. */
+private fun paintedPart(
+  id: String,
+  shape: Map<String, Any>,
+  paint: String,
+  paintProps: Map<String, Any>,
+  gradientXml: String?,
+): List<String> = buildList {
+  add(
+    wffNode(
+      id,
+      "wff/part-draw",
+      mapOf("x" to 0, "y" to 0, "width" to 450, "height" to 450, "shape" to "none"),
+      mapOf("content" to listOf("$id-shape")),
+    ),
+  )
+  add(wffNode("$id-shape", "wff/shape", shape, mapOf("content" to listOf("$id-paint"))))
+  add(
+    wffNode(
+      "$id-paint",
+      paint,
+      paintProps,
+      if (gradientXml == null) emptyMap() else mapOf("content" to listOf("$id-gradient")),
+    ),
+  )
+  if (gradientXml != null) add(wffNode("$id-gradient", "wff/raw", mapOf("xml" to gradientXml)))
+}
+
+private val wholeEllipse =
+  mapOf("shape" to "ellipse", "x" to 0, "y" to 0, "width" to 450, "height" to 450)
+
+private fun gradientFace(gradientXml: String) =
+  wffFace(
+    listOf("dial"),
+    paintedPart("dial", wholeEllipse, "wff/fill", mapOf("color" to "#ff101214"), gradientXml)
+      .joinToString(","),
+  )
+
+// yschimke/watchface-tools#24
+
+/** The issue's repro: a part over the face with an inline `arc`, 0° to 90°. */
+private fun legacyArc(extra: Map<String, Any> = emptyMap()) =
+  wffFace(
+    listOf("arc"),
+    wffNode(
+      "arc",
+      "wff/part-draw",
+      mapOf(
+        "shape" to "arc",
+        "x" to 0,
+        "y" to 0,
+        "width" to 450,
+        "height" to 450,
+        "centerX" to 225,
+        "centerY" to 225,
+        "shapeWidth" to 401,
+        "shapeHeight" to 401,
+        "startAngle" to 0,
+        "endAngle" to 90,
+        "strokeColor" to "#ff00a19c",
+        "strokeWidth" to 25,
+      ) + extra,
+    ),
+  )
+
+// yschimke/watchface-tools#25
+
+private fun rotatedTickFace() =
+  wffFace(
+    listOf("group"),
+    listOf(
+        wffNode(
+          "group",
+          "wff/group",
+          mapOf(
+            "x" to 0,
+            "y" to 0,
+            "width" to 450,
+            "height" to 450,
+            "angle" to 90,
+            "pivotX" to 0.5,
+            "pivotY" to 0.5,
+          ),
+          mapOf("content" to listOf("tick")),
+        ),
+        wffNode(
+          "tick",
+          "wff/part-draw",
+          mapOf(
+            "x" to 215,
+            "y" to 10,
+            "width" to 20,
+            "height" to 60,
+            "shape" to "rectangle",
+            "fillColor" to "#ffffffff",
+          ),
+        ),
+      )
+      .joinToString(","),
+  )

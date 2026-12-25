@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.mcpapp
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignFiles
 import ee.schimke.composeai.uibuilder.local.LocalDesignFixtures
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -24,121 +24,8 @@ import kotlinx.serialization.json.put
  * of [McpAppDesignSession] running over them — the revision as the etag, conflicts, read-only, and
  * following edits made elsewhere.
  */
-class McpAppServerDesignBridgeTest {
-  private val seedText = UidDesignFiles.encode(LocalDesignFixtures.document())
-  private val seed = UidDesignFiles.decode(seedText)
-
-  /** The server's side of the four editor tools, for one design. */
-  private class FakeServer(document: String) : McpAppToolCaller {
-    var document: JsonObject = Json.parseToJsonElement(document).jsonObject
-    var revision = 7L
-    var writable = true
-    var awaitOffered = true
-
-    /** How many of the next reads fail, as a dropped connection would. */
-    var failingReads = 0
-
-    /** How many of the next waits time out in the transport, as a request-local cancellation. */
-    var timedOutWaits = 0
-    val calls = mutableListOf<Pair<String, JsonObject>>()
-
-    /** What each await answers, in turn; null means "nothing changed". */
-    val awaits = ArrayDeque<Long?>()
-    var onAwait: (() -> Unit)? = null
-
-    fun externalSave(title: String) {
-      document = JsonObject(document + ("title" to JsonPrimitive(title)))
-      revision++
-    }
-
-    override suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
-      calls += name to arguments
-      assertEquals("home", arguments["designId"]?.jsonPrimitive?.content)
-      return when (name) {
-        McpAppServerDesignBridge.READ_TOOL ->
-          if (failingReads > 0) {
-            failingReads--
-            error("connection reset")
-          } else
-            buildJsonObject {
-              put("designId", "home")
-              put("title", "Home")
-              put("revision", revision)
-              put("writable", writable)
-              put("document", document)
-            }
-        McpAppServerDesignBridge.WRITE_TOOL -> {
-          val base = arguments["baseRevision"]!!.jsonPrimitive.long
-          when {
-            !writable -> buildJsonObject { put("outcome", "read-only") }
-            base != revision ->
-              buildJsonObject {
-                put("outcome", "conflict")
-                put("revision", revision)
-              }
-            else -> {
-              document = arguments["document"]!!.jsonObject
-              revision++
-              buildJsonObject {
-                put("outcome", "saved")
-                put("revision", revision)
-              }
-            }
-          }
-        }
-        McpAppServerDesignBridge.AWAIT_TOOL -> {
-          if (!awaitOffered) error("Unknown tool '$name'")
-          if (arguments["waitSeconds"]!!.jsonPrimitive.content == "0") {
-            return buildJsonObject {
-              put("revision", revision)
-              put("changed", false)
-            }
-          }
-          if (timedOutWaits > 0) {
-            timedOutWaits--
-            throw kotlinx.coroutines.CancellationException("Timed out waiting for 60000 ms")
-          }
-          onAwait?.invoke()
-          val next = if (awaits.isEmpty()) null else awaits.removeFirst()
-          buildJsonObject {
-            put("revision", next ?: revision)
-            put("changed", next != null)
-          }
-        }
-        else -> error("unexpected tool $name")
-      }
-    }
-  }
-
-  private class NoHost : McpAppBridge {
-    val contexts = mutableListOf<McpAppModelContext>()
-
-    override suspend fun read(uri: String) = error("the host owns no file here")
-
-    override suspend fun write(uri: String, text: String, ifMatch: String?) = error("no file")
-
-    override suspend fun subscribe(uri: String) = error("no file")
-
-    override suspend fun unsubscribe(uri: String) = error("no file")
-
-    override suspend fun updateModelContext(context: McpAppModelContext) {
-      contexts += context
-    }
-
-    override suspend fun sendMessage(message: McpAppMessage) = Unit
-  }
-
-  private val file = McpAppServerDesignBridge.designFile("home")
-
-  private fun opened(server: FakeServer): Pair<McpAppServerDesignBridge, McpAppDesignSession> {
-    val bridge = McpAppServerDesignBridge(server, NoHost())
-    val session = McpAppDesignSession(bridge, file)
-    runImmediate { session.open() }
-    return bridge to session
-  }
-
-  @Test
-  fun `the opening tool input names a design`() {
+val McpAppServerDesignBridgeTest by testSuite {
+  test("the opening tool input names a design") {
     val params = Json.parseToJsonElement("""{"arguments":{"designId":"home"}}""").jsonObject
     assertEquals("home", McpAppServerDesignBridge.parseDesignInput(params))
     // A file input, and an empty id, are not a server design.
@@ -155,8 +42,7 @@ class McpAppServerDesignBridgeTest {
     )
   }
 
-  @Test
-  fun `opening reads the design through the editor tool, with the revision as its etag`() {
+  test("opening reads the design through the editor tool, with the revision as its etag") {
     val server = FakeServer(seedText)
     val (_, session) = opened(server)
 
@@ -170,8 +56,7 @@ class McpAppServerDesignBridgeTest {
     )
   }
 
-  @Test
-  fun `a save sends the whole document against the revision it was read at`() {
+  test("a save sends the whole document against the revision it was read at") {
     val server = FakeServer(seedText)
     val (_, session) = opened(server)
     session.edited(seed.copy(title = "Edited"))
@@ -186,8 +71,7 @@ class McpAppServerDesignBridgeTest {
     assertNull(session.state.notice)
   }
 
-  @Test
-  fun `a save that meets somebody else's revision is a conflict, and overwrite names theirs`() {
+  test("a save that meets somebody else's revision is a conflict, and overwrite names theirs") {
     val server = FakeServer(seedText)
     val (_, session) = opened(server)
     server.externalSave("Theirs")
@@ -203,8 +87,7 @@ class McpAppServerDesignBridgeTest {
     assertEquals("9", session.state.etag)
   }
 
-  @Test
-  fun `a design this person may only read is opened read-only and never written`() {
+  test("a design this person may only read is opened read-only and never written") {
     val server = FakeServer(seedText).apply { writable = false }
     val (_, session) = opened(server)
     assertEquals(McpAppNotice.ReadOnly, session.state.notice)
@@ -213,8 +96,7 @@ class McpAppServerDesignBridgeTest {
     assertTrue(server.calls.none { it.first == McpAppServerDesignBridge.WRITE_TOOL })
   }
 
-  @Test
-  fun `a save refused as read-only turns the editor read-only`() {
+  test("a save refused as read-only turns the editor read-only") {
     val server = FakeServer(seedText)
     val (_, session) = opened(server)
     // Access was taken away after the design opened.
@@ -226,16 +108,14 @@ class McpAppServerDesignBridgeTest {
     assertFalse(session.state.writable)
   }
 
-  @Test
-  fun `without the await tool the design opens, but does not claim to follow edits`() {
+  test("without the await tool the design opens, but does not claim to follow edits") {
     val server = FakeServer(seedText).apply { awaitOffered = false }
     val (_, session) = opened(server)
     assertEquals(seed, session.state.document)
     assertFalse(session.state.live)
   }
 
-  @Test
-  fun `an edit made elsewhere is followed into a clean editor, and its own save is not`() {
+  test("an edit made elsewhere is followed into a clean editor, and its own save is not") {
     val server = FakeServer(seedText)
     val (bridge, session) = opened(server)
     session.edited(seed.copy(title = "Mine"))
@@ -268,8 +148,7 @@ class McpAppServerDesignBridgeTest {
     assertEquals(8L, firstWait.first().second["afterRevision"]!!.jsonPrimitive.long)
   }
 
-  @Test
-  fun `a tool error is an error, with the server's text`() {
+  test("a tool error is an error, with the server's text") {
     val transport =
       object : McpAppTransport {
         override suspend fun request(method: String, params: JsonObject): JsonElement {
@@ -288,8 +167,7 @@ class McpAppServerDesignBridgeTest {
     assertEquals("design 'home' not found", failure.message)
   }
 
-  @Test
-  fun `a result without structured content falls back to its text block's JSON`() {
+  test("a result without structured content falls back to its text block's JSON") {
     val transport =
       object : McpAppTransport {
         override suspend fun request(method: String, params: JsonObject): JsonElement =
@@ -304,8 +182,7 @@ class McpAppServerDesignBridgeTest {
     assertIs<JsonObject>(result)
   }
 
-  @Test
-  fun `a selection in a server design tells the agent to use the UI-builder tools, not a file`() {
+  test("a selection in a server design tells the agent to use the UI-builder tools, not a file") {
     val context =
       McpAppSelectionContext.of(file, seed, seed.nodes.keys.first())
         .content
@@ -325,8 +202,7 @@ class McpAppServerDesignBridgeTest {
     assertTrue("design file" in fileContext, fileContext)
   }
 
-  @Test
-  fun `the capability probe names a revision that survives JSON-parse in a browser`() {
+  test("the capability probe names a revision that survives JSON-parse in a browser") {
     val server = FakeServer(seedText)
     opened(server)
     val probe = server.calls.first { it.first == McpAppServerDesignBridge.AWAIT_TOOL }.second
@@ -337,8 +213,7 @@ class McpAppServerDesignBridgeTest {
     assertEquals(after.toDouble().toLong(), after)
   }
 
-  @Test
-  fun `a newer revision whose read fails is read again, not skipped`() {
+  test("a newer revision whose read fails is read again, not skipped") {
     val server = FakeServer(seedText)
     val bridge = McpAppServerDesignBridge(server, NoHost(), pause = {})
     val session = McpAppDesignSession(bridge, file)
@@ -370,8 +245,7 @@ class McpAppServerDesignBridgeTest {
     assertEquals(listOf(7L, 7L, 8L), waitsAfter)
   }
 
-  @Test
-  fun `a wait that times out in the transport is retried, and following goes on`() {
+  test("a wait that times out in the transport is retried, and following goes on") {
     val server = FakeServer(seedText)
     val bridge = McpAppServerDesignBridge(server, NoHost(), pause = {})
     val session = McpAppDesignSession(bridge, file)
@@ -393,4 +267,117 @@ class McpAppServerDesignBridgeTest {
     assertEquals("Agent's", session.state.document?.title)
     assertEquals("8", session.state.etag)
   }
+}
+
+/** The server's side of the four editor tools, for one design. */
+private class FakeServer(document: String) : McpAppToolCaller {
+  var document: JsonObject = Json.parseToJsonElement(document).jsonObject
+  var revision = 7L
+  var writable = true
+  var awaitOffered = true
+
+  /** How many of the next reads fail, as a dropped connection would. */
+  var failingReads = 0
+
+  /** How many of the next waits time out in the transport, as a request-local cancellation. */
+  var timedOutWaits = 0
+  val calls = mutableListOf<Pair<String, JsonObject>>()
+
+  /** What each await answers, in turn; null means "nothing changed". */
+  val awaits = ArrayDeque<Long?>()
+  var onAwait: (() -> Unit)? = null
+
+  fun externalSave(title: String) {
+    document = JsonObject(document + ("title" to JsonPrimitive(title)))
+    revision++
+  }
+
+  override suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
+    calls += name to arguments
+    assertEquals("home", arguments["designId"]?.jsonPrimitive?.content)
+    return when (name) {
+      McpAppServerDesignBridge.READ_TOOL ->
+        if (failingReads > 0) {
+          failingReads--
+          error("connection reset")
+        } else
+          buildJsonObject {
+            put("designId", "home")
+            put("title", "Home")
+            put("revision", revision)
+            put("writable", writable)
+            put("document", document)
+          }
+      McpAppServerDesignBridge.WRITE_TOOL -> {
+        val base = arguments["baseRevision"]!!.jsonPrimitive.long
+        when {
+          !writable -> buildJsonObject { put("outcome", "read-only") }
+          base != revision ->
+            buildJsonObject {
+              put("outcome", "conflict")
+              put("revision", revision)
+            }
+          else -> {
+            document = arguments["document"]!!.jsonObject
+            revision++
+            buildJsonObject {
+              put("outcome", "saved")
+              put("revision", revision)
+            }
+          }
+        }
+      }
+      McpAppServerDesignBridge.AWAIT_TOOL -> {
+        if (!awaitOffered) error("Unknown tool '$name'")
+        if (arguments["waitSeconds"]!!.jsonPrimitive.content == "0") {
+          return buildJsonObject {
+            put("revision", revision)
+            put("changed", false)
+          }
+        }
+        if (timedOutWaits > 0) {
+          timedOutWaits--
+          throw kotlinx.coroutines.CancellationException("Timed out waiting for 60000 ms")
+        }
+        onAwait?.invoke()
+        val next = if (awaits.isEmpty()) null else awaits.removeFirst()
+        buildJsonObject {
+          put("revision", next ?: revision)
+          put("changed", next != null)
+        }
+      }
+      else -> error("unexpected tool $name")
+    }
+  }
+}
+
+private class NoHost : McpAppBridge {
+  val contexts = mutableListOf<McpAppModelContext>()
+
+  override suspend fun read(uri: String) = error("the host owns no file here")
+
+  override suspend fun write(uri: String, text: String, ifMatch: String?) = error("no file")
+
+  override suspend fun subscribe(uri: String) = error("no file")
+
+  override suspend fun unsubscribe(uri: String) = error("no file")
+
+  override suspend fun updateModelContext(context: McpAppModelContext) {
+    contexts += context
+  }
+
+  override suspend fun sendMessage(message: McpAppMessage) = Unit
+}
+
+private val seedText = UidDesignFiles.encode(LocalDesignFixtures.document())
+
+private val seed = UidDesignFiles.decode(seedText)
+
+private val file = McpAppServerDesignBridge.designFile("home")
+
+private fun opened(server: FakeServer): Pair<McpAppServerDesignBridge, McpAppDesignSession> {
+  val bridge = McpAppServerDesignBridge(server, NoHost())
+  val session = McpAppDesignSession(bridge, file)
+  runImmediate { session.open() }
+  return bridge to session
 }

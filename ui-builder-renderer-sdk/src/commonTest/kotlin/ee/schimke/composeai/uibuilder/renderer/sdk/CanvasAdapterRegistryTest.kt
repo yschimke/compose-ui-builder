@@ -1,17 +1,16 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
 import androidx.compose.ui.Modifier
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CanvasAdapterRegistryTest {
-  @Test
-  fun `a registry rejects duplicate adapter ids`() {
+val CanvasAdapterRegistryTest by testSuite {
+  test("a registry rejects duplicate adapter ids") {
     assertFailsWith<IllegalArgumentException> {
       canvasAdapterRegistry {
         register("catalog/text") {}
@@ -20,8 +19,7 @@ class CanvasAdapterRegistryTest {
     }
   }
 
-  @Test
-  fun `independent donor registries compose without copying adapters`() {
+  test("independent donor registries compose without copying adapters") {
     val catalog = canvasAdapterRegistry { register("catalog/button") {} }
     val foundation = canvasAdapterRegistry { register("foundation/column") {} }
 
@@ -31,16 +29,14 @@ class CanvasAdapterRegistryTest {
     assertNotNull(combined["foundation/column"])
   }
 
-  @Test
-  fun `composed registries reject an ambiguous adapter id`() {
+  test("composed registries reject an ambiguous adapter id") {
     val first = canvasAdapterRegistry { register("shared/text") {} }
     val second = canvasAdapterRegistry { register("shared/text") {} }
 
     assertFailsWith<IllegalArgumentException> { first + second }
   }
 
-  @Test
-  fun `an adapter updates only the state variable bound to its property`() {
+  test("an adapter updates only the state variable bound to its property") {
     val updates = mutableListOf<Pair<String, String?>>()
     val scope =
       CanvasNodeScope(

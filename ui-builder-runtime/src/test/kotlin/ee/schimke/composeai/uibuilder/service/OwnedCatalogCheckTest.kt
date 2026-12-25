@@ -1,19 +1,18 @@
 package ee.schimke.composeai.uibuilder.service
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 
 /**
  * [OwnedCatalogCheck]; the per-catalog answers are the gap ledger in [CatalogCutoverReadinessTest].
  */
-class OwnedCatalogCheckTest {
+val OwnedCatalogCheckTest by testSuite {
 
   /**
    * Owning a catalog with no platform is refused, so the check reports that rather than throwing.
    */
-  @Test
-  fun `a published catalog that declares no platform is a finding, not a crash`() {
+  test("a published catalog that declares no platform is a finding, not a crash") {
     val wear = CatalogCutoverFixtures.catalog("wear-m3")
     val unplatformed =
       wear

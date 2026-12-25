@@ -1,35 +1,19 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class RemoteJsonRepetitionTest {
-  private fun obj(source: String) = Json.parseToJsonElement(source).jsonObject
-
-  private fun emitted(document: UiBuilderDocument) =
-    assertIs<RemoteDocumentJsonExporter.Result.Emitted>(RemoteDocumentJsonExporter.export(document))
-
-  private fun refused(document: UiBuilderDocument, reason: String) {
-    val result =
-      assertIs<RemoteDocumentJsonExporter.Result.Refused>(
-        RemoteDocumentJsonExporter.export(document),
-      )
-    assertTrue(result.reasons.any { reason in it }, result.reasons.joinToString())
-  }
-
-  private fun edit(
-    document: UiBuilderDocument,
-    id: String,
-    transform: (UiBuilderNode) -> UiBuilderNode,
-  ) = document.copy(nodes = document.nodes + (id to transform(document.nodes.getValue(id))))
-
-  private fun rows(document: UiBuilderDocument, value: JsonElement) =
-    edit(document, "loop") { it.copy(properties = JsonObject(it.properties + ("data" to value))) }
-
-  @Test
-  fun `empty rows retain the loop wrapper and do not draw a template`() {
+val RemoteJsonRepetitionTest by testSuite {
+  test("empty rows retain the loop wrapper and do not draw a template") {
     val source =
-      emitted(rows(remoteJsonRepetitionFixture(1), obj("""{"type":"list","values":[]}"""))).source
+      emitted(
+          rows(
+            remoteJsonRepetitionFixture(1),
+            objRemoteJsonRepetition("""{"type":"list","values":[]}"""),
+          ),
+        )
+        .source
     val loop =
       Json.parseToJsonElement(source)
         .jsonObject
@@ -46,8 +30,7 @@ class RemoteJsonRepetitionTest {
     assertContains(loop.getValue("modifiers").toString(), "spacedBy")
   }
 
-  @Test
-  fun `each repeated selection allocates distinct compiler expressions`() {
+  test("each repeated selection allocates distinct compiler expressions") {
     val base = remoteJsonRepetitionFixture(1)
     val nested =
       edit(base, "row") { it.copy(slots = mapOf("children" to listOf("indicator"))) }
@@ -61,11 +44,10 @@ class RemoteJsonRepetitionTest {
     assertEquals(3, Regex("\"type\":\"stateLayout\"").findAll(source).count())
   }
 
-  @Test
-  fun `component argument scope does not fall back to outer rows`() {
+  test("component argument scope does not fall back to outer rows") {
     val missing =
       edit(remoteJsonRepetitionFixture(1), "place") {
-        it.copy(component = obj("""{"componentKey":"pair","arguments":{}}"""))
+        it.copy(component = objRemoteJsonRepetition("""{"componentKey":"pair","arguments":{}}"""))
       }
     refused(
       missing,
@@ -75,7 +57,7 @@ class RemoteJsonRepetitionTest {
       edit(remoteJsonRepetitionFixture(1), "place") {
         it.copy(
           component =
-            obj(
+            objRemoteJsonRepetition(
               """{"componentKey":"pair","arguments":{"spacing":{"type":"binding","value":{}}}}""",
             ),
         )
@@ -83,8 +65,7 @@ class RemoteJsonRepetitionTest {
     refused(malformed, "nodes.place.component.arguments.spacing")
   }
 
-  @Test
-  fun `nested loop rows shadow outer bindings`() {
+  test("nested loop rows shadow outer bindings") {
     val base = remoteJsonRepetitionFixture(1)
     val outer =
       base.nodes.getValue("loop").copy(id = "outer", slots = mapOf("template" to listOf("loop")))
@@ -94,12 +75,11 @@ class RemoteJsonRepetitionTest {
     assertEquals(3, Regex("\"spacedBy\":16.0").findAll(source).count())
   }
 
-  @Test
-  fun `row values must match the property they bind`() {
+  test("row values must match the property they bind") {
     refused(
       rows(
         remoteJsonRepetitionFixture(1),
-        obj(
+        objRemoteJsonRepetition(
           """{"type":"list","values":[{"type":"object","fields":{"gap":{"type":"string","value":"wide"}}}]}""",
         ),
       ),
@@ -107,29 +87,37 @@ class RemoteJsonRepetitionTest {
     )
   }
 
-  @Test
-  fun `malformed rows and dynamic data are located refusals`() {
-    for (value in
-      listOf(
-        """{"type":"state","variable":"rows"}""",
-        """{"type":"list","values":{},"extra":1}""",
-        """{"type":"list","values":[{"type":"object","fields":[],"ignored":1}]}""",
-      )) refused(rows(remoteJsonRepetitionFixture(1), obj(value)), "nodes.loop.properties.data")
+  for (value in
+    listOf(
+      """{"type":"state","variable":"rows"}""",
+      """{"type":"list","values":{},"extra":1}""",
+      """{"type":"list","values":[{"type":"object","fields":[],"ignored":1}]}""",
+    )) {
+    test("malformed rows and dynamic data are located refusals: $value") {
+      refused(
+        rows(remoteJsonRepetitionFixture(1), objRemoteJsonRepetition(value)),
+        "nodes.loop.properties.data",
+      )
+    }
   }
 
-  @Test
-  fun `placements retain supported actions but refuse dropped fields`() {
+  test("placements retain supported actions but refuse dropped fields") {
     val base = remoteJsonRepetitionFixture(1)
     val clickable =
       edit(base, "place") { it.copy(eventBindings = base.nodes.getValue("red").eventBindings) }
     assertEquals(9, Regex("\"onClick\"").findAll(emitted(clickable).source).count())
     refused(
-      edit(base, "place") { it.copy(properties = obj("""{"ignored":{"type":"int","value":1}}""")) },
+      edit(base, "place") {
+        it.copy(properties = objRemoteJsonRepetition("""{"ignored":{"type":"int","value":1}}"""))
+      },
       "nodes.place.component",
     )
     refused(
       edit(base, "place") {
-        it.copy(component = obj("""{"componentKey":"pair","arguments":[],"callback":"lost"}"""))
+        it.copy(
+          component =
+            objRemoteJsonRepetition("""{"componentKey":"pair","arguments":[],"callback":"lost"}"""),
+        )
       },
       "placement field",
     )
@@ -145,8 +133,7 @@ class RemoteJsonRepetitionTest {
     )
   }
 
-  @Test
-  fun `unimplemented modifier bindings cannot silently render as defaults`() {
+  test("unimplemented modifier bindings cannot silently render as defaults") {
     val document =
       edit(remoteJsonRepetitionFixture(1), "red") {
         it.copy(
@@ -160,21 +147,30 @@ class RemoteJsonRepetitionTest {
     refused(document, "nodes.red.modifiers[0]")
   }
 
-  @Test
-  fun `cycles and missing references are refused even under empty loops`() {
-    val base = rows(remoteJsonRepetitionFixture(1), obj("""{"type":"list","values":[]}"""))
-    refused(base.copy(components = obj("""{"pair":{"name":"Pair","root":"place"}}""")), "cyclic")
+  test("cycles and missing references are refused even under empty loops") {
+    val base =
+      rows(
+        remoteJsonRepetitionFixture(1),
+        objRemoteJsonRepetition("""{"type":"list","values":[]}"""),
+      )
     refused(
-      base.copy(components = obj("""{"pair":{"name":"Pair","root":"absent"}}""")),
+      base.copy(
+        components = objRemoteJsonRepetition("""{"pair":{"name":"Pair","root":"place"}}"""),
+      ),
+      "cyclic",
+    )
+    refused(
+      base.copy(
+        components = objRemoteJsonRepetition("""{"pair":{"name":"Pair","root":"absent"}}"""),
+      ),
       "nodes.absent: missing node",
     )
   }
 
-  @Test
-  fun `nested multiplication is bounded before producing an artifact`() {
+  test("nested multiplication is bounded before producing an artifact") {
     val base = remoteJsonRepetitionFixture(1)
     val many =
-      obj(
+      objRemoteJsonRepetition(
         """{"type":"list","values":[${List(101) { """{"type":"object","fields":{}}""" }.joinToString(",")}]}""",
       )
     val inner =
@@ -200,23 +196,13 @@ class RemoteJsonRepetitionTest {
     assertEquals(listOf("nodes.outer: expanded document exceeds 10000 nodes"), result.reasons)
   }
 
-  private fun rowsOf(count: Int) =
-    obj(
-      """{"type":"list","values":[${List(count) { """{"type":"object","fields":{}}""" }.joinToString(",")}]}""",
-    )
-
-  private fun expansionRefusal(document: UiBuilderDocument): List<String> =
-    assertIs<RemoteDocumentJsonExporter.Result.Refused>(RemoteDocumentJsonExporter.export(document))
-      .reasons
-
-  @Test
-  fun `a loop whose rows arrive through a component argument is counted by those rows`() {
+  test("a loop whose rows arrive through a component argument is counted by those rows") {
     val base = remoteJsonRepetitionFixture(1)
     val loop =
       UiBuilderNode(
         "bound-loop",
         "layout/for-each",
-        properties = obj("""{"data":{"type":"binding","value":"rows"}}"""),
+        properties = objRemoteJsonRepetition("""{"data":{"type":"binding","value":"rows"}}"""),
         slots = mapOf("template" to listOf("red")),
       )
     val placed =
@@ -237,14 +223,13 @@ class RemoteJsonRepetitionTest {
         base.copy(
           roots = listOf("placed"),
           nodes = base.nodes + mapOf("placed" to placed, "bound-loop" to loop),
-          components = obj("""{"big":{"name":"Big","root":"bound-loop"}}"""),
+          components = objRemoteJsonRepetition("""{"big":{"name":"Big","root":"bound-loop"}}"""),
         ),
       ),
     )
   }
 
-  @Test
-  fun `roots are counted together, as the emitter counts them`() {
+  test("roots are counted together, as the emitter counts them") {
     val base = remoteJsonRepetitionFixture(1)
     fun loop(id: String) =
       UiBuilderNode(
@@ -264,3 +249,34 @@ class RemoteJsonRepetitionTest {
     )
   }
 }
+
+private fun objRemoteJsonRepetition(source: String) = Json.parseToJsonElement(source).jsonObject
+
+private fun emitted(document: UiBuilderDocument) =
+  assertIs<RemoteDocumentJsonExporter.Result.Emitted>(RemoteDocumentJsonExporter.export(document))
+
+private fun refused(document: UiBuilderDocument, reason: String) {
+  val result =
+    assertIs<RemoteDocumentJsonExporter.Result.Refused>(
+      RemoteDocumentJsonExporter.export(document),
+    )
+  assertTrue(result.reasons.any { reason in it }, result.reasons.joinToString())
+}
+
+private fun edit(
+  document: UiBuilderDocument,
+  id: String,
+  transform: (UiBuilderNode) -> UiBuilderNode,
+) = document.copy(nodes = document.nodes + (id to transform(document.nodes.getValue(id))))
+
+private fun rows(document: UiBuilderDocument, value: JsonElement) =
+  edit(document, "loop") { it.copy(properties = JsonObject(it.properties + ("data" to value))) }
+
+private fun rowsOf(count: Int) =
+  objRemoteJsonRepetition(
+    """{"type":"list","values":[${List(count) { """{"type":"object","fields":{}}""" }.joinToString(",")}]}""",
+  )
+
+private fun expansionRefusal(document: UiBuilderDocument): List<String> =
+  assertIs<RemoteDocumentJsonExporter.Result.Refused>(RemoteDocumentJsonExporter.export(document))
+    .reasons

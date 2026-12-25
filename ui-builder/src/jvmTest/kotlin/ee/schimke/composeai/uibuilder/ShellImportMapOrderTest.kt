@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
@@ -9,17 +9,8 @@ import kotlin.test.assertTrue
  * import map once module resolution starts, and a cached `<link rel="modulepreload">` triggers that
  * before a later map is parsed, so `@js-joda/core` fails to resolve on reload.
  */
-class ShellImportMapOrderTest {
-  private val shell =
-    File("src/wasmJsMain/resources/index.html")
-      .let { relative ->
-        // Run from the module directory under Gradle; fall back for a repository-root runner.
-        if (relative.isFile) relative else File("ui-builder/${relative.path}")
-      }
-      .readText()
-
-  @Test
-  fun importMapPrecedesEveryModuleLoad() {
+val ShellImportMapOrderTest by testSuite {
+  test("import map precedes every module load") {
     val importMap = shell.indexOf("<script type=\"importmap\">")
     assertTrue(importMap >= 0, "the shell has no import map")
     val moduleLoads =
@@ -34,4 +25,13 @@ class ShellImportMapOrderTest {
         "`@js-joda/core` before the map exists",
     )
   }
+}
+
+private val shell by lazy {
+  File("src/wasmJsMain/resources/index.html")
+    .let { relative ->
+      // Run from the module directory under Gradle; fall back for a repository-root runner.
+      if (relative.isFile) relative else File("ui-builder/${relative.path}")
+    }
+    .readText()
 }

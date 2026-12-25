@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorColors
 import ee.schimke.composeai.uibuilder.editor.EditorNoticeAction
@@ -33,7 +36,6 @@ import ee.schimke.composeai.uibuilder.export.NEW_DESIGN_ID
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.WearWidgetHostShape
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -51,52 +53,32 @@ import org.jetbrains.skia.Image
  * person can open an existing design or start a new one from it; the panel offering those is absent
  * (not empty) where the host can't.
  */
-@OptIn(ExperimentalTestApi::class)
-class UiBuilderHomeScreenTest {
-  private val catalogs =
-    listOf(
-      UiBuilderNewDesignCatalog(
-        systemId = "m3-catalog",
-        label = "Mobile app",
-        primary = true,
-        templates = listOf(UiBuilderNewDesignTemplate("blank", "Blank", "An empty scaffold")),
-      ),
-    )
+val UiBuilderHomeScreenTest by testSuite {
+  test("the home screen lists what is already here and offers both beginnings") {
+    runComposeUiTest {
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          designs = designs,
+          onOpenDesign = {},
+          onCopyDesign = {},
+          onBrowseDesigns = {},
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
 
-  private val designs =
-    listOf(
-      UiBuilderHomeDesign(
-        designId = "morning-player",
-        title = "Morning player",
-        catalogSystemId = "m3-catalog",
-        updatedLabel = "updated yesterday",
-      ),
-    )
-
-  @Test
-  fun `the home screen lists what is already here and offers both beginnings`() = runComposeUiTest {
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        designs = designs,
-        onOpenDesign = {},
-        onCopyDesign = {},
-        onBrowseDesigns = {},
-        onCreate = { _, _, _, _, _ -> },
-      )
+      onNodeWithText("New design").assertIsDisplayed()
+      onNodeWithText("Mobile app").assertIsDisplayed()
+      onNodeWithText("Available kinds").assertDoesNotExist()
+      onNodeWithText("Catalog").assertDoesNotExist()
+      onNodeWithText("Adaptive app").assertDoesNotExist()
+      onNodeWithText("List-detail screen").assertDoesNotExist()
+      onNodeWithText("Recent designs").assertIsDisplayed()
+      onNodeWithText("Morning player").assertIsDisplayed()
+      onNodeWithText("Mobile app · updated yesterday").assertIsDisplayed()
+      onNodeWithContentDescription("All designs").assertIsDisplayed()
     }
-
-    onNodeWithText("New design").assertIsDisplayed()
-    onNodeWithText("Mobile app").assertIsDisplayed()
-    onNodeWithText("Available kinds").assertDoesNotExist()
-    onNodeWithText("Catalog").assertDoesNotExist()
-    onNodeWithText("Adaptive app").assertDoesNotExist()
-    onNodeWithText("List-detail screen").assertDoesNotExist()
-    onNodeWithText("Recent designs").assertIsDisplayed()
-    onNodeWithText("Morning player").assertIsDisplayed()
-    onNodeWithText("Mobile app · updated yesterday").assertIsDisplayed()
-    onNodeWithContentDescription("All designs").assertIsDisplayed()
   }
 
   /**
@@ -107,8 +89,7 @@ class UiBuilderHomeScreenTest {
    * the design's name everywhere it is shown, and an empty one becomes the id in words rather than
    * the template's generic "Untitled …", so two blank designs can be told apart.
    */
-  @Test
-  fun `the form creates with the typed title, or the id in words when it is left empty`() =
+  test("the form creates with the typed title, or the id in words when it is left empty") {
     runComposeUiTest {
       val created = mutableListOf<Pair<String, String>>()
       setContent {
@@ -131,16 +112,15 @@ class UiBuilderHomeScreenTest {
         created,
       )
     }
+  }
 
-  @Test
-  fun `a default title reads the id as words`() {
+  test("a default title reads the id as words") {
     assertEquals("Sunny otter", newDesignDefaultTitle("sunny-otter"))
     assertEquals("Checkout v2 final", newDesignDefaultTitle("checkout_v2.final"))
     assertEquals("Untitled design", newDesignDefaultTitle(""))
   }
 
-  @Test
-  fun `a given design name is pre-filled, and the app's default is a generated one`() =
+  test("a given design name is pre-filled, and the app's default is a generated one") {
     runComposeUiTest {
       var initial by mutableStateOf<String?>("sunny-otter")
       var createdId: String? = null
@@ -166,149 +146,155 @@ class UiBuilderHomeScreenTest {
       assertNotEquals("sunny-otter", generated)
       assertTrue(generated.isNotBlank())
     }
-
-  @Test
-  fun `the id, visibility and state wait behind More options`() = runComposeUiTest {
-    var created: String? = null
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        initialDesignId = "quiet-heron",
-        onCreatePublic = { _, _, _, _, _ -> },
-        onCreate = { _, designId, _, _, _ -> created = designId },
-      )
-    }
-    onNodeWithContentDescription("Design title").assertExists()
-    onNodeWithContentDescription("Design ID").assertDoesNotExist()
-    onNodeWithText("Public (read only)").assertDoesNotExist()
-    onNodeWithContentDescription("Add state variables").assertDoesNotExist()
-    // Folded away, the defaults still create the design.
-    onNodeWithText("Create").performScrollTo().performClick()
-    assertEquals("quiet-heron", created)
-    onNodeWithContentDescription("More options").performScrollTo().performClick()
-    onNodeWithContentDescription("Design ID").assertTextContains("quiet-heron")
-    onNodeWithText("Public (read only)").assertExists()
-    onNodeWithContentDescription("Add state variables").assertExists()
   }
 
-  @Test
-  fun `opening and copying name the design they were pressed on`() = runComposeUiTest {
-    var opened: String? = null
-    var copied: String? = null
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        designs = designs,
-        onOpenDesign = { opened = it },
-        onCopyDesign = { copied = it },
-        onBrowseDesigns = {},
-        onCreate = { _, _, _, _, _ -> },
-      )
-    }
-
-    onNodeWithContentDescription("Open morning-player").performClick()
-    assertEquals("morning-player", opened)
-    assertNull(copied)
-
-    onNodeWithContentDescription("Start from morning-player").performClick()
-    assertEquals("morning-player", copied)
-  }
-
-  @Test
-  fun `a design starts unfiled and can be moved into a new folder`() = runComposeUiTest {
-    var moved: Pair<String, String?>? = null
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        designs = designs,
-        onMoveDesign = { designId, folder -> moved = designId to folder },
-        onCreate = { _, _, _, _, _ -> },
-      )
-    }
-
-    onNodeWithText("Folder ·").assertDoesNotExist()
-    onNodeWithContentDescription("More actions for morning-player").performClick()
-    onNodeWithContentDescription("New folder").performTextInput("Music")
-    onNodeWithText("Create folder and move").performClick()
-    assertEquals("morning-player" to "Music", moved)
-  }
-
-  @Test
-  fun `filed designs are listed under their folder, unfiled last`() = runComposeUiTest {
-    val filed =
-      listOf(
-        UiBuilderHomeDesign("loose-sketch", "Loose sketch", "m3-catalog"),
-        UiBuilderHomeDesign("watch-face", "Watch face", "m3-catalog", folder = "wear"),
-        UiBuilderHomeDesign("tile-draft", "Tile draft", "m3-catalog", folder = "Tiles"),
-      )
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        designs = filed,
-        onOpenDesign = {},
-        onCreate = { _, _, _, _, _ -> },
-      )
-    }
-
-    val headings =
-      onAllNodes(isHeading()).fetchSemanticsNodes().map {
-        it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
+  test("the id, visibility and state wait behind More options") {
+    runComposeUiTest {
+      var created: String? = null
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          initialDesignId = "quiet-heron",
+          onCreatePublic = { _, _, _, _, _ -> },
+          onCreate = { _, designId, _, _, _ -> created = designId },
+        )
       }
-    assertEquals(listOf("Tiles", "wear", "No folder"), headings.filter { it in FOLDER_HEADINGS })
-    // The heading says the folder, so the row no longer repeats it.
-    onNodeWithText("Folder · wear").assertDoesNotExist()
-    assertEquals(
-      listOf("tile-draft", "watch-face", "loose-sketch"),
-      homeDesignFolders(filed).flatMap { (_, group) -> group.map { it.designId } },
-    )
+      onNodeWithContentDescription("Design title").assertExists()
+      onNodeWithContentDescription("Design ID").assertDoesNotExist()
+      onNodeWithText("Public (read only)").assertDoesNotExist()
+      onNodeWithContentDescription("Add state variables").assertDoesNotExist()
+      // Folded away, the defaults still create the design.
+      onNodeWithText("Create").performScrollTo().performClick()
+      assertEquals("quiet-heron", created)
+      onNodeWithContentDescription("More options").performScrollTo().performClick()
+      onNodeWithContentDescription("Design ID").assertTextContains("quiet-heron")
+      onNodeWithText("Public (read only)").assertExists()
+      onNodeWithContentDescription("Add state variables").assertExists()
+    }
   }
 
-  @Test
-  fun `nothing filed stays one list with no folder headings`() = runComposeUiTest {
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        designs = designs,
-        onOpenDesign = {},
-        onCreate = { _, _, _, _, _ -> },
+  test("opening and copying name the design they were pressed on") {
+    runComposeUiTest {
+      var opened: String? = null
+      var copied: String? = null
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          designs = designs,
+          onOpenDesign = { opened = it },
+          onCopyDesign = { copied = it },
+          onBrowseDesigns = {},
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
+
+      onNodeWithContentDescription("Open morning-player").performClick()
+      assertEquals("morning-player", opened)
+      assertNull(copied)
+
+      onNodeWithContentDescription("Start from morning-player").performClick()
+      assertEquals("morning-player", copied)
+    }
+  }
+
+  test("a design starts unfiled and can be moved into a new folder") {
+    runComposeUiTest {
+      var moved: Pair<String, String?>? = null
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          designs = designs,
+          onMoveDesign = { designId, folder -> moved = designId to folder },
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
+
+      onNodeWithText("Folder ·").assertDoesNotExist()
+      onNodeWithContentDescription("More actions for morning-player").performClick()
+      onNodeWithContentDescription("New folder").performTextInput("Music")
+      onNodeWithText("Create folder and move").performClick()
+      assertEquals("morning-player" to "Music", moved)
+    }
+  }
+
+  test("filed designs are listed under their folder, unfiled last") {
+    runComposeUiTest {
+      val filed =
+        listOf(
+          UiBuilderHomeDesign("loose-sketch", "Loose sketch", "m3-catalog"),
+          UiBuilderHomeDesign("watch-face", "Watch face", "m3-catalog", folder = "wear"),
+          UiBuilderHomeDesign("tile-draft", "Tile draft", "m3-catalog", folder = "Tiles"),
+        )
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          designs = filed,
+          onOpenDesign = {},
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
+
+      val headings =
+        onAllNodes(isHeading()).fetchSemanticsNodes().map {
+          it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
+        }
+      assertEquals(listOf("Tiles", "wear", "No folder"), headings.filter { it in FOLDER_HEADINGS })
+      // The heading says the folder, so the row no longer repeats it.
+      onNodeWithText("Folder · wear").assertDoesNotExist()
+      assertEquals(
+        listOf("tile-draft", "watch-face", "loose-sketch"),
+        homeDesignFolders(filed).flatMap { (_, group) -> group.map { it.designId } },
       )
     }
+  }
 
-    onNodeWithText("No folder").assertDoesNotExist()
+  test("nothing filed stays one list with no folder headings") {
+    runComposeUiTest {
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          designs = designs,
+          onOpenDesign = {},
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
+
+      onNodeWithText("No folder").assertDoesNotExist()
+    }
   }
 
   /**
    * Creating still works and submits what was asked; the form is shared with the editor's dialog.
    */
-  @Test
-  fun `creating reports the catalog, the template and the generated id`() = runComposeUiTest {
-    var created: List<String>? = null
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        onCreate = { catalog, designId, template, _, _ ->
-          created = listOf(catalog, designId, template)
-        },
-      )
-    }
+  test("creating reports the catalog, the template and the generated id") {
+    runComposeUiTest {
+      var created: List<String>? = null
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          onCreate = { catalog, designId, template, _, _ ->
+            created = listOf(catalog, designId, template)
+          },
+        )
+      }
 
-    onNodeWithContentDescription("Create design").performScrollTo().performClick()
-    val submitted = checkNotNull(created)
-    assertEquals("m3-catalog", submitted[0])
-    assertEquals("blank", submitted[2])
-    // Whatever was rolled, it is a valid id — which is what makes the button pressable at all.
-    assertEquals(true, NEW_DESIGN_ID.matches(submitted[1]), submitted[1])
+      onNodeWithContentDescription("Create design").performScrollTo().performClick()
+      val submitted = checkNotNull(created)
+      assertEquals("m3-catalog", submitted[0])
+      assertEquals("blank", submitted[2])
+      // Whatever was rolled, it is a valid id — which is what makes the button pressable at all.
+      assertEquals(true, NEW_DESIGN_ID.matches(submitted[1]), submitted[1])
+    }
   }
 
   /** A host with no index and nothing to copy shows the create panel alone, as it always did. */
-  @Test
-  fun `the chosen starting point is submitted and release notes remain available`() =
+  test("the chosen starting point is submitted and release notes remain available") {
     runComposeUiTest {
       val submitted = mutableListOf<String>()
       setContent {
@@ -337,63 +323,64 @@ class UiBuilderHomeScreenTest {
       onNodeWithContentDescription("Create design").performScrollTo().performClick()
       assertEquals(listOf("m3-catalog/hello", "m3-catalog/blank"), submitted)
     }
-
-  @Test
-  fun `across devices the form asks for the device, then the kind`() = runComposeUiTest {
-    var created: Pair<String, String>? = null
-    fun catalog(id: String, label: String, platform: UiBuilderCatalogPlatform, template: String) =
-      UiBuilderNewDesignCatalog(
-        id,
-        label,
-        listOf(
-          UiBuilderNewDesignTemplate(template, template.replaceFirstChar(Char::uppercase), ""),
-        ),
-        platform = platform,
-      )
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs =
-          listOf(
-            catalog("m3-catalog", "Mobile app", UiBuilderCatalogPlatform.MOBILE, "phone-blank"),
-            catalog("wear-m3", "Wear app", UiBuilderCatalogPlatform.WEAR, "watch-blank"),
-            catalog("remote-m3", "Wear widget", UiBuilderCatalogPlatform.REMOTE_COMPOSE, "tile"),
-            catalog(
-              "remote-widgets",
-              "Launcher widget",
-              UiBuilderCatalogPlatform.REMOTE_COMPOSE,
-              "launcher",
-            ),
-            catalog("xr", "Glasses", UiBuilderCatalogPlatform.MOBILE, "glance"),
-          ),
-        initialCatalogSystemId = "m3-catalog",
-        onCreate = { catalog, _, template, _, _ -> created = catalog to template },
-      )
-    }
-    listOf("Phone & tablet", "Watch", "Widget", "Glasses").forEach {
-      onNodeWithText(it).assertIsDisplayed()
-    }
-    // Nothing is folded away, and one catalog per device needs no second question.
-    onNodeWithText("Other design types…").assertDoesNotExist()
-    onNodeWithText("Which kind?").assertDoesNotExist()
-    onNodeWithText("Phone-blank").assertIsDisplayed()
-
-    onNodeWithText("Widget").performClick()
-    onNodeWithText("Which kind?").assertIsDisplayed()
-    onNodeWithText("Wear widget").assertIsSelected()
-    onNodeWithText("Launcher widget").performClick()
-    onNodeWithText("Launcher").assertIsDisplayed()
-    onNodeWithText("Tile").assertDoesNotExist()
-    onNodeWithContentDescription("Create design").performScrollTo().performClick()
-    assertEquals("remote-widgets" to "launcher", created)
-
-    onNodeWithText("Glasses").performClick()
-    onNodeWithText("Which kind?").assertDoesNotExist()
-    onNodeWithContentDescription("Create design").performScrollTo().performClick()
-    assertEquals("xr" to "glance", created)
   }
 
-  @Test
-  fun `switching design types shows only their templates and resets the selection`() =
+  test("across devices the form asks for the device, then the kind") {
+    runComposeUiTest {
+      var created: Pair<String, String>? = null
+      fun catalog(id: String, label: String, platform: UiBuilderCatalogPlatform, template: String) =
+        UiBuilderNewDesignCatalog(
+          id,
+          label,
+          listOf(
+            UiBuilderNewDesignTemplate(template, template.replaceFirstChar(Char::uppercase), ""),
+          ),
+          platform = platform,
+        )
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs =
+            listOf(
+              catalog("m3-catalog", "Mobile app", UiBuilderCatalogPlatform.MOBILE, "phone-blank"),
+              catalog("wear-m3", "Wear app", UiBuilderCatalogPlatform.WEAR, "watch-blank"),
+              catalog("remote-m3", "Wear widget", UiBuilderCatalogPlatform.REMOTE_COMPOSE, "tile"),
+              catalog(
+                "remote-widgets",
+                "Launcher widget",
+                UiBuilderCatalogPlatform.REMOTE_COMPOSE,
+                "launcher",
+              ),
+              catalog("xr", "Glasses", UiBuilderCatalogPlatform.MOBILE, "glance"),
+            ),
+          initialCatalogSystemId = "m3-catalog",
+          onCreate = { catalog, _, template, _, _ -> created = catalog to template },
+        )
+      }
+      listOf("Phone & tablet", "Watch", "Widget", "Glasses").forEach {
+        onNodeWithText(it).assertIsDisplayed()
+      }
+      // Nothing is folded away, and one catalog per device needs no second question.
+      onNodeWithText("Other design types…").assertDoesNotExist()
+      onNodeWithText("Which kind?").assertDoesNotExist()
+      onNodeWithText("Phone-blank").assertIsDisplayed()
+
+      onNodeWithText("Widget").performClick()
+      onNodeWithText("Which kind?").assertIsDisplayed()
+      onNodeWithText("Wear widget").assertIsSelected()
+      onNodeWithText("Launcher widget").performClick()
+      onNodeWithText("Launcher").assertIsDisplayed()
+      onNodeWithText("Tile").assertDoesNotExist()
+      onNodeWithContentDescription("Create design").performScrollTo().performClick()
+      assertEquals("remote-widgets" to "launcher", created)
+
+      onNodeWithText("Glasses").performClick()
+      onNodeWithText("Which kind?").assertDoesNotExist()
+      onNodeWithContentDescription("Create design").performScrollTo().performClick()
+      assertEquals("xr" to "glance", created)
+    }
+  }
+
+  test("switching design types shows only their templates and resets the selection") {
     runDesktopComposeUiTest(width = 400, height = 900) {
       var created: Pair<String, String>? = null
       val types =
@@ -501,24 +488,24 @@ class UiBuilderHomeScreenTest {
       onNodeWithText("Other design types…").performScrollTo().performClick()
       onNodeWithText("A2UI surface").assertIsSelected()
     }
-
-  @Test
-  fun `the designs panel is absent where the host offers neither`() = runComposeUiTest {
-    setContent {
-      UiBuilderNewDesignScreen(
-        catalogs = catalogs,
-        initialCatalogSystemId = "m3-catalog",
-        onCreate = { _, _, _, _, _ -> },
-      )
-    }
-
-    onNodeWithText("New design").assertIsDisplayed()
-    onNodeWithText("Recent designs").assertDoesNotExist()
   }
 
-  @OptIn(ExperimentalComposeUiApi::class)
-  @Test
-  fun `recent designs lead with large previews and retain open duplicate and folder actions`() =
+  test("the designs panel is absent where the host offers neither") {
+    runComposeUiTest {
+      setContent {
+        UiBuilderNewDesignScreen(
+          catalogs = catalogs,
+          initialCatalogSystemId = "m3-catalog",
+          onCreate = { _, _, _, _, _ -> },
+        )
+      }
+
+      onNodeWithText("New design").assertIsDisplayed()
+      onNodeWithText("Recent designs").assertDoesNotExist()
+    }
+  }
+
+  test("recent designs lead with large previews and retain open duplicate and folder actions") {
     runDesktopComposeUiTest(width = 1000, height = 900) {
       val fixture =
         Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject
@@ -608,59 +595,9 @@ class UiBuilderHomeScreenTest {
       onNodeWithContentDescription("More actions for wear-list").performClick()
       onNodeWithText("Move to folder").assertIsDisplayed()
     }
-
-  private val haCards =
-    UiBuilderNewDesignCatalog(
-      systemId = "ha-cards",
-      label = "Home Assistant",
-      description = "Dashboard cards and widgets",
-      primary = true,
-      templates =
-        listOf(
-          UiBuilderNewDesignTemplate(
-            "tile",
-            "Tile card",
-            "One entity, its icon and state.",
-            group = "Dashboard card",
-          ),
-          UiBuilderNewDesignTemplate(
-            "entities",
-            "Entities card",
-            "A titled list of entities.",
-            group = "Dashboard card",
-          ),
-          UiBuilderNewDesignTemplate(
-            "wear-entity",
-            "Entity widget",
-            "One entity on a watch widget.",
-            group = "Wear widget",
-          ),
-          UiBuilderNewDesignTemplate(
-            "launcher-entity",
-            "Entity widget",
-            "One entity on the home screen.",
-            group = "Launcher widget",
-          ),
-        ),
-    )
-
-  private fun ComposeUiTest.captureEvidence(name: String) {
-    val folder =
-      File(System.getProperty("uiBuilderProjectDir"), "build/new-design-evidence").apply {
-        mkdirs()
-      }
-    File(folder, "$name.png")
-      .writeBytes(
-        requireNotNull(
-            Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap())
-              .encodeToData(EncodedImageFormat.PNG),
-          )
-          .bytes,
-      )
   }
 
-  @Test
-  fun `a single-catalog host chooses between the catalog's template groups`() =
+  test("a single-catalog host chooses between the catalog's template groups") {
     runDesktopComposeUiTest(width = 520, height = 900) {
       var created: Pair<String, String>? = null
       setContent {
@@ -695,9 +632,9 @@ class UiBuilderHomeScreenTest {
       onNodeWithContentDescription("Create design").performScrollTo().performClick()
       assertEquals("ha-cards" to "launcher-entity", created)
     }
+  }
 
-  @Test
-  fun `a signed-out visitor to a branded host is asked to sign in instead of creating`() =
+  test("a signed-out visitor to a branded host is asked to sign in instead of creating") {
     runDesktopComposeUiTest(width = 520, height = 700) {
       var signedIn = false
       setContent {
@@ -722,9 +659,9 @@ class UiBuilderHomeScreenTest {
       onNodeWithText("Sign in with GitHub").performClick()
       assertTrue(signedIn)
     }
+  }
 
-  @Test
-  fun `a brand that narrows the catalogs offers each of them in the row`() =
+  test("a brand that narrows the catalogs offers each of them in the row") {
     runDesktopComposeUiTest(width = 520, height = 900) {
       val tiles =
         UiBuilderNewDesignCatalog(
@@ -759,9 +696,80 @@ class UiBuilderHomeScreenTest {
       onNodeWithText("Wall tablet").performClick()
       onNodeWithText("Panel").assertIsDisplayed()
     }
-
-  private fun resource(path: String): String =
-    requireNotNull(javaClass.getResource(path)).readText()
+  }
 }
+
+private val catalogs =
+  listOf(
+    UiBuilderNewDesignCatalog(
+      systemId = "m3-catalog",
+      label = "Mobile app",
+      primary = true,
+      templates = listOf(UiBuilderNewDesignTemplate("blank", "Blank", "An empty scaffold")),
+    ),
+  )
+
+private val designs =
+  listOf(
+    UiBuilderHomeDesign(
+      designId = "morning-player",
+      title = "Morning player",
+      catalogSystemId = "m3-catalog",
+      updatedLabel = "updated yesterday",
+    ),
+  )
+
+private val haCards =
+  UiBuilderNewDesignCatalog(
+    systemId = "ha-cards",
+    label = "Home Assistant",
+    description = "Dashboard cards and widgets",
+    primary = true,
+    templates =
+      listOf(
+        UiBuilderNewDesignTemplate(
+          "tile",
+          "Tile card",
+          "One entity, its icon and state.",
+          group = "Dashboard card",
+        ),
+        UiBuilderNewDesignTemplate(
+          "entities",
+          "Entities card",
+          "A titled list of entities.",
+          group = "Dashboard card",
+        ),
+        UiBuilderNewDesignTemplate(
+          "wear-entity",
+          "Entity widget",
+          "One entity on a watch widget.",
+          group = "Wear widget",
+        ),
+        UiBuilderNewDesignTemplate(
+          "launcher-entity",
+          "Entity widget",
+          "One entity on the home screen.",
+          group = "Launcher widget",
+        ),
+      ),
+  )
+
+private fun ComposeUiTest.captureEvidence(name: String) {
+  val folder =
+    File(System.getProperty("uiBuilderProjectDir"), "build/new-design-evidence").apply {
+      mkdirs()
+    }
+  File(folder, "$name.png")
+    .writeBytes(
+      requireNotNull(
+          Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap())
+            .encodeToData(EncodedImageFormat.PNG),
+        )
+        .bytes,
+    )
+}
+
+private fun resource(path: String): String =
+  requireNotNull(object {}.javaClass.getResource(path)).readText()
 
 private val FOLDER_HEADINGS = setOf("Tiles", "wear", "No folder")

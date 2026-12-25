@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder.capability
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.SyntheticCatalogs
 import ee.schimke.composeai.uibuilder.export.UiBuilderBuildFeatures
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearWidgetScaffoldSize
 import ee.schimke.composeai.uibuilder.export.wearWidgetUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
@@ -16,19 +16,15 @@ import kotlinx.serialization.json.JsonObject
  * Remote Compose authoring is enabled (not in the default `:ui-builder-desktop:run` build), so the
  * insert panel hides it; the catalog keeps it so saved designs still validate.
  */
-class RemoteComposeBuildGateTest {
-  private val remote = SyntheticCatalogs.remote
-
-  @Test
-  fun `a widget palette offers For each exactly when the build can export it`() {
+val RemoteComposeBuildGateTest by testSuite {
+  test("a widget palette offers For each exactly when the build can export it") {
     assertEquals(
       !UiBuilderBuildFeatures.remoteCompose,
       "layout/for-each" in remote.paletteHiddenComponentIds,
     )
   }
 
-  @Test
-  fun `a widget that already holds For each is still one the catalog knows`() {
+  test("a widget that already holds For each is still one the catalog knows") {
     val blank =
       wearWidgetUiBuilderDocument(
         "loop",
@@ -50,19 +46,14 @@ class RemoteComposeBuildGateTest {
     assertEquals(emptySet(), CapabilityValidator(remote).coverage(document).missingComponentIds)
   }
 
-  @Test
-  fun `a Compose screen keeps For each in its palette in every build`() {
+  test("a Compose screen keeps For each in its palette in every build") {
     val mobile = catalog("/m3-catalog-capabilities-v1.json")
 
     assertTrue("layout/for-each" in mobile.componentsById)
     assertTrue(mobile.paletteHiddenComponentIds.isEmpty())
   }
 
-  private fun catalog(path: String): CapabilityCatalog =
-    CapabilityCatalogParser.parse(checkNotNull(javaClass.getResource(path)).readText())
-
-  @Test
-  fun `the palette lists what the catalog declares, less only what it hides`() {
+  test("the palette lists what the catalog declares, less only what it hides") {
     // A widget catalog that never declared a repetition: hiding one removes nothing.
     val withoutLoop =
       remote.copy(components = remote.components.filterNot { it.componentId == "layout/for-each" })
@@ -74,3 +65,8 @@ class RemoteComposeBuildGateTest {
     )
   }
 }
+
+private val remote = SyntheticCatalogs.remote
+
+private fun catalog(path: String): CapabilityCatalog =
+  CapabilityCatalogParser.parse(checkNotNull(object {}.javaClass.getResource(path)).readText())

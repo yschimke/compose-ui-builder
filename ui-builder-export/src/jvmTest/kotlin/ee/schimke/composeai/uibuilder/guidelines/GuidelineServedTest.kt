@@ -1,17 +1,13 @@
 package ee.schimke.composeai.uibuilder.guidelines
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.jsonObject
 
-class GuidelineServedTest {
-  private fun resource(name: String) =
-    checkNotNull(javaClass.getResource("/guidelines/$name")).readText()
-
-  @Test
-  fun `a routed check records the model that answered and why it was chosen`() {
+val GuidelineServedTest by testSuite {
+  test("a routed check records the model that answered and why it was chosen") {
     val served = DesignGuidelinePrompt.parseServed(resource("router-completion.json"))
     assertEquals("deepseek/deepseek-v4.1-flash", served.model)
     assertEquals("CoreWeave", served.provider)
@@ -29,8 +25,7 @@ class GuidelineServedTest {
     )
   }
 
-  @Test
-  fun `a direct check has no routing, and an unreadable body records nothing`() {
+  test("a direct check has no routing, and an unreadable body records nothing") {
     val served =
       DesignGuidelinePrompt.parseServed(
         """{"id":"gen-1","model":"deepseek/deepseek-v4.1-flash","provider":"DeepInfra",""" +
@@ -44,8 +39,7 @@ class GuidelineServedTest {
     assertEquals(DesignGuidelineServed(), DesignGuidelinePrompt.parseServed("not json"))
   }
 
-  @Test
-  fun `Jev is asked which extra evidence would help, and only what it wants is gathered`() {
+  test("Jev is asked which extra evidence would help, and only what it wants is gathered") {
     val request =
       DesignGuidelineRequest(
         revision = 1,
@@ -69,3 +63,6 @@ class GuidelineServedTest {
     assertEquals(emptyMap(), DesignGuidelinePrompt.parseTriage("{}"))
   }
 }
+
+private fun resource(name: String) =
+  checkNotNull(object {}.javaClass.getResource("/guidelines/$name")).readText()

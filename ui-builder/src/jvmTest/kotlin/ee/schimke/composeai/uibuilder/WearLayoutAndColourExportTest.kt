@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -23,66 +23,13 @@ import kotlinx.serialization.json.putJsonObject
  * yschimke/wear-m3-catalog#680 (row and column arrangement), #681 (`background` and `border` on a
  * card or box) and #682 (a screen theme, and colours for components that had none).
  */
-class WearLayoutAndColourExportTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
-
-  private fun screenWith(
-    items: List<UiBuilderNode>,
-    vararg nested: UiBuilderNode,
-    scaffold: JsonObject? = null,
-    edgeButton: UiBuilderNode? = null,
-  ): UiBuilderDocument {
-    val base = wearScreenUiBuilderDocument("activity", pin, environment)
-    val list = base.nodes.getValue("wear-list")
-    val rootId = base.roots.single()
-    val root = base.nodes.getValue(rootId)
-    return base.copy(
-      nodes =
-        base.nodes +
-          ("wear-list" to list.copy(slots = mapOf("items" to items.map { it.id }))) +
-          (rootId to
-            root.copy(
-              properties = JsonObject(root.properties + (scaffold ?: JsonObject(emptyMap()))),
-              slots = root.slots + ("edgeButton" to listOfNotNull(edgeButton?.id)),
-            )) +
-          (items + nested.toList() + listOfNotNull(edgeButton)).associateBy { it.id },
-    )
-  }
-
-  private fun properties(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
-    pairs.forEach { (name, value) ->
-      putJsonObject(name) {
-        when (value) {
-          is Number -> {
-            put("type", "number")
-            put("value", JsonPrimitive(value))
-          }
-          else -> {
-            val text = value.toString()
-            put("type", if (text.startsWith("#")) "color" else "string")
-            put("value", text)
-          }
-        }
-      }
-    }
-  }
-
-  private fun text(id: String) =
-    UiBuilderNode(id, WearScreenCodeExporter.TEXT, properties("text" to id))
-
-  private fun export(document: UiBuilderDocument): String =
-    assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source
-
-  private fun refusals(document: UiBuilderDocument): List<String> =
-    assertIs<WearScreenCodeExporter.Result.Refused>(WearScreenCodeExporter.export(document)).reasons
+val WearLayoutAndColourExportTest by testSuite {
 
   /**
    * A text's role is written against Wear's own type scale: Material 3 `headline*` roles (absent in
    * Wear) map to the matching title role, as the canvas draws them.
    */
-  @Test
-  fun `a text's role is written against Wear's type scale`() {
+  test("a text's role is written against Wear's type scale") {
     val source =
       export(
         screenWith(
@@ -109,8 +56,7 @@ class WearLayoutAndColourExportTest {
    * The screen's default text role ([ThemeTextStyle]) is provided around everything it draws, as
    * Wear's role: a Material 3 headline role, which Wear lacks, writes the matching title role.
    */
-  @Test
-  fun `a screen's default text role is provided as Wear's role`() {
+  test("a screen's default text role is provided as Wear's role") {
     val source =
       export(
         screenWith(listOf(text("t")), scaffold = properties("themeTextStyle" to "headlineSmall")),
@@ -125,8 +71,7 @@ class WearLayoutAndColourExportTest {
     assertFalse("ProvideTextStyle" in export(screenWith(listOf(text("t")))))
   }
 
-  @Test
-  fun `a column writes its alignment and spacing`() {
+  test("a column writes its alignment and spacing") {
     val source =
       export(
         screenWith(
@@ -149,8 +94,7 @@ class WearLayoutAndColourExportTest {
     assertTrue("import androidx.compose.ui.Alignment" in source, source)
   }
 
-  @Test
-  fun `a row writes its arrangement, and the canvas's vertical centre`() {
+  test("a row writes its arrangement, and the canvas's vertical centre") {
     val source =
       export(
         screenWith(
@@ -200,8 +144,7 @@ class WearLayoutAndColourExportTest {
     )
   }
 
-  @Test
-  fun `a box writes its content alignment`() {
+  test("a box writes its content alignment") {
     val source =
       export(
         screenWith(
@@ -220,8 +163,7 @@ class WearLayoutAndColourExportTest {
     assertTrue("Box(contentAlignment = Alignment.Center) {" in source, source)
   }
 
-  @Test
-  fun `a card's column that lays its lines out is not folded into the title slot`() {
+  test("a card's column that lays its lines out is not folded into the title slot") {
     val source =
       export(
         screenWith(
@@ -246,24 +188,7 @@ class WearLayoutAndColourExportTest {
     assertTrue("horizontalAlignment = Alignment.CenterHorizontally" in source, source)
   }
 
-  private fun modifier(type: String, vararg pairs: Pair<String, Any>) = buildJsonObject {
-    put("type", type)
-    pairs.forEach { (name, value) ->
-      when (value) {
-        is Number -> put(name, value)
-        is JsonObject -> put(name, value)
-        else -> put(name, value.toString())
-      }
-    }
-  }
-
-  private fun color(value: String) = buildJsonObject {
-    put("type", if (value.startsWith("#")) "color" else "colorToken")
-    put("value", value)
-  }
-
-  @Test
-  fun `a card's background and border are written rather than refused`() {
+  test("a card's background and border are written rather than refused") {
     val source =
       export(
         screenWith(
@@ -318,8 +243,7 @@ class WearLayoutAndColourExportTest {
     assertTrue("import androidx.compose.ui.draw.clip" in source, source)
   }
 
-  @Test
-  fun `a card takes its own colours, and an outlined one refuses a container`() {
+  test("a card takes its own colours, and an outlined one refuses a container") {
     val source =
       export(
         screenWith(
@@ -361,8 +285,7 @@ class WearLayoutAndColourExportTest {
     assertTrue(refused.any { "`outlined`" in it && "OutlinedCard" in it }, refused.toString())
   }
 
-  @Test
-  fun `the progress indicator, edge button and icon take colours`() {
+  test("the progress indicator, edge button and icon take colours") {
     val source =
       export(
         screenWith(
@@ -408,8 +331,7 @@ class WearLayoutAndColourExportTest {
     )
   }
 
-  @Test
-  fun `a screen theme wraps the screen in a re-skinned MaterialTheme`() {
+  test("a screen theme wraps the screen in a re-skinned MaterialTheme") {
     val themed =
       export(
         screenWith(
@@ -434,8 +356,7 @@ class WearLayoutAndColourExportTest {
    * The screen's typefaces (yschimke/wear-m3-catalog#684): the theme gains a typography with each
    * named role re-pointed at a declared Google Fonts family.
    */
-  @Test
-  fun `a screen's typefaces are written into its theme as Google Fonts families`() {
+  test("a screen's typefaces are written into its theme as Google Fonts families") {
     val themed =
       export(
         screenWith(
@@ -486,8 +407,7 @@ class WearLayoutAndColourExportTest {
    * Every case above in one screen, written out for a compile check against the real AndroidX
    * library.
    */
-  @Test
-  fun `one screen carrying all of it is written out for a compiler`() {
+  test("one screen carrying all of it is written out for a compiler") {
     val source =
       export(
         screenWith(
@@ -573,4 +493,74 @@ class WearLayoutAndColourExportTest {
     Files.createDirectories(directory)
     Files.writeString(directory.resolve("ReskinnedScreen.kt"), source)
   }
+}
+
+private val pin = JsonObject(emptyMap())
+
+private val environment = JsonObject(emptyMap())
+
+private fun screenWith(
+  items: List<UiBuilderNode>,
+  vararg nested: UiBuilderNode,
+  scaffold: JsonObject? = null,
+  edgeButton: UiBuilderNode? = null,
+): UiBuilderDocument {
+  val base = wearScreenUiBuilderDocument("activity", pin, environment)
+  val list = base.nodes.getValue("wear-list")
+  val rootId = base.roots.single()
+  val root = base.nodes.getValue(rootId)
+  return base.copy(
+    nodes =
+      base.nodes +
+        ("wear-list" to list.copy(slots = mapOf("items" to items.map { it.id }))) +
+        (rootId to
+          root.copy(
+            properties = JsonObject(root.properties + (scaffold ?: JsonObject(emptyMap()))),
+            slots = root.slots + ("edgeButton" to listOfNotNull(edgeButton?.id)),
+          )) +
+        (items + nested.toList() + listOfNotNull(edgeButton)).associateBy { it.id },
+  )
+}
+
+private fun properties(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
+  pairs.forEach { (name, value) ->
+    putJsonObject(name) {
+      when (value) {
+        is Number -> {
+          put("type", "number")
+          put("value", JsonPrimitive(value))
+        }
+        else -> {
+          val text = value.toString()
+          put("type", if (text.startsWith("#")) "color" else "string")
+          put("value", text)
+        }
+      }
+    }
+  }
+}
+
+private fun text(id: String) =
+  UiBuilderNode(id, WearScreenCodeExporter.TEXT, properties("text" to id))
+
+private fun export(document: UiBuilderDocument): String =
+  assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(document)).source
+
+private fun refusals(document: UiBuilderDocument): List<String> =
+  assertIs<WearScreenCodeExporter.Result.Refused>(WearScreenCodeExporter.export(document)).reasons
+
+private fun modifier(type: String, vararg pairs: Pair<String, Any>) = buildJsonObject {
+  put("type", type)
+  pairs.forEach { (name, value) ->
+    when (value) {
+      is Number -> put(name, value)
+      is JsonObject -> put(name, value)
+      else -> put(name, value.toString())
+    }
+  }
+}
+
+private fun color(value: String) = buildJsonObject {
+  put("type", if (value.startsWith("#")) "color" else "colorToken")
+  put("value", value)
 }

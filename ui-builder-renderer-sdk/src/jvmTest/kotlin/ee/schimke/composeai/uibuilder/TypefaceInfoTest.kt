@@ -1,22 +1,13 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class TypefaceInfoTest {
-  private fun vendored(file: String): ByteArray {
-    val dir =
-      generateSequence(File("").absoluteFile) { it.parentFile }
-        .map { File(it, "assets/rc-fonts") }
-        .first { it.isDirectory }
-    return File(dir, file).readBytes()
-  }
-
-  @Test
-  fun robotoFlexReadsItsThirteenAxesWithTheirRangesAndNames() {
+val TypefaceInfoTest by testSuite {
+  test("roboto flex reads its thirteen axes with their ranges and names") {
     val info = readTypefaceInfo(vendored("RobotoFlex.ttf"))
     assertTrue(info.isVariable)
     assertEquals(13, info.axes.size)
@@ -30,16 +21,14 @@ class TypefaceInfoTest {
     assertTrue("pnum" in info.features)
   }
 
-  @Test
-  fun aStaticFaceHasFeaturesAndNoAxes() {
+  test("a static face has features and no axes") {
     val info = readTypefaceInfo(vendored("LobsterTwo-Regular.ttf"))
     assertFalse(info.isVariable)
     assertTrue("liga" in info.features)
     assertTrue("salt" in info.features)
   }
 
-  @Test
-  fun interIsVariableWithItsFigureFeatures() {
+  test("inter is variable with its figure features") {
     val info = readTypefaceInfo(vendored("inter-variable.ttf"))
     assertTrue(info.isVariable)
     assertEquals(listOf("opsz", "wght"), info.axes.map { it.tag })
@@ -47,8 +36,15 @@ class TypefaceInfoTest {
     assertTrue("frac" in info.features)
   }
 
-  @Test
-  fun garbageReadsAsNothing() {
+  test("garbage reads as nothing") {
     assertEquals(TypefaceInfo.EMPTY, readTypefaceInfo(ByteArray(10)))
   }
+}
+
+private fun vendored(file: String): ByteArray {
+  val dir =
+    generateSequence(File("").absoluteFile) { it.parentFile }
+      .map { File(it, "assets/rc-fonts") }
+      .first { it.isDirectory }
+  return File(dir, file).readBytes()
 }

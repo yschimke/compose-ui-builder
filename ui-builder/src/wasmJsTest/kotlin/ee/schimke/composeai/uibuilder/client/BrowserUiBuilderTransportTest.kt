@@ -2,14 +2,13 @@
 
 package ee.schimke.composeai.uibuilder.client
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class BrowserUiBuilderTransportTest {
-  @Test
-  fun `WebSocket URL keeps an exact exclusive cursor and encodes the design id`() {
+val BrowserUiBuilderTransportTest by testSuite {
+  test("WebSocket URL keeps an exact exclusive cursor and encodes the design id") {
     val url =
       browserUiBuilderWebSocketUrl(
         endpoint = "/api/ui-builder/v1/designs/{designId}/updates?existing=value",
@@ -24,8 +23,7 @@ class BrowserUiBuilderTransportTest {
     assertTrue(url.contains("afterSequence=9007199254740993"))
   }
 
-  @Test
-  fun `WebSocket URL omits the cursor when a current snapshot is requested`() {
+  test("WebSocket URL omits the cursor when a current snapshot is requested") {
     val url =
       browserUiBuilderWebSocketUrl(
         endpoint = "/api/ui-builder/v1/designs/{designId}/updates?afterSequence=stale",
@@ -38,8 +36,7 @@ class BrowserUiBuilderTransportTest {
     assertTrue(url.contains("/designs/design/updates"))
   }
 
-  @Test
-  fun `WebSocket URL requires the server design path template`() {
+  test("WebSocket URL requires the server design path template") {
     assertFailsWith<Throwable> {
       browserUiBuilderWebSocketUrl(
         endpoint = "/api/ui-builder/v1/updates",
@@ -50,8 +47,7 @@ class BrowserUiBuilderTransportTest {
     }
   }
 
-  @Test
-  fun `page token is not copied onto the same-origin WebSocket or into diagnostics`() {
+  test("page token is not copied onto the same-origin WebSocket or into diagnostics") {
     val original = browserLocation()
     try {
       replaceBrowserLocation("?token=operator%20token%26scope%3Dwrite")
@@ -74,8 +70,7 @@ class BrowserUiBuilderTransportTest {
     }
   }
 
-  @Test
-  fun `credentialed transport rejects cross-origin WebSocket endpoints`() {
+  test("credentialed transport rejects cross-origin WebSocket endpoints") {
     assertFailsWith<Throwable> {
       browserUiBuilderWebSocketUrl(
         endpoint = "https://attacker.invalid/api/ui-builder/v1/designs/{designId}/updates",

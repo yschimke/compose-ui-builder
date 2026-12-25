@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.runtime.Composable
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.PinnedDesignCanvas
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
@@ -18,7 +21,6 @@ import ee.schimke.composeai.uibuilder.reference.ReferenceOverlayState
 import ee.schimke.composeai.uibuilder.renderer.sdk.UiBuilderInspectionSnapshot
 import ee.schimke.composeai.uibuilder.renderer.sdk.bottom
 import ee.schimke.composeai.uibuilder.renderer.sdk.right
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -29,16 +31,8 @@ import kotlinx.serialization.json.jsonObject
  * slots are reachable mid-drag. The scroll offset is reported upward for a future hit-test
  * reconciliation under scroll (a separate, pre-existing gap).
  */
-@OptIn(ExperimentalTestApi::class)
-class CanvasAutoScrollTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `a drag held at the bottom edge scrolls the design upward`() =
+val CanvasAutoScrollTest by testSuite {
+  test("a drag held at the bottom edge scrolls the design upward") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var scroll = Offset.Zero
       var dragPosition by mutableStateOf<Offset?>(null)
@@ -62,9 +56,9 @@ class CanvasAutoScrollTest {
 
       assertTrue(scroll.y > 100f, "the content should have scrolled under the pointer ($scroll)")
     }
+  }
 
-  @Test
-  fun `a drag in the middle of the workspace scrolls nothing`() =
+  test("a drag in the middle of the workspace scrolls nothing") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var scroll = Offset.Zero
       var dragPosition by mutableStateOf<Offset?>(null)
@@ -88,9 +82,9 @@ class CanvasAutoScrollTest {
 
       assertTrue(scroll == Offset.Zero, "the middle of the workspace does not scroll ($scroll)")
     }
+  }
 
-  @Test
-  fun `an off-screen node reports its own box, not the viewport's corner`() =
+  test("an off-screen node reports its own box, not the viewport's corner") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var scroll = Offset.Zero
       var dragPosition by mutableStateOf<Offset?>(null)
@@ -122,9 +116,9 @@ class CanvasAutoScrollTest {
         "an off-screen node keeps its own box (tall-1=$first, scroll=$scroll)",
       )
     }
+  }
 
-  @Test
-  fun `a plan after the scroll names the seam under the drawn pointer`() =
+  test("a plan after the scroll names the seam under the drawn pointer") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var scroll = Offset.Zero
       var dragPosition by mutableStateOf<Offset?>(null)
@@ -171,9 +165,9 @@ class CanvasAutoScrollTest {
         "the seam should be deep in the column (plan=${plan?.index}, scroll=$scroll)",
       )
     }
+  }
 
-  @Test
-  fun `a hold after the scroll picks up the node drawn under it`() =
+  test("a hold after the scroll picks up the node drawn under it") {
     runDesktopComposeUiTest(width = 900, height = 700) {
       var scroll = Offset.Zero
       var dragPosition by mutableStateOf<Offset?>(null)
@@ -225,54 +219,16 @@ class CanvasAutoScrollTest {
       assertTrue(expected != null, "the fixture drew something at $screenPoint")
       assertEquals(expected, startedNode, "the hold should pick up what is drawn under the press")
     }
-
-  @Composable
-  private fun CanvasHost(
-    document: UiBuilderDocument,
-    zoom: Float,
-    dragPosition: Offset?,
-    onScroll: (Offset) -> Unit,
-    onInspection: (UiBuilderInspectionSnapshot) -> Unit = {},
-    onStarted: (String, Offset) -> Unit = { _, _ -> },
-    onEnded: (Offset?) -> Unit = {},
-  ) {
-    PinnedDesignCanvas(
-      document = document,
-      selectedNodeId = null,
-      onNodeSelected = {},
-      onCanvasMetrics = { _, _, _ -> },
-      onCanvasBounds = {},
-      dropHovered = false,
-      showSelectionOverlay = true,
-      dragPosition = dragPosition,
-      onCanvasScroll = onScroll,
-      moveDragEnabled = true,
-      onNodeDragStarted = onStarted,
-      onNodeDragEnded = onEnded,
-      reference = ReferenceOverlayState(mintedIds = 0),
-      onMarkDrawn = { _, _ -> },
-      onPieceMoved = { _, _, _ -> },
-      collaborators = emptyList(),
-      commentThreads = emptyList(),
-      selectedThreadId = null,
-      onCommentThreadSelected = {},
-      onInspectionSnapshot = onInspection,
-      onInspectionInvalidated = null,
-      selectionMenu = { emptyList() },
-      hoverEditor = null,
-      zoom = zoom,
-      onZoomChanged = {},
-    )
   }
+}
 
-  private companion object {
-    /** A design far taller than the 700px viewport (150 texts), so the extent scrolls. */
-    private val FIXTURE: kotlinx.serialization.json.JsonObject
-      get() {
-        val rows =
-          (1..150).joinToString(",") { index ->
-            val after = if (index == 1) "" else "\"afterNodeId\": \"tall-${index - 1}\","
-            """
+/** A design far taller than the 700px viewport (150 texts), so the extent scrolls. */
+private val FIXTURE: kotlinx.serialization.json.JsonObject
+  get() {
+    val rows =
+      (1..150).joinToString(",") { index ->
+        val after = if (index == 1) "" else "\"afterNodeId\": \"tall-${index - 1}\","
+        """
           {
             "operationId": "t$index",
             "type": "insertNode",
@@ -285,9 +241,9 @@ class CanvasAutoScrollTest {
             }
           }
           """
-          }
-        return Json.parseToJsonElement(
-            """
+      }
+    return Json.parseToJsonElement(
+        """
           {
             "documentSchema": "compose-ui-builder-document/v1-candidate",
             "designId": "canvas-auto-scroll-fixture",
@@ -327,9 +283,59 @@ class CanvasAutoScrollTest {
             ]
           }
           """
-              .trimIndent(),
-          )
-          .jsonObject
-      }
+          .trimIndent(),
+      )
+      .jsonObject
   }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
+
+@Composable
+private fun CanvasHost(
+  document: UiBuilderDocument,
+  zoom: Float,
+  dragPosition: Offset?,
+  onScroll: (Offset) -> Unit,
+  onInspection: (UiBuilderInspectionSnapshot) -> Unit = {},
+  onStarted: (String, Offset) -> Unit = { _, _ -> },
+  onEnded: (Offset?) -> Unit = {},
+) {
+  PinnedDesignCanvas(
+    document = document,
+    selectedNodeId = null,
+    onNodeSelected = {},
+    onCanvasMetrics = { _, _, _ -> },
+    onCanvasBounds = {},
+    dropHovered = false,
+    showSelectionOverlay = true,
+    dragPosition = dragPosition,
+    onCanvasScroll = onScroll,
+    moveDragEnabled = true,
+    onNodeDragStarted = onStarted,
+    onNodeDragEnded = onEnded,
+    reference = ReferenceOverlayState(mintedIds = 0),
+    onMarkDrawn = { _, _ -> },
+    onPieceMoved = { _, _, _ -> },
+    collaborators = emptyList(),
+    commentThreads = emptyList(),
+    selectedThreadId = null,
+    onCommentThreadSelected = {},
+    onInspectionSnapshot = onInspection,
+    onInspectionInvalidated = null,
+    selectionMenu = { emptyList() },
+    hoverEditor = null,
+    zoom = zoom,
+    onZoomChanged = {},
+  )
 }

@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
@@ -10,12 +10,8 @@ import kotlin.test.assertEquals
  * canvas, and it drops beneath only while an overlay is counted: an untracked dialog was drawn
  * under the previews (the Connect agent dialog was).
  */
-class EditorOverlayTrackingTest {
-  private val opener =
-    Regex("""^\s*(AlertDialog|BasicAlertDialog|Dialog|DropdownMenu|ModalBottomSheet)\(""")
-
-  @Test
-  fun `every editor dialog and menu is tracked as an overlay`() {
+val EditorOverlayTrackingTest by testSuite {
+  test("every editor dialog and menu is tracked as an overlay") {
     val sources =
       File(
         System.getProperty("uiBuilderProjectDir"),
@@ -44,3 +40,6 @@ class EditorOverlayTrackingTest {
     )
   }
 }
+
+private val opener =
+  Regex("""^\s*(AlertDialog|BasicAlertDialog|Dialog|DropdownMenu|ModalBottomSheet)\(""")

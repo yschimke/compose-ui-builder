@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.canvas.isBoard
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
@@ -39,7 +42,6 @@ import ee.schimke.composeai.uibuilder.export.hostSpec
 import ee.schimke.composeai.uibuilder.export.newDocument
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
 import kotlin.math.sqrt
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -57,38 +59,12 @@ import kotlinx.serialization.json.put
  * The strip beside the design: one document, one stored environment, several panes. Variants never
  * write to the document; see `docs/design/UI_BUILDER_CANVAS_FRAMES_VARIANTS.md`.
  */
-class VariantPaneTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private val presets =
-    listOf(
-      UiBuilderDevicePreset("id:pixel_6", "Pixel 6", "Phones", 411, 914, 2.625),
-      UiBuilderDevicePreset("id:pixel_tablet", "Pixel Tablet", "Tablets", 1280, 800, 2.0),
-    )
-
-  private fun withDevices(vararg ids: String): UiBuilderDocument =
-    reducer
-      .reduce(
-        reducer.initial(document, selectedNodeId = null),
-        UiBuilderEditorEvent.UpdateEnvironment(
-          document.screenEnvironmentSettings().copy(exportDevices = ids.toList()),
-        ),
-      )
-      .document
-
-  @Test
-  fun `a design that claims no devices and asks no questions has no strip`() {
+val VariantPaneTest by testSuite {
+  test("a design that claims no devices and asks no questions has no strip") {
     assertEquals(emptyList(), document.variantPanes(presets, emptySet()))
   }
 
-  @Test
-  fun `a widget preview always shows the three launcher hosts`() {
+  test("a widget preview always shows the three launcher hosts") {
     val widget =
       blankUiBuilderDocument(
           "widget-preview",
@@ -129,16 +105,8 @@ class VariantPaneTest {
     )
   }
 
-  private fun wearWidget(size: WearWidgetScaffoldSize): UiBuilderDocument =
-    blankUiBuilderDocument("widget-preview", JsonObject(emptyMap()), JsonObject(emptyMap()))
-      .copy(
-        roots = listOf("widget"),
-        nodes = mapOf("widget" to UiBuilderNode("widget", size.componentId, slots = emptyMap())),
-      )
-
   /** Tile-compat: a host without partial-height widgets shows a Large one as a tile page. */
-  @Test
-  fun `a large widget also previews as a Pixel Watch tile with the app icon above it`() {
+  test("a large widget also previews as a Pixel Watch tile with the app icon above it") {
     val widget = wearWidget(WearWidgetScaffoldSize.Large)
 
     // An opt-in compare pane, never one of the widget's own host panes.
@@ -163,16 +131,14 @@ class VariantPaneTest {
     assertTrue(sqrt(dx * dx + bottomDy * bottomDy) + r <= WATCH_SCREEN_DP / 2f, "bottom clips")
   }
 
-  @Test
-  fun `a small widget gets no tile pane`() {
+  test("a small widget gets no tile pane") {
     val widget = wearWidget(WearWidgetScaffoldSize.Small)
 
     assertFalse(widget.offersWearTilePane())
     assertEquals(emptyList(), widget.wearTilePanes())
   }
 
-  @Test
-  fun `an adaptive widget's tile pane draws its Large resolution`() {
+  test("an adaptive widget's tile pane draws its Large resolution") {
     val adaptive =
       AdaptiveWearWidget.newDocument("adaptive", JsonObject(emptyMap()), JsonObject(emptyMap()))
 
@@ -181,8 +147,7 @@ class VariantPaneTest {
     assertEquals(AdaptiveWearWidget.resolve(adaptive, WearWidgetScaffoldSize.Large), tile.document)
   }
 
-  @Test
-  fun `the tile toggle is off by default, flips, and survives a document arriving`() {
+  test("the tile toggle is off by default, flips, and survives a document arriving") {
     val widget = wearWidget(WearWidgetScaffoldSize.Large)
     val initial = reducer.initial(widget, selectedNodeId = null)
     assertFalse(initial.wearTilePane)
@@ -194,8 +159,7 @@ class VariantPaneTest {
     assertTrue(reducer.reconciled(on, widget).wearTilePane)
   }
 
-  @Test
-  fun `an adaptive widget previews its resolved design at both sizes in every host`() {
+  test("an adaptive widget previews its resolved design at both sizes in every host") {
     val adaptive =
       AdaptiveWearWidget.newDocument("adaptive", JsonObject(emptyMap()), JsonObject(emptyMap()))
 
@@ -225,8 +189,7 @@ class VariantPaneTest {
   }
 
   /** The set the export writes is the set the workspace draws. */
-  @Test
-  fun `each claimed device becomes a pane at that device's frame`() {
+  test("each claimed device becomes a pane at that device's frame") {
     val panes = withDevices("id:pixel_6", "id:pixel_tablet").variantPanes(presets, emptySet())
 
     // The label states what the pane applied (width, height, density), not just the device name; no
@@ -241,8 +204,7 @@ class VariantPaneTest {
   }
 
   /** An id the host offers no preset for is skipped rather than guessed at. */
-  @Test
-  fun `a device the host has no preset for is skipped`() {
+  test("a device the host has no preset for is skipped") {
     val panes = withDevices("id:pixel_6", "id:no_such_device").variantPanes(presets, emptySet())
 
     assertEquals(listOf("Pixel 6"), panes.map { it.deviceName() })
@@ -252,8 +214,7 @@ class VariantPaneTest {
    * `exportDevices` is stored verbatim, so repeated devices must not yield duplicate panes sharing
    * one id.
    */
-  @Test
-  fun `a device named twice draws one pane`() {
+  test("a device named twice draws one pane") {
     val panes =
       withDevices("id:pixel_6", "id:pixel_6", "id:pixel_tablet", "id:pixel_6")
         .variantPanes(presets, emptySet())
@@ -261,14 +222,7 @@ class VariantPaneTest {
     assertEquals(listOf("Pixel 6", "Pixel Tablet"), panes.map { it.deviceName() })
   }
 
-  /**
-   * The device a pane is named for, without the properties after it, so the label wording is pinned
-   * only in the test above.
-   */
-  private fun UiBuilderVariantPane.deviceName(): String = label.substringBefore(" · ")
-
-  @Test
-  fun `an axis writes only its own field over the design's environment`() {
+  test("an axis writes only its own field over the design's environment") {
     val panes = document.variantPanes(presets, setOf(EditorVariantAxis.Dark))
 
     val dark = panes.single()
@@ -283,8 +237,7 @@ class VariantPaneTest {
     assertEquals(document.nodes, dark.document.nodes)
   }
 
-  @Test
-  fun `the axes are drawn in a fixed order whatever order they were switched on in`() {
+  test("the axes are drawn in a fixed order whatever order they were switched on in") {
     val axes = setOf(EditorVariantAxis.LargeFont, EditorVariantAxis.Dark, EditorVariantAxis.Rtl)
 
     assertEquals(
@@ -293,8 +246,7 @@ class VariantPaneTest {
     )
   }
 
-  @Test
-  fun `a watch is compared at Wear OS's largest font size, not a phone's`() {
+  test("a watch is compared at Wear OS's largest font size, not a phone's") {
     val wear = wearScreenUiBuilderDocument("list", JsonObject(emptyMap()), document.environment)
 
     val pane = wear.variantPanes(presets, setOf(EditorVariantAxis.LargeFont)).single()
@@ -304,8 +256,7 @@ class VariantPaneTest {
   }
 
   /** Two panes of the same design, so the render session id is what keeps their geometry apart. */
-  @Test
-  fun `every pane has its own render session id`() {
+  test("every pane has its own render session id") {
     val panes =
       withDevices("id:pixel_6", "id:pixel_tablet")
         .variantPanes(presets, EditorVariantAxis.entries.toSet())
@@ -313,8 +264,7 @@ class VariantPaneTest {
     assertEquals(panes.size, panes.map { it.id }.toSet().size)
   }
 
-  @Test
-  fun `switching an axis on and off leaves the document alone`() {
+  test("switching an axis on and off leaves the document alone") {
     val initial = reducer.initial(document, selectedNodeId = null)
 
     val on = reducer.reduce(initial, UiBuilderEditorEvent.ToggleVariantAxis(EditorVariantAxis.Rtl))
@@ -330,8 +280,7 @@ class VariantPaneTest {
    * Record-free emitters route on the root id, so wrapping a Wear screen in a board would silently
    * change how it exports; refused.
    */
-  @Test
-  fun `a Wear screen refuses to become one item of a board`() {
+  test("a Wear screen refuses to become one item of a board") {
     val wear =
       document.copy(
         roots = listOf("wear-root"),
@@ -342,8 +291,7 @@ class VariantPaneTest {
     assertNull(reducer.besideRefusal(reducer.initial(document, selectedNodeId = null)))
   }
 
-  @Test
-  fun `a design already on a board is never refused`() {
+  test("a design already on a board is never refused") {
     val onBoard =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = null),
@@ -354,18 +302,11 @@ class VariantPaneTest {
     assertNull(reducer.besideRefusal(onBoard))
   }
 
-  private fun plain(value: kotlinx.serialization.json.JsonElement): String =
-    (value as JsonPrimitive).content
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
   /**
    * You build the UI once and watch it adapt beside you: the preview pane holds the devices and
    * axes, while the editor canvas stays a single editable frame.
    */
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `the devices a design claims are drawn in the preview pane and nowhere else`() =
+  test("the devices a design claims are drawn in the preview pane and nowhere else") {
     runDesktopComposeUiTest(width = 1600, height = 900) {
       val claiming = withDevices("id:pixel_tablet")
       var panes by mutableStateOf(setOf(EditorPane.Editor))
@@ -389,14 +330,13 @@ class VariantPaneTest {
       waitForIdle()
       onNodeWithText("Pixel Tablet", substring = true).assertExists()
     }
+  }
 
   /**
    * Small frames wrap into rows instead of scrolling off the pane: with four 2x watch frames, the
    * fourth starts below the first and the third shares its top line.
    */
-  @OptIn(ExperimentalTestApi::class)
-  @Test
-  fun `watch frames wrap into a grid rather than scrolling off the pane`() =
+  test("watch frames wrap into a grid rather than scrolling off the pane") {
     runDesktopComposeUiTest(width = 1800, height = 900) {
       val watches =
         listOf(
@@ -483,4 +423,55 @@ class VariantPaneTest {
         "expected XXL on a second row, below Small: ${xxl.top} vs ${small.bottom}",
       )
     }
+  }
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val presets =
+  listOf(
+    UiBuilderDevicePreset("id:pixel_6", "Pixel 6", "Phones", 411, 914, 2.625),
+    UiBuilderDevicePreset("id:pixel_tablet", "Pixel Tablet", "Tablets", 1280, 800, 2.0),
+  )
+
+private fun withDevices(vararg ids: String): UiBuilderDocument =
+  reducer
+    .reduce(
+      reducer.initial(document, selectedNodeId = null),
+      UiBuilderEditorEvent.UpdateEnvironment(
+        document.screenEnvironmentSettings().copy(exportDevices = ids.toList()),
+      ),
+    )
+    .document
+
+private fun wearWidget(size: WearWidgetScaffoldSize): UiBuilderDocument =
+  blankUiBuilderDocument("widget-preview", JsonObject(emptyMap()), JsonObject(emptyMap()))
+    .copy(
+      roots = listOf("widget"),
+      nodes = mapOf("widget" to UiBuilderNode("widget", size.componentId, slots = emptyMap())),
+    )
+
+/**
+ * The device a pane is named for, without the properties after it, so the label wording is pinned
+ * only in the test above.
+ */
+private fun UiBuilderVariantPane.deviceName(): String = label.substringBefore(" · ")
+
+private fun plain(value: kotlinx.serialization.json.JsonElement): String =
+  (value as JsonPrimitive).content
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

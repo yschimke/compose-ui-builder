@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.AdapterValueCodecs
 import ee.schimke.composeai.discovery.ComponentOrigin
 import ee.schimke.composeai.discovery.ComponentRecord
@@ -28,7 +31,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.renderer.sdk.canvasAdapterRegistry
 import ee.schimke.composeai.uibuilder.renderer.sdk.register
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -37,36 +39,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** The compiled component call and generated metadata share the definition used for dispatch. */
-@OptIn(ExperimentalTestApi::class)
-class TypedCatalogCanvasTest {
-  private data class Props(val label: String, val onClick: () -> Unit)
-
-  private class Adapter(record: ComponentRecord) :
-    TypedComponentAdapter<Props>("acme/button", record) {
-    val label = property(Props::label, AdapterValueCodecs.String, "Default label")
-    val click = event(Props::onClick)
-    val content = slot("content")
-  }
-
-  @Composable
-  private fun BrandButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    content: @Composable () -> Unit,
-  ) {
-    Button(onClick = onClick, modifier = modifier) {
-      Column {
-        Text(label)
-        content()
-      }
-    }
-  }
-
-  private data class CountProps(val count: Int)
-
-  @Test
-  fun `bad typed values show a local diagnostic and recover without stopping siblings`() =
+val TypedCatalogCanvasTest by testSuite {
+  test("bad typed values show a local diagnostic and recover without stopping siblings") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       val record =
         ComponentRecord.Builder(
@@ -160,9 +134,9 @@ class TypedCatalogCanvasTest {
       onNodeWithText("acme/count: invalid properties", substring = true).assertDoesNotExist()
       onNodeWithText("Healthy sibling").assertExists()
     }
+  }
 
-  @Test
-  fun `generated catalog routes a real component with typed properties slots and callbacks`() =
+  test("generated catalog routes a real component with typed properties slots and callbacks") {
     runDesktopComposeUiTest(width = 400, height = 400) {
       val record =
         ComponentRecord.Builder(
@@ -281,4 +255,31 @@ class TypedCatalogCanvasTest {
       onNodeWithText("From generated catalog").performClick()
       runOnIdle { assertEquals(1, clicks) }
     }
+  }
+}
+
+private data class Props(val label: String, val onClick: () -> Unit)
+
+private class Adapter(record: ComponentRecord) :
+  TypedComponentAdapter<Props>("acme/button", record) {
+  val label = property(Props::label, AdapterValueCodecs.String, "Default label")
+  val click = event(Props::onClick)
+  val content = slot("content")
+}
+
+private data class CountProps(val count: Int)
+
+@Composable
+private fun BrandButton(
+  label: String,
+  onClick: () -> Unit,
+  modifier: Modifier,
+  content: @Composable () -> Unit,
+) {
+  Button(onClick = onClick, modifier = modifier) {
+    Column {
+      Text(label)
+      content()
+    }
+  }
 }

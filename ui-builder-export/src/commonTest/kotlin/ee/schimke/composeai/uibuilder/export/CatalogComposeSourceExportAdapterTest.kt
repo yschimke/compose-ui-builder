@@ -1,15 +1,14 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.CatalogBenchmarkV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComposeSourceExportCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class CatalogComposeSourceExportAdapterTest {
-  @Test
-  fun `Compose Material 3 resolves from a catalog declaration`() {
+val CatalogComposeSourceExportAdapterTest by testSuite {
+  test("Compose Material 3 resolves from a catalog declaration") {
     val catalog =
       catalog()
         .newBuilder()
@@ -34,8 +33,7 @@ class CatalogComposeSourceExportAdapterTest {
     )
   }
 
-  @Test
-  fun `the catalog-neutral component-records adapter resolves to the same strategy`() {
+  test("the catalog-neutral component-records adapter resolves to the same strategy") {
     val resolution =
       assertIs<CatalogComposeSourceExportAdapters.Resolution.Supported>(
         CatalogComposeSourceExportAdapters.resolve(
@@ -52,8 +50,7 @@ class CatalogComposeSourceExportAdapterTest {
     )
   }
 
-  @Test
-  fun `undeclared and unknown adapters do not fall back`() {
+  test("undeclared and unknown adapters do not fall back") {
     assertIs<CatalogComposeSourceExportAdapters.Resolution.NotDeclared>(
       CatalogComposeSourceExportAdapters.resolve(catalog()),
     )
@@ -67,20 +64,20 @@ class CatalogComposeSourceExportAdapterTest {
     assertEquals("other-compose", resolution.adapter)
     assertEquals(7, resolution.version)
   }
-
-  private fun catalog(): CatalogCapabilityV1 =
-    CatalogCapabilityV1.Builder(
-        schema = "compose-ui-builder-capability/v1",
-        benchmark =
-          CatalogBenchmarkV1.Builder(
-              id = "m3",
-              sourceRevision = "source",
-              catalogSystemId = "m3-catalog",
-              catalogRevision = "revision",
-              nativeRuntimeId = "runtime",
-            )
-            .build(),
-        components = emptyList(),
-      )
-      .build()
 }
+
+private fun catalog(): CatalogCapabilityV1 =
+  CatalogCapabilityV1.Builder(
+      schema = "compose-ui-builder-capability/v1",
+      benchmark =
+        CatalogBenchmarkV1.Builder(
+            id = "m3",
+            sourceRevision = "source",
+            catalogSystemId = "m3-catalog",
+            catalogRevision = "revision",
+            nativeRuntimeId = "runtime",
+          )
+          .build(),
+      components = emptyList(),
+    )
+    .build()

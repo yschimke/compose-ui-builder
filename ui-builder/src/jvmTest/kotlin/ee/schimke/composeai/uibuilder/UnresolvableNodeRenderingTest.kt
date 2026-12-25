@@ -1,12 +1,14 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,10 +20,8 @@ import org.jetbrains.skia.Bitmap
  * (see yschimke/compose-preview-server#484); these tests bypass validation to hold the second line:
  * a document holding one still renders something visible where the node is.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class UnresolvableNodeRenderingTest {
-  @Test
-  fun `an asset key nothing resolves draws a placeholder rather than throwing`() {
+val UnresolvableNodeRenderingTest by testSuite {
+  test("an asset key nothing resolves draws a placeholder rather than throwing") {
     val pixels =
       render(
         node(
@@ -40,8 +40,9 @@ class UnresolvableNodeRenderingTest {
     assertTrue(distinct.size > 1, "the placeholder is one flat colour: $distinct")
   }
 
-  @Test
-  fun `a colour token the canvas does not know draws the component's default rather than throwing`() {
+  test(
+    "a colour token the canvas does not know draws the component's default rather than throwing",
+  ) {
     val pixels =
       render(
         node(
@@ -55,37 +56,35 @@ class UnresolvableNodeRenderingTest {
     // Any frame at all is the property under test; the text is drawn in the theme's default.
     assertTrue(pixels.width == SIZE)
   }
-
-  private fun node(id: String, componentId: String, vararg properties: Pair<String, JsonObject>) =
-    UiBuilderNode(
-      id = id,
-      componentId = componentId,
-      properties = JsonObject(properties.toMap()),
-      modifiers = JsonArray(listOf(JsonObject(mapOf("type" to JsonPrimitive("fillMaxSize"))))),
-      slots = emptyMap(),
-    )
-
-  private fun render(root: UiBuilderNode): Bitmap {
-    val document =
-      UiBuilderDocument(
-        schema = "compose-ui-builder-document/v1-candidate",
-        id = "unresolvable-${root.id}",
-        title = "Unresolvable",
-        revision = 0,
-        catalogPin = JsonObject(emptyMap()),
-        environment = JsonObject(emptyMap()),
-        stateVariables = JsonObject(emptyMap()),
-        roots = listOf(root.id),
-        nodes = mapOf(root.id to root),
-      )
-    val image = renderComposeScene(SIZE, SIZE, Density(1f)) { UiBuilderSurface(document) }
-    return Bitmap().apply { allocN32Pixels(SIZE, SIZE) }.also(image::readPixels)
-  }
-
-  private fun literal(type: String, value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  private companion object {
-    const val SIZE = 64
-  }
 }
+
+private const val SIZE = 64
+
+private fun node(id: String, componentId: String, vararg properties: Pair<String, JsonObject>) =
+  UiBuilderNode(
+    id = id,
+    componentId = componentId,
+    properties = JsonObject(properties.toMap()),
+    modifiers = JsonArray(listOf(JsonObject(mapOf("type" to JsonPrimitive("fillMaxSize"))))),
+    slots = emptyMap(),
+  )
+
+private fun render(root: UiBuilderNode): Bitmap {
+  val document =
+    UiBuilderDocument(
+      schema = "compose-ui-builder-document/v1-candidate",
+      id = "unresolvable-${root.id}",
+      title = "Unresolvable",
+      revision = 0,
+      catalogPin = JsonObject(emptyMap()),
+      environment = JsonObject(emptyMap()),
+      stateVariables = JsonObject(emptyMap()),
+      roots = listOf(root.id),
+      nodes = mapOf(root.id to root),
+    )
+  val image = renderComposeScene(SIZE, SIZE, Density(1f)) { UiBuilderSurface(document) }
+  return Bitmap().apply { allocN32Pixels(SIZE, SIZE) }.also(image::readPixels)
+}
+
+private fun literal(type: String, value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))

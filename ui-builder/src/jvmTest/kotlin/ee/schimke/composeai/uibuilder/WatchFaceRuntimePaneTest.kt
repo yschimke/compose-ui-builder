@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeFrame
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeInput
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeStream
@@ -29,7 +32,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderWatchFaceStage
 import ee.schimke.composeai.uibuilder.editor.UiBuilderWatchFaceStart
 import ee.schimke.composeai.uibuilder.editor.WatchFaceRuntimePane
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -39,41 +41,8 @@ import org.jetbrains.skia.Image
  * that can draws the session's frames inline and sends the ambient switch back as a `controls`
  * patch. The socket is the host's, so a fake stream stands in for it.
  */
-@OptIn(ExperimentalTestApi::class)
-class WatchFaceRuntimePaneTest {
-  private class FakeStream : UiBuilderNativeStream {
-    var closes = 0
-    override var frame: UiBuilderNativeFrame? by mutableStateOf(null)
-    override var failure: String? by mutableStateOf(null)
-    override var stage: UiBuilderWatchFaceStage? by mutableStateOf(null)
-
-    override fun send(input: UiBuilderNativeInput) = Unit
-
-    override fun close() {
-      closes++
-    }
-  }
-
-  private fun solid(color: Color): ImageBitmap =
-    ImageBitmap(120, 120).also { bitmap ->
-      Canvas(bitmap).drawRect(0f, 0f, 120f, 120f, Paint().apply { this.color = color })
-    }
-
-  private fun save(name: String, image: ImageBitmap) {
-    File("build/evidence").apply {
-      mkdirs()
-      File(this, name)
-        .writeBytes(
-          checkNotNull(
-              Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
-            )
-            .bytes,
-        )
-    }
-  }
-
-  @Test
-  fun `a host without the runtime shows its reason as a banner and starts nothing`() =
+val WatchFaceRuntimePaneTest by testSuite {
+  test("a host without the runtime shows its reason as a banner and starts nothing") {
     runDesktopComposeUiTest(width = 420, height = 360) {
       var starts = 0
       setContent {
@@ -98,11 +67,11 @@ class WatchFaceRuntimePaneTest {
       assertEquals(0, starts)
       save("native-banner.png", onRoot().captureToImage())
     }
+  }
 
-  @Test
-  fun `an available runtime draws the streamed frame and sends ambient back`() =
+  test("an available runtime draws the streamed frame and sends ambient back") {
     runDesktopComposeUiTest(width = 420, height = 460) {
-      val stream = FakeStream()
+      val stream = WatchFaceRuntimePaneFakeStream()
       val controls = mutableListOf<String>()
       setContent {
         MaterialTheme {
@@ -135,11 +104,11 @@ class WatchFaceRuntimePaneTest {
       waitForIdle()
       assertEquals(listOf("{\"ambient\":true}", "{\"ambient\":false}"), controls)
     }
+  }
 
-  @Test
-  fun `design edits never start a session, they offer a Refresh that does`() =
+  test("design edits never start a session, they offer a Refresh that does") {
     runDesktopComposeUiTest(width = 420, height = 560) {
-      val streams = mutableListOf<FakeStream>()
+      val streams = mutableListOf<WatchFaceRuntimePaneFakeStream>()
       var revision by mutableStateOf(3)
       var starts = 0
       setContent {
@@ -149,7 +118,7 @@ class WatchFaceRuntimePaneTest {
               wffXml = { "<WatchFace revision=\"$revision\"/>" },
               start = {
                 starts++
-                val stream = FakeStream().also(streams::add)
+                val stream = WatchFaceRuntimePaneFakeStream().also(streams::add)
                 stream.frame = UiBuilderNativeFrame(solid(Color(0xFF12E3A2)), 1)
                 UiBuilderWatchFaceStart(pagePath = "/tab", stream = stream)
               },
@@ -180,9 +149,9 @@ class WatchFaceRuntimePaneTest {
       assertEquals(1, streams.first().closes)
       onNodeWithContentDescription("Design changed").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `the host's stale verdict wins over the revision compare`() =
+  test("the host's stale verdict wins over the revision compare") {
     runDesktopComposeUiTest(width = 420, height = 560) {
       var revision by mutableStateOf(3)
       var hostSays: Boolean? = false
@@ -197,7 +166,7 @@ class WatchFaceRuntimePaneTest {
                 starts++
                 UiBuilderWatchFaceStart(
                   pagePath = "/tab",
-                  stream = FakeStream(),
+                  stream = WatchFaceRuntimePaneFakeStream(),
                   staleness = {
                     asked++
                     hostSays
@@ -224,9 +193,9 @@ class WatchFaceRuntimePaneTest {
       onNodeWithContentDescription("Design changed").assertExists()
       assertEquals(1, starts)
     }
+  }
 
-  @Test
-  fun `the optional idle refresh happens once, after 30 s without an edit`() =
+  test("the optional idle refresh happens once, after 30 s without an edit") {
     runDesktopComposeUiTest(width = 420, height = 560) {
       var revision by mutableStateOf(1)
       var starts = 0
@@ -237,7 +206,10 @@ class WatchFaceRuntimePaneTest {
               wffXml = { "<WatchFace/>" },
               start = {
                 starts++
-                UiBuilderWatchFaceStart(pagePath = "/tab", stream = FakeStream())
+                UiBuilderWatchFaceStart(
+                  pagePath = "/tab",
+                  stream = WatchFaceRuntimePaneFakeStream(),
+                )
               },
               status = { null },
               revision = revision,
@@ -264,11 +236,11 @@ class WatchFaceRuntimePaneTest {
       assertEquals(2, starts, "one gentle refresh, not one per edit")
       onNodeWithContentDescription("Design changed").assertExists()
     }
+  }
 
-  @Test
-  fun `a reload the export refuses still closes the stream it replaces`() =
+  test("a reload the export refuses still closes the stream it replaces") {
     runDesktopComposeUiTest(width = 420, height = 460) {
-      val stream = FakeStream()
+      val stream = WatchFaceRuntimePaneFakeStream()
       var exportable = true
       setContent {
         MaterialTheme {
@@ -288,13 +260,13 @@ class WatchFaceRuntimePaneTest {
       waitForIdle()
       assertEquals(1, stream.closes)
     }
+  }
 
-  @Test
-  fun `a reload is off until the status is known and while a start runs, so one stream is live`() =
+  test("a reload is off until the status is known and while a start runs, so one stream is live") {
     runDesktopComposeUiTest(width = 420, height = 460) {
       val status = kotlinx.coroutines.CompletableDeferred<String?>()
       val started = kotlinx.coroutines.CompletableDeferred<UiBuilderWatchFaceStart>()
-      val streams = mutableListOf<FakeStream>()
+      val streams = mutableListOf<WatchFaceRuntimePaneFakeStream>()
       var starts = 0
       setContent {
         MaterialTheme {
@@ -318,19 +290,19 @@ class WatchFaceRuntimePaneTest {
       assertEquals(1, starts)
       // Still starting: the label says so and reload stays off.
       onNodeWithText("Starting…").assertIsNotEnabled()
-      val stream = FakeStream().also(streams::add)
+      val stream = WatchFaceRuntimePaneFakeStream().also(streams::add)
       started.complete(UiBuilderWatchFaceStart(pagePath = "/tab", stream = stream))
       waitForIdle()
       onNodeWithText("Reload with the current design").assertIsEnabled()
       assertEquals(1, starts)
       assertEquals(listOf(0), streams.map { it.closes })
     }
+  }
 
-  @Test
-  fun `while a reload starts, the previous session's ambient switch is gone`() =
+  test("while a reload starts, the previous session's ambient switch is gone") {
     runDesktopComposeUiTest(width = 420, height = 460) {
       val second = kotlinx.coroutines.CompletableDeferred<UiBuilderWatchFaceStart>()
-      val first = FakeStream()
+      val first = WatchFaceRuntimePaneFakeStream()
       val controls = mutableListOf<String>()
       var calls = 0
       setContent {
@@ -360,11 +332,11 @@ class WatchFaceRuntimePaneTest {
       onNodeWithText("Ambient").assertDoesNotExist()
       assertEquals(emptyList(), controls)
     }
+  }
 
-  @Test
-  fun `an async start shows each stage the host reports, then the frame`() =
+  test("an async start shows each stage the host reports, then the frame") {
     runDesktopComposeUiTest(width = 420, height = 520) {
-      val stream = FakeStream()
+      val stream = WatchFaceRuntimePaneFakeStream()
       setContent {
         MaterialTheme {
           Box(Modifier.size(420.dp, 520.dp)) {
@@ -417,13 +389,13 @@ class WatchFaceRuntimePaneTest {
       onNodeWithContentDescription("Watch face on the real runtime").assertExists()
       onNodeWithText("Live · ready in 41 s · redraws every 250 ms").assertExists()
     }
+  }
 
-  @Test
-  fun `a failed stage shows the packager's reason verbatim and no socket error over it`() =
+  test("a failed stage shows the packager's reason verbatim and no socket error over it") {
     runDesktopComposeUiTest(width = 420, height = 520) {
       val reason =
         "aapt2: error: res/raw/watchface.xml:12: <PartText> width=\"-4\" is not a valid dimension"
-      val stream = FakeStream()
+      val stream = WatchFaceRuntimePaneFakeStream()
       setContent {
         MaterialTheme {
           Box(Modifier.size(420.dp, 520.dp)) {
@@ -451,9 +423,9 @@ class WatchFaceRuntimePaneTest {
       onNodeWithText(reason).assertExists()
       onNodeWithText("the live native lane failed").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a reload and a closed pane release the session they end`() =
+  test("a reload and a closed pane release the session they end") {
     runDesktopComposeUiTest(width = 420, height = 460) {
       val releases = mutableListOf<Int>()
       var calls = 0
@@ -468,7 +440,7 @@ class WatchFaceRuntimePaneTest {
                   val session = calls++
                   UiBuilderWatchFaceStart(
                     pagePath = "/tab",
-                    stream = FakeStream(),
+                    stream = WatchFaceRuntimePaneFakeStream(),
                     release = { releases += session },
                   )
                 },
@@ -486,9 +458,9 @@ class WatchFaceRuntimePaneTest {
       waitForIdle()
       assertEquals(listOf(0, 1), releases)
     }
+  }
 
-  @Test
-  fun `a closed pane starts nothing`() =
+  test("a closed pane starts nothing") {
     runDesktopComposeUiTest(width = 420, height = 460) {
       var starts = 0
       var statuses = 0
@@ -512,9 +484,9 @@ class WatchFaceRuntimePaneTest {
       waitForIdle()
       assertEquals(0 to 0, starts to statuses)
     }
+  }
 
-  @Test
-  fun `stages parse from the start's body and the socket's messages`() {
+  test("stages parse from the start's body and the socket's messages") {
     val started =
       UiBuilderWatchFaceStage.of(
         """{"sessionId":"s1","socketPath":"/ws","pagePath":"/tab","statusPath":"/st","stage":"queued","step":0,"steps":5,"label":"Waiting for a free runtime (next in line)","queueAhead":0}""",
@@ -532,8 +504,7 @@ class WatchFaceRuntimePaneTest {
     assertEquals(null, UiBuilderWatchFaceStage.of("""{"pagePath":"/tab","socketPath":"/ws"}"""))
   }
 
-  @Test
-  fun `a host with native preview switched off greys the pane and never starts a session`() =
+  test("a host with native preview switched off greys the pane and never starts a session") {
     runDesktopComposeUiTest(width = 420, height = 360) {
       var starts = 0
       setContent {
@@ -555,9 +526,9 @@ class WatchFaceRuntimePaneTest {
       onNodeWithContentDescription("Native preview is turned off").assertExists()
       onNodeWithText("Reload with the current design").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a start the host refuses as switched off shows the same turned-off state`() =
+  test("a start the host refuses as switched off shows the same turned-off state") {
     runDesktopComposeUiTest(width = 420, height = 360) {
       setContent {
         MaterialTheme {
@@ -574,9 +545,9 @@ class WatchFaceRuntimePaneTest {
       onNodeWithContentDescription("Native preview is turned off").assertExists()
       onNodeWithText("Reload with the current design").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `config selection and simulated state forward over sendControls without restarting`() =
+  test("config selection and simulated state forward over sendControls without restarting") {
     runDesktopComposeUiTest(width = 420, height = 360) {
       val sent = mutableListOf<String>()
       var starts = 0
@@ -611,4 +582,36 @@ class WatchFaceRuntimePaneTest {
         sent,
       )
     }
+  }
+}
+
+private class WatchFaceRuntimePaneFakeStream : UiBuilderNativeStream {
+  var closes = 0
+  override var frame: UiBuilderNativeFrame? by mutableStateOf(null)
+  override var failure: String? by mutableStateOf(null)
+  override var stage: UiBuilderWatchFaceStage? by mutableStateOf(null)
+
+  override fun send(input: UiBuilderNativeInput) = Unit
+
+  override fun close() {
+    closes++
+  }
+}
+
+private fun solid(color: Color): ImageBitmap =
+  ImageBitmap(120, 120).also { bitmap ->
+    Canvas(bitmap).drawRect(0f, 0f, 120f, 120f, Paint().apply { this.color = color })
+  }
+
+private fun save(name: String, image: ImageBitmap) {
+  File("build/evidence").apply {
+    mkdirs()
+    File(this, name)
+      .writeBytes(
+        checkNotNull(
+            Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG),
+          )
+          .bytes,
+      )
+  }
 }

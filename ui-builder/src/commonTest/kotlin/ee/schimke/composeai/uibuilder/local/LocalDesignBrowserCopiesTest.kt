@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.local
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.client.toProtocolDocument
 import ee.schimke.composeai.uibuilder.editor.EditorExportFormat
 import ee.schimke.composeai.uibuilder.editor.UiBuilderExportHost
@@ -9,7 +10,6 @@ import ee.schimke.composeai.uibuilder.protocol.ServiceErrorCodeV1
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -21,17 +21,15 @@ import kotlin.test.assertTrue
  * edit goes, which refusals keep the edit, how browser designs are listed, and how one is
  * published.
  */
-class LocalDesignBrowserCopiesTest {
-  @Test
-  fun `a caller who may not write never sends an edit to the server`() {
+val LocalDesignBrowserCopiesTest by testSuite {
+  test("a caller who may not write never sends an edit to the server") {
     assertEquals(
       EditorEditRoute.BrowserCopy,
       editorEditRoute(keptInBrowser = false, canWrite = false, revisionPinned = false),
     )
   }
 
-  @Test
-  fun `a caller who may write, and a browser design, edit where they are`() {
+  test("a caller who may write, and a browser design, edit where they are") {
     assertEquals(
       EditorEditRoute.Server,
       editorEditRoute(keptInBrowser = false, canWrite = true, revisionPinned = false),
@@ -44,16 +42,14 @@ class LocalDesignBrowserCopiesTest {
     )
   }
 
-  @Test
-  fun `history is never copied by an edit`() {
+  test("history is never copied by an edit") {
     assertEquals(
       EditorEditRoute.Server,
       editorEditRoute(keptInBrowser = false, canWrite = false, revisionPinned = true),
     )
   }
 
-  @Test
-  fun `only a refusal of the caller keeps the edit as a browser copy`() {
+  test("only a refusal of the caller keeps the edit as a browser copy") {
     assertTrue(isWriteRefusal(ServiceErrorCodeV1.UNAUTHORIZED))
     assertTrue(isWriteRefusal(ServiceErrorCodeV1.FORBIDDEN))
     // A refusal of the edit itself is the reducer's to reconcile, not a reason to fork.
@@ -61,8 +57,7 @@ class LocalDesignBrowserCopiesTest {
     assertFalse(isWriteRefusal(ServiceErrorCodeV1.NOT_FOUND))
   }
 
-  @Test
-  fun `a copy is listed with where it came from, after a reload`() {
+  test("a copy is listed with where it came from, after a reload") {
     val storage = InMemoryLocalDesignStorage()
     LocalDesignStore(storage)
       .write(
@@ -88,8 +83,7 @@ class LocalDesignBrowserCopiesTest {
     assertFalse(listed.unreadable)
   }
 
-  @Test
-  fun `an unreadable record is listed so it can be downloaded and deleted`() {
+  test("an unreadable record is listed so it can be downloaded and deleted") {
     val storage = InMemoryLocalDesignStorage()
     storage.write("${LocalDesignStore.DESIGN_KEY_PREFIX}mystery", "{not json")
     val store = LocalDesignStore(storage)
@@ -101,8 +95,7 @@ class LocalDesignBrowserCopiesTest {
     assertEquals("{not json", store.storedText("mystery"))
   }
 
-  @Test
-  fun `storage is called nearly full only near the budget`() {
+  test("storage is called nearly full only near the budget") {
     fun summaries(bytes: Int) =
       listOf(
         LocalDesignSummary(
@@ -120,8 +113,7 @@ class LocalDesignBrowserCopiesTest {
     assertTrue("Download" in notice, notice)
   }
 
-  @Test
-  fun `in IndexedDB the origin's quota, not the designs' size, decides the warning`() {
+  test("in IndexedDB the origin's quota, not the designs' size, decides the warning") {
     val bigDesigns =
       listOf(
         LocalDesignSummary(
@@ -147,8 +139,7 @@ class LocalDesignBrowserCopiesTest {
     assertTrue("may clear" in notice, notice)
   }
 
-  @Test
-  fun `in localStorage the estimate is added to the designs' own warning`() {
+  test("in localStorage the estimate is added to the designs' own warning") {
     val summaries =
       listOf(
         LocalDesignSummary(
@@ -172,8 +163,7 @@ class LocalDesignBrowserCopiesTest {
     assertTrue("1.0 MB of 10.0 MB this browser allows this site" in notice, notice)
   }
 
-  @Test
-  fun `a published copy starts at revision zero with no home of its own`() {
+  test("a published copy starts at revision zero with no home of its own") {
     val wire =
       LocalDesignFixtures.document()
         .copy(
@@ -190,45 +180,45 @@ class LocalDesignBrowserCopiesTest {
     assertEquals(wire.id, published.id)
   }
 
-  @Test
-  fun `a publish is refused in words`() {
+  test("a publish is refused in words") {
     assertNull(publishRefusal("brave-kettle", 201, "created brave-kettle"))
     assertTrue("already has a design" in publishRefusal("brave-kettle", 412, "")!!)
     assertTrue("members of the google" in publishRefusal("x", 403, "members of the google org")!!)
   }
 
-  @Test
-  fun `a refusing export host keeps its menu and answers with the reason`() = runImmediate {
-    val served =
-      object : UiBuilderExportHost {
-        override val formats = listOf(EditorExportFormat.Png, EditorExportFormat.Svg)
+  test("a refusing export host keeps its menu and answers with the reason") {
+    runImmediate {
+      val served =
+        object : UiBuilderExportHost {
+          override val formats = listOf(EditorExportFormat.Png, EditorExportFormat.Svg)
 
-        override suspend fun copyPicture(format: EditorExportFormat) = error("not called")
+          override suspend fun copyPicture(format: EditorExportFormat) = error("not called")
 
-        override suspend fun copyLink(format: EditorExportFormat) = error("not called")
+          override suspend fun copyLink(format: EditorExportFormat) = error("not called")
 
-        override suspend fun download(format: EditorExportFormat) = error("not called")
-      }
-
-    val refusing = served.refusing("members only")
-
-    assertEquals(served.formats, refusing.formats)
-    assertEquals("members only", refusing.copyPicture(EditorExportFormat.Png))
-    assertEquals("members only", refusing.copyLink(EditorExportFormat.Svg))
-    assertEquals("members only", refusing.download(EditorExportFormat.Png))
-  }
-
-  private fun <T> runImmediate(block: suspend () -> T): T {
-    var completed: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<T>) {
-          completed = result
+          override suspend fun download(format: EditorExportFormat) = error("not called")
         }
-      },
-    )
-    return completed?.getOrThrow() ?: error("suspended unexpectedly")
+
+      val refusing = served.refusing("members only")
+
+      assertEquals(served.formats, refusing.formats)
+      assertEquals("members only", refusing.copyPicture(EditorExportFormat.Png))
+      assertEquals("members only", refusing.copyLink(EditorExportFormat.Svg))
+      assertEquals("members only", refusing.download(EditorExportFormat.Png))
+    }
   }
+}
+
+private fun <T> runImmediate(block: suspend () -> T): T {
+  var completed: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<T>) {
+        completed = result
+      }
+    },
+  )
+  return completed?.getOrThrow() ?: error("suspended unexpectedly")
 }

@@ -1,6 +1,7 @@
 plugins {
   `java-gradle-plugin`
   alias(libs.plugins.kotlin.jvm)
+  alias(libs.plugins.testballoon)
   alias(libs.plugins.ktfmt)
   id("composeai.maven-publishing")
 }

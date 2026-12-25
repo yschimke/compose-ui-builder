@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.width
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.rcplayer.runtime.RcNamedValue
 import ee.schimke.composeai.uibuilder.editor.Grip
 import ee.schimke.composeai.uibuilder.editor.RemoteWatchFaceHost
@@ -25,7 +28,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WatchFaceAdaptiveValidation
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -38,41 +40,8 @@ import kotlinx.serialization.json.Json
  * staging window, a scrub that holds the face at an exact point of the transition, and drags that
  * edit a pose's window.
  */
-@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
-class WatchFaceTimelineLaneTest {
-  private val fixtures: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder") }
-      .first { it.isDirectory }
-
-  private val template: UiBuilderDocument =
-    Json.decodeFromString(
-      UiBuilderDocument.serializer(),
-      File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
-    )
-
-  /** The template with the step count's slot (0) wrapped in an expandable slot. */
-  private fun withExpandable(): UiBuilderDocument {
-    val root = template.roots.single()
-    val scene = template.nodes.getValue(root)
-    val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
-    return template.copy(
-      nodes =
-        template.nodes +
-          mapOf(
-            root to scene.copy(slots = scene.slots + ("content" to content)),
-            "expandable" to
-              UiBuilderNode(
-                id = "expandable",
-                componentId = "rc/expandable-slot",
-                slots = mapOf("compact" to listOf("steps")),
-              ),
-          ),
-    )
-  }
-
-  @Test
-  fun `the lane offers the states the design moves in`() {
+val WatchFaceTimelineLaneTest by testSuite {
+  test("the lane offers the states the design moves in") {
     assertEquals(listOf("inset.bottom"), template.timelineStates().map { it.id })
     assertEquals(150f, template.timelineStates().single().insetAuthored)
     assertEquals(
@@ -81,8 +50,7 @@ class WatchFaceTimelineLaneTest {
     )
   }
 
-  @Test
-  fun `each pose is a bar over its window, in the order they start`() {
+  test("each pose is a bar over its window, in the order they start") {
     val bars = template.timelineBars("inset.bottom")
     assertEquals(
       listOf(
@@ -95,8 +63,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals("clock-group: y -60, scale 0.75", bars.first().label)
   }
 
-  @Test
-  fun `an expandable slot's own stages are fixed bars on its state`() {
+  test("an expandable slot's own stages are fixed bars on its state") {
     val bars = withExpandable().timelineBars("complication.0.expanded")
     assertEquals(
       listOf(0.25f to 0.45f, 0.35f to 0.85f, 0.75f to 1f),
@@ -105,8 +72,7 @@ class WatchFaceTimelineLaneTest {
     assertTrue(bars.all { it.variantId == null && it.nodeId == "expandable" })
   }
 
-  @Test
-  fun `a finding marks the range it failed over on its node's bar`() {
+  test("a finding marks the range it failed over on its node's bar") {
     val finding =
       WatchFaceAdaptiveValidation.Finding(
         WatchFaceAdaptiveValidation.Severity.ERROR,
@@ -121,32 +87,9 @@ class WatchFaceTimelineLaneTest {
     assertTrue(steps.error)
   }
 
-  /** This design with [id]'s properties set to [values]. */
-  private fun UiBuilderDocument.with(
-    id: String,
-    vararg values: Pair<String, Number>,
-  ): UiBuilderDocument {
-    val node = nodes.getValue(id)
-    val properties =
-      kotlinx.serialization.json.JsonObject(
-        node.properties +
-          values.map { (k, v) ->
-            k to
-              kotlinx.serialization.json.JsonObject(
-                mapOf(
-                  "type" to kotlinx.serialization.json.JsonPrimitive("float"),
-                  "value" to kotlinx.serialization.json.JsonPrimitive(v),
-                ),
-              )
-          },
-      )
-    return copy(nodes = nodes + (id to node.copy(properties = properties)))
-  }
-
-  @Test
-  fun `a finding inside a posed group marks the group's bar`() {
+  test("a finding inside a posed group marks the group's bar") {
     // Shrunk to 0.2, the clock group's time is too small: the finding names `time`, inside it.
-    val document = template.with("clock-group-inset", "scale" to 0.2)
+    val document = template.withWatchFaceTimelineLane("clock-group-inset", "scale" to 0.2)
     val findings = WatchFaceAdaptiveValidation.findings(document)
     assertTrue(findings.any { it.nodeId == "time" && "inset.bottom" in it.ranges }, "$findings")
     val clock =
@@ -154,8 +97,7 @@ class WatchFaceTimelineLaneTest {
     assertTrue(clock.failing.isNotEmpty() && clock.error, "$clock")
   }
 
-  @Test
-  fun `an overlap shows on the bar of the node that moves into it`() {
+  test("an overlap shows on the bar of the node that moves into it") {
     // The title stays put (its pose removed) and the clock rises into it: the overlap may name the
     // title, which has no bar, but it belongs on the clock's.
     val title = template.nodes.getValue("title-group")
@@ -166,7 +108,7 @@ class WatchFaceTimelineLaneTest {
             ("title-group" to
               title.copy(slots = title.slots.mapValues { (_, ids) -> ids - "title-group-inset" })),
       )
-    val document = stays.with("clock-group-inset", "y" to -100, "scale" to 1)
+    val document = stays.withWatchFaceTimelineLane("clock-group-inset", "y" to -100, "scale" to 1)
     val findings = WatchFaceAdaptiveValidation.findings(document)
     assertTrue(
       findings.any {
@@ -179,8 +121,7 @@ class WatchFaceTimelineLaneTest {
     assertTrue(clock.failing.isNotEmpty(), "$clock")
   }
 
-  @Test
-  fun `a finding inside an expandable slot goes to the group that moves it in the inset`() {
+  test("a finding inside an expandable slot goes to the group that moves it in the inset") {
     // The expandable slot sits in a group with an inset pose, and the slot has none of its own.
     val base = withExpandable()
     val root = base.roots.single()
@@ -240,9 +181,8 @@ class WatchFaceTimelineLaneTest {
     assertEquals(listOf(0.5f..1f), outer.failing)
   }
 
-  @Test
-  fun `a node left under the strip is marked where the clearance fails`() {
-    val document = template.with("steps-inset", "y" to 380)
+  test("a node left under the strip is marked where the clearance fails") {
+    val document = template.withWatchFaceTimelineLane("steps-inset", "y" to 380)
     val findings = WatchFaceAdaptiveValidation.findings(document)
     val clearance = findings.single {
       it.code == WatchFaceAdaptiveValidation.INSET_CLEARANCE && it.nodeId == "steps"
@@ -252,8 +192,7 @@ class WatchFaceTimelineLaneTest {
     assertTrue(steps.error, "$steps")
   }
 
-  @Test
-  fun `dragging an end of a window narrower than the minimum keeps it a window`() {
+  test("dragging an end of a window narrower than the minimum keeps it a window") {
     for ((start, end) in listOf(0f to 0.02f, 0.97f to 1f, 0.4f to 0.42f)) {
       for (grip in Grip.entries) for (delta in listOf(-0.5f, -0.01f, 0.01f, 0.5f)) {
         val (s, e) = dragWindow(grip, start, end, delta)
@@ -265,8 +204,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(0.25f, dragWindow(Grip.END, 0.2f, 0.5f, -0.6f).second, 0.0001f)
   }
 
-  @Test
-  fun `a dragged window stays open once written to the design`() {
+  test("a dragged window stays open once written to the design") {
     assertEquals("0.2" to "0.75", windowDrafts(0.2004f, 0.7496f), "two places, as typed")
     // Moved by 0.1, 0.001..0.004 is 0.101..0.104: both ends would round to 0.1.
     val (start, end) =
@@ -274,8 +212,7 @@ class WatchFaceTimelineLaneTest {
     assertTrue(start.toFloat() < end.toFloat(), "$start..$end")
   }
 
-  @Test
-  fun `a scrub holds a state at an exact point, with the channels landing at once`() {
+  test("a scrub holds a state at an exact point, with the channels landing at once") {
     fun RemoteWatchFaceHost.value(name: String) =
       (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
     val inset = RemoteWatchFaceHost(scrub = RemoteWatchFaceScrub("inset.bottom", 0.4f, 150f))
@@ -292,8 +229,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(0f, slot.value("watchface.inset.bottom"))
   }
 
-  @Test
-  fun `a released slot scrub sends the slot back to rest`() {
+  test("a released slot scrub sends the slot back to rest") {
     val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
     fun expanded() = state.host.namedValues()["USER:watchface.complication.2.expanded"]
     state.scrub("complication.2.expanded", 0.6f)
@@ -305,53 +241,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(RcNamedValue.FloatValue(0f), expanded())
   }
 
-  /**
-   * The template taking part in editing: the clock fades in the session, the title shrinks while
-   * setting 1 ("accent") is edited, and `rc/layout-states` lists two settings.
-   */
-  private fun withEditing(): UiBuilderDocument {
-    fun text(v: String) =
-      kotlinx.serialization.json.JsonObject(
-        mapOf(
-          "type" to kotlinx.serialization.json.JsonPrimitive("string"),
-          "value" to kotlinx.serialization.json.JsonPrimitive(v),
-        ),
-      )
-    fun pose(id: String, state: String) =
-      UiBuilderNode(
-        id = id,
-        componentId = "rc/state-variant",
-        properties = kotlinx.serialization.json.JsonObject(mapOf("state" to text(state))),
-      )
-    fun withChild(id: String, child: String): UiBuilderNode {
-      val at = template.nodes.getValue(id)
-      return at.copy(slots = at.slots + ("content" to at.slots["content"].orEmpty() + child))
-    }
-    val states = template.nodes.getValue("states")
-    return template
-      .copy(
-        nodes =
-          template.nodes +
-            mapOf(
-              "clock-editing" to pose("clock-editing", "editing"),
-              "title-setting" to pose("title-setting", "editing.setting.1"),
-              "clock-group" to withChild("clock-group", "clock-editing"),
-              "title-group" to withChild("title-group", "title-setting"),
-              "states" to
-                states.copy(
-                  properties =
-                    kotlinx.serialization.json.JsonObject(
-                      states.properties + ("editingSettings" to text("style, accent")),
-                    ),
-                ),
-            ),
-      )
-      .with("clock-editing", "alpha" to 102)
-      .with("title-setting", "scale" to 0.8)
-  }
-
-  @Test
-  fun `editing lanes come first, named by the settings the face publishes`() {
+  test("editing lanes come first, named by the settings the face publishes") {
     val states = withEditing().timelineStates()
     assertEquals(
       listOf("editing", "editing.setting.1", "inset.bottom"),
@@ -364,8 +254,7 @@ class WatchFaceTimelineLaneTest {
     )
   }
 
-  @Test
-  fun `the simulated editor tells the face its session, focused slot and setting`() {
+  test("the simulated editor tells the face its session, focused slot and setting") {
     fun RemoteWatchFaceHost.value(name: String) =
       (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
     val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
@@ -387,8 +276,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(-1f, state.host.value("watchface.editing.setting"))
   }
 
-  @Test
-  fun `a scrubbed setting is held in its session, with nothing focused`() {
+  test("a scrubbed setting is held in its session, with nothing focused") {
     fun RemoteWatchFaceHost.value(name: String) =
       (namedValues()["USER:$name"] as RcNamedValue.FloatValue).value
     val held =
@@ -405,8 +293,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(-1f, session.value("watchface.editing.setting"))
   }
 
-  @Test
-  fun `a strip or an expansion releases the scrub`() {
+  test("a strip or an expansion releases the scrub") {
     val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
     state.scrub("inset.bottom", 0.5f)
     state.mediaStrip()
@@ -416,8 +303,7 @@ class WatchFaceTimelineLaneTest {
     assertEquals(null, state.host.scrub, "moving the inset hands the face back to the host")
   }
 
-  @Test
-  fun `dragging a bar's body moves its window as one edit`() =
+  test("dragging a bar's body moves its window as one edit") {
     runSkikoComposeUiTest(Size(900f, 600f), Density(1f)) {
       val commits = mutableListOf<Pair<String, Map<String, String>>>()
       val state = RemoteWatchFaceHostState(CoroutineScope(Dispatchers.Unconfined + Job()))
@@ -441,4 +327,105 @@ class WatchFaceTimelineLaneTest {
       assertTrue(start < 0.2f && end < 1f, "$drafts")
       assertEquals(0.8f, end - start, 0.02f)
     }
+  }
+}
+
+private val fixtures: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder") }
+    .first { it.isDirectory }
+}
+
+private val template: UiBuilderDocument by lazy {
+  Json.decodeFromString(
+    UiBuilderDocument.serializer(),
+    File(fixtures, "rc-watchface/designs/adaptive-watch-face.json").readText(),
+  )
+}
+
+/** The template with the step count's slot (0) wrapped in an expandable slot. */
+private fun withExpandable(): UiBuilderDocument {
+  val root = template.roots.single()
+  val scene = template.nodes.getValue(root)
+  val content = scene.slots.getValue("content").map { if (it == "steps") "expandable" else it }
+  return template.copy(
+    nodes =
+      template.nodes +
+        mapOf(
+          root to scene.copy(slots = scene.slots + ("content" to content)),
+          "expandable" to
+            UiBuilderNode(
+              id = "expandable",
+              componentId = "rc/expandable-slot",
+              slots = mapOf("compact" to listOf("steps")),
+            ),
+        ),
+  )
+}
+
+/** This design with [id]'s properties set to [values]. */
+private fun UiBuilderDocument.withWatchFaceTimelineLane(
+  id: String,
+  vararg values: Pair<String, Number>,
+): UiBuilderDocument {
+  val node = nodes.getValue(id)
+  val properties =
+    kotlinx.serialization.json.JsonObject(
+      node.properties +
+        values.map { (k, v) ->
+          k to
+            kotlinx.serialization.json.JsonObject(
+              mapOf(
+                "type" to kotlinx.serialization.json.JsonPrimitive("float"),
+                "value" to kotlinx.serialization.json.JsonPrimitive(v),
+              ),
+            )
+        },
+    )
+  return copy(nodes = nodes + (id to node.copy(properties = properties)))
+}
+
+/**
+ * The template taking part in editing: the clock fades in the session, the title shrinks while
+ * setting 1 ("accent") is edited, and `rc/layout-states` lists two settings.
+ */
+private fun withEditing(): UiBuilderDocument {
+  fun text(v: String) =
+    kotlinx.serialization.json.JsonObject(
+      mapOf(
+        "type" to kotlinx.serialization.json.JsonPrimitive("string"),
+        "value" to kotlinx.serialization.json.JsonPrimitive(v),
+      ),
+    )
+  fun pose(id: String, state: String) =
+    UiBuilderNode(
+      id = id,
+      componentId = "rc/state-variant",
+      properties = kotlinx.serialization.json.JsonObject(mapOf("state" to text(state))),
+    )
+  fun withChild(id: String, child: String): UiBuilderNode {
+    val at = template.nodes.getValue(id)
+    return at.copy(slots = at.slots + ("content" to at.slots["content"].orEmpty() + child))
+  }
+  val states = template.nodes.getValue("states")
+  return template
+    .copy(
+      nodes =
+        template.nodes +
+          mapOf(
+            "clock-editing" to pose("clock-editing", "editing"),
+            "title-setting" to pose("title-setting", "editing.setting.1"),
+            "clock-group" to withChild("clock-group", "clock-editing"),
+            "title-group" to withChild("title-group", "title-setting"),
+            "states" to
+              states.copy(
+                properties =
+                  kotlinx.serialization.json.JsonObject(
+                    states.properties + ("editingSettings" to text("style, accent")),
+                  ),
+              ),
+          ),
+    )
+    .withWatchFaceTimelineLane("clock-editing", "alpha" to 102)
+    .withWatchFaceTimelineLane("title-setting", "scale" to 0.8)
 }

@@ -1,13 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.reference.extractSvgLayoutBoxes
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ReferenceLayoutBoxesTest {
-  @Test
-  fun `rects become fractions of the viewBox`() {
+val ReferenceLayoutBoxesTest by testSuite {
+  test("rects become fractions of the viewBox") {
     val boxes =
       extractSvgLayoutBoxes(
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
@@ -23,8 +22,7 @@ class ReferenceLayoutBoxesTest {
     assertEquals(0.2f, card.height, TOLERANCE)
   }
 
-  @Test
-  fun `an enclosing translate moves the boxes under it`() {
+  test("an enclosing translate moves the boxes under it") {
     val boxes =
       extractSvgLayoutBoxes(
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -35,8 +33,7 @@ class ReferenceLayoutBoxesTest {
     assertEquals(0.2f, boxes.single().top, TOLERANCE)
   }
 
-  @Test
-  fun `a rotated subtree is dropped rather than approximated by its bounds`() {
+  test("a rotated subtree is dropped rather than approximated by its bounds") {
     val boxes =
       extractSvgLayoutBoxes(
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -47,14 +44,12 @@ class ReferenceLayoutBoxesTest {
     assertEquals(listOf("Upright"), boxes.map { it.name })
   }
 
-  @Test
-  fun `an unparseable document yields no boxes at all`() {
+  test("an unparseable document yields no boxes at all") {
     assertTrue(extractSvgLayoutBoxes("<svg><rect width='10' height='10'>").isEmpty())
     assertTrue(extractSvgLayoutBoxes("not markup").isEmpty())
   }
 
-  @Test
-  fun `hairlines and off-viewport boxes are left out`() {
+  test("hairlines and off-viewport boxes are left out") {
     val boxes =
       extractSvgLayoutBoxes(
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
@@ -66,8 +61,7 @@ class ReferenceLayoutBoxesTest {
     assertEquals(listOf("Real"), boxes.map { it.name })
   }
 
-  @Test
-  fun `an export whose policy the strict lane refuses still yields geometry`() {
+  test("an export whose policy the strict lane refuses still yields geometry") {
     // `<image>` without the raster provenance the export gate demands: refused for publication but
     // still readable as layout; see `StrictSvgParseResult.structure`.
     val boxes =

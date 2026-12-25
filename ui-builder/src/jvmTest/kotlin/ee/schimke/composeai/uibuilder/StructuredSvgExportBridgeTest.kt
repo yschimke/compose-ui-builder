@@ -1,9 +1,12 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.Density
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.artwork.ANDROID_DEVELOPERS_BACKSTAGE_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.artwork.readProjectOwnedJetcasterArtwork
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderExportRasterAssets
@@ -29,7 +32,6 @@ import ee.schimke.composeai.uibuilder.svg.parseStrictSvg
 import ee.schimke.composeai.uibuilder.svg.validateRasterRecords
 import java.security.MessageDigest
 import kotlin.math.roundToInt
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -44,17 +46,8 @@ import org.jetbrains.skia.Data
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.svg.SVGDOM
 
-@OptIn(ExperimentalComposeUiApi::class)
-class StructuredSvgExportBridgeTest {
-  private val document by lazy {
-    UiBuilderReducer.replay(resourceJson("/jetcaster-discover-operations-v1.json")).document
-  }
-  private val catalog by lazy {
-    CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  }
-
-  @Test
-  fun `checked in Jetcaster catalog exports the full document with catalog icons as paths`() {
+val StructuredSvgExportBridgeTest by testSuite {
+  test("checked in Jetcaster catalog exports the full document with catalog icons as paths") {
     val job = document.job(StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS)
     val firstRaw = JvmSkiaStructuredSvgRecorder.record(document)
     val secondRaw = JvmSkiaStructuredSvgRecorder.record(document)
@@ -150,8 +143,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue(exported.svg.contains("<path"))
   }
 
-  @Test
-  fun `text provenance preserves regular medium and bold weights with stable bytes`() {
+  test("text provenance preserves regular medium and bold weights with stable bytes") {
     fun weighted(nodeId: String, value: String?) =
       document.nodes.getValue(nodeId).let { node ->
         node.copy(
@@ -185,8 +177,7 @@ class StructuredSvgExportBridgeTest {
     assertEquals("Inter", weights.getValue("chip-comedy-label").getValue("font-family"))
   }
 
-  @Test
-  fun `text provenance escapes authored identity without losing its exact value`() {
+  test("text provenance escapes authored identity without losing its exact value") {
     val previousId = "chip-crime-label"
     val escapedId = "chip&\"crime<label"
     val renamedNodes =
@@ -217,8 +208,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue(element.attributes.getValue("id").matches(Regex("[A-Za-z0-9_.-]+")))
   }
 
-  @Test
-  fun `known catalog icon exports as a vector path without raster provenance`() {
+  test("known catalog icon exports as a vector path without raster provenance") {
     val icon = document.nodes.getValue("search-leading-icon")
     val iconDocument =
       document.copy(
@@ -257,8 +247,7 @@ class StructuredSvgExportBridgeTest {
     )
   }
 
-  @Test
-  fun `unknown filtered image remains fail closed instead of being assigned to an icon`() {
+  test("unknown filtered image remains fail closed instead of being assigned to an icon") {
     val icon = document.nodes.getValue("search-leading-icon")
     val iconDocument =
       document.copy(
@@ -291,8 +280,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue(rejected.blockers.any { it.code == "RASTER_RECORD_PAYLOAD_MISMATCH" })
   }
 
-  @Test
-  fun `match parent raster size comes from stable Compose layout provenance`() {
+  test("match parent raster size comes from stable Compose layout provenance") {
     val card =
       document.nodes
         .getValue("podcast-card-android")
@@ -339,8 +327,7 @@ class StructuredSvgExportBridgeTest {
     )
   }
 
-  @Test
-  fun `match parent raster refuses to infer missing layout provenance`() {
+  test("match parent raster refuses to infer missing layout provenance") {
     val matchParent = document.nodes.getValue("podcast-card-android-image")
     val isolated =
       document.copy(
@@ -357,8 +344,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue(failure.message.orEmpty().contains("no measured layout provenance"))
   }
 
-  @Test
-  fun `JVM Skia bridge exports a supported text saved document as structured SVG`() {
+  test("JVM Skia bridge exports a supported text saved document as structured SVG") {
     val node = document.nodes.getValue("search-placeholder")
     val textDocument =
       document.copy(
@@ -392,8 +378,7 @@ class StructuredSvgExportBridgeTest {
     assertSvgRasterCloseToCompose(first.svg, textDocument)
   }
 
-  @Test
-  fun `raster correlation rejects ambiguous source provenance`() {
+  test("raster correlation rejects ambiguous source provenance") {
     val href = "data:image/png;base64,AA=="
     val parsed =
       checkNotNull(
@@ -423,8 +408,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue(blockers.any { it.code == "RASTER_RECORD_SOURCE_IDENTITY_INVALID" })
   }
 
-  @Test
-  fun `representative saved card exports nested text clip elevation and correlated raster`() {
+  test("representative saved card exports nested text clip elevation and correlated raster") {
     val representative = representativeDocument()
     val representativeCatalog =
       catalog
@@ -497,8 +481,7 @@ class StructuredSvgExportBridgeTest {
     )
   }
 
-  @Test
-  fun `revision mismatch rejects before recorder execution`() {
+  test("revision mismatch rejects before recorder execution") {
     var called = false
     val job =
       document
@@ -520,8 +503,7 @@ class StructuredSvgExportBridgeTest {
     assertEquals("SAVED_REVISION_PIN_MISMATCH", rejected.blockers.single().code)
   }
 
-  @Test
-  fun `content digest rejects changed document bytes at the same identity and revision`() {
+  test("content digest rejects changed document bytes at the same identity and revision") {
     assertEquals(
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
       sha256Hex("abc"),
@@ -550,8 +532,7 @@ class StructuredSvgExportBridgeTest {
     )
   }
 
-  @Test
-  fun `recorder kind mismatch and recorder failures are typed`() {
+  test("recorder kind mismatch and recorder failures are typed") {
     var called = false
     val job = document.job(StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS)
     val mismatch =
@@ -578,8 +559,7 @@ class StructuredSvgExportBridgeTest {
     assertEquals("SVG_RECORDER_FAILED", assertIs<SavedDocumentSvgExportResult.Failed>(failed).code)
   }
 
-  @Test
-  fun `declared raster fallback is self-contained and named in deterministic metadata`() {
+  test("declared raster fallback is self-contained and named in deterministic metadata") {
     val hybrid =
       catalog.asVectorVerified().withComponentSvg("asset/image") { svg ->
         svg.copy(
@@ -657,8 +637,7 @@ class StructuredSvgExportBridgeTest {
     assertFalse(Regex("href=\"https?://").containsMatchIn(result.svg))
   }
 
-  @Test
-  fun `external references and full-screen raster wrappers are rejected`() {
+  test("external references and full-screen raster wrappers are rejected") {
     val job = document.job(StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS)
     val verified = catalog.asVectorVerified()
     val external =
@@ -691,8 +670,7 @@ class StructuredSvgExportBridgeTest {
     assertTrue("SVG_VIEWPORT_UNVERIFIED" in wrapperCodes)
   }
 
-  @Test
-  fun `strict SVG boundary rejects active XML and every external reference form`() {
+  test("strict SVG boundary rejects active XML and every external reference form") {
     val cases =
       mapOf(
         "xml wrapper" to "<?xml version=\"1.0\"?><html><svg><rect/></svg></html>",
@@ -716,8 +694,7 @@ class StructuredSvgExportBridgeTest {
     }
   }
 
-  @Test
-  fun `full viewport raster with trivial vector decoration rejects`() {
+  test("full viewport raster with trivial vector decoration rejects") {
     val result =
       executeFixtureSvg(
         "<svg width=\"1280\" height=\"800\"><rect width=\"1\" height=\"1\"/>" +
@@ -731,8 +708,7 @@ class StructuredSvgExportBridgeTest {
     )
   }
 
-  @Test
-  fun `unsupported JVM environment rejects before recorder execution`() {
+  test("unsupported JVM environment rejects before recorder execution") {
     var called = false
     val unsupported =
       document.copy(
@@ -759,173 +735,180 @@ class StructuredSvgExportBridgeTest {
       },
     )
   }
-
-  private fun UiBuilderDocument.job(kind: StructuredSvgRecorderKind) =
-    SavedDocumentSvgExportJob(SavedDocumentRevisionPin.from(this), this, kind)
-
-  private fun recorder(
-    kind: StructuredSvgRecorderKind = StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS,
-    block: (UiBuilderDocument) -> StructuredSvgRecording,
-  ) =
-    object : StructuredSvgSceneRecorder {
-      override val kind = kind
-
-      override fun record(request: StructuredSvgRecordingRequest) = block(request.document)
-    }
-
-  private fun executeFixtureSvg(svg: String): SavedDocumentSvgExportResult =
-    executeSavedDocumentSvgExport(
-      document.job(StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS),
-      catalog.asVectorVerified(),
-      recorder { StructuredSvgRecording(svg, "adversarial-fixture") },
-    )
-
-  private fun representativeDocument(): UiBuilderDocument {
-    val ids =
-      setOf(
-        "detail-hero",
-        "detail-hero-row",
-        "detail-artwork",
-        "detail-hero-copy",
-        "detail-podcast-title",
-        "detail-author",
-      )
-    val nodes = document.nodes.filterKeys { it in ids }.toMutableMap()
-    val card = nodes.getValue("detail-hero")
-    nodes[card.id] =
-      card.copy(
-        properties =
-          JsonObject(
-            card.properties +
-              ("elevationDp" to Json.parseToJsonElement("""{"type":"float","value":6.0}""")),
-          ),
-      )
-    val title = nodes.getValue("detail-podcast-title")
-    nodes[title.id] =
-      title.copy(
-        properties =
-          JsonObject(
-            title.properties +
-              ("text" to
-                Json.parseToJsonElement(
-                  """{"type":"string","value":"Gate 0 structured export"}""",
-                )),
-          ),
-      )
-    val copy = nodes.getValue("detail-hero-copy")
-    nodes[copy.id] =
-      copy.copy(slots = mapOf("children" to listOf("detail-podcast-title", "detail-author")))
-    return document.copy(
-      id = "gate0-representative-card",
-      title = "Gate 0 representative structured SVG card",
-      revision = 41,
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("detail-hero"),
-      nodes = nodes,
-    )
-  }
-
-  private fun CapabilityCatalog.asVectorVerified() =
-    copy(
-      components =
-        components.map { component ->
-          component.copy(
-            svg =
-              checkNotNull(component.svg)
-                .copy(status = "verified", fallback = "none", blocksExport = false),
-          )
-        },
-    )
-
-  private fun assertSvgRasterCloseToCompose(
-    svg: String,
-    source: UiBuilderDocument,
-    rasterNodeIds: List<String> = emptyList(),
-    maxDifferingRatio: Double = 0.01,
-    channelTolerance: Int = 0,
-  ) {
-    val density = source.environment.getValue("density").toString().toFloat()
-    val fontScale = source.environment.getValue("fontScale").toString().toFloat()
-    val width = (source.environment.getValue("widthDp").toString().toFloat() * density).roundToInt()
-    val height =
-      (source.environment.getValue("heightDp").toString().toFloat() * density).roundToInt()
-    val rasterAssets = JvmStructuredSvgRasterAssets.create(source, rasterNodeIds)
-    val direct =
-      try {
-        renderComposeScene(width, height, Density(density, fontScale)) {
-          CompositionLocalProvider(LocalUiBuilderExportRasterAssets provides rasterAssets.bitmaps) {
-            UiBuilderSurface(document = source, editorOverlay = false)
-          }
-        }
-      } finally {
-        rasterAssets.close()
-      }
-    val svgData = Data.makeFromBytes(svg.encodeToByteArray())
-    val dom = SVGDOM(svgData).apply { setContainerSize(width.toFloat(), height.toFloat()) }
-    val surface = Surface.makeRasterN32Premul(width, height)
-    dom.render(surface.canvas)
-    val roundTrip = surface.makeImageSnapshot()
-    val directBitmap = Bitmap().apply { allocN32Pixels(width, height) }
-    val svgBitmap = Bitmap().apply { allocN32Pixels(width, height) }
-    assertTrue(direct.readPixels(directBitmap))
-    assertTrue(roundTrip.readPixels(svgBitmap))
-    var differing = 0
-    for (y in 0 until height) {
-      for (x in 0 until width) {
-        if (
-          colorsDifferBeyondTolerance(
-            directBitmap.getColor(x, y),
-            svgBitmap.getColor(x, y),
-            channelTolerance,
-          )
-        ) {
-          differing++
-        }
-      }
-    }
-    val differingRatio = differing.toDouble() / (width.toDouble() * height.toDouble())
-    assertTrue(
-      differingRatio < maxDifferingRatio,
-      "SVG raster differs on $differingRatio of pixels at channel tolerance $channelTolerance",
-    )
-    svgBitmap.close()
-    directBitmap.close()
-    roundTrip.close()
-    surface.close()
-    dom.close()
-    svgData.close()
-    direct.close()
-  }
-
-  private fun colorsDifferBeyondTolerance(first: Int, second: Int, tolerance: Int): Boolean =
-    listOf(24, 16, 8, 0).any { shift ->
-      kotlin.math.abs(((first ushr shift) and 0xff) - ((second ushr shift) and 0xff)) > tolerance
-    }
-
-  private fun ByteArray.sha256Bytes(): String =
-    MessageDigest.getInstance("SHA-256").digest(this).joinToString("") {
-      it.toUByte().toString(16).padStart(2, '0')
-    }
-
-  private fun CapabilityCatalog.withComponentSvg(
-    componentId: String,
-    transform:
-      (
-        ee.schimke.composeai.uibuilder.capability.SvgCapability,
-      ) -> ee.schimke.composeai.uibuilder.capability.SvgCapability,
-  ) =
-    copy(
-      components =
-        components.map { component ->
-          if (component.componentId == componentId) {
-            component.copy(svg = transform(checkNotNull(component.svg)))
-          } else component
-        },
-    )
-
-  private fun resource(path: String): String =
-    checkNotNull(javaClass.getResource(path)) { "missing resource $path" }.readText()
-
-  private fun resourceJson(path: String): JsonObject =
-    Json.parseToJsonElement(resource(path)).jsonObject
 }
+
+private val document by lazy {
+  UiBuilderReducer.replay(resourceJson("/jetcaster-discover-operations-v1.json")).document
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private fun UiBuilderDocument.job(kind: StructuredSvgRecorderKind) =
+  SavedDocumentSvgExportJob(SavedDocumentRevisionPin.from(this), this, kind)
+
+private fun recorder(
+  kind: StructuredSvgRecorderKind = StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS,
+  block: (UiBuilderDocument) -> StructuredSvgRecording,
+) =
+  object : StructuredSvgSceneRecorder {
+    override val kind = kind
+
+    override fun record(request: StructuredSvgRecordingRequest) = block(request.document)
+  }
+
+private fun executeFixtureSvg(svg: String): SavedDocumentSvgExportResult =
+  executeSavedDocumentSvgExport(
+    document.job(StructuredSvgRecorderKind.JVM_SKIA_SVG_CANVAS),
+    catalog.asVectorVerified(),
+    recorder { StructuredSvgRecording(svg, "adversarial-fixture") },
+  )
+
+private fun representativeDocument(): UiBuilderDocument {
+  val ids =
+    setOf(
+      "detail-hero",
+      "detail-hero-row",
+      "detail-artwork",
+      "detail-hero-copy",
+      "detail-podcast-title",
+      "detail-author",
+    )
+  val nodes = document.nodes.filterKeys { it in ids }.toMutableMap()
+  val card = nodes.getValue("detail-hero")
+  nodes[card.id] =
+    card.copy(
+      properties =
+        JsonObject(
+          card.properties +
+            ("elevationDp" to Json.parseToJsonElement("""{"type":"float","value":6.0}""")),
+        ),
+    )
+  val title = nodes.getValue("detail-podcast-title")
+  nodes[title.id] =
+    title.copy(
+      properties =
+        JsonObject(
+          title.properties +
+            ("text" to
+              Json.parseToJsonElement(
+                """{"type":"string","value":"Gate 0 structured export"}""",
+              )),
+        ),
+    )
+  val copy = nodes.getValue("detail-hero-copy")
+  nodes[copy.id] =
+    copy.copy(slots = mapOf("children" to listOf("detail-podcast-title", "detail-author")))
+  return document.copy(
+    id = "gate0-representative-card",
+    title = "Gate 0 representative structured SVG card",
+    revision = 41,
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("detail-hero"),
+    nodes = nodes,
+  )
+}
+
+private fun CapabilityCatalog.asVectorVerified() =
+  copy(
+    components =
+      components.map { component ->
+        component.copy(
+          svg =
+            checkNotNull(component.svg)
+              .copy(status = "verified", fallback = "none", blocksExport = false),
+        )
+      },
+  )
+
+private fun assertSvgRasterCloseToCompose(
+  svg: String,
+  source: UiBuilderDocument,
+  rasterNodeIds: List<String> = emptyList(),
+  maxDifferingRatio: Double = 0.01,
+  channelTolerance: Int = 0,
+) {
+  val density = source.environment.getValue("density").toString().toFloat()
+  val fontScale = source.environment.getValue("fontScale").toString().toFloat()
+  val width = (source.environment.getValue("widthDp").toString().toFloat() * density).roundToInt()
+  val height = (source.environment.getValue("heightDp").toString().toFloat() * density).roundToInt()
+  val rasterAssets = JvmStructuredSvgRasterAssets.create(source, rasterNodeIds)
+  val direct =
+    try {
+      renderComposeScene(width, height, Density(density, fontScale)) {
+        CompositionLocalProvider(LocalUiBuilderExportRasterAssets provides rasterAssets.bitmaps) {
+          UiBuilderSurface(document = source, editorOverlay = false)
+        }
+      }
+    } finally {
+      rasterAssets.close()
+    }
+  val svgData = Data.makeFromBytes(svg.encodeToByteArray())
+  val dom = SVGDOM(svgData).apply { setContainerSize(width.toFloat(), height.toFloat()) }
+  val surface = Surface.makeRasterN32Premul(width, height)
+  dom.render(surface.canvas)
+  val roundTrip = surface.makeImageSnapshot()
+  val directBitmap = Bitmap().apply { allocN32Pixels(width, height) }
+  val svgBitmap = Bitmap().apply { allocN32Pixels(width, height) }
+  assertTrue(direct.readPixels(directBitmap))
+  assertTrue(roundTrip.readPixels(svgBitmap))
+  var differing = 0
+  for (y in 0 until height) {
+    for (x in 0 until width) {
+      if (
+        colorsDifferBeyondTolerance(
+          directBitmap.getColor(x, y),
+          svgBitmap.getColor(x, y),
+          channelTolerance,
+        )
+      ) {
+        differing++
+      }
+    }
+  }
+  val differingRatio = differing.toDouble() / (width.toDouble() * height.toDouble())
+  assertTrue(
+    differingRatio < maxDifferingRatio,
+    "SVG raster differs on $differingRatio of pixels at channel tolerance $channelTolerance",
+  )
+  svgBitmap.close()
+  directBitmap.close()
+  roundTrip.close()
+  surface.close()
+  dom.close()
+  svgData.close()
+  direct.close()
+}
+
+private fun colorsDifferBeyondTolerance(first: Int, second: Int, tolerance: Int): Boolean =
+  listOf(24, 16, 8, 0).any { shift ->
+    kotlin.math.abs(((first ushr shift) and 0xff) - ((second ushr shift) and 0xff)) > tolerance
+  }
+
+private fun ByteArray.sha256Bytes(): String =
+  MessageDigest.getInstance("SHA-256").digest(this).joinToString("") {
+    it.toUByte().toString(16).padStart(2, '0')
+  }
+
+private fun CapabilityCatalog.withComponentSvg(
+  componentId: String,
+  transform:
+    (
+      ee.schimke.composeai.uibuilder.capability.SvgCapability,
+    ) -> ee.schimke.composeai.uibuilder.capability.SvgCapability,
+) =
+  copy(
+    components =
+      components.map { component ->
+        if (component.componentId == componentId) {
+          component.copy(svg = transform(checkNotNull(component.svg)))
+        } else component
+      },
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)) { "missing resource $path" }.readText()
+
+private fun resourceJson(path: String): JsonObject =
+  Json.parseToJsonElement(resource(path)).jsonObject

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlExporter
 import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
@@ -16,7 +17,6 @@ import java.time.ZoneOffset
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -24,110 +24,15 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
 /** Creating a watch face design from WFF XML through the service, and editing it afterwards. */
-class WatchFaceDesignCreationTest {
-  private val repo: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
-
-  private val composed =
-    assertIs<PublishedUiBuilderCatalog.Result.Composed>(
-        PublishedUiBuilderCatalog.compose(
-          File(repo, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json").readText(),
-          null,
-          ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
-        ),
-      )
-      .catalog
-
-  private val owner = AuthenticatedUiBuilderActor("owner")
-
-  private fun service() =
-    PersistentUiBuilderService(
-      storage =
-        object : UiBuilderStateStorage {
-          var bytes: ByteArray? = null
-
-          override fun load(): ByteArray? = bytes?.copyOf()
-
-          override fun replace(value: ByteArray) {
-            bytes = value.copyOf()
-          }
-        },
-      catalogs =
-        fixtureCatalogExecutor(
-          catalogSystemIds = setOf("wff-watchface"),
-          published = mapOf("wff-watchface" to composed),
-        ),
-      exporter = { _ -> error("no export in this test") },
-      clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-    )
-
-  private fun <T> run(block: suspend () -> T): T {
-    var completion: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<T>) {
-          completion = result
-        }
-      },
-    )
-    return checkNotNull(completion) { "did not complete synchronously" }.getOrThrow()
-  }
-
-  private fun snapshot(service: PersistentUiBuilderService, designId: String) =
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-        run {
-          service.execute(
-            UiBuilderServiceCall(owner, UiBuilderServiceRequest.GetSnapshot(designId, null)),
-          )
-        },
-      )
-      .snapshot
-
-  private fun exported(service: PersistentUiBuilderService, designId: String): String {
-    val document: UiBuilderDocument =
-      snapshot(service, designId).state.document.toUiBuilderDocument()
-    // The served catalog's projection: the import read its declared builtins by it.
-    val options =
-      WatchFaceXmlExporter.Options(
-        projection = assertNotNull(XmlProjection.from(composed.statusSemantics)),
-      )
-    return assertIs<WatchFaceXmlExporter.Result.Emitted>(
-        WatchFaceXmlExporter.export(document, options),
-      )
-      .xml
-  }
-
-  private fun faces(): Map<String, String> {
-    val faces = linkedMapOf<String, String>()
-    for (name in listOf("analog-watch-face", "digital-watch-face")) {
-      val template =
-        Json.decodeFromString(
-          UiBuilderDocument.serializer(),
-          File(repo, "docs/design/fixtures/ui-builder/wff-watchface/designs/$name.json").readText(),
-        )
-      faces[name] =
-        assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(template)).xml
-    }
-    File(repo, "ui-builder-export/src/jvmTest/resources/wear-os-samples")
-      .listFiles { f -> f.isDirectory }
-      .orEmpty()
-      .sortedBy { it.name }
-      .forEach { faces[it.name] = File(it, "raw/watchface.xml").readText() }
-    return faces
-  }
-
-  @Test
-  fun `the templates and all seven samples are created and export to the same XML`() {
+val WatchFaceDesignCreationTest by testSuite {
+  test("the templates and all seven samples are created and export to the same XML") {
     val faces = faces()
     assertEquals(9, faces.size)
     for ((name, xml) in faces) {
       val service = service()
       val created =
         assertIs<WatchFaceXmlCreateResult.Created>(
-          run {
+          runWatchFaceDesignCreation {
             service.createDesignFromWatchFaceXml(
               owner,
               xml,
@@ -161,18 +66,19 @@ class WatchFaceDesignCreationTest {
     }
   }
 
-  @Test
-  fun `malformed xml and an unsupported version are typed failures, and nothing is created`() {
+  test("malformed xml and an unsupported version are typed failures, and nothing is created") {
     val service = service()
     val malformed =
       assertIs<WatchFaceXmlCreateResult.Failed>(
-        run { service.createDesignFromWatchFaceXml(owner, "<WatchFace>\n  <Scene>\n</WatchFace>") },
+        runWatchFaceDesignCreation {
+          service.createDesignFromWatchFaceXml(owner, "<WatchFace>\n  <Scene>\n</WatchFace>")
+        },
       )
     assertEquals(3, malformed.line)
     assertNotNull(malformed.column)
     val version =
       assertIs<WatchFaceXmlCreateResult.Failed>(
-        run {
+        runWatchFaceDesignCreation {
           service.createDesignFromWatchFaceXml(
             owner,
             "<WatchFace width=\"450\" height=\"450\"><Scene/></WatchFace>",
@@ -183,7 +89,7 @@ class WatchFaceDesignCreationTest {
     assertTrue(version.reasons.single().contains("wffVersion 9"))
     val listed =
       assertIs<UiBuilderServiceResponse.Designs>(
-        run {
+        runWatchFaceDesignCreation {
           service.execute(
             UiBuilderServiceCall(owner, UiBuilderServiceRequest.ListDesigns(null, 10)),
           )
@@ -192,13 +98,12 @@ class WatchFaceDesignCreationTest {
     assertTrue(listed.designs.isEmpty())
   }
 
-  @Test
-  fun `only a watch face catalog is imported into, and only when it is served`() {
+  test("only a watch face catalog is imported into, and only when it is served") {
     val service = service()
     val xml = faces().getValue("digital-watch-face")
     fun create(catalog: String) =
       assertIs<WatchFaceXmlCreateResult.Failed>(
-        run {
+        runWatchFaceDesignCreation {
           service.createDesignFromWatchFaceXml(
             owner,
             xml,
@@ -215,13 +120,12 @@ class WatchFaceDesignCreationTest {
     assertTrue(unserved.reasons.single().contains("rc-watchface"), unserved.reasons.toString())
   }
 
-  @Test
-  fun `a created design is edited with a normal operation and the revision bumps`() {
+  test("a created design is edited with a normal operation and the revision bumps") {
     val service = service()
     val xml = faces().getValue("digital-watch-face")
     val created =
       assertIs<WatchFaceXmlCreateResult.Created>(
-        run {
+        runWatchFaceDesignCreation {
           service.createDesignFromWatchFaceXml(
             owner,
             xml,
@@ -229,7 +133,7 @@ class WatchFaceDesignCreationTest {
           )
         },
       )
-    val outcome = run {
+    val outcome = runWatchFaceDesignCreation {
       service.execute(
         UiBuilderServiceCall(
           owner,
@@ -246,9 +150,105 @@ class WatchFaceDesignCreationTest {
       )
     }
     assertIs<UiBuilderServiceResponse.OperationOutcome>(outcome, outcome.toString())
-    assertEquals(1L, snapshot(service, "face").state.document.revision)
+    assertEquals(1L, snapshotWatchFaceDesignCreation(service, "face").state.document.revision)
     val after = exported(service, "face")
     assertTrue("""<Metadata key="PREVIEW_TIME" value="12:34:56"/>""" in after, after)
     assertTrue("10:08:32" !in after)
   }
+}
+
+private val repo: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/fixtures/ui-builder/wff-watchface").isDirectory }
+}
+
+private val composed by lazy {
+  assertIs<PublishedUiBuilderCatalog.Result.Composed>(
+      PublishedUiBuilderCatalog.compose(
+        File(repo, "docs/design/fixtures/ui-builder/wff-watchface-published-v1.json").readText(),
+        null,
+        ExportCapabilitiesV1.Builder().apply { composeCode = true }.build(),
+      ),
+    )
+    .catalog
+}
+
+private val owner = AuthenticatedUiBuilderActor("owner")
+
+private fun service() =
+  PersistentUiBuilderService(
+    storage =
+      object : UiBuilderStateStorage {
+        var bytes: ByteArray? = null
+
+        override fun load(): ByteArray? = bytes?.copyOf()
+
+        override fun replace(value: ByteArray) {
+          bytes = value.copyOf()
+        }
+      },
+    catalogs =
+      fixtureCatalogExecutor(
+        catalogSystemIds = setOf("wff-watchface"),
+        published = mapOf("wff-watchface" to composed),
+      ),
+    exporter = { _ -> error("no export in this test") },
+    clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+  )
+
+private fun <T> runWatchFaceDesignCreation(block: suspend () -> T): T {
+  var completion: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<T>) {
+        completion = result
+      }
+    },
+  )
+  return checkNotNull(completion) { "did not complete synchronously" }.getOrThrow()
+}
+
+private fun snapshotWatchFaceDesignCreation(service: PersistentUiBuilderService, designId: String) =
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+      runWatchFaceDesignCreation {
+        service.execute(
+          UiBuilderServiceCall(owner, UiBuilderServiceRequest.GetSnapshot(designId, null)),
+        )
+      },
+    )
+    .snapshot
+
+private fun exported(service: PersistentUiBuilderService, designId: String): String {
+  val document: UiBuilderDocument =
+    snapshotWatchFaceDesignCreation(service, designId).state.document.toUiBuilderDocument()
+  // The served catalog's projection: the import read its declared builtins by it.
+  val options =
+    WatchFaceXmlExporter.Options(
+      projection = assertNotNull(XmlProjection.from(composed.statusSemantics)),
+    )
+  return assertIs<WatchFaceXmlExporter.Result.Emitted>(
+      WatchFaceXmlExporter.export(document, options),
+    )
+    .xml
+}
+
+private fun faces(): Map<String, String> {
+  val faces = linkedMapOf<String, String>()
+  for (name in listOf("analog-watch-face", "digital-watch-face")) {
+    val template =
+      Json.decodeFromString(
+        UiBuilderDocument.serializer(),
+        File(repo, "docs/design/fixtures/ui-builder/wff-watchface/designs/$name.json").readText(),
+      )
+    faces[name] =
+      assertIs<WatchFaceXmlExporter.Result.Emitted>(WatchFaceXmlExporter.export(template)).xml
+  }
+  File(repo, "ui-builder-export/src/jvmTest/resources/wear-os-samples")
+    .listFiles { f -> f.isDirectory }
+    .orEmpty()
+    .sortedBy { it.name }
+    .forEach { faces[it.name] = File(it, "raw/watchface.xml").readText() }
+  return faces
 }

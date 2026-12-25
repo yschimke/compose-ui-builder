@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorSubmission
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import ee.schimke.composeai.uibuilder.reference.ReferenceImage
 import ee.schimke.composeai.uibuilder.reference.movedModifierChain
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -27,24 +27,8 @@ import kotlinx.serialization.json.put
  * — and, unlike everything else the reference does, that *is* a document change, so it submits and
  * undoes as one step.
  */
-class ReferenceAlignToReferenceTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val textId = "podcast-card-android-title"
-  private val initial = reducer.initial(document, selectedNodeId = textId)
-
-  private fun padding(chain: List<JsonElement>): JsonObject? =
-    chain.map { it.jsonObject }.firstOrNull { it["type"]?.jsonPrimitive?.content == "padding" }
-
-  private fun JsonObject.edge(name: String) = getValue(name).jsonPrimitive.double
-
-  @Test
-  fun `a move, a resize of the type and nothing else land as one undoable batch`() {
+val ReferenceAlignToReferenceTest by testSuite {
+  test("a move, a resize of the type and nothing else land as one undoable batch") {
     val before = document.nodes.getValue(textId)
     val beforeStart = padding(before.modifiers)?.edge("startDp") ?: 0.0
     val aligned =
@@ -72,8 +56,7 @@ class ReferenceAlignToReferenceTest {
     assertTrue(aligned.canUndo)
   }
 
-  @Test
-  fun `the reference itself is untouched by applying a match`() {
+  test("the reference itself is untouched by applying a match") {
     val withReference =
       reducer.reduce(
         initial,
@@ -86,8 +69,7 @@ class ReferenceAlignToReferenceTest {
     assertEquals(withReference.reference, aligned.reference)
   }
 
-  @Test
-  fun `a type size the catalog cannot hold is refused whole`() {
+  test("a type size the catalog cannot hold is refused whole") {
     // A layout column declares no fontSizeSp, so nothing of the batch lands — not even the move.
     val columnId = document.nodes.values.first { it.componentId == "layout/column" }.id
     val refused =
@@ -98,8 +80,7 @@ class ReferenceAlignToReferenceTest {
     assertEquals(document, refused.document)
   }
 
-  @Test
-  fun `moving right grows the start and gives back the end`() {
+  test("moving right grows the start and gives back the end") {
     val chain =
       movedModifierChain(listOf(pad(8, 0, 8, 0)), dx = 4, dy = 0, declared = setOf("padding"))
     val moved = assertNotNull(padding(assertNotNull(chain)))
@@ -107,8 +88,7 @@ class ReferenceAlignToReferenceTest {
     assertEquals(4.0, moved.edge("endDp"))
   }
 
-  @Test
-  fun `moving left past the padding spills into an offset`() {
+  test("moving left past the padding spills into an offset") {
     val chain =
       movedModifierChain(
         listOf(pad(3, 0, 0, 0)),
@@ -124,8 +104,7 @@ class ReferenceAlignToReferenceTest {
     assertEquals(-2.0, offset.edge("xDp"))
   }
 
-  @Test
-  fun `a new padding goes outermost, and moving back keeps the box the size it became`() {
+  test("a new padding goes outermost, and moving back keeps the box the size it became") {
     val size = buildJsonObject {
       put("type", "size")
       put("widthDp", 40)
@@ -140,8 +119,7 @@ class ReferenceAlignToReferenceTest {
     assertEquals(6.0, back.edge("bottomDp"))
   }
 
-  @Test
-  fun `a move spends the trailing edge first, and a move back hands it over again`() {
+  test("a move spends the trailing edge first, and a move back hands it over again") {
     val chain =
       movedModifierChain(listOf(pad(0, 0, 4, 0)), dx = 4, dy = 0, declared = setOf("padding"))!!
     val moved = padding(chain)!!
@@ -158,19 +136,45 @@ class ReferenceAlignToReferenceTest {
     assertEquals(2.0, padding(gone)!!.edge("endDp"))
   }
 
-  @Test
-  fun `a component that can neither pad nor offset cannot be moved`() {
+  test("a component that can neither pad nor offset cannot be moved") {
     assertNull(movedModifierChain(emptyList(), dx = 1, dy = 0, declared = setOf("size")))
     assertTrue(movedModifierChain(emptyList(), 0, 0, emptySet())!!.isEmpty())
   }
-
-  private fun pad(start: Int, top: Int, end: Int, bottom: Int) = buildJsonObject {
-    put("type", "padding")
-    put("startDp", start)
-    put("topDp", top)
-    put("endDp", end)
-    put("bottomDp", bottom)
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val textId = "podcast-card-android-title"
+
+private val initial by lazy {
+  reducer.initial(document, selectedNodeId = textId)
+}
+
+private fun padding(chain: List<JsonElement>): JsonObject? =
+  chain.map { it.jsonObject }.firstOrNull { it["type"]?.jsonPrimitive?.content == "padding" }
+
+private fun JsonObject.edge(name: String) = getValue(name).jsonPrimitive.double
+
+private fun pad(start: Int, top: Int, end: Int, bottom: Int) = buildJsonObject {
+  put("type", "padding")
+  put("startDp", start)
+  put("topDp", top)
+  put("endDp", end)
+  put("bottomDp", bottom)
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

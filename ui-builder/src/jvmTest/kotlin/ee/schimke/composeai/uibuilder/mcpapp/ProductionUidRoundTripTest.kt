@@ -1,19 +1,16 @@
 package ee.schimke.composeai.uibuilder.mcpapp
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignFiles
 import ee.schimke.composeai.uibuilder.export.production.ProductionUidFiles
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class ProductionUidRoundTripTest {
-  private val fixture =
-    checkNotNull(javaClass.classLoader.getResource("production-editor.uid")).readText()
-  private val file = McpAppFile("EpisodeCard.uid", "host-resource://production")
-
-  @Test
-  fun `MCP file saves retain nullable branches fallbacks and item keys`() {
+val ProductionUidRoundTripTest by testSuite {
+  test("MCP file saves retain nullable branches fallbacks and item keys") {
     val source =
-      checkNotNull(javaClass.classLoader.getResource("production-dynamic-editor.uid")).readText()
+      checkNotNull(object {}.javaClass.classLoader.getResource("production-dynamic-editor.uid"))
+        .readText()
     val original = ProductionUidFiles.decode(source)
     val host = FakeMcpAppHost(file.resourceUri, source)
     val session = McpAppDesignSession(host, file)
@@ -28,8 +25,7 @@ class ProductionUidRoundTripTest {
     assertEquals(edited, session.state.document)
   }
 
-  @Test
-  fun `visual edits preserve every production declaration and stabilize after reload`() {
+  test("visual edits preserve every production declaration and stabilize after reload") {
     val opened = UidDesignFiles.open(fixture)
     val edited = opened.document.copy(title = "Edited layout", revision = 1)
     val text = opened.encode(edited)
@@ -41,8 +37,7 @@ class ProductionUidRoundTripTest {
     assertFails { UidDesignFiles.decode(fixture) }
   }
 
-  @Test
-  fun `MCP save reload and external metadata edits retain the production API`() {
+  test("MCP save reload and external metadata edits retain the production API") {
     val host = FakeMcpAppHost(file.resourceUri, fixture)
     val session = McpAppDesignSession(host, file)
     runImmediate { session.open() }
@@ -69,8 +64,7 @@ class ProductionUidRoundTripTest {
     assertEquals(changedApi.entryPoint, ProductionUidFiles.decode(host.text).entryPoint)
   }
 
-  @Test
-  fun `metadata-only external edits are detected even without host etags`() {
+  test("metadata-only external edits are detected even without host etags") {
     val host = FakeMcpAppHost(file.resourceUri, fixture)
     val bridge =
       object : McpAppBridge by host {
@@ -92,8 +86,7 @@ class ProductionUidRoundTripTest {
     )
   }
 
-  @Test
-  fun `invalid visual edits report a save error without touching the original file`() {
+  test("invalid visual edits report a save error without touching the original file") {
     val host = FakeMcpAppHost(file.resourceUri, fixture)
     val session = McpAppDesignSession(host, file)
     runImmediate { session.open() }
@@ -105,8 +98,7 @@ class ProductionUidRoundTripTest {
     assertEquals(fixture, host.text)
   }
 
-  @Test
-  fun `unknown contracts and model-only files do not enter a visual editing session`() {
+  test("unknown contracts and model-only files do not enter a visual editing session") {
     assertFails { UidDesignFiles.open(fixture.replace("production/v1", "production/v99")) }
     assertFails { UidDesignFiles.open(fixture.replace("document/v1-candidate", "document/v99")) }
     val raw = Json.parseToJsonElement(fixture).jsonObject
@@ -119,3 +111,9 @@ class ProductionUidRoundTripTest {
     assertEquals(ProductionUidFiles.SCHEMA, UidDesignFiles.open(candidate).production!!.schema)
   }
 }
+
+private val fixture by lazy {
+  checkNotNull(object {}.javaClass.classLoader.getResource("production-editor.uid")).readText()
+}
+
+private val file = McpAppFile("EpisodeCard.uid", "host-resource://production")

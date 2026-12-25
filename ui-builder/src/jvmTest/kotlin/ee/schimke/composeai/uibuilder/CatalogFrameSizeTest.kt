@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderFrameGeometry
 import ee.schimke.composeai.uibuilder.canvas.forPlatform
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentValidationError
 import ee.schimke.composeai.uibuilder.export.UiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -18,37 +18,8 @@ import kotlinx.serialization.json.jsonObject
  * A catalog's own frame sizes (`frame.geometry.sizesDp`) in the Screen dock's frame picker, e.g. a
  * launcher widget catalog's (`remote-widgets`) grid sizes like `3x2`.
  */
-class CatalogFrameSizeTest {
-
-  private val launcherWidgets =
-    UiBuilderFrameGeometry.from(
-      Json.parseToJsonElement(
-          """
-          {
-            "platform": "remote-compose",
-            "frame": {
-              "adapter": "frame/launcher-widget",
-              "geometry": {
-                "sizesDp": [
-                  { "widthDp": 130, "heightDp": 102, "label": "2x1" },
-                  { "widthDp": 203, "heightDp": 220, "label": "3x2" },
-                  { "widthDp": 0, "heightDp": 220, "label": "broken" },
-                  { "widthDp": { "value": 130 }, "heightDp": [102], "label": "malformed" },
-                  { "widthDp": 276, "heightDp": 220 }
-                ]
-              }
-            }
-          }
-          """,
-        )
-        .jsonObject,
-    )
-
-  private val watch =
-    UiBuilderDevicePreset("id:wearos_small_round", "Small round", "Wear OS", 192, 192, 2.0)
-
-  @Test
-  fun `the declared sizes are read in order, unlabelled ones named by their dp`() {
+val CatalogFrameSizeTest by testSuite {
+  test("the declared sizes are read in order, unlabelled ones named by their dp") {
     assertEquals(
       listOf(
         UiBuilderFrameGeometry.FrameSize(130, 102, "2x1"),
@@ -59,8 +30,7 @@ class CatalogFrameSizeTest {
     )
   }
 
-  @Test
-  fun `a size is a frame at the design's own density, never a device token`() {
+  test("a size is a frame at the design's own density, never a device token") {
     val preset = launcherWidgets.sizePresets(density = 2.75)[1]
     assertEquals("3x2", preset.label)
     assertEquals(203 to 220, preset.widthDp to preset.heightDp)
@@ -69,8 +39,7 @@ class CatalogFrameSizeTest {
     assertEquals(UiBuilderFrameGeometry.CATALOG_SIZES_GROUP, preset.group)
   }
 
-  @Test
-  fun `a catalog with sizes opens the picker on them, not on its platform's devices`() {
+  test("a catalog with sizes opens the picker on them, not on its platform's devices") {
     val presets = launcherWidgets.sizePresets(2.75) + watch
     assertEquals(
       listOf("2x1", "3x2", "276 × 220 dp"),
@@ -84,8 +53,7 @@ class CatalogFrameSizeTest {
    * A grid size (2x1 is 130 × 102 dp) is below any screen, so it takes the widget minimum, as Wear
    * widgets do.
    */
-  @Test
-  fun `a launcher widget accepts its own grid sizes, a screen still does not`() {
+  test("a launcher widget accepts its own grid sizes, a screen still does not") {
     fun document(root: String) = Json {
       ignoreUnknownKeys = true
     }
@@ -112,3 +80,30 @@ class CatalogFrameSizeTest {
     assertNotNull(screen.screenEnvironmentValidationError(twoByOne))
   }
 }
+
+private val launcherWidgets =
+  UiBuilderFrameGeometry.from(
+    Json.parseToJsonElement(
+        """
+          {
+            "platform": "remote-compose",
+            "frame": {
+              "adapter": "frame/launcher-widget",
+              "geometry": {
+                "sizesDp": [
+                  { "widthDp": 130, "heightDp": 102, "label": "2x1" },
+                  { "widthDp": 203, "heightDp": 220, "label": "3x2" },
+                  { "widthDp": 0, "heightDp": 220, "label": "broken" },
+                  { "widthDp": { "value": 130 }, "heightDp": [102], "label": "malformed" },
+                  { "widthDp": 276, "heightDp": 220 }
+                ]
+              }
+            }
+          }
+          """,
+      )
+      .jsonObject,
+  )
+
+private val watch =
+  UiBuilderDevicePreset("id:wearos_small_round", "Small round", "Wear OS", 192, 192, 2.0)

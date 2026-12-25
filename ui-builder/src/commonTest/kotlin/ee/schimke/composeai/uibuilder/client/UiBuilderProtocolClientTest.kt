@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.client
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.AcceptedOutcomeV1
 import ee.schimke.composeai.uibuilder.protocol.ApplyOperationRequestV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogBenchmarkV1
@@ -36,7 +37,6 @@ import ee.schimke.composeai.uibuilder.protocol.UpdateEnvironmentMutationV1
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -44,9 +44,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class UiBuilderProtocolClientTest {
-  @Test
-  fun `HTTP preserves typed document environment mutations`() {
+val UiBuilderProtocolClientTest by testSuite {
+  test("HTTP preserves typed document environment mutations") {
     val accepted =
       AcceptedOutcomeV1(
         operationId = "environment",
@@ -92,8 +91,7 @@ class UiBuilderProtocolClientTest {
     )
   }
 
-  @Test
-  fun `HTTP requests use deterministic ids authenticated actor envelope and strict correlation`() {
+  test("HTTP requests use deterministic ids authenticated actor envelope and strict correlation") {
     val transport = RecordingHttpTransport { request ->
       val envelope = decodeRequest(request.body)
       assertEquals("actor", envelope.actorId)
@@ -120,8 +118,7 @@ class UiBuilderProtocolClientTest {
     assertTrue(transport.requests.all { it.endpoint == "/api/ui-builder/v1" })
   }
 
-  @Test
-  fun `the catalog list comes from the revalidatable GET beside the request endpoint`() {
+  test("the catalog list comes from the revalidatable GET beside the request endpoint") {
     val listed =
       HttpResponseEnvelopeV1(
           requestId = "list-catalogs",
@@ -138,16 +135,14 @@ class UiBuilderProtocolClientTest {
     assertEquals(textFingerprint(listed), response.sourceFingerprint)
   }
 
-  @Test
-  fun `text fingerprints are stable and tell answers apart`() {
+  test("text fingerprints are stable and tell answers apart") {
     assertEquals("0-cbf29ce484222325", textFingerprint(""))
     assertEquals("1-af63dc4c8601ec8c", textFingerprint("a"))
     assertEquals(textFingerprint("{\"a\":true}"), textFingerprint("{\"a\":true}"))
     assertTrue(textFingerprint("{\"a\":true}") != textFingerprint("{\"a\":false}"))
   }
 
-  @Test
-  fun `the catalog list falls back to listCatalogs when the GET has no catalog list`() {
+  test("the catalog list falls back to listCatalogs when the GET has no catalog list") {
     // No route (an older server: null), an error body, and an envelope that is not a list.
     val answers =
       listOf(
@@ -176,8 +171,7 @@ class UiBuilderProtocolClientTest {
     }
   }
 
-  @Test
-  fun `a summary list is asked for by view, and a full answer to it is told apart`() {
+  test("a summary list is asked for by view, and a full answer to it is told apart") {
     val summaryCatalog =
       CatalogCapabilityV1.Builder(
           "compose-catalog-capabilities/v1",
@@ -228,22 +222,12 @@ class UiBuilderProtocolClientTest {
     assertFalse(isCatalogSummaryList(emptyList()))
   }
 
-  @Test
-  fun `a non-standard request endpoint has no catalog GET to try`() {
+  test("a non-standard request endpoint has no catalog GET to try") {
     assertEquals("/api/ui-builder/v1/catalogs", catalogListUrl("/api/ui-builder/v1/requests"))
     assertEquals(null, catalogListUrl("/api/ui-builder/v1"))
   }
 
-  private fun listingClient(transport: RecordingHttpTransport) =
-    UiBuilderProtocolHttpClient(
-      actorId = "actor",
-      endpoint = "/api/ui-builder/v1/requests",
-      transport = transport,
-      requestIds = MonotonicUiBuilderRequestIds("browser"),
-    )
-
-  @Test
-  fun `nested requester actor must match configured HTTP actor before transport`() {
+  test("nested requester actor must match configured HTTP actor before transport") {
     val transport = RecordingHttpTransport { error("transport must not be called") }
     val client =
       UiBuilderProtocolHttpClient(
@@ -261,8 +245,7 @@ class UiBuilderProtocolClientTest {
     assertTrue(transport.requests.isEmpty())
   }
 
-  @Test
-  fun `HTTP responses correlate request id and map snapshot required distinctly`() {
+  test("HTTP responses correlate request id and map snapshot required distinctly") {
     val mismatch = RecordingHttpTransport {
       HttpResponseEnvelopeV1(
           requestId = "other",
@@ -297,8 +280,7 @@ class UiBuilderProtocolClientTest {
     assertEquals(9, mapped.error.currentRevision)
   }
 
-  @Test
-  fun `WebSocket maps every update and reconnects from exclusive durable cursor`() {
+  test("WebSocket maps every update and reconnects from exclusive durable cursor") {
     val transport = RecordingWebSocketTransport()
     val updates = mutableListOf<UiBuilderClientUpdate>()
     val client =
@@ -337,8 +319,7 @@ class UiBuilderProtocolClientTest {
     client.close()
   }
 
-  @Test
-  fun `replayed and overlapping deltas deliver each durable operation once`() {
+  test("replayed and overlapping deltas deliver each durable operation once") {
     val transport = RecordingWebSocketTransport()
     val updates = mutableListOf<UiBuilderClientUpdate>()
     val client =
@@ -364,8 +345,7 @@ class UiBuilderProtocolClientTest {
     assertEquals(7, client.afterSequence)
   }
 
-  @Test
-  fun `cursor gaps require one replacement snapshot before durable delivery resumes`() {
+  test("cursor gaps require one replacement snapshot before durable delivery resumes") {
     val transport = RecordingWebSocketTransport()
     val updates = mutableListOf<UiBuilderClientUpdate>()
     val client =
@@ -396,150 +376,158 @@ class UiBuilderProtocolClientTest {
     assertIs<UiBuilderClientUpdate.Delta>(updates[2])
     assertEquals(10, client.afterSequence)
   }
+}
 
-  private fun client(transport: RecordingHttpTransport) =
-    UiBuilderProtocolHttpClient(
-      actorId = "actor",
-      endpoint = "/api/ui-builder/v1",
-      transport = transport,
-      requestIds = MonotonicUiBuilderRequestIds("request"),
-    )
+private class RecordingHttpTransport(
+  private val getAnswer: (String) -> String? = { null },
+  private val response: (UiBuilderHttpRequest) -> String,
+) : UiBuilderHttpTransport {
+  val requests = mutableListOf<UiBuilderHttpRequest>()
+  val gets = mutableListOf<String>()
 
-  private fun snapshot(sequence: Long) =
-    ServiceSnapshotV1(
-      designId = "design",
-      state = DesignStateV1(lastSequence = sequence, document = document(sequence)),
-      catalog = catalog(),
-      retainedFromSequence = sequence,
-    )
+  override suspend fun get(url: String): String? {
+    gets += url
+    return getAnswer(url)
+  }
 
-  private fun delta(after: Long, through: Long, retainedFrom: Long = 0): ServiceDeltaV1 =
-    ServiceDeltaV1(
-      designId = "design",
-      afterSequence = after,
-      throughSequence = through,
-      currentRevision = through,
-      retainedFromSequence = retainedFrom,
-      operations = ((after + 1)..through).map(::committed),
-    )
+  override suspend fun post(request: UiBuilderHttpRequest): UiBuilderHttpResponse {
+    requests += request
+    return UiBuilderHttpResponse(200, response(request))
+  }
+}
 
-  private fun committed(sequence: Long) =
-    CommittedOperationV1(
-      submission =
-        DesignCommandV1.Builder(
-            designId = "design",
-            operationId = "op-$sequence",
-            actorId = "actor",
-            clientId = "browser",
-            baseRevision = sequence - 1,
-            operations = emptyList(),
-          )
-          .build(),
-      outcome =
-        AcceptedOutcomeV1(
+private class RecordingWebSocketTransport : UiBuilderWebSocketTransport {
+  val opens = mutableListOf<UiBuilderWebSocketRequest>()
+  var closedConnections = 0
+  private var receiver: ((String) -> Unit)? = null
+
+  override fun open(
+    request: UiBuilderWebSocketRequest,
+    onTextMessage: (String) -> Unit,
+  ): UiBuilderClientConnection {
+    opens += request
+    receiver = onTextMessage
+    return UiBuilderClientConnection { closedConnections += 1 }
+  }
+
+  fun emit(update: ee.schimke.composeai.uibuilder.protocol.DesignUpdateV1) {
+    val envelope = DesignUpdateEnvelopeV1(designId = "design", update = update)
+    receiver?.invoke(protocolJson.encodeToString(DesignUpdateEnvelopeV1.serializer(), envelope))
+      ?: error("socket is not open")
+  }
+}
+
+private fun listingClient(transport: RecordingHttpTransport) =
+  UiBuilderProtocolHttpClient(
+    actorId = "actor",
+    endpoint = "/api/ui-builder/v1/requests",
+    transport = transport,
+    requestIds = MonotonicUiBuilderRequestIds("browser"),
+  )
+
+private fun client(transport: RecordingHttpTransport) =
+  UiBuilderProtocolHttpClient(
+    actorId = "actor",
+    endpoint = "/api/ui-builder/v1",
+    transport = transport,
+    requestIds = MonotonicUiBuilderRequestIds("request"),
+  )
+
+private fun snapshot(sequence: Long) =
+  ServiceSnapshotV1(
+    designId = "design",
+    state = DesignStateV1(lastSequence = sequence, document = document(sequence)),
+    catalog = catalog(),
+    retainedFromSequence = sequence,
+  )
+
+private fun delta(after: Long, through: Long, retainedFrom: Long = 0): ServiceDeltaV1 =
+  ServiceDeltaV1(
+    designId = "design",
+    afterSequence = after,
+    throughSequence = through,
+    currentRevision = through,
+    retainedFromSequence = retainedFrom,
+    operations = ((after + 1)..through).map(::committed),
+  )
+
+private fun committed(sequence: Long) =
+  CommittedOperationV1(
+    submission =
+      DesignCommandV1.Builder(
+          designId = "design",
           operationId = "op-$sequence",
-          committedRevision = sequence,
-          sequence = sequence,
-          documentHash = "hash-$sequence",
-          idempotentReplay = false,
-        ),
-    )
+          actorId = "actor",
+          clientId = "browser",
+          baseRevision = sequence - 1,
+          operations = emptyList(),
+        )
+        .build(),
+    outcome =
+      AcceptedOutcomeV1(
+        operationId = "op-$sequence",
+        committedRevision = sequence,
+        sequence = sequence,
+        documentHash = "hash-$sequence",
+        idempotentReplay = false,
+      ),
+  )
 
-  private fun document(revision: Long) =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = "design",
-      title = "Client test",
-      revision = revision,
-      catalogPin = CatalogReferenceV1("m3", "revision", "digest", "runtime"),
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = emptyList(),
-      nodes = emptyMap(),
-    )
+private fun document(revision: Long) =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = "design",
+    title = "Client test",
+    revision = revision,
+    catalogPin = CatalogReferenceV1("m3", "revision", "digest", "runtime"),
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = emptyList(),
+    nodes = emptyMap(),
+  )
 
-  private fun catalog() =
-    CatalogCapabilityV1.Builder(
-        "compose-catalog-capabilities/v1",
-        CatalogBenchmarkV1.Builder("m3", "source", "m3", "revision", "runtime").build(),
-        emptyList(),
-      )
-      .also {
-        it.exportCapabilities =
-          ExportCapabilitiesV1.Builder()
-            .also {
-              it.composeCode = true
-              it.svg = true
-              it.png = true
-            }
-            .build()
+private fun catalog() =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder("m3", "source", "m3", "revision", "runtime").build(),
+      emptyList(),
+    )
+    .also {
+      it.exportCapabilities =
+        ExportCapabilitiesV1.Builder()
+          .also {
+            it.composeCode = true
+            it.svg = true
+            it.png = true
+          }
+          .build()
+    }
+    .build()
+
+private fun decodeRequest(encoded: String): HttpRequestEnvelopeV1 =
+  protocolJson.decodeFromString(HttpRequestEnvelopeV1.serializer(), encoded)
+
+private fun HttpResponseEnvelopeV1.encoded(): String =
+  protocolJson.encodeToString(HttpResponseEnvelopeV1.serializer(), this)
+
+private fun <T> runImmediate(block: suspend () -> T): T {
+  var completed: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<T>) {
+        completed = result
       }
-      .build()
-
-  private class RecordingHttpTransport(
-    private val getAnswer: (String) -> String? = { null },
-    private val response: (UiBuilderHttpRequest) -> String,
-  ) : UiBuilderHttpTransport {
-    val requests = mutableListOf<UiBuilderHttpRequest>()
-    val gets = mutableListOf<String>()
-
-    override suspend fun get(url: String): String? {
-      gets += url
-      return getAnswer(url)
-    }
-
-    override suspend fun post(request: UiBuilderHttpRequest): UiBuilderHttpResponse {
-      requests += request
-      return UiBuilderHttpResponse(200, response(request))
-    }
-  }
-
-  private class RecordingWebSocketTransport : UiBuilderWebSocketTransport {
-    val opens = mutableListOf<UiBuilderWebSocketRequest>()
-    var closedConnections = 0
-    private var receiver: ((String) -> Unit)? = null
-
-    override fun open(
-      request: UiBuilderWebSocketRequest,
-      onTextMessage: (String) -> Unit,
-    ): UiBuilderClientConnection {
-      opens += request
-      receiver = onTextMessage
-      return UiBuilderClientConnection { closedConnections += 1 }
-    }
-
-    fun emit(update: ee.schimke.composeai.uibuilder.protocol.DesignUpdateV1) {
-      val envelope = DesignUpdateEnvelopeV1(designId = "design", update = update)
-      receiver?.invoke(protocolJson.encodeToString(DesignUpdateEnvelopeV1.serializer(), envelope))
-        ?: error("socket is not open")
-    }
-  }
-
-  private fun decodeRequest(encoded: String): HttpRequestEnvelopeV1 =
-    protocolJson.decodeFromString(HttpRequestEnvelopeV1.serializer(), encoded)
-
-  private fun HttpResponseEnvelopeV1.encoded(): String =
-    protocolJson.encodeToString(HttpResponseEnvelopeV1.serializer(), this)
-
-  private fun <T> runImmediate(block: suspend () -> T): T {
-    var completed: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<T>) {
-          completed = result
-        }
-      },
-    )
-    return completed?.getOrThrow() ?: error("fake transport suspended unexpectedly")
-  }
+    },
+  )
+  return completed?.getOrThrow() ?: error("fake transport suspended unexpectedly")
 }

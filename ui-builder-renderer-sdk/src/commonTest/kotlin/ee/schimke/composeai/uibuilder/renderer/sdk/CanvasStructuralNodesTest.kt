@@ -1,17 +1,16 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CanvasStructuralNodesTest {
-  @Test
-  fun `loop rows flow through a placement into its component body`() {
+val CanvasStructuralNodesTest by testSuite {
+  test("loop rows flow through a placement into its component body") {
     val tree =
       CanvasRenderTree(
         document =
@@ -90,8 +89,7 @@ class CanvasStructuralNodesTest {
     assertEquals("Blue", body.node.value("text"))
   }
 
-  @Test
-  fun `malformed rows and missing component roots are omitted`() {
+  test("malformed rows and missing component roots are omitted") {
     val tree =
       CanvasRenderTree(
         document =
@@ -134,42 +132,42 @@ class CanvasStructuralNodesTest {
     assertEquals(emptyList(), loop.repeatedTemplateEntries())
     assertNull(requireNotNull(tree.root("placement")).placedComponentEntry())
   }
-
-  private fun document(
-    nodes: Map<String, UiBuilderNode>,
-    components: JsonObject = JsonObject(emptyMap()),
-  ) =
-    UiBuilderDocument(
-      schema = "compose-ui-builder/v1",
-      id = "design",
-      title = "Design",
-      revision = 0,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("loop"),
-      nodes = nodes,
-      components = components,
-    )
-
-  private fun node(
-    id: String,
-    componentId: String,
-    properties: JsonObject = JsonObject(emptyMap()),
-    slots: Map<String, List<String>> = emptyMap(),
-    component: JsonObject? = null,
-  ) =
-    UiBuilderNode(
-      id = id,
-      componentId = componentId,
-      properties = properties,
-      slots = slots,
-      component = component,
-    )
-
-  private fun wrapper(type: String, value: String) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
-
-  private fun UiBuilderNode.value(name: String): String =
-    ((properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive).content
 }
+
+private fun document(
+  nodes: Map<String, UiBuilderNode>,
+  components: JsonObject = JsonObject(emptyMap()),
+) =
+  UiBuilderDocument(
+    schema = "compose-ui-builder/v1",
+    id = "design",
+    title = "Design",
+    revision = 0,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("loop"),
+    nodes = nodes,
+    components = components,
+  )
+
+private fun node(
+  id: String,
+  componentId: String,
+  properties: JsonObject = JsonObject(emptyMap()),
+  slots: Map<String, List<String>> = emptyMap(),
+  component: JsonObject? = null,
+) =
+  UiBuilderNode(
+    id = id,
+    componentId = componentId,
+    properties = properties,
+    slots = slots,
+    component = component,
+  )
+
+private fun wrapper(type: String, value: String) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to JsonPrimitive(value)))
+
+private fun UiBuilderNode.value(name: String): String =
+  ((properties.getValue(name) as JsonObject).getValue("value") as JsonPrimitive).content

@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.WearScreenCodeExporter
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
@@ -22,41 +22,8 @@ import kotlinx.serialization.json.putJsonObject
  * comment names the line to replace. This matches the catalog's `assetKey` notes (*"exports as
  * Image(painter = ColorPainter(...))"*) and `ScreenDocumentProjection` on mobile.
  */
-class WearImageExportTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
-
-  private fun properties(vararg pairs: Pair<String, String>): JsonObject = buildJsonObject {
-    pairs.forEach { (name, value) ->
-      putJsonObject(name) {
-        put("type", "string")
-        put("value", JsonPrimitive(value))
-      }
-    }
-  }
-
-  private fun screenWith(node: UiBuilderNode): UiBuilderDocument {
-    val base = wearScreenUiBuilderDocument("activity", pin, environment)
-    val list = base.nodes.getValue("wear-list")
-    return base.copy(
-      nodes =
-        base.nodes +
-          ("wear-list" to list.copy(slots = mapOf("items" to listOf(node.id)))) +
-          (node.id to node),
-    )
-  }
-
-  private fun image(vararg pairs: Pair<String, String>) =
-    UiBuilderNode(id = "photo", componentId = "asset/image", properties = properties(*pairs))
-
-  private fun export(document: UiBuilderDocument): WearScreenCodeExporter.Result =
-    WearScreenCodeExporter.export(document)
-
-  private fun source(document: UiBuilderDocument): String =
-    assertIs<WearScreenCodeExporter.Result.Emitted>(export(document)).source
-
-  @Test
-  fun `an image generates Image with a stand-in painter and the imports that resolve it`() {
+val WearImageExportTest by testSuite {
+  test("an image generates Image with a stand-in painter and the imports that resolve it") {
     val source = source(screenWith(image("assetKey" to "hero")))
 
     assertTrue("import androidx.compose.foundation.Image" in source, source)
@@ -74,8 +41,7 @@ class WearImageExportTest {
   }
 
   /** Only what the design set: untouched `contentScale` and `alignment` are omitted. */
-  @Test
-  fun `scale and alignment are written when authored and omitted when not`() {
+  test("scale and alignment are written when authored and omitted when not") {
     val bare = source(screenWith(image("assetKey" to "hero")))
     assertTrue("contentScale" !in bare, bare)
     assertTrue("alignment" !in bare, bare)
@@ -101,8 +67,7 @@ class WearImageExportTest {
   }
 
   /** No description authored is `null` stated, not omitted: `Image`'s parameter has no default. */
-  @Test
-  fun `an undescribed image states a null description rather than leaving it out`() {
+  test("an undescribed image states a null description rather than leaving it out") {
     val source = source(screenWith(image("assetKey" to "hero")))
 
     assertTrue("contentDescription = null," in source, source)
@@ -112,8 +77,7 @@ class WearImageExportTest {
    * A value outside the catalog's `allowedValues` (e.g. `ContentScale.Squish`) is refused by name
    * rather than written through.
    */
-  @Test
-  fun `a scale or alignment the catalog does not allow is refused`() {
+  test("a scale or alignment the catalog does not allow is refused") {
     val scale = export(screenWith(image("assetKey" to "hero", "contentScale" to "squish")))
     val scaleReasons = assertIs<WearScreenCodeExporter.Result.Refused>(scale).reasons
     assertTrue(scaleReasons.any { "squish" in it && "fillBounds" in it }, "$scaleReasons")
@@ -124,11 +88,43 @@ class WearImageExportTest {
   }
 
   /** The key is the whole node; an image without one stands in for nothing. */
-  @Test
-  fun `an image with no asset key is refused`() {
+  test("an image with no asset key is refused") {
     val reasons =
       assertIs<WearScreenCodeExporter.Result.Refused>(export(screenWith(image()))).reasons
 
     assertTrue(reasons.any { "assetKey" in it }, "$reasons")
   }
 }
+
+private val pin = JsonObject(emptyMap())
+
+private val environment = JsonObject(emptyMap())
+
+private fun properties(vararg pairs: Pair<String, String>): JsonObject = buildJsonObject {
+  pairs.forEach { (name, value) ->
+    putJsonObject(name) {
+      put("type", "string")
+      put("value", JsonPrimitive(value))
+    }
+  }
+}
+
+private fun screenWith(node: UiBuilderNode): UiBuilderDocument {
+  val base = wearScreenUiBuilderDocument("activity", pin, environment)
+  val list = base.nodes.getValue("wear-list")
+  return base.copy(
+    nodes =
+      base.nodes +
+        ("wear-list" to list.copy(slots = mapOf("items" to listOf(node.id)))) +
+        (node.id to node),
+  )
+}
+
+private fun image(vararg pairs: Pair<String, String>) =
+  UiBuilderNode(id = "photo", componentId = "asset/image", properties = properties(*pairs))
+
+private fun export(document: UiBuilderDocument): WearScreenCodeExporter.Result =
+  WearScreenCodeExporter.export(document)
+
+private fun source(document: UiBuilderDocument): String =
+  assertIs<WearScreenCodeExporter.Result.Emitted>(export(document)).source

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentCode
 import ee.schimke.composeai.discovery.ComponentOrigin
 import ee.schimke.composeai.discovery.ComponentRecord
@@ -15,7 +16,6 @@ import ee.schimke.composeai.uibuilder.export.helloWidgetUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -23,17 +23,14 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class WearScreenCodeExporterTest {
-  private val pin = JsonObject(emptyMap())
-  private val environment = JsonObject(emptyMap())
+val WearScreenCodeExporterTest by testSuite {
 
   /**
    * The canvas draws a plain Column in a stadium; the generated source must be the real
    * `ScreenScaffold` around a `TransformingLazyColumn`, with `transformedHeight` and
    * `SurfaceTransformation` on every item.
    */
-  @Test
-  fun `the screen generates a real ScreenScaffold over a TransformingLazyColumn`() {
+  test("the screen generates a real ScreenScaffold over a TransformingLazyColumn") {
     val source =
       assertIs<WearScreenCodeExporter.Result.Emitted>(
           WearScreenCodeExporter.export(wearScreenUiBuilderDocument("activity", pin, environment)),
@@ -60,8 +57,7 @@ class WearScreenCodeExporterTest {
    * The status strip is `AppScaffold`'s, which belongs to the app root: previews wrap the screen in
    * it (frozen at the design's time), and the screen itself is a droppable `ScreenScaffold`.
    */
-  @Test
-  fun `a declared timeText is the previews' AppScaffold, not the screen's`() {
+  test("a declared timeText is the previews' AppScaffold, not the screen's") {
     val emitted =
       assertIs<WearScreenCodeExporter.Result.Emitted>(
         WearScreenCodeExporter.export(wearScreenUiBuilderDocument("activity", pin, environment)),
@@ -82,8 +78,7 @@ class WearScreenCodeExporterTest {
    * The native lane renders without the export's previews, so it gets a wrapper putting the screen
    * in its `AppScaffold`.
    */
-  @Test
-  fun `the native lane is given the screen inside its AppScaffold`() {
+  test("the native lane is given the screen inside its AppScaffold") {
     val emitted =
       assertIs<WearScreenCodeExporter.Result.Emitted>(
         WearScreenCodeExporter.export(
@@ -104,8 +99,7 @@ class WearScreenCodeExporterTest {
   }
 
   /** Every round size, because where a Wear list wraps is the question a single render dodges. */
-  @Test
-  fun `the generated preview fans out across the round devices`() {
+  test("the generated preview fans out across the round devices") {
     val source =
       assertIs<WearScreenCodeExporter.Result.Emitted>(
           WearScreenCodeExporter.export(wearScreenUiBuilderDocument("activity", pin, environment)),
@@ -121,8 +115,7 @@ class WearScreenCodeExporterTest {
    * or `preview-annotations`, and wraps the composable in its own `@Preview`, so the preview
    * fan-out must be omitted there.
    */
-  @Test
-  fun `the native lane's source carries no preview fan-out, and the artifact's does`() {
+  test("the native lane's source carries no preview fan-out, and the artifact's does") {
     val document = wearScreenUiBuilderDocument("activity", pin, environment)
     // `tagNodes = true` alone must suffice, so the server needn't pass `previews = false` (a
     // cross-repo API change).
@@ -152,8 +145,7 @@ class WearScreenCodeExporterTest {
   }
 
   /** A widget is the other generator's job, and saying so beats emitting something plausible. */
-  @Test
-  fun `a design that is not a wear screen is refused by name`() {
+  test("a design that is not a wear screen is refused by name") {
     val widget = helloWidgetUiBuilderDocument("hello", pin, environment)
 
     val refused =
@@ -170,8 +162,7 @@ class WearScreenCodeExporterTest {
    * A borrowed `m3-catalog` component with no Wear counterpart is refused by name rather than
    * approximated with uncompilable Kotlin.
    */
-  @Test
-  fun `a borrowed component with no Wear counterpart is refused by node`() {
+  test("a borrowed component with no Wear counterpart is refused by node") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val list = base.nodes.getValue("wear-list")
     val document =
@@ -193,8 +184,7 @@ class WearScreenCodeExporterTest {
    * Authored text is escaped for the literal it lands in (e.g. the two-line ComposeStarter
    * greeting).
    */
-  @Test
-  fun `a label with a line break or a dollar sign is written as an escaped literal`() {
+  test("a label with a line break or a dollar sign is written as an escaped literal") {
     val document =
       withListItems(
         UiBuilderNode(
@@ -219,8 +209,7 @@ class WearScreenCodeExporterTest {
    * Two ids that fold to one Kotlin name (`volume-level`, `volume_level`) get distinct state, not a
    * redeclaration.
    */
-  @Test
-  fun `node ids that fold to the same state name get distinct locals`() {
+  test("node ids that fold to the same state name get distinct locals") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val list = base.nodes.getValue("wear-list")
     fun slider(id: String) =
@@ -252,8 +241,7 @@ class WearScreenCodeExporterTest {
    * A button's lines go into its slots only when their column has no modifiers of its own;
    * otherwise the content form keeps them.
    */
-  @Test
-  fun `a button's column with modifiers is not collapsed into slots`() {
+  test("a button's column with modifiers is not collapsed into slots") {
     fun line(id: String, value: String) =
       UiBuilderNode(
         id = id,
@@ -293,11 +281,11 @@ class WearScreenCodeExporterTest {
   }
 
   /** The Code pane routes a Wear screen here rather than to the Compose gate's record refusal. */
-  @Test
-  fun `the editor's code pane generates the screen, not a compose refusal`() {
+  test("the editor's code pane generates the screen, not a compose refusal") {
     val catalog =
       ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser.parse(
-        checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+        checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json"))
+          .readText(),
       )
     val reducer = UiBuilderEditorReducer(catalog)
 
@@ -313,8 +301,7 @@ class WearScreenCodeExporterTest {
    * the design's text, the row treatment on its modifier and transformation (as `ListHeader` does),
    * and its import from the record.
    */
-  @Test
-  fun `a pack component in the list is written from its record`() {
+  test("a pack component in the list is written from its record") {
     val document =
       withListItems(
         UiBuilderNode(
@@ -349,8 +336,9 @@ class WearScreenCodeExporterTest {
    * (`code.call`); an unset defaulted one is omitted; a slot holds the node's children as Wear
    * content.
    */
-  @Test
-  fun `a pack container takes its placeholders from the proven call site and its children in its slot`() {
+  test(
+    "a pack container takes its placeholders from the proven call site and its children in its slot",
+  ) {
     val document =
       withListItems(
         UiBuilderNode(
@@ -392,8 +380,7 @@ class WearScreenCodeExporterTest {
   /**
    * Tagging reaches a pack node through its `Modifier`, which is how the native overlay finds it.
    */
-  @Test
-  fun `a tagged pack node carries its id on its modifier`() {
+  test("a tagged pack node carries its id on its modifier") {
     val document =
       withListItems(
         UiBuilderNode(
@@ -418,8 +405,7 @@ class WearScreenCodeExporterTest {
   /**
    * A required parameter with neither a design value nor a placeholder is refused by node and name.
    */
-  @Test
-  fun `a pack node missing a required value with no placeholder is refused by name`() {
+  test("a pack node missing a required value with no placeholder is refused by name") {
     val document = withListItems(UiBuilderNode(id = "avatar", componentId = "confetti-wear/avatar"))
 
     val refused =
@@ -434,8 +420,7 @@ class WearScreenCodeExporterTest {
   }
 
   /** With no packs declared, a pack node is exactly the stranger it was before packs existed. */
-  @Test
-  fun `a pack node is refused when the screen was given no packs`() {
+  test("a pack node is refused when the screen was given no packs") {
     val document =
       withListItems(UiBuilderNode(id = "day", componentId = "confetti-wear/section-header"))
 
@@ -445,144 +430,12 @@ class WearScreenCodeExporterTest {
     assertTrue("confetti-wear/section-header" in refused.reasons.single(), refused.reasons.single())
   }
 
-  /** The template with its rows replaced by [items], the first of which is the list's only item. */
-  private fun withListItems(vararg items: UiBuilderNode): UiBuilderDocument {
-    val base = wearScreenUiBuilderDocument("activity", pin, environment)
-    val list = base.nodes.getValue("wear-list")
-    return base.copy(
-      nodes =
-        base.nodes +
-          ("wear-list" to list.copy(slots = mapOf("items" to listOf(items.first().id)))) +
-          items.associateBy { it.id },
-    )
-  }
-
-  private fun text(value: String) = property("string", JsonPrimitive(value))
-
-  private fun bool(value: Boolean) = property("bool", JsonPrimitive(value))
-
-  private fun number(value: Float) = property("float", JsonPrimitive(value))
-
-  private fun property(type: String, value: JsonPrimitive) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
-
-  /**
-   * Three Confetti Wear components as a pack's aliased record describes them: `SectionHeader` as it
-   * really is, plus two invented shapes (a container with a required callback, a leaf whose only
-   * parameter has no placeholder) so each rule has a case.
-   */
-  private fun confettiWear(): Map<String, ComponentRecord> =
-    listOf(
-        record(
-          "SectionHeader",
-          id = "confetti-wear/section-header",
-          parameters =
-            listOf(
-              TargetParameter.Builder(name = "text", type = "String")
-                .also { b -> b.typeFqn = "kotlin.String" }
-                .build(),
-              TargetParameter.Builder(name = "modifier", type = "Modifier")
-                .also { b ->
-                  b.typeFqn = WearScreenCodeExporter.MODIFIER_FQN
-                  b.hasDefault = true
-                }
-                .build(),
-              TargetParameter.Builder(name = "transformation", type = "SurfaceTransformation?")
-                .also { b ->
-                  b.typeFqn = WearScreenCodeExporter.SURFACE_TRANSFORMATION_FQN
-                  b.hasDefault = true
-                  b.nullable = true
-                }
-                .build(),
-            ),
-          call = "SectionHeader(text = \"\")",
-        ),
-        record(
-          "SessionGroup",
-          id = "confetti-wear/session-group",
-          parameters =
-            listOf(
-              TargetParameter.Builder(name = "onClick", type = "() -> Unit").build(),
-              TargetParameter.Builder(name = "label", type = "String")
-                .also { b ->
-                  b.typeFqn = "kotlin.String"
-                  b.hasDefault = true
-                }
-                .build(),
-              TargetParameter.Builder(name = "expanded", type = "Boolean")
-                .also { b -> b.typeFqn = "kotlin.Boolean" }
-                .build(),
-              TargetParameter.Builder(name = "count", type = "Int")
-                .also { b ->
-                  b.typeFqn = "kotlin.Int"
-                  b.hasDefault = true
-                }
-                .build(),
-              TargetParameter.Builder(name = "content", type = "@Composable () -> Unit")
-                .also { b -> b.composableSlot = true }
-                .build(),
-            ),
-          slots = listOf(ComponentSlot.Builder(name = "content", required = true).build()),
-          call = "SessionGroup(onClick = {}, expanded = false, content = {})",
-        ),
-        record(
-          "AvatarPlaceholder",
-          id = "confetti-wear/avatar",
-          parameters =
-            listOf(
-              TargetParameter.Builder(name = "name", type = "String")
-                .also { b -> b.typeFqn = "kotlin.String" }
-                .build(),
-            ),
-          // A record whose call site was proven by a producer that spelled no placeholder for
-          // `name` — the shape a hand-edited or older record can have.
-          call = "AvatarPlaceholder()",
-        ),
-      )
-      .associateBy { it.componentIds.single() }
-
-  private fun record(
-    name: String,
-    id: String,
-    parameters: List<TargetParameter>,
-    slots: List<ComponentSlot> = emptyList(),
-    call: String,
-  ): ComponentRecord {
-    val callable = "dev.johnoreilly.confetti.wear.components.$name"
-    return ComponentRecord.Builder(
-        canonicalId = "confetti-wear/${callable}Kt.$name",
-        symbol =
-          ComponentSymbol.Builder(
-              jvmOwner = "dev.johnoreilly.confetti.wear.components.${name}Kt",
-              callable = callable,
-              name = name,
-              origin = ComponentOrigin.PROJECT,
-            )
-            .build(),
-      )
-      .also { builder_ ->
-        builder_.componentIds = listOf(id)
-        builder_.parameters = parameters
-        builder_.slots = slots
-        builder_.code =
-          ComponentCode.Builder()
-            .also { b ->
-              b.call = call
-              b.imports = listOf(callable)
-            }
-            .build()
-        builder_.signatureKnown = true
-      }
-      .build()
-  }
-
   /**
    * Three properties the generated screen reads and the canvas cannot: `scrollIndicator` (design
    * chrome), `stableKey` (item identity, only in `item(key = …)`), and the label's
    * `maxLines`/`overflow` (inside `ListHeader`'s content lambda).
    */
-  @Test
-  fun `the properties only the generated screen can honour are written`() {
+  test("the properties only the generated screen can honour are written") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment)
     val document =
       base.copy(
@@ -635,8 +488,7 @@ class WearScreenCodeExporterTest {
   }
 
   /** A design that says nothing keeps upstream's own answers. */
-  @Test
-  fun `an undeclared property leaves the generated screen at its default`() {
+  test("an undeclared property leaves the generated screen at its default") {
     val source =
       assertIs<WearScreenCodeExporter.Result.Emitted>(
           WearScreenCodeExporter.export(wearScreenUiBuilderDocument("activity", pin, environment)),
@@ -652,8 +504,7 @@ class WearScreenCodeExporterTest {
    * A disabled button generates a disabled button, including the edge button, which comes from a
    * different branch (a `wear-m3/button` in the scaffold's slot).
    */
-  @Test
-  fun `a disabled Wear button is written disabled`() {
+  test("a disabled Wear button is written disabled") {
     val base = wearScreenUiBuilderDocument("activity", pin, environment, edgeButtonLabel = "Start")
     val disabledEdge =
       base.copy(
@@ -717,10 +568,145 @@ class WearScreenCodeExporterTest {
       assertIs<WearScreenCodeExporter.Result.Emitted>(WearScreenCodeExporter.export(base)).source
     assertTrue("enabled = false" !in enabled, enabled)
   }
+}
 
-  private fun write(name: String, source: String) {
-    val directory = Path.of("build", "generated-wear-screen-source")
-    Files.createDirectories(directory)
-    Files.writeString(directory.resolve(name), source)
-  }
+private val pin = JsonObject(emptyMap())
+
+private val environment = JsonObject(emptyMap())
+
+/** The template with its rows replaced by [items], the first of which is the list's only item. */
+private fun withListItems(vararg items: UiBuilderNode): UiBuilderDocument {
+  val base = wearScreenUiBuilderDocument("activity", pin, environment)
+  val list = base.nodes.getValue("wear-list")
+  return base.copy(
+    nodes =
+      base.nodes +
+        ("wear-list" to list.copy(slots = mapOf("items" to listOf(items.first().id)))) +
+        items.associateBy { it.id },
+  )
+}
+
+private fun text(value: String) = property("string", JsonPrimitive(value))
+
+private fun bool(value: Boolean) = property("bool", JsonPrimitive(value))
+
+private fun number(value: Float) = property("float", JsonPrimitive(value))
+
+private fun property(type: String, value: JsonPrimitive) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+
+/**
+ * Three Confetti Wear components as a pack's aliased record describes them: `SectionHeader` as it
+ * really is, plus two invented shapes (a container with a required callback, a leaf whose only
+ * parameter has no placeholder) so each rule has a case.
+ */
+private fun confettiWear(): Map<String, ComponentRecord> =
+  listOf(
+      record(
+        "SectionHeader",
+        id = "confetti-wear/section-header",
+        parameters =
+          listOf(
+            TargetParameter.Builder(name = "text", type = "String")
+              .also { b -> b.typeFqn = "kotlin.String" }
+              .build(),
+            TargetParameter.Builder(name = "modifier", type = "Modifier")
+              .also { b ->
+                b.typeFqn = WearScreenCodeExporter.MODIFIER_FQN
+                b.hasDefault = true
+              }
+              .build(),
+            TargetParameter.Builder(name = "transformation", type = "SurfaceTransformation?")
+              .also { b ->
+                b.typeFqn = WearScreenCodeExporter.SURFACE_TRANSFORMATION_FQN
+                b.hasDefault = true
+                b.nullable = true
+              }
+              .build(),
+          ),
+        call = "SectionHeader(text = \"\")",
+      ),
+      record(
+        "SessionGroup",
+        id = "confetti-wear/session-group",
+        parameters =
+          listOf(
+            TargetParameter.Builder(name = "onClick", type = "() -> Unit").build(),
+            TargetParameter.Builder(name = "label", type = "String")
+              .also { b ->
+                b.typeFqn = "kotlin.String"
+                b.hasDefault = true
+              }
+              .build(),
+            TargetParameter.Builder(name = "expanded", type = "Boolean")
+              .also { b -> b.typeFqn = "kotlin.Boolean" }
+              .build(),
+            TargetParameter.Builder(name = "count", type = "Int")
+              .also { b ->
+                b.typeFqn = "kotlin.Int"
+                b.hasDefault = true
+              }
+              .build(),
+            TargetParameter.Builder(name = "content", type = "@Composable () -> Unit")
+              .also { b -> b.composableSlot = true }
+              .build(),
+          ),
+        slots = listOf(ComponentSlot.Builder(name = "content", required = true).build()),
+        call = "SessionGroup(onClick = {}, expanded = false, content = {})",
+      ),
+      record(
+        "AvatarPlaceholder",
+        id = "confetti-wear/avatar",
+        parameters =
+          listOf(
+            TargetParameter.Builder(name = "name", type = "String")
+              .also { b -> b.typeFqn = "kotlin.String" }
+              .build(),
+          ),
+        // A record whose call site was proven by a producer that spelled no placeholder for
+        // `name` — the shape a hand-edited or older record can have.
+        call = "AvatarPlaceholder()",
+      ),
+    )
+    .associateBy { it.componentIds.single() }
+
+private fun record(
+  name: String,
+  id: String,
+  parameters: List<TargetParameter>,
+  slots: List<ComponentSlot> = emptyList(),
+  call: String,
+): ComponentRecord {
+  val callable = "dev.johnoreilly.confetti.wear.components.$name"
+  return ComponentRecord.Builder(
+      canonicalId = "confetti-wear/${callable}Kt.$name",
+      symbol =
+        ComponentSymbol.Builder(
+            jvmOwner = "dev.johnoreilly.confetti.wear.components.${name}Kt",
+            callable = callable,
+            name = name,
+            origin = ComponentOrigin.PROJECT,
+          )
+          .build(),
+    )
+    .also { builder_ ->
+      builder_.componentIds = listOf(id)
+      builder_.parameters = parameters
+      builder_.slots = slots
+      builder_.code =
+        ComponentCode.Builder()
+          .also { b ->
+            b.call = call
+            b.imports = listOf(callable)
+          }
+          .build()
+      builder_.signatureKnown = true
+    }
+    .build()
+}
+
+private fun write(name: String, source: String) {
+  val directory = Path.of("build", "generated-wear-screen-source")
+  Files.createDirectories(directory)
+  Files.writeString(directory.resolve(name), source)
 }

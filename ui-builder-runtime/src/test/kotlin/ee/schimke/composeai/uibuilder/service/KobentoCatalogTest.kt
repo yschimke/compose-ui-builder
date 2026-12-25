@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.CatalogDocumentFormat
 import ee.schimke.composeai.uibuilder.export.DOCUMENT_INSPECTION_TAGS_KEY
 import ee.schimke.composeai.uibuilder.export.KobentoComponentJsonExporter
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.protocol.ExportCapabilitiesV1
 import ee.schimke.composeai.uibuilder.protocol.ExportEncodingV1
 import ee.schimke.composeai.uibuilder.protocol.ExportFormatV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -31,27 +31,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * component a builtin because none has a Kotlin call site. A design authored against it validates
  * in the runtime and exports as Kobento component JSON. See `docs/design/UI_BUILDER_KOBENTO.md`.
  */
-class KobentoCatalogTest {
-  private val fixtures: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder") }
-      .first { File(it, "kobento-published-v1.json").isFile }
-
-  private val published =
-    Json.parseToJsonElement(File(fixtures, "kobento-published-v1.json").readText()).jsonObject
-
-  private val composed =
-    assertIs<PublishedUiBuilderCatalog.Result.Composed>(
-        PublishedUiBuilderCatalog.compose(
-          File(fixtures, "kobento-published-v1.json").readText(),
-          null,
-          ExportCapabilitiesV1.Builder().build(),
-        ),
-      )
-      .catalog
-
-  @Test
-  fun `every published component is served, with its params and slots`() {
+val KobentoCatalogTest by testSuite {
+  test("every published component is served, with its params and slots") {
     // A library component's display name is its Kobento name with spaces ("Chart 3D" for Chart3D);
     // the two format builtins, the document root and text, are not library components.
     val names =
@@ -85,8 +66,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a Kobento design validates in the runtime and exports as component JSON`() {
+  test("a Kobento design validates in the runtime and exports as component JSON") {
     val executor =
       fixtureCatalogExecutor(
         catalogSystemIds = setOf("kobento"),
@@ -111,8 +91,7 @@ class KobentoCatalogTest {
     assertEquals(golden.readText(), emitted.source + "\n")
   }
 
-  @Test
-  fun `what Kobento JSON cannot say is refused, not dropped`() {
+  test("what Kobento JSON cannot say is refused, not dropped") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val gauge = design.nodes.getValue("gauge")
     val broken =
@@ -136,8 +115,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a series is declared as a float array and passed by name`() {
+  test("a series is declared as a float array and passed by name") {
     val design =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -171,8 +149,7 @@ class KobentoCatalogTest {
     assertTrue(""""values":[3,5]""" in Json.parseToJsonElement(inline).toString())
   }
 
-  @Test
-  fun `a series inside each item of a list param is declared and passed by name`() {
+  test("a series inside each item of a list param is declared and passed by name") {
     val design =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -217,8 +194,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a list of objects is written as Kobento's list of items`() {
+  test("a list of objects is written as Kobento's list of items") {
     val design =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -242,8 +218,7 @@ class KobentoCatalogTest {
     assertTrue(""""rings":[{"label":"Move","value":420}]""" in compact, compact)
   }
 
-  @Test
-  fun `a box's content alignment and a list param are written as Kobento's`() {
+  test("a box's content alignment and a list param are written as Kobento's") {
     fun design(alignment: String) =
       Json.decodeFromString(
         UiBuilderDocument.serializer(),
@@ -288,8 +263,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `nullable state is refused, not exported as zero`() {
+  test("nullable state is refused, not exported as zero") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val nullable =
       design.copy(
@@ -313,8 +287,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `state on a static param and a state comparison are refused`() {
+  test("state on a static param and a state comparison are refused") {
     val staticParams =
       Json.parseToJsonElement(File(fixtures, "kobento-published-v1.json").readText())
         .jsonObject
@@ -373,8 +346,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a system read and a computed increment are refused, not flattened`() {
+  test("a system read and a computed increment are refused, not flattened") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val gauge = design.nodes.getValue("gauge")
     val warmer = design.nodes.getValue("warmer")
@@ -416,8 +388,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a catalog that publishes its definitions compiles a design locally, tags and all`() {
+  test("a catalog that publishes its definitions compiles a design locally, tags and all") {
     val policy =
       Json.parseToJsonElement(
           """{"localCompile": {"definitions": "kobento/definitions.json",
@@ -457,8 +428,7 @@ class KobentoCatalogTest {
     assertIs<CatalogDocumentFormat.Result.Refused>(compilation.expand(design, emptyMap()))
   }
 
-  @Test
-  fun `an icon's shard is asked for on demand and its symbol drawn as a path`() {
+  test("an icon's shard is asked for on demand and its symbol drawn as a path") {
     val policy =
       Json.parseToJsonElement(
           """{"localCompile": {"definitions": "kobento/definitions.json",
@@ -520,8 +490,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a canvas's export carries each node's id, and a design's own export does not`() {
+  test("a canvas's export carries each node's id, and a design's own export does not") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     fun tags(document: UiBuilderDocument): List<String> {
       val emitted =
@@ -559,8 +528,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `an RTL design or an environment background is refused`() {
+  test("an RTL design or an environment background is refused") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val environment =
       Json.parseToJsonElement(
@@ -581,8 +549,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `an int a Kobento float cannot hold exactly is refused`() {
+  test("an int a Kobento float cannot hold exactly is refused") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val warmer = design.nodes.getValue("warmer")
     val broken =
@@ -625,8 +592,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a modifier field the lowering cannot write is refused`() {
+  test("a modifier field the lowering cannot write is refused") {
     val design = Json.decodeFromString(UiBuilderDocument.serializer(), SAMPLE)
     val column = design.nodes.getValue("column")
     val shaped =
@@ -650,8 +616,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `a click on a component with no onClick is refused, read from the catalog`() {
+  test("a click on a component with no onClick is refused, read from the catalog") {
     val kobento =
       Json.parseToJsonElement(File(fixtures, "kobento-published-v1.json").readText())
         .jsonObject
@@ -687,8 +652,7 @@ class KobentoCatalogTest {
     )
   }
 
-  @Test
-  fun `every seed kobento-catalog publishes opens as a valid design and exports`() {
+  test("every seed kobento-catalog publishes opens as a valid design and exports") {
     // The delivery branch as captured (scripts/capture-catalog-cutover-fixtures.sh kobento): the
     // published policy and the seed documents its `templates` name.
     val policy =
@@ -744,8 +708,7 @@ class KobentoCatalogTest {
     }
   }
 
-  @Test
-  fun `a kobento catalog advertises and serves kobento json in place of compose`() {
+  test("a kobento catalog advertises and serves kobento json in place of compose") {
     val policy =
       Json.parseToJsonElement(
         checkNotNull(CatalogCutoverFixtures.text("kobento/ui-builder.json.gz")),
@@ -818,8 +781,7 @@ class KobentoCatalogTest {
     }
   }
 
-  @Test
-  fun `a host that compiles kobento json offers and previews its rc, and only then`() {
+  test("a host that compiles kobento json offers and previews its rc, and only then") {
     val policy =
       Json.parseToJsonElement(
         checkNotNull(CatalogCutoverFixtures.text("kobento/ui-builder.json.gz")),
@@ -864,8 +826,7 @@ class KobentoCatalogTest {
     assertNull(plain.browserPreview)
   }
 
-  @Test
-  fun `a kobento catalog keeps the builder vocabulary its stored designs may hold`() {
+  test("a kobento catalog keeps the builder vocabulary its stored designs may hold") {
     val policy =
       Json.parseToJsonElement(
         checkNotNull(CatalogCutoverFixtures.text("kobento/ui-builder.json.gz")),
@@ -895,8 +856,7 @@ class KobentoCatalogTest {
     assertTrue(KobentoDocumentFormat.writes("kobento/button"))
   }
 
-  @Test
-  fun `a catalog without a kobento policy is never offered kobento json`() {
+  test("a catalog without a kobento policy is never offered kobento json") {
     val renderer =
       object : UiBuilderRenderPort {
         override val supportsSvg = false
@@ -915,108 +875,127 @@ class KobentoCatalogTest {
       assertFalse(catalog.supports(ExportFormatV1.KOBENTO_JSON))
     }
   }
+}
 
-  private companion object {
-    /** A settings card: a title, a switch and a button driving state, and a gauge reading it. */
-    val SAMPLE =
-      """
-      {
-        "schema": "compose-ui-builder-document/v1-candidate",
-        "id": "kobento-sample",
-        "title": "Thermostat",
-        "revision": 0,
-        "catalogPin": {
-          "systemId": "kobento",
-          "catalogRevision": "candidate",
-          "capabilityDigest": "candidate",
-          "nativeRuntimeId": "candidate"
+/** A settings card: a title, a switch and a button driving state, and a gauge reading it. */
+private val SAMPLE =
+  """
+  {
+    "schema": "compose-ui-builder-document/v1-candidate",
+    "id": "kobento-sample",
+    "title": "Thermostat",
+    "revision": 0,
+    "catalogPin": {
+      "systemId": "kobento",
+      "catalogRevision": "candidate",
+      "capabilityDigest": "candidate",
+      "nativeRuntimeId": "candidate"
+    },
+    "environment": {
+      "widthDp": 360,
+      "heightDp": 320,
+      "density": 1.0,
+      "theme": "dark",
+      "locale": "en-GB",
+      "fontScale": 1.0,
+      "layoutDirection": "ltr"
+    },
+    "stateVariables": {
+      "heating": { "type": "value", "valueType": "bool", "initialValue": true, "persistence": "preview" },
+      "target": { "type": "value", "valueType": "float", "initialValue": 21, "persistence": "preview" }
+    },
+    "roots": ["screen"],
+    "nodes": {
+      "screen": {
+        "id": "screen",
+        "componentId": "kobento/document",
+        "modifiers": [
+          { "type": "padding", "startDp": 16, "topDp": 16, "endDp": 16, "bottomDp": 16 }
+        ],
+        "slots": { "content": ["column"] }
+      },
+      "column": {
+        "id": "column",
+        "componentId": "layout/column",
+        "properties": {
+          "verticalSpacingDp": { "type": "float", "value": 12 },
+          "horizontalAlignment": { "type": "enum", "value": "center" }
         },
-        "environment": {
-          "widthDp": 360,
-          "heightDp": 320,
-          "density": 1.0,
-          "theme": "dark",
-          "locale": "en-GB",
-          "fontScale": 1.0,
-          "layoutDirection": "ltr"
+        "modifiers": [{ "type": "fillMaxWidth" }],
+        "slots": { "children": ["title", "gauge", "controls"] }
+      },
+      "title": {
+        "id": "title",
+        "componentId": "kobento/text",
+        "properties": {
+          "value": { "type": "string", "value": "Living room" },
+          "fontSize": { "type": "float", "value": 20 },
+          "color": { "type": "color", "value": "@colors.onSurface" }
+        }
+      },
+      "gauge": {
+        "id": "gauge",
+        "componentId": "kobento/gauge",
+        "properties": {
+          "value": { "type": "state", "variable": "target" },
+          "min": { "type": "float", "value": 10 },
+          "max": { "type": "float", "value": 30 },
+          "label": { "type": "string", "value": "Target °C" }
+        }
+      },
+      "controls": {
+        "id": "controls",
+        "componentId": "layout/row",
+        "properties": {
+          "horizontalSpacingDp": { "type": "float", "value": 12 },
+          "verticalAlignment": { "type": "enum", "value": "center" }
         },
-        "stateVariables": {
-          "heating": { "type": "value", "valueType": "bool", "initialValue": true, "persistence": "preview" },
-          "target": { "type": "value", "valueType": "float", "initialValue": 21, "persistence": "preview" }
+        "slots": { "children": ["switch", "warmer"] }
+      },
+      "switch": {
+        "id": "switch",
+        "componentId": "kobento/switch",
+        "properties": {
+          "checked": { "type": "state", "variable": "heating" },
+          "label": { "type": "string", "value": "Heating" }
+        }
+      },
+      "warmer": {
+        "id": "warmer",
+        "componentId": "kobento/button",
+        "properties": {
+          "label": { "type": "string", "value": "Warmer" },
+          "style": { "type": "enum", "value": "outlined" }
         },
-        "roots": ["screen"],
-        "nodes": {
-          "screen": {
-            "id": "screen",
-            "componentId": "kobento/document",
-            "modifiers": [
-              { "type": "padding", "startDp": 16, "topDp": 16, "endDp": 16, "bottomDp": 16 }
-            ],
-            "slots": { "content": ["column"] }
-          },
-          "column": {
-            "id": "column",
-            "componentId": "layout/column",
-            "properties": {
-              "verticalSpacingDp": { "type": "float", "value": 12 },
-              "horizontalAlignment": { "type": "enum", "value": "center" }
-            },
-            "modifiers": [{ "type": "fillMaxWidth" }],
-            "slots": { "children": ["title", "gauge", "controls"] }
-          },
-          "title": {
-            "id": "title",
-            "componentId": "kobento/text",
-            "properties": {
-              "value": { "type": "string", "value": "Living room" },
-              "fontSize": { "type": "float", "value": 20 },
-              "color": { "type": "color", "value": "@colors.onSurface" }
-            }
-          },
-          "gauge": {
-            "id": "gauge",
-            "componentId": "kobento/gauge",
-            "properties": {
-              "value": { "type": "state", "variable": "target" },
-              "min": { "type": "float", "value": 10 },
-              "max": { "type": "float", "value": 30 },
-              "label": { "type": "string", "value": "Target °C" }
-            }
-          },
-          "controls": {
-            "id": "controls",
-            "componentId": "layout/row",
-            "properties": {
-              "horizontalSpacingDp": { "type": "float", "value": 12 },
-              "verticalAlignment": { "type": "enum", "value": "center" }
-            },
-            "slots": { "children": ["switch", "warmer"] }
-          },
-          "switch": {
-            "id": "switch",
-            "componentId": "kobento/switch",
-            "properties": {
-              "checked": { "type": "state", "variable": "heating" },
-              "label": { "type": "string", "value": "Heating" }
-            }
-          },
-          "warmer": {
-            "id": "warmer",
-            "componentId": "kobento/button",
-            "properties": {
-              "label": { "type": "string", "value": "Warmer" },
-              "style": { "type": "enum", "value": "outlined" }
-            },
-            "eventBindings": {
-              "click": [
-                { "type": "increment", "variable": "target", "amount": 1 },
-                { "type": "hostAction", "name": "thermostat.target" }
-              ]
-            }
-          }
+        "eventBindings": {
+          "click": [
+            { "type": "increment", "variable": "target", "amount": 1 },
+            { "type": "hostAction", "name": "thermostat.target" }
+          ]
         }
       }
-      """
-        .trimIndent()
+    }
   }
+  """
+    .trimIndent()
+
+private val fixtures: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder") }
+    .first { File(it, "kobento-published-v1.json").isFile }
+}
+
+private val published by lazy {
+  Json.parseToJsonElement(File(fixtures, "kobento-published-v1.json").readText()).jsonObject
+}
+
+private val composed by lazy {
+  assertIs<PublishedUiBuilderCatalog.Result.Composed>(
+      PublishedUiBuilderCatalog.compose(
+        File(fixtures, "kobento-published-v1.json").readText(),
+        null,
+        ExportCapabilitiesV1.Builder().build(),
+      ),
+    )
+    .catalog
 }

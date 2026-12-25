@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.MAX_MARKUP_TEXT
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.reference.ReferenceMarkupKind
 import ee.schimke.composeai.uibuilder.reference.ReferenceOverlaySettings
 import ee.schimke.composeai.uibuilder.reference.ReferenceTool
 import kotlin.io.encoding.Base64
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -24,29 +24,8 @@ import kotlinx.serialization.json.jsonObject
  * The reference overlay is editor state: every case also asserts the document did not move, since a
  * reference in the document would be exported, replayed and pushed to collaborators.
  */
-class ReferenceOverlayStateTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-  private val initial = reducer.initial(document)
-
-  private fun raster(id: String = "raster") =
-    ReferenceImage(id = id, name = "Mock", mediaType = "image/png", base64 = "AAAA")
-
-  private fun vector(svg: String) =
-    ReferenceImage(
-      id = "vector",
-      name = "Frames",
-      mediaType = ReferenceImage.SVG_MEDIA_TYPE,
-      base64 = Base64.Default.encode(svg.encodeToByteArray()),
-    )
-
-  @Test
-  fun `attaching a reference never touches the document`() {
+val ReferenceOverlayStateTest by testSuite {
+  test("attaching a reference never touches the document") {
     val attached = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     assertEquals(document, attached.document)
     assertEquals(initial.operationSequence, attached.operationSequence)
@@ -54,8 +33,7 @@ class ReferenceOverlayStateTest {
     assertTrue(attached.reference.attached)
   }
 
-  @Test
-  fun `an attached SVG carries its own layout boxes`() {
+  test("an attached SVG carries its own layout boxes") {
     val attached =
       reducer.reduce(
         initial,
@@ -71,14 +49,12 @@ class ReferenceOverlayStateTest {
     assertTrue(ReferenceDiffMode.Boxes in attached.reference.availableModes)
   }
 
-  @Test
-  fun `a raster attachment does not offer a mode with nothing to draw`() {
+  test("a raster attachment does not offer a mode with nothing to draw") {
     val attached = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     assertFalse(ReferenceDiffMode.Boxes in attached.reference.availableModes)
   }
 
-  @Test
-  fun `toggling hides the overlay and keeps the picture and the mode`() {
+  test("toggling hides the overlay and keeps the picture and the mode") {
     val attached =
       reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster())).let {
         reducer.reduce(
@@ -96,8 +72,7 @@ class ReferenceOverlayStateTest {
     assertTrue(reducer.reduce(hidden, UiBuilderEditorEvent.ToggleReference).reference.drawing)
   }
 
-  @Test
-  fun `settings are clamped rather than trusted`() {
+  test("settings are clamped rather than trusted") {
     val attached = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     val absurd =
       reducer.reduce(
@@ -118,8 +93,7 @@ class ReferenceOverlayStateTest {
     assertEquals(0f, absurd.reference.settings.offsetXDp)
   }
 
-  @Test
-  fun `every mark is individually removable and each gets its own id`() {
+  test("every mark is individually removable and each gets its own id") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     val points = listOf(0.1f, 0.1f, 0.2f, 0.2f)
     state =
@@ -136,8 +110,7 @@ class ReferenceOverlayStateTest {
     assertEquals(document, removed.document)
   }
 
-  @Test
-  fun `only the kinds that draw words carry the label`() {
+  test("only the kinds that draw words carry the label") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.SetMarkupText("Too tight"))
     val points = listOf(0f, 0f, 0.5f, 0.5f)
     state =
@@ -151,8 +124,7 @@ class ReferenceOverlayStateTest {
     assertNull(state.reference.marks.last().text)
   }
 
-  @Test
-  fun `a malformed stroke is dropped rather than stored undrawable`() {
+  test("a malformed stroke is dropped rather than stored undrawable") {
     val state =
       reducer.reduce(
         initial,
@@ -161,8 +133,7 @@ class ReferenceOverlayStateTest {
     assertTrue(state.reference.marks.isEmpty())
   }
 
-  @Test
-  fun `a placed piece lands in hand and can be moved and removed`() {
+  test("a placed piece lands in hand and can be moved and removed") {
     val placed = reducer.reduce(initial, UiBuilderEditorEvent.PlaceReferencePiece(raster("piece")))
     val piece = placed.reference.pieces.single()
     assertEquals(piece.id, placed.reference.selectedPieceId)
@@ -178,8 +149,7 @@ class ReferenceOverlayStateTest {
     assertEquals(document, removed.document)
   }
 
-  @Test
-  fun `a piece dragged off the frame keeps a sliver in reach`() {
+  test("a piece dragged off the frame keeps a sliver in reach") {
     val placed = reducer.reduce(initial, UiBuilderEditorEvent.PlaceReferencePiece(raster("piece")))
     val piece = placed.reference.pieces.single()
     val flung =
@@ -192,8 +162,7 @@ class ReferenceOverlayStateTest {
     assertTrue(flung.bottom > 0f)
   }
 
-  @Test
-  fun `scaling a piece keeps it centred where it was`() {
+  test("scaling a piece keeps it centred where it was") {
     val placed = reducer.reduce(initial, UiBuilderEditorEvent.PlaceReferencePiece(raster("piece")))
     val piece = placed.reference.pieces.single()
     val centreX = (piece.left + piece.right) / 2f
@@ -207,8 +176,7 @@ class ReferenceOverlayStateTest {
     assertTrue(scaled.width > piece.width)
   }
 
-  @Test
-  fun `flattening replaces the stack with the picture of it`() {
+  test("flattening replaces the stack with the picture of it") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     state = reducer.reduce(state, UiBuilderEditorEvent.PlaceReferencePiece(raster("piece")))
     state =
@@ -229,8 +197,7 @@ class ReferenceOverlayStateTest {
     assertEquals(document, flattened.document)
   }
 
-  @Test
-  fun `clearing takes the pieces and the marks with the picture`() {
+  test("clearing takes the pieces and the marks with the picture") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     state = reducer.reduce(state, UiBuilderEditorEvent.PlaceReferencePiece(raster("piece")))
     state =
@@ -244,8 +211,7 @@ class ReferenceOverlayStateTest {
     assertNull(reducer.acceptedSubmission(state, cleared))
   }
 
-  @Test
-  fun `a new picture keeps how you were working and forgets where the last one sat`() {
+  test("a new picture keeps how you were working and forgets where the last one sat") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster("first")))
     state =
       reducer.reduce(
@@ -259,8 +225,7 @@ class ReferenceOverlayStateTest {
     assertEquals(0f, replaced.reference.settings.offsetXDp)
   }
 
-  @Test
-  fun `an erase mark is stored like any other and is undoable`() {
+  test("an erase mark is stored like any other and is undoable") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     state = reducer.reduce(state, UiBuilderEditorEvent.SelectMarkupColor(0xFF112233))
     state =
@@ -274,15 +239,13 @@ class ReferenceOverlayStateTest {
     assertTrue(undone.reference.marks.isEmpty())
   }
 
-  @Test
-  fun `a markup label is bounded`() {
+  test("a markup label is bounded") {
     val state =
       reducer.reduce(initial, UiBuilderEditorEvent.SetMarkupText("x".repeat(MAX_MARKUP_TEXT * 2)))
     assertEquals(MAX_MARKUP_TEXT, state.reference.markupText.length)
   }
 
-  @Test
-  fun `a reference never becomes a submission`() {
+  test("a reference never becomes a submission") {
     var state = reducer.reduce(initial, UiBuilderEditorEvent.AttachReference(raster()))
     state = reducer.reduce(state, UiBuilderEditorEvent.SelectReferenceTool(ReferenceTool.Pen))
     state =
@@ -293,6 +256,37 @@ class ReferenceOverlayStateTest {
     assertNull(reducer.acceptedSubmission(initial, state))
     assertNotNull(state.reference.image)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private val initial by lazy {
+  reducer.initial(document)
+}
+
+private fun raster(id: String = "raster") =
+  ReferenceImage(id = id, name = "Mock", mediaType = "image/png", base64 = "AAAA")
+
+private fun vector(svg: String) =
+  ReferenceImage(
+    id = "vector",
+    name = "Frames",
+    mediaType = ReferenceImage.SVG_MEDIA_TYPE,
+    base64 = Base64.Default.encode(svg.encodeToByteArray()),
+  )
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

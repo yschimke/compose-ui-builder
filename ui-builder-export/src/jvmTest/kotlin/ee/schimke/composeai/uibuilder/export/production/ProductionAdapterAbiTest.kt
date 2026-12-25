@@ -1,12 +1,11 @@
 package ee.schimke.composeai.uibuilder.export.production
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonPrimitive
 
-class ProductionAdapterAbiTest {
-  @Test
-  fun `released constructors and default copy methods still link and retain new metadata`() {
+val ProductionAdapterAbiTest by testSuite {
+  test("released constructors and default copy methods still link and retain new metadata") {
     val component =
       ProductionComponentUse(
         "node",

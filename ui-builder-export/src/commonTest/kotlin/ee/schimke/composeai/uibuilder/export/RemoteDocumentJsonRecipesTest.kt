@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.REMOTE_JSON_RECIPES_FIXTURE
 import kotlin.test.*
 import kotlinx.serialization.json.*
@@ -9,43 +10,8 @@ import kotlinx.serialization.json.*
  * remote-m3-catalog publishes. That catalog owns the recipes and proves them against its
  * components.
  */
-class RemoteDocumentJsonRecipesTest {
-  private fun emitted(document: UiBuilderDocument): JsonObject {
-    val result = RemoteDocumentJsonExporter.export(document, remoteJsonRecipesFixture)
-    assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
-    return Json.parseToJsonElement(result.source).jsonObject
-  }
-
-  private fun refusals(
-    document: UiBuilderDocument,
-    recipes: RemoteJsonRecipeBook = remoteJsonRecipesFixture,
-  ): List<String> {
-    val result = RemoteDocumentJsonExporter.export(document, recipes)
-    assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, "$result")
-    return result.reasons
-  }
-
-  private fun JsonElement.find(predicate: (JsonObject) -> Boolean): List<JsonObject> = buildList {
-    fun walk(value: JsonElement) {
-      when (value) {
-        is JsonObject -> {
-          if (predicate(value)) add(value)
-          value.values.forEach(::walk)
-        }
-        is JsonArray -> value.forEach(::walk)
-        else -> Unit
-      }
-    }
-    walk(this@find)
-  }
-
-  private fun JsonObject.type() = this["type"]?.jsonPrimitive?.contentOrNull
-
-  private fun UiBuilderDocument.with(id: String, change: (UiBuilderNode) -> UiBuilderNode) =
-    copy(nodes = nodes + (id to change(nodes.getValue(id))))
-
-  @Test
-  fun `texts take each type role's values from the native capture`() {
+val RemoteDocumentJsonRecipesTest by testSuite {
+  test("texts take each type role's values from the native capture") {
     val texts = emitted(remoteM3CaptureCard()).find { it.type() == "text" }
     val byValue = texts.associateBy { it["value"]!!.jsonPrimitive.content }
     // value -> fontSize, fontWeight, letterSpacing, lineHeightMultiplier
@@ -80,15 +46,13 @@ class RemoteDocumentJsonRecipesTest {
     assertEquals("ellipsis", label["overflow"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `density scales lengths but not type proportions`() {
+  test("density scales lengths but not type proportions") {
     val text = emitted(remoteM3CaptureCard(density = 2)).find { it.type() == "text" }.first()
     assertEquals(36.0, text["fontSize"]!!.jsonPrimitive.double)
     assertEquals(0.011111111, text["letterSpacing"]!!.jsonPrimitive.double)
   }
 
-  @Test
-  fun `colours are the theme's names and values`() {
+  test("colours are the theme's names and values") {
     val source = emitted(remoteM3CaptureCard())
     val colors = source.find { it.type() == "resources" }.single()["colors"]!!.jsonObject
     assertEquals(JsonPrimitive("#FF332E3C"), colors["USER:WearM3.surfaceContainer"])
@@ -96,8 +60,7 @@ class RemoteDocumentJsonRecipesTest {
     assertEquals(STATE_PROFILE, source["compilerProfile"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `a bound switch tweens its colours by the state it reads`() {
+  test("a bound switch tweens its colours by the state it reads") {
     val source = emitted(remoteM3CaptureCard(bound = true))
     val tweens = source.find { it.type() == "colorTween" }
     assertEquals(6, tweens.size)
@@ -116,8 +79,7 @@ class RemoteDocumentJsonRecipesTest {
     assertTrue(source.find { "onClick" in it }.isEmpty())
   }
 
-  @Test
-  fun `a literal switch is drawn at its fixed state`() {
+  test("a literal switch is drawn at its fixed state") {
     val on = emitted(remoteM3CaptureCard(checked = true))
     assertEquals(JsonPrimitive(1), on.find { it.type() == "colorTween" }.first()["fraction"])
     assertEquals(
@@ -128,16 +90,14 @@ class RemoteDocumentJsonRecipesTest {
     assertEquals(JsonPrimitive(0), off.find { it.type() == "colorTween" }.first()["fraction"])
   }
 
-  @Test
-  fun `a switch reading design state writes its change back`() {
+  test("a switch reading design state writes its change back") {
     val source = emitted(remoteM3SeededCard())
     val click = source.find { "onClick" in it }.single()["onClick"]!!.jsonArray.single().jsonObject
     assertEquals("valueIntegerExpressionChange", click.type())
     assertEquals("@e0.is_on", click["target"]!!.jsonPrimitive.content)
   }
 
-  @Test
-  fun `the seeded card lowers its collapsible layouts and weights`() {
+  test("the seeded card lowers its collapsible layouts and weights") {
     val source = emitted(remoteM3SeededCard())
     assertEquals(1, source.find { it.type() == "collapsibleColumn" }.size)
     assertEquals(2, source.find { it.type() == "collapsibleRow" }.size)
@@ -151,10 +111,9 @@ class RemoteDocumentJsonRecipesTest {
     )
   }
 
-  @Test
-  fun `a property, style or slot without evidence is refused, not dropped`() {
+  test("a property, style or slot without evidence is refused, not dropped") {
     val colour =
-      remoteM3CaptureCard().with("title") {
+      remoteM3CaptureCard().withRemoteDocumentJsonRecipes("title") {
         it.copy(properties = JsonObject(it.properties + ("color" to JsonPrimitive("#FFFF0000"))))
       }
     assertTrue(
@@ -162,7 +121,7 @@ class RemoteDocumentJsonRecipesTest {
       "${refusals(colour)}",
     )
     val display =
-      remoteM3CaptureCard().with("title") {
+      remoteM3CaptureCard().withRemoteDocumentJsonRecipes("title") {
         it.copy(
           properties =
             JsonObject(
@@ -177,16 +136,15 @@ class RemoteDocumentJsonRecipesTest {
       }
     assertTrue(refusals(display).any { "displayLarge" in it && "no evidence" in it })
     val icon =
-      remoteM3CaptureCard().with("switch") {
+      remoteM3CaptureCard().withRemoteDocumentJsonRecipes("switch") {
         it.copy(slots = it.slots + ("icon" to listOf("state")))
       }
     assertTrue(refusals(icon).any { "nodes.switch.slots.icon" in it })
   }
 
-  @Test
-  fun `a component without a recipe is still refused`() {
+  test("a component without a recipe is still refused") {
     val slider =
-      remoteM3CaptureCard().with("switch") {
+      remoteM3CaptureCard().withRemoteDocumentJsonRecipes("switch") {
         it.copy(
           componentId = "remote-m3/remote-slider",
           properties = JsonObject(emptyMap()),
@@ -200,12 +158,13 @@ class RemoteDocumentJsonRecipesTest {
     )
   }
 
-  @Test
-  fun `a weight outside a row or column is refused`() {
+  test("a weight outside a row or column is refused") {
     val boxed =
       remoteM3CaptureCard()
-        .with("row") { it.copy(componentId = "layout/box", properties = JsonObject(emptyMap())) }
-        .with("switch") {
+        .withRemoteDocumentJsonRecipes("row") {
+          it.copy(componentId = "layout/box", properties = JsonObject(emptyMap()))
+        }
+        .withRemoteDocumentJsonRecipes("switch") {
           it.copy(
             properties =
               JsonObject(
@@ -223,8 +182,7 @@ class RemoteDocumentJsonRecipesTest {
     )
   }
 
-  @Test
-  fun `a weighted loop template takes the axis of the column the loop writes`() {
+  test("a weighted loop template takes the axis of the column the loop writes") {
     val weight = buildJsonObject {
       put("type", "float")
       put("value", 1.0)
@@ -271,8 +229,7 @@ class RemoteDocumentJsonRecipesTest {
     assertTrue(source.find { "horizontalWeight" in it }.isEmpty())
   }
 
-  @Test
-  fun `a catalog's recipes are read from its status semantics`() {
+  test("a catalog's recipes are read from its status semantics") {
     val declared = Json.parseToJsonElement(REMOTE_JSON_RECIPES_FIXTURE).jsonObject
     val book =
       RemoteJsonRecipeBook.of(
@@ -287,13 +244,46 @@ class RemoteDocumentJsonRecipesTest {
     }
   }
 
-  @Test
-  fun `the builder ships no recipes, so a catalog component without its catalog's is refused`() {
+  test("the builder ships no recipes, so a catalog component without its catalog's is refused") {
     val reasons = refusals(remoteM3SeededCard(), RemoteJsonRecipeBook.EMPTY)
     assertTrue(reasons.any { "remote-m3/remote-card" in it }, "$reasons")
   }
-
-  private companion object {
-    const val STATE_PROFILE = RemoteDocumentJsonExporter.STATE_PROFILE
-  }
 }
+
+private const val STATE_PROFILE = RemoteDocumentJsonExporter.STATE_PROFILE
+
+private fun emitted(document: UiBuilderDocument): JsonObject {
+  val result = RemoteDocumentJsonExporter.export(document, remoteJsonRecipesFixture)
+  assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "$result")
+  return Json.parseToJsonElement(result.source).jsonObject
+}
+
+private fun refusals(
+  document: UiBuilderDocument,
+  recipes: RemoteJsonRecipeBook = remoteJsonRecipesFixture,
+): List<String> {
+  val result = RemoteDocumentJsonExporter.export(document, recipes)
+  assertIs<RemoteDocumentJsonExporter.Result.Refused>(result, "$result")
+  return result.reasons
+}
+
+private fun JsonElement.find(predicate: (JsonObject) -> Boolean): List<JsonObject> = buildList {
+  fun walk(value: JsonElement) {
+    when (value) {
+      is JsonObject -> {
+        if (predicate(value)) add(value)
+        value.values.forEach(::walk)
+      }
+      is JsonArray -> value.forEach(::walk)
+      else -> Unit
+    }
+  }
+  walk(this@find)
+}
+
+private fun JsonObject.type() = this["type"]?.jsonPrimitive?.contentOrNull
+
+private fun UiBuilderDocument.withRemoteDocumentJsonRecipes(
+  id: String,
+  change: (UiBuilderNode) -> UiBuilderNode,
+) = copy(nodes = nodes + (id to change(nodes.getValue(id))))

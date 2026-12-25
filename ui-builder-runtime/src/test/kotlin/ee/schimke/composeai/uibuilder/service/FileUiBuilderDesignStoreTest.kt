@@ -1,12 +1,12 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.Comparator
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,9 +22,8 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
  * What the per-design store promises: an edit writes only what it changed and touches no other
  * design, asserted on the file tree.
  */
-class FileUiBuilderDesignStoreTest {
-  @Test
-  fun `a design round trips through its parts`() {
+val FileUiBuilderDesignStoreTest by testSuite {
+  test("a design round trips through its parts") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     assertEquals(emptyMap(), store.load().designs)
@@ -37,8 +36,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), reopened.quarantined)
   }
 
-  @Test
-  fun `every collection the journal carries survives a reopen`() {
+  test("every collection the journal carries survives a reopen") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -62,8 +60,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(third, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `an edit to one design writes nothing belonging to another`() {
+  test("an edit to one design writes nothing belonging to another") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val checkout = design("checkout")
@@ -81,8 +78,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a commit that changes only the journal reuses the document it did not touch`() {
+  test("a commit that changes only the journal reuses the document it did not touch") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -107,8 +103,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(1, documentAfter.size, "and the previous generation is swept, not accumulated")
   }
 
-  @Test
-  fun `a changed document is written under a new name and the old one is swept`() {
+  test("a changed document is written under a new name and the old one is swept") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -128,8 +123,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(second, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `retained revisions are written once and unlinked when they fall out`() {
+  test("retained revisions are written once and unlinked when they fall out") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     var previous: PersistedDesignV1? = null
@@ -159,8 +153,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(current, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `a design whose parts cannot be read is quarantined and the rest still load`() {
+  test("a design whose parts cannot be read is quarantined and the rest still load") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -179,9 +172,7 @@ class FileUiBuilderDesignStoreTest {
   }
 
   // ---------------------------------------------------------------- daily backups
-
-  @Test
-  fun `five edits in a day are one backup, holding the last state of that day`() {
+  test("five edits in a day are one backup, holding the last state of that day") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     var current = edited(design("checkout"), revision = 1, at = day(10))
@@ -202,9 +193,10 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(5L, backups.single().revision)
   }
 
-  @Test
-  fun `a daily editor keeps the five most recent days and a weekly one five weeks`() {
-    for (stride in listOf(1, 7)) {
+  for (stride in listOf(1, 7)) {
+    test(
+      "a daily editor keeps the five most recent days and a weekly one five weeks: every $stride days",
+    ) {
       val root = createTempDirectory("ui-builder-store")
       val store = FileUiBuilderDesignStore(root)
       var current = edited(design("checkout"), revision = 1, at = day(100))
@@ -221,8 +213,7 @@ class FileUiBuilderDesignStoreTest {
     }
   }
 
-  @Test
-  fun `a design that reads at load gets a backup when it has none`() {
+  test("a design that reads at load gets a backup when it has none") {
     val root = createTempDirectory("ui-builder-store")
     val design = edited(design("checkout"), revision = 3, at = day(20))
     FileUiBuilderDesignStore(root).commit("checkout", null, design)
@@ -233,8 +224,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(listOf(3L), store.backups("checkout").map { it.revision })
   }
 
-  @Test
-  fun `an unreadable design is put back from its backup`() {
+  test("an unreadable design is put back from its backup") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = edited(design("checkout"), revision = 1, at = day(30))
@@ -252,8 +242,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(first, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `a replacement stopped part way keeps the day's backup`() {
+  test("a replacement stopped part way keeps the day's backup") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(60)))
@@ -267,8 +256,7 @@ class FileUiBuilderDesignStoreTest {
     assertFalse(Files.exists(backups.resolve(".replaced-$day")))
   }
 
-  @Test
-  fun `a commit over a design another store moved on is refused with the disk's version`() {
+  test("a commit over a design another store moved on is refused with the disk's version") {
     val root = createTempDirectory("ui-builder-store")
     val outgoing = FileUiBuilderDesignStore(root)
     val first = edited(design("checkout"), revision = 1, at = day(1))
@@ -293,8 +281,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), reopened.quarantined)
   }
 
-  @Test
-  fun `a commit over a design another store removed is refused with nothing to adopt`() {
+  test("a commit over a design another store removed is refused with nothing to adopt") {
     val root = createTempDirectory("ui-builder-store")
     val first = edited(design("checkout"), revision = 1, at = day(1))
     FileUiBuilderDesignStore(root).commit("checkout", null, first)
@@ -314,8 +301,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), reopened.quarantined)
   }
 
-  @Test
-  fun `a replaced backup settled by a listing leaves the gauge`() {
+  test("a replaced backup settled by a listing leaves the gauge") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(70)))
@@ -334,8 +320,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(directorySize(root), reopened.usage().bytes)
   }
 
-  @Test
-  fun `the usage gauge counts backups as they are taken and deleted`() {
+  test("the usage gauge counts backups as they are taken and deleted") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(70)))
@@ -352,8 +337,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(0L, store.usage().bytes)
   }
 
-  @Test
-  fun `a backup is refused over a design that reads`() {
+  test("a backup is refused over a design that reads") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(40)))
@@ -364,8 +348,7 @@ class FileUiBuilderDesignStoreTest {
     assertFailsWith<UiBuilderPersistenceException> { store.restoreBackup("checkout", "../x") }
   }
 
-  @Test
-  fun `deleting a design deletes its backups, and none are kept when retention is zero`() {
+  test("deleting a design deletes its backups, and none are kept when retention is zero") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, edited(design("checkout"), revision = 1, at = day(49)))
@@ -380,8 +363,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyList(), none.backups("cart"))
   }
 
-  @Test
-  fun `a quarantined design is repaired by committing it again`() {
+  test("a quarantined design is repaired by committing it again") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     Files.writeString(documentFiles(root, "checkout").single(), "not json")
@@ -395,8 +377,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), reopened.quarantined)
   }
 
-  @Test
-  fun `a journal tail no header committed to is ignored and then truncated`() {
+  test("a journal tail no header committed to is ignored and then truncated") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -418,8 +399,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(second, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `the journal is rewritten once it costs more than what it holds`() {
+  test("the journal is rewritten once it costs more than what it holds") {
     val root = createTempDirectory("ui-builder-store")
     val store =
       FileUiBuilderDesignStore(
@@ -454,8 +434,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a journal record changed in place is caught rather than replayed`() {
+  test("a journal record changed in place is caught rather than replayed") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -475,8 +454,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a design refused for its own budget leaves the generation before it`() {
+  test("a design refused for its own budget leaves the generation before it") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 8_192))
     val first = design("checkout")
@@ -500,8 +478,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a refused commit leaves no journal bytes behind it`() {
+  test("a refused commit leaves no journal bytes behind it") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 8_192))
     val first = design("checkout")
@@ -529,8 +506,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(settledUsage, store.usage().bytes, "and so is the gauge")
   }
 
-  @Test
-  fun `a refused first commit leaves nothing for the next open to quarantine`() {
+  test("a refused first commit leaves nothing for the next open to quarantine") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 4_096))
     val base = design("checkout")
@@ -557,8 +533,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(null, reopened.quarantineHolding("checkout"), "and the id is free")
   }
 
-  @Test
-  fun `removing a design that is not on the disk is not reported as a deletion of one`() {
+  test("removing a design that is not on the disk is not reported as a deletion of one") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -573,8 +548,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), FileUiBuilderDesignStore(root).load().designs)
   }
 
-  @Test
-  fun `a quarantined design is still counted and can still be retired`() {
+  test("a quarantined design is still counted and can still be retired") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     Files.writeString(documentFiles(root, "checkout").single(), "not json")
@@ -592,8 +566,7 @@ class FileUiBuilderDesignStoreTest {
     assertFalse(Files.exists(root.resolve("designs/${slugOf("checkout")}")))
   }
 
-  @Test
-  fun `a quarantined design keeps the id it was quarantined under across restarts`() {
+  test("a quarantined design keeps the id it was quarantined under across restarts") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     // The header still parses and no longer checks out, which is the case where the id has to come
@@ -609,8 +582,7 @@ class FileUiBuilderDesignStoreTest {
     assertContains(FileUiBuilderDesignStore(root).load().quarantined.keys, "checkout")
   }
 
-  @Test
-  fun `a quarantined design keeps the header that did parse with its record`() {
+  test("a quarantined design keeps the header that did parse with its record") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     Files.writeString(documentFiles(root, "checkout").single(), "not json")
@@ -625,8 +597,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals("checkout", record.designId)
   }
 
-  @Test
-  fun `a quarantined design whose header did not parse carries no header to check against`() {
+  test("a quarantined design whose header did not parse carries no header to check against") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     // Valid JSON, so the id is still recoverable from the payload, but the checksum no longer
@@ -642,8 +613,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals("checkout", record.designId, "the id came from the payload instead")
   }
 
-  @Test
-  fun `a quarantine written before the header was recorded is enriched from the header`() {
+  test("a quarantine written before the header was recorded is enriched from the header") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     Files.writeString(documentFiles(root, "checkout").single(), "not json")
@@ -661,8 +631,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals("checkout", assertNotNull(record.header).designId)
   }
 
-  @Test
-  fun `a design too large for its budget is compacted rather than refused`() {
+  test("a design too large for its budget is compacted rather than refused") {
     val root = createTempDirectory("ui-builder-store")
     // A journal whose growth cannot reach the compaction ratio before the budget: without the
     // rewrite this design's every edit is refused for bytes nothing needs to keep.
@@ -694,8 +663,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a v2 file too large to read is refused rather than allowed to exhaust the heap`() {
+  test("a v2 file too large to read is refused rather than allowed to exhaust the heap") {
     val root = createTempDirectory("ui-builder-store")
     Files.write(
       root.resolve(FileUiBuilderStateStorage.STATE_FILE),
@@ -710,8 +678,7 @@ class FileUiBuilderDesignStoreTest {
     assertContains(failure.message.orEmpty(), "migration limit")
   }
 
-  @Test
-  fun `a delete interrupted after the rename is finished by the next open`() {
+  test("a delete interrupted after the rename is finished by the next open") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -732,8 +699,7 @@ class FileUiBuilderDesignStoreTest {
     assertFalse(Files.exists(tombstone), "and the disk it holds is given back")
   }
 
-  @Test
-  fun `a journal larger than a design may be is refused rather than read`() {
+  test("a journal larger than a design may be is refused rather than read") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 64_000))
       .commit("checkout", null, design("checkout"))
@@ -750,8 +716,7 @@ class FileUiBuilderDesignStoreTest {
     assertContains(reopened.quarantined.keys, "checkout")
   }
 
-  @Test
-  fun `only the committed prefix of a journal is read`() {
+  test("only the committed prefix of a journal is read") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -764,8 +729,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(first, FileUiBuilderDesignStore(root).load().designs.getValue("checkout"))
   }
 
-  @Test
-  fun `a first commit that is refused leaves no directory to be mistaken for a design`() {
+  test("a first commit that is refused leaves no directory to be mistaken for a design") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 8_192))
     val large =
@@ -789,8 +753,7 @@ class FileUiBuilderDesignStoreTest {
     assertFalse(Files.exists(root.resolve("designs/${slugOf("checkout")}")))
   }
 
-  @Test
-  fun `a design directory that cannot be walked costs that design and not the load`() {
+  test("a design directory that cannot be walked costs that design and not the load") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -803,8 +766,7 @@ class FileUiBuilderDesignStoreTest {
     assertContains(reopened.quarantined.keys, "checkout")
   }
 
-  @Test
-  fun `a store marker too large to be a marker is refused rather than read`() {
+  test("a store marker too large to be a marker is refused rather than read") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root)
     // A marker that still decodes: the refusal must come from the size check before allocation,
@@ -820,8 +782,7 @@ class FileUiBuilderDesignStoreTest {
     assertContains(failure.message.orEmpty(), "the limit is")
   }
 
-  @Test
-  fun `a design stored under another directory's name is reported rather than served`() {
+  test("a design stored under another directory's name is reported rather than served") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -848,8 +809,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a directory that merely looks like a tombstone is not deleted`() {
+  test("a directory that merely looks like a tombstone is not deleted") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -873,8 +833,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a quarantine never answers for a design that loaded`() {
+  test("a quarantine never answers for a design that loaded") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("settings", null, design("settings"))
@@ -908,8 +867,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `the gauge counts an existing store before anything has loaded it`() {
+  test("the gauge counts an existing store before anything has loaded it") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
 
@@ -922,8 +880,7 @@ class FileUiBuilderDesignStoreTest {
     assertTrue(usage.bytes > 0)
   }
 
-  @Test
-  fun `the gauge is taken after the sweep, not before it`() {
+  test("the gauge is taken after the sweep, not before it") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     val designDirectory = root.resolve("designs").resolve(FileUiBuilderDesignStore.slug("checkout"))
@@ -941,8 +898,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `garbage that cannot be swept costs the tidying, not the design`() {
+  test("garbage that cannot be swept costs the tidying, not the design") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).commit("checkout", null, design("checkout"))
     val designDirectory = root.resolve("designs").resolve(FileUiBuilderDesignStore.slug("checkout"))
@@ -972,8 +928,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), loaded.quarantined)
   }
 
-  @Test
-  fun `a commit whose reused part has gone is refused rather than committed`() {
+  test("a commit whose reused part has gone is refused rather than committed") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val base = design("checkout")
@@ -996,8 +951,7 @@ class FileUiBuilderDesignStoreTest {
     assertContentEquals(before, Files.readAllBytes(header), "the header is still the old one")
   }
 
-  @Test
-  fun `a legacy design with a part over the budget does not migrate and is named`() {
+  test("a legacy design with a part over the budget does not migrate and is named") {
     val root = createTempDirectory("ui-builder-store")
     val wide =
       design("checkout").let { base ->
@@ -1045,8 +999,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `a quarantine reported under a directory still holds that design's place`() {
+  test("a quarantine reported under a directory still holds that design's place") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -1061,8 +1014,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(null, reopened.quarantineHolding("settings"))
   }
 
-  @Test
-  fun `a copy under another name can be retired by the name it has`() {
+  test("a copy under another name can be retired by the name it has") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -1084,8 +1036,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `the header counts against the design's own budget`() {
+  test("the header counts against the design's own budget") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 6_000))
     val base = design("checkout")
@@ -1111,8 +1062,7 @@ class FileUiBuilderDesignStoreTest {
     assertFailsWith<UiBuilderPersistenceException> { store.commit("checkout", null, wide) }
   }
 
-  @Test
-  fun `a tombstone whose cleanup did not finish keeps costing what it holds`() {
+  test("a tombstone whose cleanup did not finish keeps costing what it holds") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -1134,8 +1084,7 @@ class FileUiBuilderDesignStoreTest {
     )
   }
 
-  @Test
-  fun `the gauge counts what is on the disk, not only what the header names`() {
+  test("the gauge counts what is on the disk, not only what the header names") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     val first = design("checkout")
@@ -1154,8 +1103,7 @@ class FileUiBuilderDesignStoreTest {
     assertTrue(Files.exists(stray) || store.usage().bytes > 0)
   }
 
-  @Test
-  fun `removing a design removes its directory`() {
+  test("removing a design removes its directory") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -1165,8 +1113,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(emptyMap(), FileUiBuilderDesignStore(root).load().designs)
   }
 
-  @Test
-  fun `one design over its own budget is the only design that cannot be saved`() {
+  test("one design over its own budget is the only design that cannot be saved") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root, UiBuilderStoreLimits(maximumDesignBytes = 8_192))
     val small = design("settings")
@@ -1184,8 +1131,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(small, FileUiBuilderDesignStore(root).load().designs.getValue("settings"))
   }
 
-  @Test
-  fun `a v2 state file is migrated once and kept as the rollback`() {
+  test("a v2 state file is migrated once and kept as the rollback") {
     val root = createTempDirectory("ui-builder-store")
     val legacy =
       LegacyUiBuilderState.encode(
@@ -1211,8 +1157,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(migrated.designs, FileUiBuilderDesignStore(root).load().designs)
   }
 
-  @Test
-  fun `a migration that cannot set the legacy file aside commits nothing`() {
+  test("a migration that cannot set the legacy file aside commits nothing") {
     val root = createTempDirectory("ui-builder-store")
     Files.write(
       root.resolve(FileUiBuilderStateStorage.STATE_FILE),
@@ -1242,8 +1187,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(setOf("checkout"), FileUiBuilderDesignStore(root).load().designs.keys)
   }
 
-  @Test
-  fun `a v2 file beside an existing store is ignored`() {
+  test("a v2 file beside an existing store is ignored") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.commit("checkout", null, design("checkout"))
@@ -1259,8 +1203,7 @@ class FileUiBuilderDesignStoreTest {
     assertTrue(Files.exists(root.resolve(FileUiBuilderStateStorage.STATE_FILE)))
   }
 
-  @Test
-  fun `usage counts what is stored`() {
+  test("usage counts what is stored") {
     val root = createTempDirectory("ui-builder-store")
     val store = FileUiBuilderDesignStore(root)
     store.load()
@@ -1274,8 +1217,7 @@ class FileUiBuilderDesignStoreTest {
     assertEquals(0, store.usage().bytes)
   }
 
-  @Test
-  fun `a store marker this build cannot read is refused rather than guessed`() {
+  test("a store marker this build cannot read is refused rather than guessed") {
     val root = createTempDirectory("ui-builder-store")
     FileUiBuilderDesignStore(root).load()
     Files.writeString(root.resolve("store.json"), "{\"format\":\"ui-builder-store-v9\"}")
@@ -1284,156 +1226,156 @@ class FileUiBuilderDesignStoreTest {
       assertFailsWith<UiBuilderPersistenceException> { FileUiBuilderDesignStore(root).load() }
     assertContains(failure.message.orEmpty(), "ui-builder-store-v9")
   }
-
-  private fun slugOf(designId: String): String = FileUiBuilderDesignStore.slug(designId)
-
-  private fun documentFiles(root: Path, designId: String): List<Path> =
-    Files.list(root.resolve("designs/${slugOf(designId)}")).use { paths ->
-      paths.filter { it.fileName.toString().startsWith("document-") }.toList()
-    }
-
-  private fun journalFile(root: Path, designId: String): Path =
-    Files.list(root.resolve("designs/${slugOf(designId)}"))
-      .use { paths -> paths.filter { it.fileName.toString().startsWith("journal-") }.toList() }
-      .single()
-
-  /** Every file under a design, by name and content, so "was it written" is answerable. */
-  private fun fingerprint(directory: Path): Map<String, String> {
-    if (!Files.isDirectory(directory)) return emptyMap()
-    val entries = mutableMapOf<String, String>()
-    Files.walk(directory).use { stream ->
-      stream.forEach { path ->
-        if (Files.isRegularFile(path)) {
-          entries[directory.relativize(path).toString()] = Files.readString(path)
-        }
-      }
-    }
-    return entries
-  }
-
-  /** Every byte under the designs of [root], which is what the gauge claims to report. */
-  /** What the gauge counts: the designs and their daily backups. */
-  private fun directorySize(root: Path): Long =
-    listOf("designs", "backups").map(root::resolve).filter(Files::isDirectory).sumOf { directory ->
-      Files.walk(directory).use { stream ->
-        stream.filter { Files.isRegularFile(it) }.mapToLong { Files.size(it) }.sum()
-      }
-    }
-
-  /** The `document-<digest>.json` name the stored header points at. */
-  private fun readHeaderDocumentFile(header: Path): String =
-    Regex("\"documentFile\":\"([^\"]+)\"").find(Files.readString(header))!!.groupValues[1]
-
-  private fun copyRecursively(source: Path, target: Path) {
-    Files.walk(source).forEach { path ->
-      val destination = target.resolve(source.relativize(path).toString())
-      if (Files.isDirectory(path)) Files.createDirectories(destination)
-      else {
-        Files.createDirectories(destination.parent)
-        Files.copy(path, destination)
-      }
-    }
-  }
-
-  private fun design(designId: String): PersistedDesignV1 {
-    val document =
-      DesignDocumentV1(
-        schema = "compose-ui-builder/v1",
-        id = designId,
-        title = designId,
-        revision = 0,
-        catalogPin = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime"),
-        environment =
-          DesignEnvironmentV1(
-            widthDp = 1280,
-            heightDp = 800,
-            density = 1.0,
-            theme = ThemeV1.DARK,
-            locale = "en-GB",
-            fontScale = 1.0,
-            layoutDirection = LayoutDirectionV1.LTR,
-          ),
-        roots = listOf("node-1"),
-        nodes = mapOf("node-1" to node("node-1")),
-      )
-    return PersistedDesignV1(
-      document = document,
-      lastSequence = 0,
-      access = DesignAccessControlV1(accessRevision = 0, ownerActorId = "owner"),
-      history = listOf(committed("op-1")),
-      revisionSnapshots = listOf(RevisionStateV1(document, 0)),
-      operationOutcomes = mapOf("op-1" to outcome("op-1")),
-      acceptedOperations = mapOf("op-1" to accepted("op-1")),
-      tombstones = emptyMap(),
-      positions = emptyMap(),
-      positionSnapshots = listOf(PositionStateV1(0, emptyMap())),
-      createdAtEpochMillis = 1_000,
-      updatedAtEpochMillis = 1_000,
-      audit = listOf(audit("op-1")),
-    )
-  }
-
-  private fun day(index: Int): Long = index * 86_400_000L + 3_600_000L
-
-  /** [design] at [revision], last edited [at]: what a commit on that day would store. */
-  private fun edited(design: PersistedDesignV1, revision: Long, at: Long): PersistedDesignV1 {
-    val document = design.document.copy(revision = revision)
-    return design.copy(
-      document = document,
-      revisionSnapshots = listOf(RevisionStateV1(document, 0)),
-      positionSnapshots = listOf(PositionStateV1(revision, emptyMap())),
-      updatedAtEpochMillis = at,
-    )
-  }
-
-  private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
-
-  private fun tombstone(nodeId: String): NodeTreeSnapshotV1 =
-    NodeTreeSnapshotV1(
-      rootNodeId = nodeId,
-      nodes = mapOf(nodeId to node(nodeId)),
-      location = NodeLocationV1(null, null, null),
-      positions = emptyMap(),
-    )
-
-  private fun committed(operationId: String): CommittedOperationV1 =
-    CommittedOperationV1(
-      DesignCommandV1.Builder("checkout", operationId, "owner", "browser", 0, emptyList()).build(),
-      outcomeV1(operationId),
-    )
-
-  private fun outcomeV1(operationId: String): AcceptedOutcomeV1 =
-    AcceptedOutcomeV1(
-      operationId,
-      0,
-      0,
-      "hash",
-      idempotentReplay = false,
-      documentUpdatedAtEpochMillis = 1_000,
-    )
-
-  private fun outcome(operationId: String): OperationOutcomeRecordV1 =
-    OperationOutcomeRecordV1("fingerprint-$operationId", outcomeV1(operationId))
-
-  private fun accepted(operationId: String): AcceptedOperationRecordV1 =
-    AcceptedOperationRecordV1(
-      operationId = operationId,
-      actorId = "owner",
-      kind = AcceptedKindV1.BATCH,
-      committedRevision = 0,
-      activeRevision = 0,
-      changes = emptyList(),
-    )
-
-  private fun audit(operationId: String): AuditRecordV1 =
-    AuditRecordV1(
-      AuditKindV1.COMMIT,
-      "owner",
-      "checkout",
-      0,
-      0,
-      operationId,
-      null,
-      1_000,
-    )
 }
+
+private fun slugOf(designId: String): String = FileUiBuilderDesignStore.slug(designId)
+
+private fun documentFiles(root: Path, designId: String): List<Path> =
+  Files.list(root.resolve("designs/${slugOf(designId)}")).use { paths ->
+    paths.filter { it.fileName.toString().startsWith("document-") }.toList()
+  }
+
+private fun journalFile(root: Path, designId: String): Path =
+  Files.list(root.resolve("designs/${slugOf(designId)}"))
+    .use { paths -> paths.filter { it.fileName.toString().startsWith("journal-") }.toList() }
+    .single()
+
+/** Every file under a design, by name and content, so "was it written" is answerable. */
+private fun fingerprint(directory: Path): Map<String, String> {
+  if (!Files.isDirectory(directory)) return emptyMap()
+  val entries = mutableMapOf<String, String>()
+  Files.walk(directory).use { stream ->
+    stream.forEach { path ->
+      if (Files.isRegularFile(path)) {
+        entries[directory.relativize(path).toString()] = Files.readString(path)
+      }
+    }
+  }
+  return entries
+}
+
+/** Every byte under the designs of [root], which is what the gauge claims to report. */
+/** What the gauge counts: the designs and their daily backups. */
+private fun directorySize(root: Path): Long =
+  listOf("designs", "backups").map(root::resolve).filter(Files::isDirectory).sumOf { directory ->
+    Files.walk(directory).use { stream ->
+      stream.filter { Files.isRegularFile(it) }.mapToLong { Files.size(it) }.sum()
+    }
+  }
+
+/** The `document-<digest>.json` name the stored header points at. */
+private fun readHeaderDocumentFile(header: Path): String =
+  Regex("\"documentFile\":\"([^\"]+)\"").find(Files.readString(header))!!.groupValues[1]
+
+private fun copyRecursively(source: Path, target: Path) {
+  Files.walk(source).forEach { path ->
+    val destination = target.resolve(source.relativize(path).toString())
+    if (Files.isDirectory(path)) Files.createDirectories(destination)
+    else {
+      Files.createDirectories(destination.parent)
+      Files.copy(path, destination)
+    }
+  }
+}
+
+private fun design(designId: String): PersistedDesignV1 {
+  val document =
+    DesignDocumentV1(
+      schema = "compose-ui-builder/v1",
+      id = designId,
+      title = designId,
+      revision = 0,
+      catalogPin = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime"),
+      environment =
+        DesignEnvironmentV1(
+          widthDp = 1280,
+          heightDp = 800,
+          density = 1.0,
+          theme = ThemeV1.DARK,
+          locale = "en-GB",
+          fontScale = 1.0,
+          layoutDirection = LayoutDirectionV1.LTR,
+        ),
+      roots = listOf("node-1"),
+      nodes = mapOf("node-1" to node("node-1")),
+    )
+  return PersistedDesignV1(
+    document = document,
+    lastSequence = 0,
+    access = DesignAccessControlV1(accessRevision = 0, ownerActorId = "owner"),
+    history = listOf(committed("op-1")),
+    revisionSnapshots = listOf(RevisionStateV1(document, 0)),
+    operationOutcomes = mapOf("op-1" to outcome("op-1")),
+    acceptedOperations = mapOf("op-1" to accepted("op-1")),
+    tombstones = emptyMap(),
+    positions = emptyMap(),
+    positionSnapshots = listOf(PositionStateV1(0, emptyMap())),
+    createdAtEpochMillis = 1_000,
+    updatedAtEpochMillis = 1_000,
+    audit = listOf(audit("op-1")),
+  )
+}
+
+private fun day(index: Int): Long = index * 86_400_000L + 3_600_000L
+
+/** [design] at [revision], last edited [at]: what a commit on that day would store. */
+private fun edited(design: PersistedDesignV1, revision: Long, at: Long): PersistedDesignV1 {
+  val document = design.document.copy(revision = revision)
+  return design.copy(
+    document = document,
+    revisionSnapshots = listOf(RevisionStateV1(document, 0)),
+    positionSnapshots = listOf(PositionStateV1(revision, emptyMap())),
+    updatedAtEpochMillis = at,
+  )
+}
+
+private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
+
+private fun tombstone(nodeId: String): NodeTreeSnapshotV1 =
+  NodeTreeSnapshotV1(
+    rootNodeId = nodeId,
+    nodes = mapOf(nodeId to node(nodeId)),
+    location = NodeLocationV1(null, null, null),
+    positions = emptyMap(),
+  )
+
+private fun committed(operationId: String): CommittedOperationV1 =
+  CommittedOperationV1(
+    DesignCommandV1.Builder("checkout", operationId, "owner", "browser", 0, emptyList()).build(),
+    outcomeV1(operationId),
+  )
+
+private fun outcomeV1(operationId: String): AcceptedOutcomeV1 =
+  AcceptedOutcomeV1(
+    operationId,
+    0,
+    0,
+    "hash",
+    idempotentReplay = false,
+    documentUpdatedAtEpochMillis = 1_000,
+  )
+
+private fun outcome(operationId: String): OperationOutcomeRecordV1 =
+  OperationOutcomeRecordV1("fingerprint-$operationId", outcomeV1(operationId))
+
+private fun accepted(operationId: String): AcceptedOperationRecordV1 =
+  AcceptedOperationRecordV1(
+    operationId = operationId,
+    actorId = "owner",
+    kind = AcceptedKindV1.BATCH,
+    committedRevision = 0,
+    activeRevision = 0,
+    changes = emptyList(),
+  )
+
+private fun audit(operationId: String): AuditRecordV1 =
+  AuditRecordV1(
+    AuditKindV1.COMMIT,
+    "owner",
+    "checkout",
+    0,
+    0,
+    operationId,
+    null,
+    1_000,
+  )

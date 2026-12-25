@@ -1,27 +1,24 @@
 package ee.schimke.composeai.uibuilder.client
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class UiBuilderLiveSessionSyncTest {
-  @Test
-  fun `nothing is editable before the first snapshot`() {
+val UiBuilderLiveSessionSyncTest by testSuite {
+  test("nothing is editable before the first snapshot") {
     assertNull(UiBuilderLiveSessionSync().baseRevision)
   }
 
-  @Test
-  fun `a snapshot is displayed and becomes the base when nothing is queued`() {
+  test("a snapshot is displayed and becomes the base when nothing is queued") {
     val sync = UiBuilderLiveSessionSync()
 
     assertEquals(SnapshotDisposition.DISPLAY, sync.receiveSnapshot(sequence = 4, revision = 7))
     assertEquals(7, sync.baseRevision)
   }
 
-  @Test
-  fun `an answer overtaken by a newer one is dropped rather than rolling the canvas back`() {
+  test("an answer overtaken by a newer one is dropped rather than rolling the canvas back") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 9, revision = 12)
 
@@ -29,8 +26,7 @@ class UiBuilderLiveSessionSyncTest {
     assertEquals(12, sync.baseRevision)
   }
 
-  @Test
-  fun `a queued edit holds the snapshot back but still advances the base revision`() {
+  test("a queued edit holds the snapshot back but still advances the base revision") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 1, revision = 1)
     sync.enqueueSubmission()
@@ -44,8 +40,7 @@ class UiBuilderLiveSessionSyncTest {
     assertFalse(sync.releaseDeferredSnapshot())
   }
 
-  @Test
-  fun `a burst chains each command onto the revision the previous one produced`() {
+  test("a burst chains each command onto the revision the previous one produced") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 0, revision = 0)
     repeat(20) { sync.enqueueSubmission() }
@@ -65,8 +60,7 @@ class UiBuilderLiveSessionSyncTest {
     assertTrue(sync.releaseDeferredSnapshot())
   }
 
-  @Test
-  fun `the queue draining with nothing held leaves the canvas alone`() {
+  test("the queue draining with nothing held leaves the canvas alone") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 1, revision = 1)
     sync.enqueueSubmission()
@@ -75,8 +69,7 @@ class UiBuilderLiveSessionSyncTest {
     assertFalse(sync.releaseDeferredSnapshot())
   }
 
-  @Test
-  fun `a snapshot held during a burst is not released while another edit is still queued`() {
+  test("a snapshot held during a burst is not released while another edit is still queued") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 1, revision = 1)
     sync.enqueueSubmission()
@@ -90,8 +83,7 @@ class UiBuilderLiveSessionSyncTest {
     assertTrue(sync.releaseDeferredSnapshot())
   }
 
-  @Test
-  fun `an edit carried into a browser copy waits for the copy, then claims its revision`() {
+  test("an edit carried into a browser copy waits for the copy, then claims its revision") {
     // The fork re-enters the session with a fresh sync while the server's document is still on
     // screen: no base yet, and the document shown is not the copy's.
     val sync = UiBuilderLiveSessionSync()
@@ -102,8 +94,7 @@ class UiBuilderLiveSessionSyncTest {
     assertEquals(3, sync.carriedEditBase(designId = "copy", openedDesignId = "copy"))
   }
 
-  @Test
-  fun `a base from another design is never claimed for the copy`() {
+  test("a base from another design is never claimed for the copy") {
     val sync = UiBuilderLiveSessionSync()
     sync.receiveSnapshot(sequence = 7, revision = 12)
 

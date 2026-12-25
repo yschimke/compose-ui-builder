@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,7 +12,6 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -31,16 +31,18 @@ internal const val RESTORABLE_UNTIL: Long = 1_000 + DAY_MILLIS
  * The service on the per-design store, end to end: a restart onto the same directory serves the
  * same designs, undo still replays, and an edit to one design writes nothing of another.
  */
-class PersistentUiBuilderServiceFileStoreTest {
-  private val owner = AuthenticatedUiBuilderActor("owner")
-  private val outsider = AuthenticatedUiBuilderActor("outsider")
-
-  @Test
-  fun `designs survive a restart onto the same directory`() {
+val PersistentUiBuilderServiceFileStoreTest by testSuite {
+  test("designs survive a restart onto the same directory") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
 
     val reopened = service(root)
     val snapshot =
@@ -51,15 +53,20 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
   }
 
-  @Test
-  fun `two servers on one directory never leave a design that will not read`() {
+  test("two servers on one directory never leave a design that will not read") {
     // A rolling deploy: the incoming server loads while the outgoing one is still serving edits.
     val root = createTempDirectory("ui-builder-service-store")
     val outgoing = service(root)
     create(outgoing, "checkout")
-    apply(outgoing, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      outgoing,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     val incoming = service(root)
-    apply(outgoing, "checkout", "op-2", 1, text("outgoing"))
+    applyPersistentUiBuilderServiceFileStore(outgoing, "checkout", "op-2", 1, text("outgoing"))
 
     // The incoming server still holds revision 1. Its change is refused, as a failed write is,
     // rather than written over the journal the outgoing one extended, and it takes revision 2 from
@@ -73,7 +80,7 @@ class PersistentUiBuilderServiceFileStoreTest {
         ),
       )
     }
-    apply(incoming, "checkout", "op-4", 2, text("incoming"))
+    applyPersistentUiBuilderServiceFileStore(incoming, "checkout", "op-4", 2, text("incoming"))
 
     val reopened = service(root)
     val snapshot =
@@ -87,14 +94,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  private fun text(value: String) = SetPropertyMutationV1("node-1", "text", StringValueV1(value))
-
-  @Test
-  fun `undo replays after a restart`() {
+  test("undo replays after a restart") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
 
     val reopened = service(root)
     val undone =
@@ -115,8 +125,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(emptySet(), snapshot.snapshot.state.document.nodes.keys)
   }
 
-  @Test
-  fun `conflict history survives a restart`() {
+  test("conflict history survives a restart") {
     // Every staleness check reads `conflictTouches` and nothing else, so a collection the journal
     // does not carry is a collection that is empty after the first restart — and an empty one
     // answers "nobody wrote this" to every question. The in-memory store hides that entirely; this
@@ -124,8 +133,14 @@ class PersistentUiBuilderServiceFileStoreTest {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
-    apply(
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
+    applyPersistentUiBuilderServiceFileStore(
       first,
       "checkout",
       "op-2",
@@ -159,15 +174,20 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `an edit writes nothing belonging to another design`() {
+  test("an edit writes nothing belonging to another design") {
     val root = createTempDirectory("ui-builder-service-store")
     val service = service(root)
     create(service, "checkout")
     create(service, "settings")
     val untouched = fingerprint(designDirectory(root, "settings"))
 
-    apply(service, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      service,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
 
     assertEquals(
       untouched,
@@ -176,8 +196,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design whose files cannot be read is reported without taking the host down`() {
+  test("a design whose files cannot be read is reported without taking the host down") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -198,8 +217,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design that cannot be read can still be retired`() {
+  test("a design that cannot be read can still be retired") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -223,8 +241,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a quarantined id cannot be created over until it is retired`() {
+  test("a quarantined id cannot be created over until it is retired") {
     val root = createTempDirectory("ui-builder-service-store")
     create(service(root), "checkout")
     Files.writeString(
@@ -250,8 +267,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design whose header will not parse still holds its id's place`() {
+  test("a design whose header will not parse still holds its id's place") {
     val root = createTempDirectory("ui-builder-service-store")
     create(service(root), "checkout")
     // The header is the thing that names the design, so a header that will not parse leaves no id
@@ -277,8 +293,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design whose files failed is told apart from one the catalog outgrew`() {
+  test("a design whose files failed is told apart from one the catalog outgrew") {
     val root = createTempDirectory("ui-builder-service-store")
     create(service(root), "checkout")
     Files.writeString(
@@ -296,12 +311,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertTrue("checkout" in reopened.adminUnusableDesigns())
   }
 
-  @Test
-  fun `a journal cut short is salvaged back into service without a restart`() {
+  test("a journal cut short is salvaged back into service without a restart") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     // What production saw: the journal some bytes shorter than its header commits to, its last
     // record cut part way.
     val journal = journalFile(root, "checkout")
@@ -327,7 +347,13 @@ class PersistentUiBuilderServiceFileStoreTest {
       )
     assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
     // It is an ordinary design again: it takes an edit, and the edit survives a restart.
-    apply(reopened, "checkout", "op-2", 1, DeleteNodeMutationV1("node-1"))
+    applyPersistentUiBuilderServiceFileStore(
+      reopened,
+      "checkout",
+      "op-2",
+      1,
+      DeleteNodeMutationV1("node-1"),
+    )
     val again =
       assertIs<UiBuilderServiceResponse.Snapshot>(
         execute(service(root), owner, UiBuilderServiceRequest.OpenDesign("checkout")),
@@ -336,12 +362,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(2, again.snapshot.state.document.revision)
   }
 
-  @Test
-  fun `the owner's agent repairs a design whose journal was cut short, without the operator`() {
+  test("the owner's agent repairs a design whose journal was cut short, without the operator") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     val journal = journalFile(root, "checkout")
     truncate(journal, Files.size(journal) - 10)
     val reopened = service(root)
@@ -372,8 +403,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `only the owner or their agent may repair, and an outsider cannot tell the design exists`() {
+  test("only the owner or their agent may repair, and an outsider cannot tell the design exists") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -399,7 +429,13 @@ class PersistentUiBuilderServiceFileStoreTest {
         ),
       ),
     )
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     val journal = journalFile(root, "checkout")
     truncate(journal, Files.size(journal) - 10)
     val reopened = service(root)
@@ -434,13 +470,24 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a salvage that drops an edit sends a client behind it a snapshot, not an empty delta`() {
+  test("a salvage that drops an edit sends a client behind it a snapshot, not an empty delta") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
-    apply(first, "checkout", "op-2", 1, DeleteNodeMutationV1("node-1"))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-2",
+      1,
+      DeleteNodeMutationV1("node-1"),
+    )
     // op-2's record is cut, op-1's survives: the document is at revision 2, the log stops at 1.
     val journal = journalFile(root, "checkout")
     truncate(journal, Files.size(journal) - 10)
@@ -466,12 +513,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     }
   }
 
-  @Test
-  fun `a record overwritten in place is dropped with everything after it`() {
+  test("a record overwritten in place is dropped with everything after it") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     // The other shape production saw: the length is right, but the start of the last record was
     // overwritten with spaces, so what is left of it is no longer JSON. (A record that is all
     // spaces reads as a blank line, which replay skips.)
@@ -492,12 +544,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(1, restored.revision)
   }
 
-  @Test
-  fun `a restore that would still not read changes nothing on disk`() {
+  test("a restore that would still not read changes nothing on disk") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     val journal = journalFile(root, "checkout")
     truncate(journal, Files.size(journal) - 10)
     val reopened = service(root)
@@ -515,12 +572,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design that will not read even salvaged is put back from its daily backup`() {
+  test("a design that will not read even salvaged is put back from its daily backup") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     // A design that read whole at startup gets its first backup there.
     val backedUp = service(root)
     assertEquals(listOf(1L), backedUp.adminDesignBackups("checkout").map { it.revision })
@@ -554,8 +616,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
   }
 
-  @Test
-  fun `a backup never replaces a design this host serves`() {
+  test("a backup never replaces a design this host serves") {
     val root = createTempDirectory("ui-builder-service-store")
     create(service(root), "checkout")
     val reopened = service(root)
@@ -565,12 +626,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertIs<UiBuilderAdminRestore.NotFound>(reopened.adminRestoreDesignBackup("absent", day))
   }
 
-  @Test
-  fun `fetched files restore a design that was retired`() {
+  test("fetched files restore a design that was retired") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     // A readable design can be fetched too: the backup an operator takes before acting.
     val backup = assertNotNull(first.adminStoredDesignFiles("checkout"))
     assertEquals(null, backup.unreadableReason)
@@ -593,8 +659,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(setOf("node-1"), snapshot.snapshot.state.document.nodes.keys)
   }
 
-  @Test
-  fun `a restore never replaces a design this host serves`() {
+  test("a restore never replaces a design this host serves") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -606,8 +671,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertTrue(refused.reason.contains("readable"), refused.reason)
   }
 
-  @Test
-  fun `restored files cannot name a path outside the design's directory`() {
+  test("restored files cannot name a path outside the design's directory") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -626,23 +690,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertFalse(Files.exists(designDirectory(root, "checkout")), "and nothing was left behind")
   }
 
-  private fun journalFile(root: Path, designId: String): Path =
-    Files.list(designDirectory(root, designId)).use { paths ->
-      paths.filter { it.fileName.toString().startsWith("journal-") }.toList().single()
-    }
-
-  private fun truncate(path: Path, length: Long) {
-    java.nio.channels.FileChannel.open(path, java.nio.file.StandardOpenOption.WRITE).use {
-      it.truncate(length)
-    }
-  }
-
-  @Test
-  fun `a restore stopped between its renames loses neither side`() {
+  test("a restore stopped between its renames loses neither side") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     val slot = designDirectory(root, "checkout")
     val restoring = slot.parent.resolve(".restoring")
     Files.createDirectories(restoring)
@@ -668,14 +726,12 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertFalse(Files.exists(restoring))
   }
 
-  @Test
-  fun `retiring a design that is neither stored nor quarantined is still false`() {
+  test("retiring a design that is neither stored nor quarantined is still false") {
     val service = service(createTempDirectory("ui-builder-service-store"))
     assertFalse(service.adminDeleteDesign("nothing-here"))
   }
 
-  @Test
-  fun `a design whose header will not parse is not its owner's to delete`() {
+  test("a design whose header will not parse is not its owner's to delete") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -704,8 +760,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a design the store cannot read is still its owner's to delete`() {
+  test("a design the store cannot read is still its owner's to delete") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -736,8 +791,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a quarantined design whose header parsed is listed to its owner, and to nobody else`() {
+  test("a quarantined design whose header parsed is listed to its owner, and to nobody else") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
@@ -771,8 +825,9 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `an agent may delete what it created for its principal, and nothing else, across a restart`() {
+  test(
+    "an agent may delete what it created for its principal, and nothing else, across a restart",
+  ) {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     val agent = AuthenticatedUiBuilderActor("agent:abc", onBehalfOfActorId = "owner")
@@ -815,12 +870,17 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `a deleted design waits in the trash, restorable whole, across a restart`() {
+  test("a deleted design waits in the trash, restorable whole, across a restart") {
     val root = createTempDirectory("ui-builder-service-store")
     val first = service(root)
     create(first, "checkout")
-    apply(first, "checkout", "op-1", 0, InsertNodeMutationV1(node("node-1"), NodeLocationV1()))
+    applyPersistentUiBuilderServiceFileStore(
+      first,
+      "checkout",
+      "op-1",
+      0,
+      InsertNodeMutationV1(node("node-1"), NodeLocationV1()),
+    )
     assertEquals(
       UiBuilderServiceResponse.DesignDeleted("checkout", RESTORABLE_UNTIL),
       execute(first, owner, UiBuilderServiceRequest.DeleteDesign("checkout")),
@@ -911,10 +971,9 @@ class PersistentUiBuilderServiceFileStoreTest {
     )
   }
 
-  @Test
-  fun `the trash is purged once its retention passes, and only then`() {
+  test("the trash is purged once its retention passes, and only then") {
     val root = createTempDirectory("ui-builder-service-store")
-    val clock = MutableClock(1_000)
+    val clock = PersistentUiBuilderServiceFileStoreMutableClock(1_000)
     val service = service(root, clock)
     create(service, "old")
     create(service, "recent")
@@ -954,8 +1013,7 @@ class PersistentUiBuilderServiceFileStoreTest {
     assertEquals(emptyList(), service.adminListTrash())
   }
 
-  @Test
-  fun `an agent restores what it deleted, and its trash is nobody else's`() {
+  test("an agent restores what it deleted, and its trash is nobody else's") {
     val root = createTempDirectory("ui-builder-service-store")
     val service = service(root)
     val agent = AuthenticatedUiBuilderActor("agent:abc", onBehalfOfActorId = "owner")
@@ -984,167 +1042,182 @@ class PersistentUiBuilderServiceFileStoreTest {
       execute(service, agent, UiBuilderServiceRequest.RestoreDesign("probe")),
     )
   }
+}
 
-  private class MutableClock(var nowMillis: Long) : Clock() {
-    override fun getZone(): ZoneId = ZoneOffset.UTC
+private class PersistentUiBuilderServiceFileStoreMutableClock(var nowMillis: Long) : Clock() {
+  override fun getZone(): ZoneId = ZoneOffset.UTC
 
-    override fun withZone(zone: ZoneId): Clock = this
+  override fun withZone(zone: ZoneId): Clock = this
 
-    override fun instant(): Instant = Instant.ofEpochMilli(nowMillis)
+  override fun instant(): Instant = Instant.ofEpochMilli(nowMillis)
 
-    override fun millis(): Long = nowMillis
+  override fun millis(): Long = nowMillis
+}
+
+private object PersistentUiBuilderServiceFileStoreTestCatalogs : UiBuilderCatalogExecutor {
+  override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
+
+  override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
+    reference == CATALOG_REFERENCE
   }
 
-  private fun designDirectory(root: Path, designId: String): Path =
-    root.resolve("designs/${FileUiBuilderDesignStore.slug(designId)}")
-
-  private fun fingerprint(directory: Path): Map<String, String> {
-    val entries = mutableMapOf<String, String>()
-    if (!Files.isDirectory(directory)) return entries
-    Files.walk(directory).use { stream ->
-      stream.forEach { path ->
-        if (Files.isRegularFile(path)) {
-          entries[directory.relativize(path).toString()] = Files.readString(path)
-        }
-      }
-    }
-    return entries
-  }
-
-  private fun service(
-    root: Path,
-    clock: Clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-  ): PersistentUiBuilderService =
-    PersistentUiBuilderService(
-      designStore = UiBuilderDesignStateStore.open(root),
-      catalogs = TestCatalogs,
-      exporter = UiBuilderExportExecutor { error("no export in this test") },
-      clock = clock,
-    )
-
-  private fun create(service: PersistentUiBuilderService, designId: String) {
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-      execute(service, owner, UiBuilderServiceRequest.CreateDesign(document(designId))),
-    )
-  }
-
-  private fun apply(
-    service: PersistentUiBuilderService,
-    designId: String,
-    operationId: String,
-    baseRevision: Long,
-    vararg mutations: DesignMutationV1,
-  ) {
-    val response =
-      execute(
-        service,
-        owner,
-        UiBuilderServiceRequest.ApplyOperation(
-          UiBuilderSubmission.Batch(
-            designId,
-            operationId,
-            "browser",
-            baseRevision,
-            mutations.toList(),
-          ),
-        ),
-      )
-    val outcome = assertIs<UiBuilderServiceResponse.OperationOutcome>(response)
-    assertIs<AcceptedOutcomeV1>(outcome.outcome)
-  }
-
-  private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
-
-  private fun document(designId: String): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = designId,
-      title = designId,
-      revision = 0,
-      catalogPin = CATALOG_REFERENCE,
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = emptyList(),
-      nodes = emptyMap(),
-    )
-
-  private fun execute(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    request: UiBuilderServiceRequest,
-  ): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
-
-  private fun <T> runSuspend(block: suspend () -> T): T {
-    var completion: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<T>) {
-          completion = result
-        }
-      },
-    )
-    return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
-  }
-
-  private object TestCatalogs : UiBuilderCatalogExecutor {
-    override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
-
-    override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
-      reference == CATALOG_REFERENCE
+  override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
+    CATALOG_REFERENCE.takeIf {
+      catalog == CATALOG
     }
 
-    override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
-      CATALOG_REFERENCE.takeIf {
-        catalog == CATALOG
+  override fun validate(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+  ): UiBuilderCatalogIssue? =
+    document.nodes.values
+      .firstOrNull { it.componentId != "m3.Text" }
+      ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
+}
+
+private val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
+
+private val CATALOG =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
+      listOf(
+        ComponentCapabilityV1.Builder(
+            "m3.Text",
+            "Text",
+            "text",
+            WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED).build(),
+          )
+          .also { it.properties = emptyList() }
+          .build(),
+      ),
+    )
+    .also {
+      it.exportCapabilities =
+        ExportCapabilitiesV1.Builder()
+          .also {
+            it.composeCode = true
+            it.svg = true
+            it.png = true
+          }
+          .build()
+    }
+    .build()
+
+private val owner = AuthenticatedUiBuilderActor("owner")
+
+private val outsider = AuthenticatedUiBuilderActor("outsider")
+
+private fun text(value: String) = SetPropertyMutationV1("node-1", "text", StringValueV1(value))
+
+private fun journalFile(root: Path, designId: String): Path =
+  Files.list(designDirectory(root, designId)).use { paths ->
+    paths.filter { it.fileName.toString().startsWith("journal-") }.toList().single()
+  }
+
+private fun truncate(path: Path, length: Long) {
+  java.nio.channels.FileChannel.open(path, java.nio.file.StandardOpenOption.WRITE).use {
+    it.truncate(length)
+  }
+}
+
+private fun designDirectory(root: Path, designId: String): Path =
+  root.resolve("designs/${FileUiBuilderDesignStore.slug(designId)}")
+
+private fun fingerprint(directory: Path): Map<String, String> {
+  val entries = mutableMapOf<String, String>()
+  if (!Files.isDirectory(directory)) return entries
+  Files.walk(directory).use { stream ->
+    stream.forEach { path ->
+      if (Files.isRegularFile(path)) {
+        entries[directory.relativize(path).toString()] = Files.readString(path)
       }
-
-    override fun validate(
-      document: DesignDocumentV1,
-      catalog: CatalogCapabilityV1,
-    ): UiBuilderCatalogIssue? =
-      document.nodes.values
-        .firstOrNull { it.componentId != "m3.Text" }
-        ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
+    }
   }
+  return entries
+}
 
-  private companion object {
-    private val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
-    private val CATALOG =
-      CatalogCapabilityV1.Builder(
-          "compose-catalog-capabilities/v1",
-          CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
-          listOf(
-            ComponentCapabilityV1.Builder(
-                "m3.Text",
-                "Text",
-                "text",
-                WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED)
-                  .build(),
-              )
-              .also { it.properties = emptyList() }
-              .build(),
-          ),
-        )
-        .also {
-          it.exportCapabilities =
-            ExportCapabilitiesV1.Builder()
-              .also {
-                it.composeCode = true
-                it.svg = true
-                it.png = true
-              }
-              .build()
-        }
-        .build()
-  }
+private fun service(
+  root: Path,
+  clock: Clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+): PersistentUiBuilderService =
+  PersistentUiBuilderService(
+    designStore = UiBuilderDesignStateStore.open(root),
+    catalogs = PersistentUiBuilderServiceFileStoreTestCatalogs,
+    exporter = UiBuilderExportExecutor { error("no export in this test") },
+    clock = clock,
+  )
+
+private fun create(service: PersistentUiBuilderService, designId: String) {
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+    execute(service, owner, UiBuilderServiceRequest.CreateDesign(document(designId))),
+  )
+}
+
+private fun applyPersistentUiBuilderServiceFileStore(
+  service: PersistentUiBuilderService,
+  designId: String,
+  operationId: String,
+  baseRevision: Long,
+  vararg mutations: DesignMutationV1,
+) {
+  val response =
+    execute(
+      service,
+      owner,
+      UiBuilderServiceRequest.ApplyOperation(
+        UiBuilderSubmission.Batch(
+          designId,
+          operationId,
+          "browser",
+          baseRevision,
+          mutations.toList(),
+        ),
+      ),
+    )
+  val outcome = assertIs<UiBuilderServiceResponse.OperationOutcome>(response)
+  assertIs<AcceptedOutcomeV1>(outcome.outcome)
+}
+
+private fun node(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
+
+private fun document(designId: String): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = designId,
+    title = designId,
+    revision = 0,
+    catalogPin = CATALOG_REFERENCE,
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = emptyList(),
+    nodes = emptyMap(),
+  )
+
+private fun execute(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
+
+private fun <T> runSuspend(block: suspend () -> T): T {
+  var completion: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<T>) {
+        completion = result
+      }
+    },
+  )
+  return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
 }

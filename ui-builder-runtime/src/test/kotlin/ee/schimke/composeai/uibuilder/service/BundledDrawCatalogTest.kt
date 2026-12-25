@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiDrawing
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComponentCapabilityV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -19,19 +19,8 @@ import kotlinx.serialization.json.JsonObject
  * '*BundledDrawCatalogTest' -PwriteDrawCatalog=<file>`, which writes the runtime's entries by
  * component id for merging into the fixture.
  */
-class BundledDrawCatalogTest {
-  private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-  }
-
-  private val bundled: CatalogCapabilityV1 =
-    json.decodeFromString(
-      File("../docs/design/fixtures/ui-builder/remote-m3-capabilities-v1.json").readText(),
-    )
-
-  @Test
-  fun `the bundled remote-m3 catalog declares the drawing vocabulary the runtime does`() {
+val BundledDrawCatalogTest by testSuite {
+  test("the bundled remote-m3 catalog declares the drawing vocabulary the runtime does") {
     val declared = bundled.components.associateBy { it.componentId }
     val live =
       UiDrawing.COMPONENT_IDS.associateWith { id ->
@@ -59,4 +48,15 @@ class BundledDrawCatalogTest {
         "regenerate them with -PwriteDrawCatalog",
     )
   }
+}
+
+private val json = Json {
+  ignoreUnknownKeys = true
+  encodeDefaults = true
+}
+
+private val bundled: CatalogCapabilityV1 by lazy {
+  json.decodeFromString(
+    File("../docs/design/fixtures/ui-builder/remote-m3-capabilities-v1.json").readText(),
+  )
 }

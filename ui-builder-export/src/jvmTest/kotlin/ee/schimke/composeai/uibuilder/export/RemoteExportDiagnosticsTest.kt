@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.DiagnosticSeverityV1
 import ee.schimke.composeai.uibuilder.protocol.ExportDiagnosticV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -16,9 +16,8 @@ import kotlinx.serialization.json.buildJsonObject
  * compiles only with `material-icons-extended`, throws when captured, or leaves a setting out says
  * so on the node, where it used to return no diagnostics at all.
  */
-class RemoteExportDiagnosticsTest {
-  @Test
-  fun `the inventory records which icons ship only in material-icons-extended`() {
+val RemoteExportDiagnosticsTest by testSuite {
+  test("the inventory records which icons ship only in material-icons-extended") {
     assertTrue(MaterialIconArtifacts.requiresExtended("pauseCircle"))
     assertTrue(MaterialIconArtifacts.requiresExtended("filled/pauseCircle"))
     CORE_KEYS.forEach { assertFalse(MaterialIconArtifacts.requiresExtended(it), it) }
@@ -28,8 +27,7 @@ class RemoteExportDiagnosticsTest {
     assertFalse(MaterialIconArtifacts.requiresExtended("pause"))
   }
 
-  @Test
-  fun `an extended-only icon is a warning on its node naming the dependency`() {
+  test("an extended-only icon is a warning on its node naming the dependency") {
     val emitted = emitted(icon("pauseCircle"))
 
     assertTrue("Icons.Filled.PauseCircle.toRemoteImageVector()" in emitted.source, emitted.source)
@@ -42,14 +40,12 @@ class RemoteExportDiagnosticsTest {
     assertTrue("Icons.Filled.PauseCircle" in diagnostic.message, diagnostic.message)
   }
 
-  @Test
-  fun `a core icon carries no diagnostic`() {
+  test("a core icon carries no diagnostic") {
     CORE_KEYS.forEach { key -> assertEquals(emptyList(), emitted(icon(key)).diagnostics, key) }
     assertEquals(emptyList(), emitted(UiBuilderNode("body", REMOTE_ICON_COMPONENT_ID)).diagnostics)
   }
 
-  @Test
-  fun `the record-free entry hands the diagnostics on`() {
+  test("the record-free entry hands the diagnostics on") {
     val generated =
       RecordFreeExport.generate(
         widget(icon("pauseCircle")),
@@ -63,8 +59,7 @@ class RemoteExportDiagnosticsTest {
     )
   }
 
-  @Test
-  fun `an adaptive widget names an icon once though it writes it for both sizes`() {
+  test("an adaptive widget names an icon once though it writes it for both sizes") {
     val document =
       widget(icon("pauseCircle")).let {
         it.copy(
@@ -84,8 +79,7 @@ class RemoteExportDiagnosticsTest {
     assertEquals(1, emitted.diagnostics.size, emitted.diagnostics.toString())
   }
 
-  @Test
-  fun `a Wear screen's extended-only icon is a warning on its iconKey`() {
+  test("a Wear screen's extended-only icon is a warning on its iconKey") {
     val document =
       UiBuilderDocument(
         schema = "ui-builder-design-v1",
@@ -126,14 +120,14 @@ class RemoteExportDiagnosticsTest {
    * Glance Wear's profile does not admit the collapsible and flow layouts: the file compiles and
    * the capture throws, so the comment above the call is not enough.
    */
-  @Test
-  fun `a layout outside the widget profile is an error on its node`() {
-    mapOf(
+  testSuite("a layout outside the widget profile is an error on its node") {
+    for ((componentId, operation) in
+      mapOf(
         "layout/collapsible-column" to "LAYOUT_COLLAPSIBLE_COLUMN",
         "layout/collapsible-row" to "LAYOUT_COLLAPSIBLE_ROW",
         "layout/flow-row" to "LAYOUT_FLOW",
-      )
-      .forEach { (componentId, operation) ->
+      )) {
+      test(componentId) {
         val emitted = emitted(UiBuilderNode("body", componentId))
 
         assertTrue("// $operation is outside the Glance Wear widget profile." in emitted.source)
@@ -143,10 +137,10 @@ class RemoteExportDiagnosticsTest {
         assertEquals("body", diagnostic.nodeId)
         assertTrue(componentId in diagnostic.message && operation in diagnostic.message)
       }
+    }
   }
 
-  @Test
-  fun `a column writes its vertical arrangement`() {
+  test("a column writes its vertical arrangement") {
     val centred =
       emitted(
           UiBuilderNode(
@@ -191,8 +185,7 @@ class RemoteExportDiagnosticsTest {
     assertTrue("verticalArrangement = RemoteArrangement.SpaceBetween" in distributed, distributed)
   }
 
-  @Test
-  fun `a row writes its horizontal arrangement`() {
+  test("a row writes its horizontal arrangement") {
     val source =
       emitted(
           UiBuilderNode(
@@ -206,8 +199,7 @@ class RemoteExportDiagnosticsTest {
     assertTrue("horizontalArrangement = RemoteArrangement.End" in source, source)
   }
 
-  @Test
-  fun `a text writes its overflow`() {
+  test("a text writes its overflow") {
     val emitted =
       emitted(
         UiBuilderNode(
@@ -229,8 +221,7 @@ class RemoteExportDiagnosticsTest {
     assertEquals(emptyList(), emitted.diagnostics)
   }
 
-  @Test
-  fun `a text setting the export does not write is a warning, not a silent drop`() {
+  test("a text setting the export does not write is a warning, not a silent drop") {
     val emitted =
       emitted(
         UiBuilderNode(
@@ -252,48 +243,46 @@ class RemoteExportDiagnosticsTest {
     assertEquals("body", diagnostic.nodeId)
     assertTrue("`fontWeight`" in diagnostic.message, diagnostic.message)
   }
-
-  private fun icon(key: String) =
-    UiBuilderNode(
-      "body",
-      REMOTE_ICON_COMPONENT_ID,
-      properties = buildJsonObject { put("imageVector", enum(key)) },
-    )
-
-  private fun enum(value: String) = literal("enum", JsonPrimitive(value))
-
-  private fun literal(type: String, value: JsonPrimitive) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
-
-  private fun emitted(body: UiBuilderNode): WearWidgetCodeExporter.Result.Emitted {
-    val result = WearWidgetCodeExporter.export(widget(body))
-    return assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString())
-  }
-
-  private fun widget(body: UiBuilderNode) =
-    UiBuilderDocument(
-      schema = "ui-builder-design-v1",
-      id = "remote-diagnostics",
-      title = "Remote diagnostics",
-      revision = 1,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf("host"),
-      nodes =
-        mapOf(
-          "host" to
-            UiBuilderNode(
-              "host",
-              "remote-m3/widget-container-small",
-              slots = mapOf("content" to listOf("body")),
-            ),
-          "body" to body,
-        ),
-    )
-
-  private companion object {
-    /** Icon keys whose vectors are in `material-icons-core`, so they compile anywhere. */
-    val CORE_KEYS = listOf("add", "home", "search", "settings")
-  }
 }
+
+/** Icon keys whose vectors are in `material-icons-core`, so they compile anywhere. */
+private val CORE_KEYS = listOf("add", "home", "search", "settings")
+
+private fun icon(key: String) =
+  UiBuilderNode(
+    "body",
+    REMOTE_ICON_COMPONENT_ID,
+    properties = buildJsonObject { put("imageVector", enum(key)) },
+  )
+
+private fun enum(value: String) = literal("enum", JsonPrimitive(value))
+
+private fun literal(type: String, value: JsonPrimitive) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+
+private fun emitted(body: UiBuilderNode): WearWidgetCodeExporter.Result.Emitted {
+  val result = WearWidgetCodeExporter.export(widget(body))
+  return assertIs<WearWidgetCodeExporter.Result.Emitted>(result, result.toString())
+}
+
+private fun widget(body: UiBuilderNode) =
+  UiBuilderDocument(
+    schema = "ui-builder-design-v1",
+    id = "remote-diagnostics",
+    title = "Remote diagnostics",
+    revision = 1,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf("host"),
+    nodes =
+      mapOf(
+        "host" to
+          UiBuilderNode(
+            "host",
+            "remote-m3/widget-container-small",
+            slots = mapOf("content" to listOf("body")),
+          ),
+        "body" to body,
+      ),
+  )

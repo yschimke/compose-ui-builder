@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.DesignCommentAuthorKind
 import ee.schimke.composeai.uibuilder.editor.DesignSuggestion
@@ -25,7 +28,6 @@ import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.blankUiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.selectionLiteral
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -41,56 +43,8 @@ import kotlinx.serialization.json.buildJsonObject
  * reaching the host, the section staying away on a host without suggestions, and the words a merge
  * report turns into. The runtime half is `DesignSuggestionsTest` in `:ui-builder-runtime`.
  */
-@OptIn(ExperimentalTestApi::class)
-class DesignSuggestionsUiTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-
-  private val design: UiBuilderDocument = run {
-    val blank = blankUiBuilderDocument("design", JsonObject(emptyMap()), JsonObject(emptyMap()))
-    blank.copy(
-      revision = 4,
-      nodes =
-        blank.nodes +
-          ("title" to text("title", "Hello")) +
-          ("screen-content" to
-            blank.nodes
-              .getValue("screen-content")
-              .copy(slots = mapOf("children" to listOf("title")))),
-    )
-  }
-
-  /** The agent's proposal: a new title, and a button beneath it. */
-  private val proposed: UiBuilderDocument =
-    design.copy(
-      id = "design-suggestion-1",
-      revision = 6,
-      nodes =
-        design.nodes +
-          ("title" to text("title", "Hello, listener")) +
-          ("subtitle" to text("subtitle", "New this week")) +
-          ("screen-content" to
-            design.nodes
-              .getValue("screen-content")
-              .copy(slots = mapOf("children" to listOf("title", "subtitle")))),
-    )
-
-  private val suggestion =
-    DesignSuggestion(
-      suggestionId = "design-suggestion-1",
-      summary = "Warmer title with a subtitle",
-      proposedBy = "agent:designer",
-      displayName = "Design agent",
-      kind = DesignCommentAuthorKind.Agent,
-      forkRevision = 4,
-      operationIds = listOf("s-1", "s-2"),
-      document = proposed,
-    )
-
-  @Test
-  fun `a suggestion's diff is its own change against the revision it was made on`() {
+val DesignSuggestionsUiTest by testSuite {
+  test("a suggestion's diff is its own change against the revision it was made on") {
     val state = UiBuilderEditorReducer(catalog).initial(design)
     val diff = assertNotNull(suggestionDiff(state, suggestion, catalog))
     assertEquals(1, diff.added)
@@ -109,8 +63,7 @@ class DesignSuggestionsUiTest {
     assertNull(suggestionDiff(state, suggestion.copy(document = null), catalog))
   }
 
-  @Test
-  fun `the list renders, and Accept and Reject reach the host`() =
+  test("the list renders, and Accept and Reject reach the host") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val accepted = mutableListOf<String>()
       val rejected = mutableListOf<String>()
@@ -149,9 +102,9 @@ class DesignSuggestionsUiTest {
           .isEmpty(),
       )
     }
+  }
 
-  @Test
-  fun `a refused accept is said under the list`() =
+  test("a refused accept is said under the list") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       val outcome =
         DesignSuggestionOutcome.Refused(
@@ -175,9 +128,9 @@ class DesignSuggestionsUiTest {
       }
       onNodeWithContentDescription(outcome.describe()).assertIsDisplayed()
     }
+  }
 
-  @Test
-  fun `without suggestion support and with nothing proposed the section is not drawn`() =
+  test("without suggestion support and with nothing proposed the section is not drawn") {
     runDesktopComposeUiTest(width = 1600, height = 1000) {
       setContent {
         MaterialTheme {
@@ -194,9 +147,9 @@ class DesignSuggestionsUiTest {
         onAllNodesWithText("Suggestions", substring = true).fetchSemanticsNodes().isEmpty(),
       )
     }
+  }
 
-  @Test
-  fun `the host's list and merge reports decode into what the panel says`() {
+  test("the host's list and merge reports decode into what the panel says") {
     val listed =
       assertNotNull(
         DesignSuggestionCodec.decodeList(
@@ -257,11 +210,58 @@ class DesignSuggestionsUiTest {
     )
     assertEquals("{}", DesignSuggestionCodec.encodeAccept(null))
   }
-
-  private fun text(id: String, value: String) =
-    UiBuilderNode(
-      id,
-      "m3/text",
-      buildJsonObject { put("text", selectionLiteral(JsonPrimitive(value))) },
-    )
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val design: UiBuilderDocument = run {
+  val blank = blankUiBuilderDocument("design", JsonObject(emptyMap()), JsonObject(emptyMap()))
+  blank.copy(
+    revision = 4,
+    nodes =
+      blank.nodes +
+        ("title" to text("title", "Hello")) +
+        ("screen-content" to
+          blank.nodes
+            .getValue("screen-content")
+            .copy(slots = mapOf("children" to listOf("title")))),
+  )
+}
+
+/** The agent's proposal: a new title, and a button beneath it. */
+private val proposed: UiBuilderDocument =
+  design.copy(
+    id = "design-suggestion-1",
+    revision = 6,
+    nodes =
+      design.nodes +
+        ("title" to text("title", "Hello, listener")) +
+        ("subtitle" to text("subtitle", "New this week")) +
+        ("screen-content" to
+          design.nodes
+            .getValue("screen-content")
+            .copy(slots = mapOf("children" to listOf("title", "subtitle")))),
+  )
+
+private val suggestion =
+  DesignSuggestion(
+    suggestionId = "design-suggestion-1",
+    summary = "Warmer title with a subtitle",
+    proposedBy = "agent:designer",
+    displayName = "Design agent",
+    kind = DesignCommentAuthorKind.Agent,
+    forkRevision = 4,
+    operationIds = listOf("s-1", "s-2"),
+    document = proposed,
+  )
+
+private fun text(id: String, value: String) =
+  UiBuilderNode(
+    id,
+    "m3/text",
+    buildJsonObject { put("text", selectionLiteral(JsonPrimitive(value))) },
+  )

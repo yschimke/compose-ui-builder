@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.PropertyEditorControl
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -15,11 +15,8 @@ import kotlin.test.assertTrue
  * Parsed from a synthetic catalog: the real `remote-m3` is synthesised in `:ui-builder-runtime`,
  * which this module can't depend on, and the override table is keyed by component id only.
  */
-class WearWidgetContainerEditorsTest {
-  private val catalog = CapabilityCatalogParser.parse(CONTAINER_CATALOG)
-
-  @Test
-  fun `the background is a colour control offering the catalog's tokens`() {
+val WearWidgetContainerEditorsTest by testSuite {
+  test("the background is a colour control offering the catalog's tokens") {
     val editor =
       assertNotNull(
         catalog.componentsById
@@ -35,48 +32,48 @@ class WearWidgetContainerEditorsTest {
     assertTrue("primary" in editor.suggestedValues, editor.suggestedValues.toString())
     assertTrue("onPrimary" in editor.suggestedValues, editor.suggestedValues.toString())
   }
-
-  private companion object {
-    val CONTAINER_CATALOG =
-      """
-      {
-        "schema": "compose-ui-builder-catalog/v1-candidate",
-        "benchmark": {
-          "id": "wear-widget-container-editors",
-          "sourceRevision": "test",
-          "catalogSystemId": "remote-m3",
-          "catalogRevision": "wear-widget-scaffolds-v1",
-          "nativeRuntimeId": "candidate"
-        },
-        "statusSemantics": {},
-        "components": [
-          {
-            "componentId": "remote-m3/widget-container-small",
-            "displayName": "Small",
-            "role": "Scaffold",
-            "traits": ["ScreenContent"],
-            "slots": [],
-            "properties": [
-              { "name": "background", "jsonType": "string", "required": false }
-            ],
-            "modifierCapabilities": [],
-            "wasm": { "platformSupported": true, "adapterStatus": "supported" }
-          },
-          {
-            "componentId": "remote-m3/widget-container-large",
-            "displayName": "Large",
-            "role": "Scaffold",
-            "traits": ["ScreenContent"],
-            "slots": [],
-            "properties": [
-              { "name": "background", "jsonType": "string", "required": false }
-            ],
-            "modifierCapabilities": [],
-            "wasm": { "platformSupported": true, "adapterStatus": "supported" }
-          }
-        ]
-      }
-      """
-        .trimIndent()
-  }
 }
+
+private val CONTAINER_CATALOG =
+  """
+  {
+    "schema": "compose-ui-builder-catalog/v1-candidate",
+    "benchmark": {
+      "id": "wear-widget-container-editors",
+      "sourceRevision": "test",
+      "catalogSystemId": "remote-m3",
+      "catalogRevision": "wear-widget-scaffolds-v1",
+      "nativeRuntimeId": "candidate"
+    },
+    "statusSemantics": {},
+    "components": [
+      {
+        "componentId": "remote-m3/widget-container-small",
+        "displayName": "Small",
+        "role": "Scaffold",
+        "traits": ["ScreenContent"],
+        "slots": [],
+        "properties": [
+          { "name": "background", "jsonType": "string", "required": false }
+        ],
+        "modifierCapabilities": [],
+        "wasm": { "platformSupported": true, "adapterStatus": "supported" }
+      },
+      {
+        "componentId": "remote-m3/widget-container-large",
+        "displayName": "Large",
+        "role": "Scaffold",
+        "traits": ["ScreenContent"],
+        "slots": [],
+        "properties": [
+          { "name": "background", "jsonType": "string", "required": false }
+        ],
+        "modifierCapabilities": [],
+        "wasm": { "platformSupported": true, "adapterStatus": "supported" }
+      }
+    ]
+  }
+  """
+    .trimIndent()
+
+private val catalog = CapabilityCatalogParser.parse(CONTAINER_CATALOG)

@@ -1,24 +1,14 @@
 package ee.schimke.composeai.uibuilder.host
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.UidDesignCollection
 import ee.schimke.composeai.uibuilder.UidDesignFiles
 import ee.schimke.composeai.uibuilder.export.toDesignDocumentV1
 import java.nio.file.Files
-import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class DesignCollectionFilesTest {
-  private val catalog = OfflineCatalog.WEAR_M3.capabilityCatalog()
-  private val first =
-    OfflineCatalog.WEAR_M3.seed(
-      designId = "first",
-      catalogRevision = catalog.benchmark.catalogRevision,
-      nativeRuntimeId = catalog.benchmark.nativeRuntimeId,
-    )
-  private val second = first.copy(id = "second", title = "Second")
-
-  @Test
-  fun `guarded saves edit the active design and keep the others`() {
+val DesignCollectionFilesTest by testSuite {
+  test("guarded saves edit the active design and keep the others") {
     val dir = Files.createTempDirectory("design-collection")
     try {
       val path = dir.resolve("screens.uid")
@@ -42,8 +32,7 @@ class DesignCollectionFilesTest {
     }
   }
 
-  @Test
-  fun `adding a design to an ordinary file makes it a collection`() {
+  test("adding a design to an ordinary file makes it a collection") {
     val dir = Files.createTempDirectory("design-collection")
     try {
       val path = dir.resolve("screen.uid")
@@ -58,3 +47,14 @@ class DesignCollectionFilesTest {
     }
   }
 }
+
+private val catalog = OfflineCatalog.WEAR_M3.capabilityCatalog()
+
+private val first =
+  OfflineCatalog.WEAR_M3.seed(
+    designId = "first",
+    catalogRevision = catalog.benchmark.catalogRevision,
+    nativeRuntimeId = catalog.benchmark.nativeRuntimeId,
+  )
+
+private val second = first.copy(id = "second", title = "Second")

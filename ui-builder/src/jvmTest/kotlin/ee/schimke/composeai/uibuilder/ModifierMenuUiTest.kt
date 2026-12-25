@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.background
@@ -17,15 +19,14 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.*
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.*
 
-@OptIn(ExperimentalTestApi::class)
-class ModifierMenuUiTest {
-  @Test
-  fun `compact medium and large selection menus keep actions reachable`() =
+val ModifierMenuUiTest by testSuite {
+  test("compact medium and large selection menus keep actions reachable") {
     runDesktopComposeUiTest(width = 1000, height = 750) {
       var count by mutableStateOf(3)
       var expanded by mutableStateOf(true)
@@ -114,9 +115,9 @@ class ModifierMenuUiTest {
       onNodeWithText("Fill the width").performKeyInput { pressKey(Key.Enter) }
       runOnIdle { assertEquals(listOf("fillMaxWidth", "fillMaxWidth"), calls) }
     }
+  }
 
-  @Test
-  fun `oversized future category scrolls within a short window`() =
+  test("oversized future category scrolls within a short window") {
     runDesktopComposeUiTest(width = 640, height = 360) {
       var picked: String? = null
       setContent {
@@ -150,9 +151,9 @@ class ModifierMenuUiTest {
       onNodeWithText("Future 12").performScrollTo().assertIsDisplayed().performClick()
       runOnIdle { assertEquals("future12", picked) }
     }
+  }
 
-  @Test
-  fun `RTL reverses submenu direction and exposes expansion state`() =
+  test("RTL reverses submenu direction and exposes expansion state") {
     runDesktopComposeUiTest(width = 700, height = 600) {
       setContent {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -185,10 +186,11 @@ class ModifierMenuUiTest {
       parent.assertIsFocused()
       onNodeWithText("Future 1").assertDoesNotExist()
     }
-
-  private fun SkikoComposeUiTest.capture(name: String) {
-    val dir = System.getenv("MODIFIER_MENU_EVIDENCE") ?: return
-    val output = File(dir).apply { mkdirs() }
-    ImageIO.write(captureToImage().toAwtImage(), "png", File(output, name))
   }
+}
+
+private fun SkikoComposeUiTest.capture(name: String) {
+  val dir = System.getenv("MODIFIER_MENU_EVIDENCE") ?: return
+  val output = File(dir).apply { mkdirs() }
+  ImageIO.write(captureToImage().toAwtImage(), "png", File(output, name))
 }

@@ -1,14 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class UiBuilderBasePathTest {
-
-  @Test
-  fun `a page with no meta, or a malformed one, keeps the ui-builder base`() {
+val UiBuilderBasePathTest by testSuite {
+  testSuite("a page with no meta, or a malformed one, keeps the ui-builder base") {
     for (raw in
       listOf(
         null,
@@ -25,20 +23,20 @@ class UiBuilderBasePathTest {
         "/ui-builder?x=1",
         "/ui-builder#x",
       )) {
-      assertEquals(DEFAULT_UI_BUILDER_BASE_PATH, normalizeUiBuilderBasePath(raw), "for $raw")
+      test("'$raw'") {
+        assertEquals(DEFAULT_UI_BUILDER_BASE_PATH, normalizeUiBuilderBasePath(raw), "for $raw")
+      }
     }
   }
 
-  @Test
-  fun `a base is normalised to one leading and one trailing slash`() {
+  test("a base is normalised to one leading and one trailing slash") {
     assertEquals("/", normalizeUiBuilderBasePath("/"))
     assertEquals("/", normalizeUiBuilderBasePath("///"))
     assertEquals("/ui-builder/", normalizeUiBuilderBasePath("/ui-builder"))
     assertEquals("/a/b/", normalizeUiBuilderBasePath(" /a//b "))
   }
 
-  @Test
-  fun `under the default base a design is the one segment after ui-builder`() {
+  test("under the default base a design is the one segment after ui-builder") {
     val base = DEFAULT_UI_BUILDER_BASE_PATH
     assertEquals("d1", designIdFromUiBuilderPath("/ui-builder/d1", base))
     assertEquals("d1", designIdFromUiBuilderPath("/ui-builder/d1/", base))
@@ -57,8 +55,7 @@ class UiBuilderBasePathTest {
     }
   }
 
-  @Test
-  fun `at the root a design is the first and only segment`() {
+  test("at the root a design is the first and only segment") {
     assertEquals("d1", designIdFromUiBuilderPath("/d1", "/"))
     assertEquals("a b", designIdFromUiBuilderPath("/a%20b", "/"))
     for (path in listOf("/", "/designs", "/new", "/d1/access", "/d1/history")) {
@@ -66,8 +63,7 @@ class UiBuilderBasePathTest {
     }
   }
 
-  @Test
-  fun `new is the create-and-open route under every base`() {
+  test("new is the create-and-open route under every base") {
     assertTrue(isNewDesignRoute("/new", "/"))
     assertTrue(isNewDesignRoute("/new/", "/"))
     assertTrue(isNewDesignRoute("/ui-builder/new", DEFAULT_UI_BUILDER_BASE_PATH))
@@ -77,8 +73,7 @@ class UiBuilderBasePathTest {
     assertFalse(isNewDesignRoute("/new", DEFAULT_UI_BUILDER_BASE_PATH))
   }
 
-  @Test
-  fun `the default base parses exactly as the editor did before the base path existed`() {
+  test("the default base parses exactly as the editor did before the base path existed") {
     // The parser this replaced, as it was in Main.kt's @JsFun, so a page with no meta is provably
     // unchanged: parts[0] == 'ui-builder', exactly two parts, and not the designs index.
     fun before(pathname: String): String {
@@ -109,8 +104,7 @@ class UiBuilderBasePathTest {
     }
   }
 
-  @Test
-  fun `pages are built under the base, each segment encoded`() {
+  test("pages are built under the base, each segment encoded") {
     assertEquals("/ui-builder/d1", uiBuilderPagePath(DEFAULT_UI_BUILDER_BASE_PATH, "d1"))
     assertEquals(
       "/ui-builder/d1/access",
@@ -126,8 +120,7 @@ class UiBuilderBasePathTest {
     assertEquals("/m3-catalog/a%20b", uiBuilderPagePath("/", "m3-catalog", "a b"))
   }
 
-  @Test
-  fun `a shared design link follows the base, selectors and all`() {
+  test("a shared design link follows the base, selectors and all") {
     val selectors = DesignUrlSelectors(revision = 3, nodeId = "hero", threadId = "t1")
     assertEquals(
       "/ui-builder/d1?revision=3&node=hero#thread=t1",

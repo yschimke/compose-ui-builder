@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.renderer.sdk
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiExpressions
 import ee.schimke.composeai.uibuilder.export.UiValueKind
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
@@ -15,11 +15,8 @@ import kotlinx.serialization.json.jsonObject
  * Tested apart from the renderer for the same reason the state transition is: the reading is pure,
  * and a rule about what a document's layout chain means should not need a frame to verify.
  */
-class UiBuilderModifierPlanTest {
-  private fun modifier(json: String) = Json.parseToJsonElement(json).jsonObject
-
-  @Test
-  fun `every modifier the document declares is read`() {
+val UiBuilderModifierPlanTest by testSuite {
+  test("every modifier the document declares is read") {
     assertEquals(
       UiBuilderModifierPlan.FillMaxSize,
       uiBuilderModifier(modifier("""{"type":"fillMaxSize"}""")),
@@ -48,8 +45,7 @@ class UiBuilderModifierPlanTest {
     )
   }
 
-  @Test
-  fun `an absent padding edge is zero rather than nothing`() {
+  test("an absent padding edge is zero rather than nothing") {
     // The wire type defaults each edge and encodes them explicitly, but a document authored by
     // hand need not, and a partial padding is still a padding.
     assertEquals(
@@ -58,8 +54,7 @@ class UiBuilderModifierPlanTest {
     )
   }
 
-  @Test
-  fun `one dimension is a size and neither is not`() {
+  test("one dimension is a size and neither is not") {
     assertEquals(
       UiBuilderModifierPlan.Size(240f, null),
       uiBuilderModifier(modifier("""{"type":"size","widthDp":240}""")),
@@ -75,8 +70,7 @@ class UiBuilderModifierPlanTest {
     assertNull(uiBuilderModifier(modifier("""{"type":"size","widthDp":"wide"}""")))
   }
 
-  @Test
-  fun `a shape the renderer cannot resolve is refused before it reaches the clip`() {
+  test("a shape the renderer cannot resolve is refused before it reaches the clip") {
     // `shape` is a free string on the wire, and resolving it used to error() mid-composition.
     assertEquals(
       UiBuilderModifierPlan.Clip("12"),
@@ -89,8 +83,7 @@ class UiBuilderModifierPlanTest {
     assertNull(uiBuilderModifier(modifier("""{"type":"clip","shape":"squircle"}""")))
   }
 
-  @Test
-  fun `a modifier this build does not know costs one node's layout, not the screen`() {
+  test("a modifier this build does not know costs one node's layout, not the screen") {
     // The document is fed by other clients and by later versions of this one. Losing a rounded
     // corner beats losing every part of the screen that does work.
     assertNull(uiBuilderModifier(modifier("""{"type":"shimmer","period":90}""")))
@@ -98,8 +91,7 @@ class UiBuilderModifierPlanTest {
     assertNull(uiBuilderModifier(modifier("{}")))
   }
 
-  @Test
-  fun `the vocabulary contracts 2_8_0 added is read too`() {
+  test("the vocabulary contracts 2_8_0 added is read too") {
     assertEquals(
       UiBuilderModifierPlan.FillMaxHeight,
       uiBuilderModifier(modifier("""{"type":"fillMaxHeight"}""")),
@@ -183,8 +175,7 @@ class UiBuilderModifierPlanTest {
     )
   }
 
-  @Test
-  fun `the scoped modifiers name an alignment their axis defines, or nothing`() {
+  test("the scoped modifiers name an alignment their axis defines, or nothing") {
     assertEquals(
       UiBuilderModifierPlan.Align("bottomEnd"),
       uiBuilderModifier(modifier("""{"type":"align","alignment":"bottomEnd"}""")),
@@ -206,8 +197,7 @@ class UiBuilderModifierPlanTest {
     assertNull(uiBuilderModifier(modifier("""{"type":"align","alignment":"sideways"}""")))
   }
 
-  @Test
-  fun `a weight is positive, and fill is only what the document says`() {
+  test("a weight is positive, and fill is only what the document says") {
     assertEquals(
       UiBuilderModifierPlan.Weight(2f, null),
       uiBuilderModifier(modifier("""{"type":"weight","weight":2}""")),
@@ -223,8 +213,7 @@ class UiBuilderModifierPlanTest {
     assertNull(uiBuilderModifier(modifier("""{"type":"weight"}""")))
   }
 
-  @Test
-  fun `a value the renderer would throw on is refused before it is applied`() {
+  test("a value the renderer would throw on is refused before it is applied") {
     // Same rule as `size` naming neither dimension: the layout pass is not the place to find out.
     assertNull(uiBuilderModifier(modifier("""{"type":"aspectRatio","ratio":0}""")))
     assertNull(uiBuilderModifier(modifier("""{"type":"widthIn"}""")))
@@ -245,30 +234,14 @@ class UiBuilderModifierPlanTest {
   }
 }
 
+private fun modifier(json: String) = Json.parseToJsonElement(json).jsonObject
+
 /**
  * A `remoteCall` reads into a plan with its numeric arguments, after the canvas has evaluated any
  * state read or computed value nested in them, the same values Remote export and the player use.
  */
-class RemoteCallModifierPlanTest {
-  private val node =
-    UiBuilderNode(
-      id = "label",
-      componentId = "remote-m3/remote-text",
-      modifiers =
-        kotlinx.serialization.json.JsonArray(
-          listOf(
-            Json.parseToJsonElement(
-              """{"type":"remoteCall","name":"defaultMinSize","args":{
-                "minWidth":{"type":"expr","op":"mul","args":[
-                  {"type":"state","variable":"size"},{"type":"int","value":2}]},
-                "minHeight":{"type":"state","variable":"size"}}}""",
-            ),
-          ),
-        ),
-    )
-
-  @Test
-  fun `state and computed arguments are evaluated before the plan is read`() {
+val RemoteCallModifierPlanTest by testSuite {
+  test("state and computed arguments are evaluated before the plan is read") {
     val expressions =
       CanvasExpressions(
         stateKinds = mapOf("size" to UiValueKind.FLOAT),
@@ -293,8 +266,7 @@ class RemoteCallModifierPlanTest {
     )
   }
 
-  @Test
-  fun `a call the released API does not have is not a plan`() {
+  test("a call the released API does not have is not a plan") {
     assertNull(
       uiBuilderModifier(
         Json.parseToJsonElement("""{"type":"remoteCall","name":"blur","args":{}}""").jsonObject,
@@ -302,3 +274,20 @@ class RemoteCallModifierPlanTest {
     )
   }
 }
+
+private val node =
+  UiBuilderNode(
+    id = "label",
+    componentId = "remote-m3/remote-text",
+    modifiers =
+      kotlinx.serialization.json.JsonArray(
+        listOf(
+          Json.parseToJsonElement(
+            """{"type":"remoteCall","name":"defaultMinSize","args":{
+                "minWidth":{"type":"expr","op":"mul","args":[
+                  {"type":"state","variable":"size"},{"type":"int","value":2}]},
+                "minHeight":{"type":"state","variable":"size"}}}""",
+          ),
+        ),
+      ),
+  )

@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.time.Clock
 import java.time.Instant
@@ -7,7 +8,6 @@ import java.time.ZoneOffset
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -21,12 +21,11 @@ import kotlinx.serialization.json.JsonPrimitive
  * so every command — not only the first — reports overwriting a concurrent edit (`STALE_*`), and
  * none reports overwriting the run's own earlier writes. See `UI_BUILDER_BRANCHES.md`.
  */
-class SyncStalenessBaseTest {
-  private val owner = AuthenticatedUiBuilderActor("owner")
-
-  @Test
-  fun `every replayed command reports a concurrent edit it overwrites, and the run's own writes are not repeated`() {
-    val storage = MemoryStorage()
+val SyncStalenessBaseTest by testSuite {
+  test(
+    "every replayed command reports a concurrent edit it overwrites, and the run's own writes are not repeated",
+  ) {
+    val storage = SyncStalenessBaseMemoryStorage()
     var service = service(storage)
     seed(service) // revision 1: title and subtitle; the run forks here.
 
@@ -59,9 +58,8 @@ class SyncStalenessBaseTest {
     assertEquals(listOf("title"), c4.conflicts.map { it.nodeId })
   }
 
-  @Test
-  fun `the same run without the field reports only the first command's conflict, as before`() {
-    val service = service(MemoryStorage())
+  test("the same run without the field reports only the first command's conflict, as before") {
+    val service = service(SyncStalenessBaseMemoryStorage())
     seed(service)
     accepted(service, setText("live-title", LIVE, base = 1, "Server"))
     accepted(service, setText("c1", SYNC, base = 1, "Sub", nodeId = "subtitle"))
@@ -74,9 +72,8 @@ class SyncStalenessBaseTest {
     )
   }
 
-  @Test
-  fun `a live edit is judged against its own base exactly as before`() {
-    val service = service(MemoryStorage())
+  test("a live edit is judged against its own base exactly as before") {
+    val service = service(SyncStalenessBaseMemoryStorage())
     seed(service)
     // The same client writes twice from revision 1. Without the field this is two live edits, and
     // the second is told it overwrote a write it never saw — even though its own client made it.
@@ -89,9 +86,8 @@ class SyncStalenessBaseTest {
     assertTrue(current.conflicts.isEmpty())
   }
 
-  @Test
-  fun `a run is one actor's one client from one starting revision`() {
-    val service = service(MemoryStorage())
+  test("a run is one actor's one client from one starting revision") {
+    val service = service(SyncStalenessBaseMemoryStorage())
     seed(service)
     accepted(service, setText("c1", SYNC, base = 1, "Run"))
 
@@ -100,9 +96,8 @@ class SyncStalenessBaseTest {
     assertEquals(listOf("title"), other.conflicts.map { it.nodeId })
   }
 
-  @Test
-  fun `the same client from another starting revision is another run`() {
-    val service = service(MemoryStorage())
+  test("the same client from another starting revision is another run") {
+    val service = service(SyncStalenessBaseMemoryStorage())
     seed(service)
     accepted(service, setText("c1", SYNC, base = 1, "Run"))
     accepted(service, setText("filler", LIVE, base = 2, "Sub", nodeId = "subtitle"))
@@ -113,23 +108,26 @@ class SyncStalenessBaseTest {
     assertEquals(listOf("title"), later.conflicts.map { it.nodeId })
   }
 
-  @Test
-  fun `a staleness base at or past the base, or below zero, is read as absent`() {
-    listOf(3L, 7L, -1L).forEach { claimed ->
-      val service = service(MemoryStorage())
-      seed(service)
-      accepted(service, setText("live", LIVE, base = 1, "Server"))
-      accepted(service, setText("c1", SYNC, base = 1, "Sub", nodeId = "subtitle"))
-      val outcome = accepted(service, setText("c2", SYNC, base = 3, "Offline", staleness = claimed))
-      assertTrue(outcome.conflicts.isEmpty(), "staleness $claimed: ${outcome.conflicts}")
+  testSuite("a staleness base at or past the base, or below zero, is read as absent") {
+    for (claimed in listOf(3L, 7L, -1L)) {
+      test("$claimed") {
+        val service = service(SyncStalenessBaseMemoryStorage())
+        seed(service)
+        accepted(service, setText("live", LIVE, base = 1, "Server"))
+        accepted(service, setText("c1", SYNC, base = 1, "Sub", nodeId = "subtitle"))
+        val outcome =
+          accepted(service, setText("c2", SYNC, base = 3, "Offline", staleness = claimed))
+        assertTrue(outcome.conflicts.isEmpty(), "staleness $claimed: ${outcome.conflicts}")
+      }
     }
   }
 
-  @Test
-  fun `a run that outlives its start's retention reads the touches still kept, and is not refused`() {
+  test(
+    "a run that outlives its start's retention reads the touches still kept, and is not refused",
+  ) {
     val service =
       service(
-        MemoryStorage(),
+        SyncStalenessBaseMemoryStorage(),
         UiBuilderServiceLimits(retainedRevisionSnapshots = 4, minimumRetainedRevisionSnapshots = 4),
       )
     seed(service)
@@ -139,7 +137,7 @@ class SyncStalenessBaseTest {
     accepted(service, setText("live", LIVE, base = 5, "Server"))
     assertEquals(
       RejectionCodeV1.REVISION_NOT_RETAINED,
-      rejected(service, setText("probe", SYNC, base = 1, "probe")).code,
+      rejectedSyncStalenessBase(service, setText("probe", SYNC, base = 1, "probe")).code,
       "revision 1 has left the window",
     )
 
@@ -148,8 +146,7 @@ class SyncStalenessBaseTest {
     assertEquals(listOf("title"), outcome.conflicts.map { it.nodeId })
   }
 
-  @Test
-  fun `a touch record written before run identity existed still loads and belongs to no run`() {
+  test("a touch record written before run identity existed still loads and belongs to no run") {
     val json = PersistentUiBuilderServiceJson.json
     val old =
       json.decodeFromString(
@@ -167,8 +164,7 @@ class SyncStalenessBaseTest {
     )
   }
 
-  @Test
-  fun `a command without the field fingerprints to the bytes it did before the field existed`() {
+  test("a command without the field fingerprints to the bytes it did before the field existed") {
     val json = PersistentUiBuilderServiceJson.json
     val command = DesignCommandV1.Builder("design", "op", "owner", SYNC, 3, emptyList())
     val unset = submissionFingerprint(json, command.build())
@@ -181,181 +177,183 @@ class SyncStalenessBaseTest {
     val set = submissionFingerprint(json, command.also { it.stalenessBaseRevision = 1 }.build())
     assertTrue(""""stalenessBaseRevision":1""" in set, set)
   }
+}
 
-  private fun seed(service: PersistentUiBuilderService) {
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-      execute(service, UiBuilderServiceRequest.CreateDesign(designDocument())),
-    )
-    accepted(
-      service,
-      UiBuilderSubmission.Batch(
-        "design",
-        "seed",
-        LIVE,
-        0,
-        listOf(
-          InsertNodeMutationV1(text("title"), inRoot),
-          InsertNodeMutationV1(text("subtitle"), NodeLocationV1(ParentSlotV1("root", "content"))),
-        ),
-      ),
-    )
-  }
+private class SyncStalenessBaseMemoryStorage : UiBuilderStateStorage {
+  private var bytes: ByteArray? = null
 
-  private fun setText(
-    operationId: String,
-    clientId: String,
-    base: Long,
-    value: String,
-    nodeId: String = "title",
-    staleness: Long? = null,
-  ): UiBuilderSubmission.Batch =
-    UiBuilderSubmission.Batch(
-      "design",
-      operationId,
-      clientId,
-      base,
-      listOf(SetPropertyMutationV1(nodeId, "text", StringValueV1(value))),
-      staleness,
-    )
+  override fun load(): ByteArray? = bytes?.copyOf()
 
-  private fun accepted(
-    service: PersistentUiBuilderService,
-    submission: UiBuilderSubmission,
-  ): AcceptedOutcomeV1 {
-    val outcome =
-      assertIs<UiBuilderServiceResponse.OperationOutcome>(
-          execute(service, UiBuilderServiceRequest.ApplyOperation(submission)),
-        )
-        .outcome
-    return assertIs<AcceptedOutcomeV1>(outcome, "${submission.operationId}: $outcome")
-  }
-
-  private fun rejected(
-    service: PersistentUiBuilderService,
-    submission: UiBuilderSubmission,
-  ): RejectedOutcomeV1 =
-    assertIs<RejectedOutcomeV1>(
-      assertIs<UiBuilderServiceResponse.OperationOutcome>(
-          execute(service, UiBuilderServiceRequest.ApplyOperation(submission)),
-        )
-        .outcome,
-    )
-
-  private fun service(
-    storage: UiBuilderStateStorage,
-    limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
-  ): PersistentUiBuilderService =
-    PersistentUiBuilderService(
-      storage = storage,
-      catalogs = TestCatalogs,
-      exporter = UiBuilderExportExecutor { error("no export in this test") },
-      clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-      limits = limits,
-    )
-
-  private fun execute(
-    service: PersistentUiBuilderService,
-    request: UiBuilderServiceRequest,
-  ): UiBuilderServiceResponse {
-    var completion: Result<UiBuilderServiceResponse>? = null
-    val block: suspend () -> UiBuilderServiceResponse = {
-      service.execute(UiBuilderServiceCall(owner, request))
-    }
-    block.startCoroutine(
-      object : Continuation<UiBuilderServiceResponse> {
-        override val context = EmptyCoroutineContext
-
-        override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
-          completion = result
-        }
-      },
-    )
-    return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
-  }
-
-  private fun text(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
-
-  private val inRoot = NodeLocationV1(ParentSlotV1("root", "content"))
-
-  private fun designDocument(): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = "design",
-      title = "Sync",
-      revision = 0,
-      catalogPin = CATALOG_REFERENCE,
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
-        ),
-      roots = listOf("root"),
-      nodes = mapOf("root" to text("root").copy(slots = mapOf("content" to emptyList()))),
-    )
-
-  private class MemoryStorage : UiBuilderStateStorage {
-    private var bytes: ByteArray? = null
-
-    override fun load(): ByteArray? = bytes?.copyOf()
-
-    override fun replace(value: ByteArray) {
-      bytes = value.copyOf()
-    }
-  }
-
-  private object TestCatalogs : UiBuilderCatalogExecutor {
-    override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
-
-    override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
-      reference == CATALOG_REFERENCE
-    }
-
-    override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
-      CATALOG_REFERENCE.takeIf {
-        catalog == CATALOG
-      }
-
-    override fun validate(
-      document: DesignDocumentV1,
-      catalog: CatalogCapabilityV1,
-    ): UiBuilderCatalogIssue? =
-      document.nodes.values
-        .firstOrNull { it.componentId != "m3.Text" }
-        ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
-  }
-
-  private companion object {
-    const val SYNC = "sync-client"
-    const val LIVE = "live-client"
-    val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
-    val CATALOG =
-      CatalogCapabilityV1.Builder(
-          "compose-catalog-capabilities/v1",
-          CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
-          listOf(
-            ComponentCapabilityV1.Builder(
-                "m3.Text",
-                "Text",
-                "text",
-                WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED)
-                  .build(),
-              )
-              .also {
-                it.properties =
-                  listOf(
-                    PropertyCapabilityV1.Builder("text", JsonPrimitive("string"))
-                      .also { it.required = false }
-                      .build(),
-                  )
-              }
-              .build(),
-          ),
-        )
-        .build()
+  override fun replace(value: ByteArray) {
+    bytes = value.copyOf()
   }
 }
+
+private object SyncStalenessBaseTestCatalogs : UiBuilderCatalogExecutor {
+  override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
+
+  override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
+    reference == CATALOG_REFERENCE
+  }
+
+  override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
+    CATALOG_REFERENCE.takeIf {
+      catalog == CATALOG
+    }
+
+  override fun validate(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+  ): UiBuilderCatalogIssue? =
+    document.nodes.values
+      .firstOrNull { it.componentId != "m3.Text" }
+      ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
+}
+
+private const val SYNC = "sync-client"
+
+private const val LIVE = "live-client"
+
+private val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
+
+private val CATALOG =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
+      listOf(
+        ComponentCapabilityV1.Builder(
+            "m3.Text",
+            "Text",
+            "text",
+            WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED).build(),
+          )
+          .also {
+            it.properties =
+              listOf(
+                PropertyCapabilityV1.Builder("text", JsonPrimitive("string"))
+                  .also { it.required = false }
+                  .build(),
+              )
+          }
+          .build(),
+      ),
+    )
+    .build()
+
+private val owner = AuthenticatedUiBuilderActor("owner")
+
+private fun seed(service: PersistentUiBuilderService) {
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+    execute(service, UiBuilderServiceRequest.CreateDesign(designDocument())),
+  )
+  accepted(
+    service,
+    UiBuilderSubmission.Batch(
+      "design",
+      "seed",
+      LIVE,
+      0,
+      listOf(
+        InsertNodeMutationV1(text("title"), inRoot),
+        InsertNodeMutationV1(text("subtitle"), NodeLocationV1(ParentSlotV1("root", "content"))),
+      ),
+    ),
+  )
+}
+
+private fun setText(
+  operationId: String,
+  clientId: String,
+  base: Long,
+  value: String,
+  nodeId: String = "title",
+  staleness: Long? = null,
+): UiBuilderSubmission.Batch =
+  UiBuilderSubmission.Batch(
+    "design",
+    operationId,
+    clientId,
+    base,
+    listOf(SetPropertyMutationV1(nodeId, "text", StringValueV1(value))),
+    staleness,
+  )
+
+private fun accepted(
+  service: PersistentUiBuilderService,
+  submission: UiBuilderSubmission,
+): AcceptedOutcomeV1 {
+  val outcome =
+    assertIs<UiBuilderServiceResponse.OperationOutcome>(
+        execute(service, UiBuilderServiceRequest.ApplyOperation(submission)),
+      )
+      .outcome
+  return assertIs<AcceptedOutcomeV1>(outcome, "${submission.operationId}: $outcome")
+}
+
+private fun rejectedSyncStalenessBase(
+  service: PersistentUiBuilderService,
+  submission: UiBuilderSubmission,
+): RejectedOutcomeV1 =
+  assertIs<RejectedOutcomeV1>(
+    assertIs<UiBuilderServiceResponse.OperationOutcome>(
+        execute(service, UiBuilderServiceRequest.ApplyOperation(submission)),
+      )
+      .outcome,
+  )
+
+private fun service(
+  storage: UiBuilderStateStorage,
+  limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
+): PersistentUiBuilderService =
+  PersistentUiBuilderService(
+    storage = storage,
+    catalogs = SyncStalenessBaseTestCatalogs,
+    exporter = UiBuilderExportExecutor { error("no export in this test") },
+    clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+    limits = limits,
+  )
+
+private fun execute(
+  service: PersistentUiBuilderService,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse {
+  var completion: Result<UiBuilderServiceResponse>? = null
+  val block: suspend () -> UiBuilderServiceResponse = {
+    service.execute(UiBuilderServiceCall(owner, request))
+  }
+  block.startCoroutine(
+    object : Continuation<UiBuilderServiceResponse> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<UiBuilderServiceResponse>) {
+        completion = result
+      }
+    },
+  )
+  return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
+}
+
+private fun text(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
+
+private val inRoot = NodeLocationV1(ParentSlotV1("root", "content"))
+
+private fun designDocument(): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = "design",
+    title = "Sync",
+    revision = 0,
+    catalogPin = CATALOG_REFERENCE,
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = listOf("root"),
+    nodes = mapOf("root" to text("root").copy(slots = mapOf("content" to emptyList()))),
+  )

@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.EditorGeneratedCode
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.wearScreenUiBuilderDocument
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -13,9 +13,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** A published Wear row reaches the same record-backed emitter in the editor as on the server. */
-class WearServedRecordExportTest {
-  @Test
-  fun `published Wear record aliases and catalog record rows agree both ways`() {
+val WearServedRecordExportTest by testSuite {
+  test("published Wear record aliases and catalog record rows agree both ways") {
     val catalog = publishedTestCatalog("wear-m3")
     val record = publishedTestExportRecord("wear-m3")
     val catalogIds = catalog.componentsById.keys
@@ -37,8 +36,7 @@ class WearServedRecordExportTest {
     assertEquals(declared, served)
   }
 
-  @Test
-  fun `published app card generates from the served record`() {
+  test("published app card generates from the served record") {
     val catalog = publishedTestCatalog("wear-m3")
     val record = publishedTestExportRecord("wear-m3")
     val id = "wear-m3/app-card"

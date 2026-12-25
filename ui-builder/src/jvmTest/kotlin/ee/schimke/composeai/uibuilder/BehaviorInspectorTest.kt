@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.layout.*
@@ -9,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
@@ -23,19 +26,8 @@ import kotlinx.serialization.json.*
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
-@OptIn(ExperimentalTestApi::class)
-class BehaviorInspectorTest {
-  private val catalog =
-    CapabilityCatalogParser.parse(
-      checkNotNull(javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
-    )
-  private val reducer = UiBuilderEditorReducer(catalog)
-
-  private fun document() =
-    blankUiBuilderDocument("behavior-test", JsonObject(emptyMap()), JsonObject(emptyMap()))
-
-  @Test
-  fun `state and actions can be authored using the actual inspectors`() =
+val BehaviorInspectorTest by testSuite {
+  test("state and actions can be authored using the actual inspectors") {
     runDesktopComposeUiTest(width = 1000, height = 700) {
       val initial = document()
       // The real editor reducer validates catalog, topology, actions and protocol submissions.
@@ -175,4 +167,18 @@ class BehaviorInspectorTest {
         )
       }
     }
+  }
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(
+    checkNotNull(object {}.javaClass.getResource("/m3-catalog-capabilities-v1.json")).readText(),
+  )
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private fun document() =
+  blankUiBuilderDocument("behavior-test", JsonObject(emptyMap()), JsonObject(emptyMap()))

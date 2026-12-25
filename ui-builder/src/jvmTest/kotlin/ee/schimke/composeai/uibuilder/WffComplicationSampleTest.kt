@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.foundation.background
@@ -12,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.LocalUiBuilderCatalogPlatform
 import ee.schimke.composeai.uibuilder.canvas.LocalWffComplicationPicks
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderSurface
@@ -30,7 +33,6 @@ import ee.schimke.composeai.uibuilder.export.WatchFaceXmlImporter
 import java.io.File
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -48,25 +50,8 @@ import org.jetbrains.skia.Image
  * the slot's own `<Complication type>` evaluated against them so an arc reaches its value, a tidy
  * default for a type the slot has no content for, and the editor's pick over the slot's default.
  */
-@OptIn(ExperimentalComposeUiApi::class)
-class WffComplicationSampleTest {
-  private val designs: File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
-      .first { it.isDirectory }
-
-  private fun template(name: String): UiBuilderDocument =
-    Json.decodeFromString(UiBuilderDocument.serializer(), File(designs, "$name.json").readText())
-      .fixed()
-
-  private fun UiBuilderDocument.fixed() =
-    copy(
-      environment =
-        JsonObject(environment + ("fixedTime" to JsonPrimitive("2024-05-16T10:08:32Z"))),
-    )
-
-  @Test
-  fun `each provider sends believable values for its types`() {
+val WffComplicationSampleTest by testSuite {
+  test("each provider sends believable values for its types") {
     val battery = WffComplicationSample.forProvider("WATCH_BATTERY", "RANGED_VALUE")
     assertEquals(
       listOf(85.0, 0.0, 100.0),
@@ -107,8 +92,7 @@ class WffComplicationSampleTest {
     )
   }
 
-  @Test
-  fun `an arc's direction picks the way round, never its end`() {
+  test("an arc's direction picks the way round, never its end") {
     assertEquals(90f, wffArcSweep(0f, 90f, clockwise = true))
     assertEquals(-270f, wffArcSweep(0f, 90f, clockwise = false))
     assertEquals(270f, wffArcSweep(90f, 0f, clockwise = true))
@@ -119,8 +103,7 @@ class WffComplicationSampleTest {
     assertEquals(-360f, wffArcSweep(0f, 360f, clockwise = false))
   }
 
-  @Test
-  fun `the complication sources evaluate against the sample`() {
+  test("the complication sources evaluate against the sample") {
     val context =
       WffPreviewContext()
         .withComplication(WffComplicationSample.forProvider("WATCH_BATTERY", "RANGED_VALUE"))
@@ -140,8 +123,7 @@ class WffComplicationSampleTest {
     )
   }
 
-  @Test
-  fun `the editor's pick wins over the slot default, within the slot's types`() {
+  test("the editor's pick wins over the slot default, within the slot's types") {
     val types = listOf("SHORT_TEXT", "RANGED_VALUE")
     fun sample(pick: WffComplicationPick?) =
       wffSlotSample(
@@ -162,87 +144,7 @@ class WffComplicationSampleTest {
     assertEquals("72", sample(WffComplicationPick(provider = "HEART_RATE")).text)
   }
 
-  /** A face whose ranged-value slot draws an arc as far round as the value. */
-  private val arcFace: UiBuilderDocument by lazy {
-    val xml =
-      """
-      <WatchFace width="450" height="450" clipShape="CIRCLE">
-        <Scene backgroundColor="#ff000000">
-          <ComplicationSlot slotId="0" supportedTypes="RANGED_VALUE SHORT_TEXT" x="75" y="75" width="300" height="300">
-            <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE"/>
-            <BoundingOval x="0" y="0" width="300" height="300"/>
-            <Complication type="RANGED_VALUE">
-              <PartDraw x="0" y="0" width="300" height="300">
-                <Arc centerX="150" centerY="150" width="280" height="280" startAngle="0" endAngle="[COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] * 360">
-                  <Stroke color="#ff4fc3f7" thickness="20"/>
-                </Arc>
-              </PartDraw>
-              <PartText x="0" y="110" width="300" height="80">
-                <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="56" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template></Font></Text>
-              </PartText>
-            </Complication>
-          </ComplicationSlot>
-        </Scene>
-      </WatchFace>
-      """
-        .trimIndent()
-    assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml))
-      .document
-      .fixed()
-  }
-
-  private val surround = Color(0xFF3D4A5C)
-
-  private fun render(
-    document: UiBuilderDocument,
-    name: String? = null,
-    picks: Map<String, WffComplicationPick> = emptyMap(),
-  ): Bitmap {
-    val side = 227
-    val px = side * 2
-    val scene =
-      ImageComposeScene(px, px, Density(2f)) {
-        MaterialTheme(darkColorScheme()) {
-          CompositionLocalProvider(
-            LocalUiBuilderCatalogPlatform provides "watchface",
-            LocalWffComplicationPicks provides picks,
-          ) {
-            Box(Modifier.size(side.dp).background(surround)) { UiBuilderSurface(document) }
-          }
-        }
-      }
-    try {
-      scene.render(0L)
-      val bitmap = Bitmap().apply { allocN32Pixels(px, px) }
-      check(scene.render(16_000_000L).readPixels(bitmap))
-      if (name != null)
-        File("build/watchface-renders")
-          .apply { mkdirs() }
-          .let {
-            File(it, "$name.png")
-              .writeBytes(
-                checkNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG))
-                  .bytes,
-              )
-          }
-      return bitmap
-    } finally {
-      scene.close()
-    }
-  }
-
-  /** The colour on the arc's circle at [degrees] clockwise from 12 o'clock. */
-  private fun Bitmap.onArc(degrees: Double): Int {
-    val centre = width / 2.0
-    val radius = width * 130 / 450.0
-    val a = Math.toRadians(degrees)
-    return getColor((centre + radius * sin(a)).toInt(), (centre - radius * cos(a)).toInt())
-  }
-
-  private val accent = 0xFF4FC3F7.toInt()
-
-  @Test
-  fun `a numeric attribute holding constant arithmetic is evaluated`() {
+  test("a numeric attribute holding constant arithmetic is evaluated") {
     // As an import keeps it: in `wffExtras`, since a number property cannot hold the text.
     val arc =
       ee.schimke.composeai.uibuilder.export.UiBuilderNode(
@@ -265,8 +167,7 @@ class WffComplicationSampleTest {
     assertEquals(0f, resolved.float("startAngle"))
   }
 
-  @Test
-  fun `an arc reaches as far round as the ranged value`() {
+  test("an arc reaches as far round as the ranged value") {
     val slotId =
       arcFace.nodes.values.single { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }.id
     val full = render(arcFace, "ranged-arc-85")
@@ -279,8 +180,7 @@ class WffComplicationSampleTest {
     assertNotEquals(accent, half.onArc(270.0))
   }
 
-  @Test
-  fun `a complication icon takes its tint from the selected theme`() {
+  test("a complication icon takes its tint from the selected theme") {
     val xml =
       """
       <WatchFace width="450" height="450" clipShape="CIRCLE">
@@ -323,8 +223,7 @@ class WffComplicationSampleTest {
     assertEquals(0, white, "the icon is drawn white, not in the theme colour")
   }
 
-  @Test
-  fun `a slot with no content for the picked type draws a tidy default`() {
+  test("a slot with no content for the picked type draws a tidy default") {
     val analog = template("analog-watch-face")
     val slot =
       analog.nodes.values.single { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }
@@ -355,3 +254,94 @@ class WffComplicationSampleTest {
     render(template("digital-watch-face"), "digital-complication-short-text")
   }
 }
+
+private val designs: File by lazy {
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder/wff-watchface/designs") }
+    .first { it.isDirectory }
+}
+
+private fun template(name: String): UiBuilderDocument =
+  Json.decodeFromString(UiBuilderDocument.serializer(), File(designs, "$name.json").readText())
+    .fixed()
+
+private fun UiBuilderDocument.fixed() =
+  copy(
+    environment = JsonObject(environment + ("fixedTime" to JsonPrimitive("2024-05-16T10:08:32Z"))),
+  )
+
+/** A face whose ranged-value slot draws an arc as far round as the value. */
+private val arcFace: UiBuilderDocument by lazy {
+  val xml =
+    """
+    <WatchFace width="450" height="450" clipShape="CIRCLE">
+      <Scene backgroundColor="#ff000000">
+        <ComplicationSlot slotId="0" supportedTypes="RANGED_VALUE SHORT_TEXT" x="75" y="75" width="300" height="300">
+          <DefaultProviderPolicy defaultSystemProvider="WATCH_BATTERY" defaultSystemProviderType="RANGED_VALUE"/>
+          <BoundingOval x="0" y="0" width="300" height="300"/>
+          <Complication type="RANGED_VALUE">
+            <PartDraw x="0" y="0" width="300" height="300">
+              <Arc centerX="150" centerY="150" width="280" height="280" startAngle="0" endAngle="[COMPLICATION.RANGED_VALUE_VALUE] / [COMPLICATION.RANGED_VALUE_MAX] * 360">
+                <Stroke color="#ff4fc3f7" thickness="20"/>
+              </Arc>
+            </PartDraw>
+            <PartText x="0" y="110" width="300" height="80">
+              <Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="56" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template></Font></Text>
+            </PartText>
+          </Complication>
+        </ComplicationSlot>
+      </Scene>
+    </WatchFace>
+    """
+      .trimIndent()
+  assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml)).document.fixed()
+}
+
+private val surround = Color(0xFF3D4A5C)
+
+private fun render(
+  document: UiBuilderDocument,
+  name: String? = null,
+  picks: Map<String, WffComplicationPick> = emptyMap(),
+): Bitmap {
+  val side = 227
+  val px = side * 2
+  val scene =
+    ImageComposeScene(px, px, Density(2f)) {
+      MaterialTheme(darkColorScheme()) {
+        CompositionLocalProvider(
+          LocalUiBuilderCatalogPlatform provides "watchface",
+          LocalWffComplicationPicks provides picks,
+        ) {
+          Box(Modifier.size(side.dp).background(surround)) { UiBuilderSurface(document) }
+        }
+      }
+    }
+  try {
+    scene.render(0L)
+    val bitmap = Bitmap().apply { allocN32Pixels(px, px) }
+    check(scene.render(16_000_000L).readPixels(bitmap))
+    if (name != null)
+      File("build/watchface-renders")
+        .apply { mkdirs() }
+        .let {
+          File(it, "$name.png")
+            .writeBytes(
+              checkNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes,
+            )
+        }
+    return bitmap
+  } finally {
+    scene.close()
+  }
+}
+
+/** The colour on the arc's circle at [degrees] clockwise from 12 o'clock. */
+private fun Bitmap.onArc(degrees: Double): Int {
+  val centre = width / 2.0
+  val radius = width * 130 / 450.0
+  val a = Math.toRadians(degrees)
+  return getColor((centre + radius * sin(a)).toInt(), (centre - radius * cos(a)).toInt())
+}
+
+private val accent = 0xFF4FC3F7.toInt()

@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -10,38 +10,8 @@ import kotlin.test.assertTrue
  * The slot is brazen-nugget's `cf-slot1` (compose-preview-server #2016): a full-face slot whose
  * 96×96 `<BoundingBox>` at 252,306 holds none of its label.
  */
-class WatchFaceComplicationBoundsTest {
-  private fun text(x: Int, y: Int, w: Int, h: Int) =
-    """<PartText x="$x" y="$y" width="$w" height="$h"><Text><Font family="SYNC_TO_DEVICE" size="20" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template></Font></Text></PartText>"""
-
-  private fun face(
-    slot1Content: String,
-    slot1Box: String = """x="252" y="306" width="96" height="96"""",
-  ) =
-    """
-        <WatchFace width="450" height="450">
-          <Scene>
-            <ComplicationSlot slotId="1" supportedTypes="SHORT_TEXT" x="0" y="0" width="450" height="450">
-              <BoundingBox $slot1Box/>
-              <Complication type="SHORT_TEXT">$slot1Content</Complication>
-            </ComplicationSlot>
-            <ComplicationSlot slotId="2" supportedTypes="SHORT_TEXT" x="100" y="0" width="90" height="90">
-              <BoundingOval x="0" y="0" width="90" height="90"/>
-              <Complication type="SHORT_TEXT">${text(0, 0, 90, 90)}</Complication>
-            </ComplicationSlot>
-          </Scene>
-        </WatchFace>
-    """
-      .trimIndent()
-
-  private fun document(xml: String) =
-    assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml)).document
-
-  private fun UiBuilderDocument.slots() =
-    nodes.values.filter { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }
-
-  @Test
-  fun `the bounding area is the one the export writes`() {
+val WatchFaceComplicationBoundsTest by testSuite {
+  test("the bounding area is the one the export writes") {
     val document = document(face(text(260, 320, 80, 20)))
     val (big, small) = document.slots().sortedBy { it.properties["slotId"].toString() }
     assertEquals(
@@ -58,16 +28,14 @@ class WatchFaceComplicationBoundsTest {
     assertTrue("""<BoundingBox x="252" y="306" width="96" height="96"/>""" in exported.xml)
   }
 
-  @Test
-  fun `content inside the box is not reported`() {
+  test("content inside the box is not reported") {
     assertEquals(
       emptyList(),
       WatchFaceComplicationBounds.issues(document(face(text(260, 320, 80, 20)))),
     )
   }
 
-  @Test
-  fun `a label past the box is named with its slot and the fix`() {
+  test("a label past the box is named with its slot and the fix") {
     val document = document(face(text(255, 291, 120, 36) + text(260, 320, 80, 20)))
     val issues = WatchFaceComplicationBounds.issues(document)
     val issue = issues.single()
@@ -89,8 +57,7 @@ class WatchFaceComplicationBoundsTest {
     )
   }
 
-  @Test
-  fun `a group is judged by the parts it draws`() {
+  test("a group is judged by the parts it draws") {
     val grouped =
       """<Group name="g" x="0" y="0" width="450" height="450">${text(260, 320, 80, 20)}</Group>"""
     assertEquals(emptyList(), WatchFaceComplicationBounds.issues(document(face(grouped))))
@@ -99,8 +66,7 @@ class WatchFaceComplicationBoundsTest {
     assertEquals(1, WatchFaceComplicationBounds.clipped(document(face(past))).single().outside.size)
   }
 
-  @Test
-  fun `growing the box clears the warning`() {
+  test("growing the box clears the warning") {
     val document =
       document(
         face(text(255, 291, 120, 36), slot1Box = """x="240" y="280" width="160" height="160""""),
@@ -108,8 +74,7 @@ class WatchFaceComplicationBoundsTest {
     assertEquals(emptyList(), WatchFaceComplicationBounds.issues(document))
   }
 
-  @Test
-  fun `transforms are applied before judging, as the canvas places parts`() {
+  test("transforms are applied before judging, as the canvas places parts") {
     // A 20×20 label at the group's origin; the 100×100 group at 252,306 turned 180° moves it to
     // the group's far corner, which is inside the 96×96 box only once the turn is applied.
     fun turned(angle: Int) =
@@ -135,8 +100,7 @@ class WatchFaceComplicationBoundsTest {
     )
   }
 
-  @Test
-  fun `a digital clock is judged by its time text`() {
+  test("a digital clock is judged by its time text") {
     fun clock(timeText: String) =
       face(
         """<DigitalClock x="252" y="306" width="96" height="96">""" +
@@ -159,8 +123,7 @@ class WatchFaceComplicationBoundsTest {
     )
   }
 
-  @Test
-  fun `a part-draw is judged by the shapes it paints, not its box`() {
+  test("a part-draw is judged by the shapes it paints, not its box") {
     fun drawn(shape: String) =
       face("""<PartDraw x="0" y="0" width="450" height="450">$shape</PartDraw>""")
     // A full-face part holding one small rectangle inside the box: nothing is cut.
@@ -182,8 +145,7 @@ class WatchFaceComplicationBoundsTest {
     )
   }
 
-  @Test
-  fun `an analog clock is judged by the circles its hands sweep`() {
+  test("an analog clock is judged by the circles its hands sweep") {
     fun clock(hand: String) =
       face(
         """<AnalogClock x="0" y="0" width="450" height="450">""" +
@@ -206,8 +168,7 @@ class WatchFaceComplicationBoundsTest {
     assertEquals(WatchFaceXmlExporter.CLOCK_HAND, long.single().outside.single().componentId)
   }
 
-  @Test
-  fun `a hand's sweep stays a circle under a turned group`() {
+  test("a hand's sweep stays a circle under a turned group") {
     // The short hand of the test above, its clock turned 45° about the box's centre: the circle it
     // sweeps is still 40.1 px around 300,354, inside the box. Its bounding square, turned, would
     // reach 56.7 px and be reported.
@@ -221,3 +182,32 @@ class WatchFaceComplicationBoundsTest {
     assertEquals(emptyList(), WatchFaceComplicationBounds.issues(document(turned)))
   }
 }
+
+private fun text(x: Int, y: Int, w: Int, h: Int) =
+  """<PartText x="$x" y="$y" width="$w" height="$h"><Text><Font family="SYNC_TO_DEVICE" size="20" color="#ffffffff"><Template>%s<Parameter expression="[COMPLICATION.TEXT]"/></Template></Font></Text></PartText>"""
+
+private fun face(
+  slot1Content: String,
+  slot1Box: String = """x="252" y="306" width="96" height="96"""",
+) =
+  """
+        <WatchFace width="450" height="450">
+          <Scene>
+            <ComplicationSlot slotId="1" supportedTypes="SHORT_TEXT" x="0" y="0" width="450" height="450">
+              <BoundingBox $slot1Box/>
+              <Complication type="SHORT_TEXT">$slot1Content</Complication>
+            </ComplicationSlot>
+            <ComplicationSlot slotId="2" supportedTypes="SHORT_TEXT" x="100" y="0" width="90" height="90">
+              <BoundingOval x="0" y="0" width="90" height="90"/>
+              <Complication type="SHORT_TEXT">${text(0, 0, 90, 90)}</Complication>
+            </ComplicationSlot>
+          </Scene>
+        </WatchFace>
+    """
+    .trimIndent()
+
+private fun document(xml: String) =
+  assertIs<WatchFaceXmlImporter.Result.Imported>(WatchFaceXmlImporter.import(xml)).document
+
+private fun UiBuilderDocument.slots() =
+  nodes.values.filter { it.componentId == WatchFaceXmlExporter.COMPLICATION_SLOT }

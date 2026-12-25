@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorPropertyControl
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -19,22 +19,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Layout is authored through catalog properties: numeric `…Dp` properties get ranges from their
  * unit, and `"object"` properties like `contentPadding` get typed editors.
  */
-class EditorLayoutPropertyTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun fields(nodeId: String) =
-    reducer.propertyFields(reducer.initial(document, selectedNodeId = nodeId))
-
-  private fun field(nodeId: String, name: String) = fields(nodeId).firstOrNull { it.name == name }
-
-  @Test
-  fun `a dimension named in dp is a number field rather than unsupported`() {
+val EditorLayoutPropertyTest by testSuite {
+  test("a dimension named in dp is a number field rather than unsupported") {
     // The unit in the name is enough for a range.
     val spacing = assertNotNull(field("discover-grid", "verticalSpacingDp"))
 
@@ -43,8 +29,7 @@ class EditorLayoutPropertyTest {
     assertTrue(bounds.maximum >= 1024.0)
   }
 
-  @Test
-  fun `a search bar's corner is offered now that everything reads it`() {
+  test("a search bar's corner is offered now that everything reads it") {
     // `m3/search-bar.shapeDp` is offered because both renderer and emitter now draw it.
     val shape = assertNotNull(field("search-bar", "shapeDp"))
     assertEquals(EditorPropertyControl.Number, shape.control)
@@ -53,8 +38,7 @@ class EditorLayoutPropertyTest {
     assertEquals(EditorPropertyControl.Number, tonal.control)
   }
 
-  @Test
-  fun `arrangement spacing may be negative, padding may not`() {
+  test("arrangement spacing may be negative, padding may not") {
     // Negative spacing (overlap) is allowed: `Arrangement.spacedBy` and the exporter take signed
     // values.
     val spacing = assertNotNull(field("discover-grid", "verticalSpacingDp"))
@@ -72,8 +56,7 @@ class EditorLayoutPropertyTest {
     assertEquals(0.0, assertNotNull(edge.numberBounds).minimum)
   }
 
-  @Test
-  fun `an explicit override still beats the rule`() {
+  test("an explicit override still beats the rule") {
     // `m3/text.fontSizeSp` is registered at 1..512 and must not be widened by anything generic.
     val fontSize = assertNotNull(field("search-placeholder", "fontSizeSp"))
     val bounds = assertNotNull(fontSize.numberBounds)
@@ -82,8 +65,7 @@ class EditorLayoutPropertyTest {
     assertEquals(512.0, bounds.maximum)
   }
 
-  @Test
-  fun `content padding is four number fields, not one refusal`() {
+  test("content padding is four number fields, not one refusal") {
     val edges = fields("discover-grid").filter { it.name.startsWith("contentPadding.") }
 
     assertEquals(
@@ -101,8 +83,7 @@ class EditorLayoutPropertyTest {
     assertEquals("0", edges.first().value)
   }
 
-  @Test
-  fun `editing one edge keeps the others`() {
+  test("editing one edge keeps the others") {
     // The wire carries one padding value, not four numbers, so a commit that dropped the edges it
     // was not asked about would silently reset three sides of the screen.
     val edited =
@@ -123,8 +104,7 @@ class EditorLayoutPropertyTest {
     assertEquals("0", padding.getValue("endDp").jsonPrimitive.content)
   }
 
-  @Test
-  fun `the adaptive grid's cell width is editable and keeps its own floor`() {
+  test("the adaptive grid's cell width is editable and keeps its own floor") {
     val columns = assertNotNull(field("discover-grid", "columns.minimumCellWidthDp"))
     assertEquals(EditorPropertyControl.Number, columns.control)
     assertEquals("362.0", columns.value)
@@ -140,14 +120,34 @@ class EditorLayoutPropertyTest {
     assertTrue(outcome.message.contains("1..4096"), outcome.message)
   }
 
-  @Test
-  fun `an object shape the editor does not author stays refused`() {
+  test("an object shape the editor does not author stays refused") {
     // `itemSpans` maps child ids to spans. There is no honest four-field control for it, and
     // guessing one would be worse than saying so.
     assertNull(field("discover-grid", "itemSpans.startDp"))
     val itemSpans = assertNotNull(field("discover-grid", "itemSpans"))
     assertEquals(EditorPropertyControl.Unsupported, itemSpans.control)
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun fields(nodeId: String) =
+  reducer.propertyFields(reducer.initial(document, selectedNodeId = nodeId))
+
+private fun field(nodeId: String, name: String) = fields(nodeId).firstOrNull { it.name == name }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

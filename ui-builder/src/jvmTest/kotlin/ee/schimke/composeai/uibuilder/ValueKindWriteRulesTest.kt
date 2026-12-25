@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.artwork.ANDROID_DEVELOPERS_BACKSTAGE_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.artwork.GOOGLE_DEVELOPERS_PODCAST_ARTWORK_KEY
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.export.PropertyValueKinds
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -22,13 +22,11 @@ import kotlinx.serialization.json.put
  * unresolvable `asset/image` key (see #484)). The rule is in [PropertyValueKinds]; these hold the
  * behaviour at the editor's reducer against the real m3 catalog.
  */
-class ValueKindWriteRulesTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val validator = CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
-
-  @Test
-  fun `a colour written as a string wrapper is refused, naming the node, the field and the wrapper`() {
-    val rejected = rejected(set("text", "color", typed("string", "#5F6368")))
+val ValueKindWriteRulesTest by testSuite {
+  test(
+    "a colour written as a string wrapper is refused, naming the node, the field and the wrapper",
+  ) {
+    val rejected = rejectedValueKindWriteRules(set("text", "color", typed("string", "#5F6368")))
 
     assertEquals(RejectionCode.INVALID_PROPERTY, rejected.code)
     assertEquals("text", rejected.nodeId)
@@ -37,8 +35,7 @@ class ValueKindWriteRulesTest {
     assertTrue(rejected.message.contains("`string`"), rejected.message)
   }
 
-  @Test
-  fun `a colour the canvas draws is accepted under either colour wrapper`() {
+  test("a colour the canvas draws is accepted under either colour wrapper") {
     accepted(set("text", "color", typed("color", "#5F6368")))
     accepted(set("text", "color", typed("color", "#805F6368")))
     accepted(set("text", "color", typed("colorToken", "primary")))
@@ -46,20 +43,19 @@ class ValueKindWriteRulesTest {
     accepted(set("item", "startAccentColor", typed("color", "")))
   }
 
-  @Test
-  fun `a theme role the canvas does not draw is refused rather than committed to throw`() {
+  test("a theme role the canvas does not draw is refused rather than committed to throw") {
     // The export's table has `primaryContainer` but the canvas's doesn't, so it is refused.
-    val rejected = rejected(set("text", "color", typed("colorToken", "primaryContainer")))
+    val rejected =
+      rejectedValueKindWriteRules(set("text", "color", typed("colorToken", "primaryContainer")))
 
     assertEquals("color", rejected.field)
     assertTrue(rejected.message.contains("`primaryContainer`"), rejected.message)
     assertTrue(rejected.message.contains("primary"), "the refusal lists the roles it takes")
   }
 
-  @Test
-  fun `an insert carrying an asset key nothing resolves is refused at the insert`() {
+  test("an insert carrying an asset key nothing resolves is refused at the insert") {
     val rejected =
-      rejected(
+      rejectedValueKindWriteRules(
         DesignOperation.InsertNode(
           image("assetKey" to typed("string", "avatar-lain")),
           parent = ParentSlot("column", "children"),
@@ -76,8 +72,7 @@ class ValueKindWriteRulesTest {
     )
   }
 
-  @Test
-  fun `an asset key the catalog's registry lists is accepted, and so is a later write of one`() {
+  test("an asset key the catalog's registry lists is accepted, and so is a later write of one") {
     accepted(
       DesignOperation.InsertNode(
         image("assetKey" to typed("assetKey", GOOGLE_DEVELOPERS_PODCAST_ARTWORK_KEY)),
@@ -95,8 +90,7 @@ class ValueKindWriteRulesTest {
     assertEquals("assetKey", assertIs<CommandOutcome.Rejected>(rewritten.outcome).field)
   }
 
-  @Test
-  fun `the catalog tells a reader the same roles and keys the validators refuse against`() {
+  test("the catalog tells a reader the same roles and keys the validators refuse against") {
     // `statusSemantics.colorTokens` and `statusSemantics.assetRegistry` are pinned to the code's
     // own lists, so the capability document can't promise what the canvas won't draw.
     assertEquals(
@@ -125,70 +119,79 @@ class ValueKindWriteRulesTest {
         )
       }
   }
-
-  private fun set(nodeId: String, property: String, value: JsonObject) =
-    DesignOperation.SetProperty(nodeId, property, value)
-
-  private fun accepted(operation: DesignOperation) {
-    val application =
-      CollaborationReducer.apply(CollaborationState(document()), command(operation), validator)
-    assertIs<CommandOutcome.Accepted>(application.outcome, application.outcome.toString())
-  }
-
-  private fun rejected(operation: DesignOperation): CommandOutcome.Rejected {
-    val application =
-      CollaborationReducer.apply(CollaborationState(document()), command(operation), validator)
-    return assertIs<CommandOutcome.Rejected>(application.outcome)
-  }
-
-  private fun typed(type: String, value: String): JsonObject = buildJsonObject {
-    put("type", type)
-    put("value", value)
-  }
-
-  private fun image(vararg properties: Pair<String, JsonObject>) =
-    UiBuilderNode(
-      id = "photo",
-      componentId = "asset/image",
-      properties = JsonObject(properties.toMap()),
-    )
-
-  private fun command(vararg operations: DesignOperation): DesignCommand =
-    DesignCommand(
-      designId = "design",
-      operationId = "value-kind",
-      actorId = "actor-a",
-      clientId = "browser-a",
-      baseRevision = 0,
-      operations = operations.toList(),
-    )
-
-  private fun document(vararg extra: UiBuilderNode): UiBuilderDocument {
-    val text =
-      UiBuilderNode(
-        id = "text",
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to typed("string", "Hello"))),
-      )
-    val item = UiBuilderNode(id = "item", componentId = "m3/list-item")
-    val column =
-      UiBuilderNode(
-        id = "column",
-        componentId = "layout/column",
-        slots = mapOf("children" to listOf(text.id, item.id) + extra.map { it.id }),
-      )
-    return UiBuilderDocument(
-      schema = "compose-ui-builder-document/v1",
-      id = "design",
-      title = "Value kinds",
-      revision = 0,
-      catalogPin = JsonObject(emptyMap()),
-      environment = JsonObject(emptyMap()),
-      stateVariables = JsonObject(emptyMap()),
-      roots = listOf(column.id),
-      nodes = (listOf(column, text, item) + extra).associateBy { it.id },
-    )
-  }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val validator by lazy {
+  CapabilityPropertyWriteValidator(CapabilityValidator(catalog))
+}
+
+private fun set(nodeId: String, property: String, value: JsonObject) =
+  DesignOperation.SetProperty(nodeId, property, value)
+
+private fun accepted(operation: DesignOperation) {
+  val application =
+    CollaborationReducer.apply(CollaborationState(document()), command(operation), validator)
+  assertIs<CommandOutcome.Accepted>(application.outcome, application.outcome.toString())
+}
+
+private fun rejectedValueKindWriteRules(operation: DesignOperation): CommandOutcome.Rejected {
+  val application =
+    CollaborationReducer.apply(CollaborationState(document()), command(operation), validator)
+  return assertIs<CommandOutcome.Rejected>(application.outcome)
+}
+
+private fun typed(type: String, value: String): JsonObject = buildJsonObject {
+  put("type", type)
+  put("value", value)
+}
+
+private fun image(vararg properties: Pair<String, JsonObject>) =
+  UiBuilderNode(
+    id = "photo",
+    componentId = "asset/image",
+    properties = JsonObject(properties.toMap()),
+  )
+
+private fun command(vararg operations: DesignOperation): DesignCommand =
+  DesignCommand(
+    designId = "design",
+    operationId = "value-kind",
+    actorId = "actor-a",
+    clientId = "browser-a",
+    baseRevision = 0,
+    operations = operations.toList(),
+  )
+
+private fun document(vararg extra: UiBuilderNode): UiBuilderDocument {
+  val text =
+    UiBuilderNode(
+      id = "text",
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to typed("string", "Hello"))),
+    )
+  val item = UiBuilderNode(id = "item", componentId = "m3/list-item")
+  val column =
+    UiBuilderNode(
+      id = "column",
+      componentId = "layout/column",
+      slots = mapOf("children" to listOf(text.id, item.id) + extra.map { it.id }),
+    )
+  return UiBuilderDocument(
+    schema = "compose-ui-builder-document/v1",
+    id = "design",
+    title = "Value kinds",
+    revision = 0,
+    catalogPin = JsonObject(emptyMap()),
+    environment = JsonObject(emptyMap()),
+    stateVariables = JsonObject(emptyMap()),
+    roots = listOf(column.id),
+    nodes = (listOf(column, text, item) + extra).associateBy { it.id },
+  )
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

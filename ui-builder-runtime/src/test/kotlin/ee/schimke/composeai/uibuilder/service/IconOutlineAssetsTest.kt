@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.AssetBindingV1
 import ee.schimke.composeai.uibuilder.protocol.UploadedAssetSourceV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -11,26 +11,8 @@ import kotlin.test.assertTrue
  * The outline registry shares `assets` with uploaded images, kept apart only by a key prefix and a
  * media type, both pinned here.
  */
-class IconOutlineAssetsTest {
-
-  /** Comfortably above anything these cases add; the ceiling has its own test. */
-  private val CAP = 64
-
-  private val search = IconOutlineKeyV1("search")
-  private val path = "M120 120L840 120L840 840L120 840Z"
-
-  private fun upload(key: String) =
-    key to
-      AssetBindingV1(
-        mediaType = "image/png",
-        contentDigest = "sha256:${"0".repeat(64)}",
-        source = UploadedAssetSourceV1(storageKey = "sha256:${"0".repeat(64)}"),
-        widthPx = 32,
-        heightPx = 32,
-      )
-
-  @Test
-  fun `a key names the icon and every axis, defaults included`() {
+val IconOutlineAssetsTest by testSuite {
+  test("a key names the icon and every axis, defaults included") {
     assertEquals(
       "icon-outline/outlined/search@FILL0,GRAD0,opsz24,wght400",
       search.assetKey(),
@@ -57,8 +39,7 @@ class IconOutlineAssetsTest {
     )
   }
 
-  @Test
-  fun `path data round-trips through the binding`() {
+  test("path data round-trips through the binding") {
     val binding = IconOutlineAssets.binding(path)
     assertEquals(IconOutlineKeyV1.MEDIA_TYPE, binding.mediaType)
     assertEquals(path, IconOutlineAssets.pathData(binding))
@@ -68,15 +49,13 @@ class IconOutlineAssetsTest {
     assertNull(binding.heightPx)
   }
 
-  @Test
-  fun `an uploaded image is never read as an outline`() {
+  test("an uploaded image is never read as an outline") {
     assertNull(IconOutlineAssets.pathData(upload("logo").second))
     assertTrue(!IconOutlineAssets.isOutlineKey("logo"))
     assertTrue(IconOutlineAssets.isOutlineKey(search.assetKey()))
   }
 
-  @Test
-  fun `an icon that is drawn gets an outline, and nothing else is touched`() {
+  test("an icon that is drawn gets an outline, and nothing else is touched") {
     val stale = IconOutlineKeyV1("home")
     val assets = mapOf(upload("logo"), stale.assetKey() to IconOutlineAssets.binding("M0 0Z"))
 
@@ -88,8 +67,7 @@ class IconOutlineAssetsTest {
     assertEquals(assets.getValue("logo"), filled.getValue("logo"))
   }
 
-  @Test
-  fun `an outline nothing draws any more is kept, because undo needs it`() {
+  test("an outline nothing draws any more is kept, because undo needs it") {
     // The first version of this pruned it. Undo restores a node without restoring assets pruned
     // when it changed, so recreating the outline would need the resolver — and the documented
     // cold-cache case is exactly when there is none. Undo would then return a document that is
@@ -100,8 +78,7 @@ class IconOutlineAssetsTest {
     assertEquals("M0 0Z", IconOutlineAssets.pathData(filled.getValue(dropped.assetKey())))
   }
 
-  @Test
-  fun `nothing to add is the same map, not a copy`() {
+  test("nothing to add is the same map, not a copy") {
     // So a caller can tell "unchanged" by identity and leave the document alone, which is what
     // keeps a write touching no icon from producing a new assets map in a new revision.
     val assets = mapOf(search.assetKey() to IconOutlineAssets.binding(path))
@@ -112,8 +89,7 @@ class IconOutlineAssetsTest {
     )
   }
 
-  @Test
-  fun `an entry already present is not resolved again`() {
+  test("an entry already present is not resolved again") {
     val assets = mapOf(search.assetKey() to IconOutlineAssets.binding(path))
     var calls = 0
     val filled =
@@ -125,8 +101,7 @@ class IconOutlineAssetsTest {
     assertEquals(path, IconOutlineAssets.pathData(filled.getValue(search.assetKey())))
   }
 
-  @Test
-  fun `a host that cannot resolve keeps the pictures a design already had`() {
+  test("a host that cannot resolve keeps the pictures a design already had") {
     // The cold-cache case. Answering null must not erase a design's icons — that would turn one
     // offline write into a design that renders empty boxes everywhere afterwards.
     val existing = mapOf(search.assetKey() to IconOutlineAssets.binding(path))
@@ -138,8 +113,7 @@ class IconOutlineAssetsTest {
     assertEquals(1, kept.size, "an icon that could not be resolved simply has no entry yet")
   }
 
-  @Test
-  fun `additions stop at the design's asset ceiling`() {
+  test("additions stop at the design's asset ceiling") {
     // Keeping every outline is only safe while it is bounded. Change one node's icon enough times
     // and the additions alone would pass a limit that only the upload route enforces, and the next
     // image somebody tried to upload would be refused because of pictures nobody asked for.
@@ -156,3 +130,20 @@ class IconOutlineAssetsTest {
     assertTrue(full === filled)
   }
 }
+
+/** Comfortably above anything these cases add; the ceiling has its own test. */
+private val CAP = 64
+
+private val search = IconOutlineKeyV1("search")
+
+private val path = "M120 120L840 120L840 840L120 840Z"
+
+private fun upload(key: String) =
+  key to
+    AssetBindingV1(
+      mediaType = "image/png",
+      contentDigest = "sha256:${"0".repeat(64)}",
+      source = UploadedAssetSourceV1(storageKey = "sha256:${"0".repeat(64)}"),
+      widthPx = 32,
+      heightPx = 32,
+    )

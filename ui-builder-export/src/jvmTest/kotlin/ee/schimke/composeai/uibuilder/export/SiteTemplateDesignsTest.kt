@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.CatalogReferenceV1
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -16,27 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Regenerate after a template change: `UPDATE_SITE_DESIGNS=1 ./gradlew :ui-builder-export:jvmTest
  * --tests '*SiteTemplateDesignsTest*'`.
  */
-class SiteTemplateDesignsTest {
-
-  private val json = Json {
-    classDiscriminator = "type"
-    encodeDefaults = true
-    explicitNulls = true
-    ignoreUnknownKeys = true
-    prettyPrint = true
-    prettyPrintIndent = "  "
-  }
-
-  /** File name to (catalog, template, title). */
-  private val designs =
-    mapOf(
-      "wear-list" to Triple("wear-m3", "wear-list", "Wear list screen"),
-      "weather-widget" to
-        Triple("remote-m3", WearWidgetSample.Weather.templateId, WearWidgetSample.Weather.label),
-    )
-
-  @Test
-  fun `the site's template designs are what the catalogs' published templates seed`() {
+val SiteTemplateDesignsTest by testSuite {
+  test("the site's template designs are what the catalogs' published templates seed") {
     val root = repositoryRoot()
     val update = System.getenv("UPDATE_SITE_DESIGNS") != null
     val stale = mutableListOf<String>()
@@ -93,8 +74,25 @@ class SiteTemplateDesignsTest {
         ":ui-builder-export:jvmTest --tests '*SiteTemplateDesignsTest*'",
     )
   }
-
-  private fun repositoryRoot(): File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .first { File(it, "site/index.html").isFile }
 }
+
+private val json = Json {
+  classDiscriminator = "type"
+  encodeDefaults = true
+  explicitNulls = true
+  ignoreUnknownKeys = true
+  prettyPrint = true
+  prettyPrintIndent = "  "
+}
+
+/** File name to (catalog, template, title). */
+private val designs =
+  mapOf(
+    "wear-list" to Triple("wear-m3", "wear-list", "Wear list screen"),
+    "weather-widget" to
+      Triple("remote-m3", WearWidgetSample.Weather.templateId, WearWidgetSample.Weather.label),
+  )
+
+private fun repositoryRoot(): File =
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .first { File(it, "site/index.html").isFile }

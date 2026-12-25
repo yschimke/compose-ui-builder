@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.CatalogBenchmarkV1
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComposeSourceExportCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -12,26 +12,24 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-class CatalogOwnershipTest {
-
-  @Test
-  fun `unset is none, never all`() {
+val CatalogOwnershipTest by testSuite {
+  testSuite("unset is none, never all") {
     for (value in listOf(null, "", "  ", "none", "NONE")) {
-      assertTrue(CatalogOwnership.parse(value).isNone, "`$value`")
-      assertFalse(CatalogOwnership.parse(value).owns("wear-m3"), "`$value`")
+      test("'$value'") {
+        assertTrue(CatalogOwnership.parse(value).isNone, "`$value`")
+        assertFalse(CatalogOwnership.parse(value).owns("wear-m3"), "`$value`")
+      }
     }
   }
 
-  @Test
-  fun `all owns every catalog, including one this build has never heard of`() {
+  test("all owns every catalog, including one this build has never heard of") {
     val all = CatalogOwnership.parse("all")
     assertTrue(all.owns("wear-m3"))
     assertTrue(all.owns("some-future-catalog"))
     assertEquals("all", all.wireValue)
   }
 
-  @Test
-  fun `a list owns exactly what it names`() {
+  test("a list owns exactly what it names") {
     val some = CatalogOwnership.parse("wear-m3, remote-m3")
     assertTrue(some.owns("wear-m3"))
     assertTrue(some.owns("remote-m3"))
@@ -40,14 +38,12 @@ class CatalogOwnershipTest {
     assertEquals(some, CatalogOwnership.parse(some.wireValue))
   }
 
-  @Test
-  fun `a typo is refused rather than quietly owning nothing`() {
+  test("a typo is refused rather than quietly owning nothing") {
     assertFailsWith<IllegalArgumentException> { CatalogOwnership.parse("wear-m3,wear-m3") }
     assertFailsWith<IllegalArgumentException> { CatalogOwnership.parse("Wear M3") }
   }
 
-  @Test
-  fun `off the flag, routing is the built-in platform route`() {
+  test("off the flag, routing is the built-in platform route") {
     val wear = catalog("wear-m3", platform = "wear")
     assertEquals(
       CatalogExportRouting.Route.BuiltIn(UiBuilderCatalogPlatform.WEAR),
@@ -55,8 +51,7 @@ class CatalogOwnershipTest {
     )
   }
 
-  @Test
-  fun `an owned catalog is routed by its declaration and by nothing else`() {
+  test("an owned catalog is routed by its declaration and by nothing else") {
     val owned = CatalogOwnership.ALL
     assertEquals(
       CatalogExportRouting.Route.NotDeclared,
@@ -88,8 +83,7 @@ class CatalogOwnershipTest {
     )
   }
 
-  @Test
-  fun `only a declared route offers export to an owned catalog`() {
+  test("only a declared route offers export to an owned catalog") {
     assertFalse(
       CatalogExportRouting.exportsCompose(CatalogExportRouting.Route.NotDeclared) { true },
     )
@@ -101,31 +95,31 @@ class CatalogOwnershipTest {
       },
     )
   }
-
-  private fun catalog(
-    id: String,
-    platform: String = "mobile",
-    adapter: String? = null,
-    version: Int = 1,
-  ): CatalogCapabilityV1 =
-    CatalogCapabilityV1.Builder(
-        schema = "compose-ui-builder-capability/v1",
-        benchmark =
-          CatalogBenchmarkV1.Builder(
-              id = id,
-              sourceRevision = "source",
-              catalogSystemId = id,
-              catalogRevision = "revision",
-              nativeRuntimeId = "runtime",
-            )
-            .build(),
-        components = emptyList(),
-      )
-      .also {
-        it.statusSemantics = JsonObject(mapOf("platform" to JsonPrimitive(platform)))
-        it.composeSourceExport = adapter?.let {
-          ComposeSourceExportCapabilityV1.Builder(it, version).build()
-        }
-      }
-      .build()
 }
+
+private fun catalog(
+  id: String,
+  platform: String = "mobile",
+  adapter: String? = null,
+  version: Int = 1,
+): CatalogCapabilityV1 =
+  CatalogCapabilityV1.Builder(
+      schema = "compose-ui-builder-capability/v1",
+      benchmark =
+        CatalogBenchmarkV1.Builder(
+            id = id,
+            sourceRevision = "source",
+            catalogSystemId = id,
+            catalogRevision = "revision",
+            nativeRuntimeId = "runtime",
+          )
+          .build(),
+      components = emptyList(),
+    )
+    .also {
+      it.statusSemantics = JsonObject(mapOf("platform" to JsonPrimitive(platform)))
+      it.composeSourceExport = adapter?.let {
+        ComposeSourceExportCapabilityV1.Builder(it, version).build()
+      }
+    }
+    .build()

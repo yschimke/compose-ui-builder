@@ -1,6 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertContains
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -12,9 +12,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * A long press and a double tap on a layout are `combinedClickable`'s other two actions; touch
  * down, up and cancel are their own modifiers.
  */
-class RemoteCombinedClickExportTest {
-  @Test
-  fun `long press and double tap write combinedClickable`() {
+val RemoteCombinedClickExportTest by testSuite {
+  test("long press and double tap write combinedClickable") {
     val document =
       Json.decodeFromJsonElement<UiBuilderDocument>(
         Json.parseToJsonElement(
@@ -48,8 +47,7 @@ class RemoteCombinedClickExportTest {
     )
   }
 
-  @Test
-  fun `touch down, up and cancel write their modifiers after the click`() {
+  test("touch down, up and cancel write their modifiers after the click") {
     val document =
       Json.decodeFromJsonElement<UiBuilderDocument>(
         Json.parseToJsonElement(

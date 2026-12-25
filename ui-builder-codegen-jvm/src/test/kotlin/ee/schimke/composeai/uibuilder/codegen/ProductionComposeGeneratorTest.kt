@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.codegen
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.uibuilder.export.ScreenExportGate
 import ee.schimke.composeai.uibuilder.export.production.*
@@ -9,50 +10,8 @@ import java.nio.file.Path
 import kotlin.test.*
 import kotlinx.serialization.json.*
 
-class ProductionComposeGeneratorTest {
-  private val consumer = Path.of(System.getProperty("consumerProject"))
-  private val records =
-    listOf("compose-foundation-components-v1.json", "m3-catalog-components-v1.json").map {
-      Path.of(System.getProperty("fixtureRecords")).resolve(it)
-    }
-  private val digest = ProductionGenerationCli.recordDigest(records)
-  private val inputs =
-    listOf("Library.uid", "Queue.uid", "components/EpisodeCard.uid", "models/LibraryModels.uid")
-      .map { name ->
-        val relative = "src/main/ui/$name"
-        ProductionInput(
-          relative,
-          ProductionUidFiles.decode(Files.readString(consumer.resolve(relative))),
-        )
-      }
-  private val record = Json {
-    ignoreUnknownKeys = true
-  }
-    .let { json ->
-      val decoded = records.map {
-        json.decodeFromString(ComponentRecordFile.serializer(), Files.readString(it))
-      }
-      decoded
-        .first()
-        .newBuilder()
-        .also { b -> b.components = decoded.flatMap { it.components } }
-        .build()
-    }
-
-  private fun generate(inputs: List<ProductionInput> = this.inputs, digest: String = this.digest) =
-    ProductionComposeGenerator.generate(
-      assertIs<ProductionContractResult.Valid>(ProductionContractValidator.validate(inputs))
-        .contract,
-      record,
-      digest,
-    )
-
-  private fun editScreen(change: (ProductionUidFile) -> ProductionUidFile) = inputs.map {
-    if (it.path.endsWith("/Library.uid")) it.copy(file = change(it.file)) else it
-  }
-
-  @Test
-  fun `shared component body lives once in its own file with stable public APIs`() {
+val ProductionComposeGeneratorTest by testSuite {
+  test("shared component body lives once in its own file with stable public APIs") {
     val files = generate()
     assertEquals(
       listOf(
@@ -106,10 +65,9 @@ class ProductionComposeGeneratorTest {
     assertEquals(files.first(), fewerReads.first())
   }
 
-  @Test
-  fun `catalog drift and incomplete interactive output fail explicitly`() {
+  test("catalog drift and incomplete interactive output fail explicitly") {
     assertContains(
-      assertFailsWith<IllegalArgumentException> { generate(digest = "different") }.message!!,
+      assertFailsWith<IllegalArgumentException> { generate(catalogDigest = "different") }.message!!,
       "catalogDigest",
     )
     assertContains(
@@ -131,8 +89,7 @@ class ProductionComposeGeneratorTest {
     )
   }
 
-  @Test
-  fun `callbacks are required API parameters and mapped payloads are forwarded`() {
+  test("callbacks are required API parameters and mapped payloads are forwarded") {
     val files = generate()
     val screen = files.single { it.path.endsWith("LibraryScreen.kt") }.source
     val component = files.single { it.path.endsWith("EpisodeCard.kt") }.source
@@ -159,8 +116,7 @@ class ProductionComposeGeneratorTest {
     )
   }
 
-  @Test
-  fun `payload-free callbacks and complete model payloads retain their declared types`() {
+  test("payload-free callbacks and complete model payloads retain their declared types") {
     data class Case(
       val payload: ProductionType?,
       val path: List<String>?,
@@ -202,8 +158,7 @@ class ProductionComposeGeneratorTest {
     }
   }
 
-  @Test
-  fun `invalid event contracts refuse before generation`() {
+  test("invalid event contracts refuse before generation") {
     fun checkIssue(code: String, change: (ProductionEntryPoint) -> ProductionEntryPoint) {
       val changed = inputs.map { input ->
         if (input.path.endsWith("EpisodeCard.uid"))
@@ -239,29 +194,30 @@ class ProductionComposeGeneratorTest {
     assertTrue(result.issues.any { it.code == "COMPONENT_EVENT_MISMATCH" })
   }
 
-  @Test
-  fun `a callback cannot target a value or composable slot`() {
+  testSuite("a callback cannot target a value or composable slot") {
     for (property in listOf("enabled", "content", "missing")) {
-      val changed = inputs.map { input ->
-        if (input.path.endsWith("EpisodeCard.uid")) {
-          val entry = input.file.entryPoint!!
-          input.copy(
-            file =
-              input.file.copy(
-                entryPoint =
-                  entry.copy(
-                    eventBindings = listOf(entry.eventBindings.single().copy(property = property)),
-                  ),
-              ),
-          )
-        } else input
+      test(property) {
+        val changed = inputs.map { input ->
+          if (input.path.endsWith("EpisodeCard.uid")) {
+            val entry = input.file.entryPoint!!
+            input.copy(
+              file =
+                input.file.copy(
+                  entryPoint =
+                    entry.copy(
+                      eventBindings =
+                        listOf(entry.eventBindings.single().copy(property = property)),
+                    ),
+                ),
+            )
+          } else input
+        }
+        assertFailsWith<IllegalArgumentException>(property) { generate(changed) }
       }
-      assertFailsWith<IllegalArgumentException>(property) { generate(changed) }
     }
   }
 
-  @Test
-  fun `design bindings that are not declared reads are refused`() {
+  test("design bindings that are not declared reads are refused") {
     val collision = editScreen { file ->
       val design = file.design!!
       val root = design.nodes.getValue("root")
@@ -297,8 +253,7 @@ class ProductionComposeGeneratorTest {
     )
   }
 
-  @Test
-  fun `ordinary export remains one file without production data parameters`() {
+  test("ordinary export remains one file without production data parameters") {
     val design = inputs.single { it.path.endsWith("EpisodeCard.uid") }.file.design!!
     val literal =
       design.copy(
@@ -350,15 +305,7 @@ class ProductionComposeGeneratorTest {
     assertTrue(refused.reasons.any { "outside a component or loop" in it })
   }
 
-  private fun dynamicInputs(): List<ProductionInput> =
-    inputs +
-      listOf("DynamicLibrary.uid", "models/DynamicModels.uid").map { name ->
-        val path = "src/main/ui/$name"
-        ProductionInput(path, ProductionUidFiles.decode(Files.readString(consumer.resolve(path))))
-      }
-
-  @Test
-  fun `nullable and keyed placements use declared scopes and deterministic stateless wrappers`() {
+  test("nullable and keyed placements use declared scopes and deterministic stateless wrappers") {
     val inputs = dynamicInputs()
     val files = generate(inputs)
     assertEquals(files, generate(inputs.reversed()))
@@ -376,8 +323,7 @@ class ProductionComposeGeneratorTest {
     }
   }
 
-  @Test
-  fun `missing fallbacks keys branches and invalid item paths refuse before generation`() {
+  test("missing fallbacks keys branches and invalid item paths refuse before generation") {
     fun check(code: String, change: (ProductionEntryPoint) -> ProductionEntryPoint) {
       val inputs =
         dynamicInputs().map { input ->
@@ -428,8 +374,7 @@ class ProductionComposeGeneratorTest {
     }
   }
 
-  @Test
-  fun `fallback literals are typed and nullable items are refused`() {
+  test("fallback literals are typed and nullable items are refused") {
     fun scalarInputs(type: ScalarType, fallback: JsonPrimitive) =
       dynamicInputs().map { input ->
         input.copy(
@@ -522,8 +467,7 @@ class ProductionComposeGeneratorTest {
     assertTrue(invalid.issues.any { it.code == "COMPONENT_INPUT_MISMATCH" })
   }
 
-  @Test
-  fun `output replacement removes stale files and protects handwritten sources`() {
+  test("output replacement removes stale files and protects handwritten sources") {
     val root = Files.createTempDirectory("uid-output-test").toRealPath()
     try {
       val output = root.resolve("build/generated/uiBuilder")
@@ -551,3 +495,62 @@ class ProductionComposeGeneratorTest {
     }
   }
 }
+
+private val consumer by lazy {
+  Path.of(System.getProperty("consumerProject"))
+}
+
+private val records by lazy {
+  listOf("compose-foundation-components-v1.json", "m3-catalog-components-v1.json").map {
+    Path.of(System.getProperty("fixtureRecords")).resolve(it)
+  }
+}
+
+private val digest by lazy {
+  ProductionGenerationCli.recordDigest(records)
+}
+
+private val inputs by lazy {
+  listOf("Library.uid", "Queue.uid", "components/EpisodeCard.uid", "models/LibraryModels.uid")
+    .map { name ->
+      val relative = "src/main/ui/$name"
+      ProductionInput(
+        relative,
+        ProductionUidFiles.decode(Files.readString(consumer.resolve(relative))),
+      )
+    }
+}
+
+private val record by lazy {
+  Json {
+    ignoreUnknownKeys = true
+  }
+    .let { json ->
+      val decoded = records.map {
+        json.decodeFromString(ComponentRecordFile.serializer(), Files.readString(it))
+      }
+      decoded
+        .first()
+        .newBuilder()
+        .also { b -> b.components = decoded.flatMap { it.components } }
+        .build()
+    }
+}
+
+private fun generate(from: List<ProductionInput> = inputs, catalogDigest: String = digest) =
+  ProductionComposeGenerator.generate(
+    assertIs<ProductionContractResult.Valid>(ProductionContractValidator.validate(from)).contract,
+    record,
+    catalogDigest,
+  )
+
+private fun editScreen(change: (ProductionUidFile) -> ProductionUidFile) = inputs.map {
+  if (it.path.endsWith("/Library.uid")) it.copy(file = change(it.file)) else it
+}
+
+private fun dynamicInputs(): List<ProductionInput> =
+  inputs +
+    listOf("DynamicLibrary.uid", "models/DynamicModels.uid").map { name ->
+      val path = "src/main/ui/$name"
+      ProductionInput(path, ProductionUidFiles.decode(Files.readString(consumer.resolve(path))))
+    }

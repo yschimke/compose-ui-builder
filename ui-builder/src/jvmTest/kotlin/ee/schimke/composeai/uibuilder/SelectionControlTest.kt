@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.capability.CapabilityValidator
 import ee.schimke.composeai.uibuilder.codegen.COMPOSE_EMITTED_CLICK_COMPONENTS
@@ -11,7 +12,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -27,47 +27,23 @@ import kotlinx.serialization.json.jsonPrimitive
  * binding twice, so the risk is renderer and exporter reading the binding differently. Both
  * asserted against one document.
  */
-class SelectionControlTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
+val SelectionControlTest by testSuite {
+  testSuite("both arrive checked and leave a valid document") {
+    for (componentId in listOf("m3/checkbox", "m3/switch")) {
+      test(componentId) {
+        val (state, nodeId) = insert(componentId, document)
+        val node = state.document.nodes.getValue(nodeId)
 
-  /** The same design with one flag declared, which is the only thing a bound control needs. */
-  private val withFlag =
-    document.copy(
-      stateVariables =
-        JsonObject(
-          document.stateVariables +
-            ("notify" to
-              JsonObject(
-                mapOf(
-                  "type" to JsonPrimitive("flag"),
-                  "initialValue" to JsonPrimitive(false),
-                  "persistence" to JsonPrimitive("preview"),
-                ),
-              )),
-        ),
-    )
-
-  @Test
-  fun `both arrive checked and leave a valid document`() {
-    listOf("m3/checkbox", "m3/switch").forEach { componentId ->
-      val (state, nodeId) = insert(componentId, document)
-      val node = state.document.nodes.getValue(nodeId)
-
-      // Material draws an unchecked box as an empty square and an off switch as a grey pill, so an
-      // unseeded drop reads as neither control.
-      assertEquals("true", node.stringProperty("checked"), componentId)
-      assertEquals(emptyList(), CapabilityValidator(catalog).validate(state.document).issues)
+        // Material draws an unchecked box as an empty square and an off switch as a grey pill, so
+        // an
+        // unseeded drop reads as neither control.
+        assertEquals("true", node.stringProperty("checked"), componentId)
+        assertEquals(emptyList(), CapabilityValidator(catalog).validate(state.document).issues)
+      }
     }
   }
 
-  @Test
-  fun `both export as the Material call with the design's own checked value`() {
+  test("both export as the Material call with the design's own checked value") {
     val checkbox = exportOf("m3/checkbox")
     val switch = exportOf("m3/switch")
 
@@ -85,8 +61,7 @@ class SelectionControlTest {
    * The bound case: renderer and exporter must agree, or the canvas ticks while the generated
    * screen never changes.
    */
-  @Test
-  fun `a checkbox bound to a flag toggles it in the export and reads it on the canvas`() {
+  test("a checkbox bound to a flag toggles it in the export and reads it on the canvas") {
     val initial = reducer.initial(withFlag, selectedNodeId = "main-background")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/checkbox"))
     val inserted =
@@ -126,8 +101,7 @@ class SelectionControlTest {
    * A bare read (what "Bind to state" writes for a Boolean) is two-way: the control's
    * `onCheckedChange` writes back, no `toggle` needed.
    */
-  @Test
-  fun `a checkbox bound whole to a flag is two-way bound in the export`() {
+  test("a checkbox bound whole to a flag is two-way bound in the export") {
     val (inserted, nodeId) = insert("m3/checkbox", withFlag)
     val bound =
       reducer.reduce(
@@ -148,8 +122,7 @@ class SelectionControlTest {
   }
 
   /** A `toggle` the author already added writes the flag once; the write back steps aside. */
-  @Test
-  fun `an authored toggle of the bound flag is not doubled by the write back`() {
+  test("an authored toggle of the bound flag is not doubled by the write back") {
     val initial = reducer.initial(withFlag, selectedNodeId = "main-background")
     val target = requireNotNull(reducer.dropTarget(initial, "m3/switch"))
     val inserted =
@@ -178,8 +151,7 @@ class SelectionControlTest {
   }
 
   /** A checkbox authored before the names were made consistent carries `click`, and still works. */
-  @Test
-  fun `a legacy click binding on a checkbox still exports its actions`() {
+  test("a legacy click binding on a checkbox still exports its actions") {
     val (inserted, nodeId) = insert("m3/checkbox", withFlag)
     val node = inserted.document.nodes.getValue(nodeId)
     val legacy =
@@ -196,26 +168,59 @@ class SelectionControlTest {
     val source = CapabilityComposeCodeExporter.export(legacy, catalog).requireSource()
     assertTrue("onCheckedChange = { notify = !notify }" in source, source)
   }
-
-  private fun exportOf(componentId: String): String {
-    val (state, _) = insert(componentId, document)
-    return CapabilityComposeCodeExporter.export(state.document, catalog).requireSource()
-  }
-
-  private fun insert(
-    componentId: String,
-    source: UiBuilderDocument,
-  ): Pair<UiBuilderEditorState, String> {
-    val initial = reducer.initial(source, selectedNodeId = "main-background")
-    val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
-    val inserted =
-      reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
-    assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, "$componentId: ${inserted.lastOutcome}")
-    return inserted to assertNotNull(inserted.selectedNodeId)
-  }
-
-  private fun UiBuilderNode.stringProperty(name: String): String =
-    (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+/** The same design with one flag declared, which is the only thing a bound control needs. */
+private val withFlag by lazy {
+  document.copy(
+    stateVariables =
+      JsonObject(
+        document.stateVariables +
+          ("notify" to
+            JsonObject(
+              mapOf(
+                "type" to JsonPrimitive("flag"),
+                "initialValue" to JsonPrimitive(false),
+                "persistence" to JsonPrimitive("preview"),
+              ),
+            )),
+      ),
+  )
+}
+
+private fun exportOf(componentId: String): String {
+  val (state, _) = insert(componentId, document)
+  return CapabilityComposeCodeExporter.export(state.document, catalog).requireSource()
+}
+
+private fun insert(
+  componentId: String,
+  source: UiBuilderDocument,
+): Pair<UiBuilderEditorState, String> {
+  val initial = reducer.initial(source, selectedNodeId = "main-background")
+  val target = requireNotNull(reducer.dropTarget(initial, componentId)) { componentId }
+  val inserted = reducer.reduce(initial, UiBuilderEditorEvent.InsertComponent(componentId, target))
+  assertIs<CommandOutcome.Accepted>(inserted.lastOutcome, "$componentId: ${inserted.lastOutcome}")
+  return inserted to assertNotNull(inserted.selectedNodeId)
+}
+
+private fun UiBuilderNode.stringProperty(name: String): String =
+  (properties.getValue(name) as JsonObject).getValue("value").jsonPrimitive.content
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

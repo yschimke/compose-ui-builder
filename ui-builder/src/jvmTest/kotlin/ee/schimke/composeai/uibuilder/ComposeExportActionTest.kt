@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.codegen.COMPOSE_EMITTED_CLICK_COMPONENTS
 import ee.schimke.composeai.uibuilder.codegen.CapabilityComposeCodeExporter
@@ -7,7 +8,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderDocument
 import ee.schimke.composeai.uibuilder.export.UiBuilderNode
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -23,59 +23,8 @@ import kotlinx.serialization.json.jsonObject
  * The editor can author `toggle` and `set`, and the exporter must emit them rather than a
  * `TODO("Unsupported action …")` that throws when pressed.
  */
-class ComposeExportActionTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val fixture =
-    UiBuilderReducer.replay(
-        Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
-      )
-      .document
-
-  private fun literal(type: String, value: JsonPrimitive) =
-    JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
-
-  private fun documentWith(actions: List<JsonElement>): UiBuilderDocument {
-    val button =
-      UiBuilderNode(
-        id = "toggle-button",
-        componentId = "m3/button",
-        properties = JsonObject(mapOf("style" to literal("enum", JsonPrimitive("filled")))),
-        slots = mapOf("content" to listOf("toggle-label")),
-        eventBindings = JsonObject(mapOf("click" to JsonArray(actions))),
-      )
-    val label =
-      UiBuilderNode(
-        id = "toggle-label",
-        componentId = "m3/text",
-        properties = JsonObject(mapOf("text" to literal("string", JsonPrimitive("Press")))),
-      )
-    return fixture.copy(
-      roots = listOf(button.id),
-      nodes = mapOf(button.id to button, label.id to label),
-      stateVariables =
-        JsonObject(
-          mapOf(
-            "expanded" to
-              JsonObject(
-                mapOf(
-                  "type" to JsonPrimitive("value"),
-                  "valueType" to JsonPrimitive("bool"),
-                  "initialValue" to JsonPrimitive(false),
-                  "persistence" to JsonPrimitive("preview"),
-                ),
-              ),
-          ),
-        ),
-    )
-  }
-
-  private fun exportOf(actions: List<JsonObject>): String {
-    val result = CapabilityComposeCodeExporter.export(documentWith(actions), catalog)
-    return assertNotNull(result.source, result.diagnostics.joinToString { it.message })
-  }
-
-  @Test
-  fun `toggle flips the boolean the document declares`() {
+val ComposeExportActionTest by testSuite {
+  test("toggle flips the boolean the document declares") {
     val source =
       exportOf(
         listOf(
@@ -95,8 +44,7 @@ class ComposeExportActionTest {
     )
   }
 
-  @Test
-  fun `set is an assignment, and its value keeps the declared type`() {
+  test("set is an assignment, and its value keeps the declared type") {
     val source =
       exportOf(
         listOf(
@@ -116,8 +64,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("expanded = \"true\""), source)
   }
 
-  @Test
-  fun `navigatePage is an exported host callback rather than a throwing TODO`() {
+  test("navigatePage is an exported host callback rather than a throwing TODO") {
     val source =
       exportOf(
         listOf(
@@ -135,8 +82,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("Unsupported action navigatePage"), source)
   }
 
-  @Test
-  fun `a host action is handed to the screen's caller, which is the host`() {
+  test("a host action is handed to the screen's caller, which is the host") {
     fun hostAction(name: String, value: JsonPrimitive?) =
       JsonObject(
         buildMap {
@@ -165,8 +111,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("Unsupported action hostAction"), source)
   }
 
-  @Test
-  fun `an assignment a declared type cannot hold is refused rather than emitted`() {
+  test("an assignment a declared type cannot hold is refused rather than emitted") {
     // `eventBindings` arrives from other clients too; `expanded` is declared `bool`, and values it
     // can't hold must be refused (export validation doesn't read `stateVariables`).
     listOf(JsonPrimitive("yes"), JsonPrimitive(3), JsonNull).forEach { bad ->
@@ -190,8 +135,7 @@ class ComposeExportActionTest {
     }
   }
 
-  @Test
-  fun `a quoted flag is not a flag`() {
+  test("a quoted flag is not a flag") {
     // `booleanOrNull` ignores quoting, so the check must read the quoting: `"true"` is not a flag.
     val source =
       exportOf(
@@ -209,8 +153,7 @@ class ComposeExportActionTest {
     assertTrue(source.lineSequence().first { "onClick" in it }.contains("TODO("), source)
   }
 
-  @Test
-  fun `every action in a handler is emitted, not just the first`() {
+  test("every action in a handler is emitted, not just the first") {
     // A handler runs its actions in order as a unit, as the renderer dispatches it; export must
     // emit all of them.
     val source =
@@ -232,8 +175,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("expanded = !expanded; expanded = false"), source)
   }
 
-  @Test
-  fun `a toggle against a non-boolean variable refuses rather than emitting broken source`() {
+  test("a toggle against a non-boolean variable refuses rather than emitting broken source") {
     val document =
       documentWith(
           listOf(
@@ -265,15 +207,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("TODO(\"toggle needs a boolean state variable\")"), source)
   }
 
-  private fun documentDeclaring(
-    variable: String,
-    declaration: JsonObject,
-    actions: List<JsonObject>,
-  ): UiBuilderDocument =
-    documentWith(actions).copy(stateVariables = JsonObject(mapOf(variable to declaration)))
-
-  @Test
-  fun `a text variable holding the word true is still a String`() {
+  test("a text variable holding the word true is still a String") {
     // `booleanOrNull` ignores quoting, so a quoted `"true"` must not make `caption` a Boolean.
     val document =
       documentDeclaring(
@@ -303,8 +237,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("!caption"), source)
   }
 
-  @Test
-  fun `a nullable variable declares its type rather than inferring Nothing`() {
+  test("a nullable variable declares its type rather than inferring Nothing") {
     // `mutableStateOf(null)` infers `MutableState<Nothing?>`, which rejects every later
     // assignment. The declaration says what the variable holds, so the export writes it out.
     val document =
@@ -338,8 +271,7 @@ class ComposeExportActionTest {
     )
   }
 
-  @Test
-  fun `clearing a variable the document declares non-nullable refuses`() {
+  test("clearing a variable the document declares non-nullable refuses") {
     val document =
       documentDeclaring(
         "selectedDay",
@@ -369,8 +301,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("else null"), source)
   }
 
-  @Test
-  fun `an unsupported action is reported wherever it sits in the handler`() {
+  test("an unsupported action is reported wherever it sits in the handler") {
     // The diagnostic covers every action, not just the first.
     val result =
       CapabilityComposeCodeExporter.export(
@@ -397,8 +328,7 @@ class ComposeExportActionTest {
     )
   }
 
-  @Test
-  fun `toggling a nullable flag matches what the preview does with null`() {
+  test("toggling a nullable flag matches what the preview does with null") {
     // `!` doesn't apply to `Boolean?`; like the renderer, null toggles to true.
     val document =
       documentDeclaring(
@@ -422,8 +352,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("flag = !(flag ?: false)"), source)
   }
 
-  @Test
-  fun `a malformed later action is a diagnostic rather than an exception`() {
+  test("a malformed later action is a diagnostic rather than an exception") {
     // A malformed entry behind a valid first action must produce the diagnostic, not throw out of
     // export().
     val result =
@@ -447,8 +376,7 @@ class ComposeExportActionTest {
     )
   }
 
-  @Test
-  fun `an integer state and the values compared against it are the same Kotlin type`() {
+  test("an integer state and the values compared against it are the same Kotlin type") {
     // Integer literals are unsuffixed `Int`s, so variables must be declared `Int`, not `Long`.
     val document =
       documentDeclaring(
@@ -479,8 +407,7 @@ class ComposeExportActionTest {
     assertFalse(source.contains("Long"), source)
   }
 
-  @Test
-  fun `a float variable seeded with a whole number still declares a Double`() {
+  test("a float variable seeded with a whole number still declares a Double") {
     val document =
       documentDeclaring(
         "ratio",
@@ -501,8 +428,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("var ratio: Double by remember { mutableStateOf(1.0) }"), source)
   }
 
-  @Test
-  fun `a float variable keeps the value it was declared with`() {
+  test("a float variable keeps the value it was declared with") {
     // Literals are spelled from the authored JSON text, not `toLong()` (which saturates `1e20`).
     listOf(
         JsonPrimitive(1e20) to "1.0E20",
@@ -534,8 +460,7 @@ class ComposeExportActionTest {
       }
   }
 
-  @Test
-  fun `a malformed declaration is a diagnostic rather than an exception`() {
+  test("a malformed declaration is a diagnostic rather than an exception") {
     // `stateVariables` is unvalidated, so malformed `nullable`/`valueType` must yield diagnostics,
     // not exceptions.
     val document =
@@ -558,8 +483,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("var odd: String by remember"), source)
   }
 
-  @Test
-  fun `a later action naming an undeclared variable does not export as an assignment`() {
+  test("a later action naming an undeclared variable does not export as an assignment") {
     val result =
       CapabilityComposeCodeExporter.export(
         documentWith(
@@ -584,8 +508,7 @@ class ComposeExportActionTest {
     assertTrue(source.contains("Undeclared state variable"), source)
   }
 
-  @Test
-  fun `only components whose click the exporter emits are offered for action insertion`() {
+  test("only components whose click the exporter emits are offered for action insertion") {
     // Click wiring is offered only for components whose emitter takes an onClick; others would lose
     // the interaction on export (UNEMITTED_EVENT).
     val reducer = UiBuilderEditorReducer(catalog)
@@ -617,6 +540,68 @@ class ComposeExportActionTest {
     )
     assertFalse(candidates.contains("m3/text"), candidates.toString())
   }
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
 }
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val fixture by lazy {
+  UiBuilderReducer.replay(
+      Json.parseToJsonElement(resource("/jetcaster-discover-operations-v1.json")).jsonObject,
+    )
+    .document
+}
+
+private fun literal(type: String, value: JsonPrimitive) =
+  JsonObject(mapOf("type" to JsonPrimitive(type), "value" to value))
+
+private fun documentWith(actions: List<JsonElement>): UiBuilderDocument {
+  val button =
+    UiBuilderNode(
+      id = "toggle-button",
+      componentId = "m3/button",
+      properties = JsonObject(mapOf("style" to literal("enum", JsonPrimitive("filled")))),
+      slots = mapOf("content" to listOf("toggle-label")),
+      eventBindings = JsonObject(mapOf("click" to JsonArray(actions))),
+    )
+  val label =
+    UiBuilderNode(
+      id = "toggle-label",
+      componentId = "m3/text",
+      properties = JsonObject(mapOf("text" to literal("string", JsonPrimitive("Press")))),
+    )
+  return fixture.copy(
+    roots = listOf(button.id),
+    nodes = mapOf(button.id to button, label.id to label),
+    stateVariables =
+      JsonObject(
+        mapOf(
+          "expanded" to
+            JsonObject(
+              mapOf(
+                "type" to JsonPrimitive("value"),
+                "valueType" to JsonPrimitive("bool"),
+                "initialValue" to JsonPrimitive(false),
+                "persistence" to JsonPrimitive("preview"),
+              ),
+            ),
+        ),
+      ),
+  )
+}
+
+private fun exportOf(actions: List<JsonObject>): String {
+  val result = CapabilityComposeCodeExporter.export(documentWith(actions), catalog)
+  return assertNotNull(result.source, result.diagnostics.joinToString { it.message })
+}
+
+private fun documentDeclaring(
+  variable: String,
+  declaration: JsonObject,
+  actions: List<JsonObject>,
+): UiBuilderDocument =
+  documentWith(actions).copy(stateVariables = JsonObject(mapOf(variable to declaration)))
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

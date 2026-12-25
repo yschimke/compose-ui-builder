@@ -1,8 +1,8 @@
 package ee.schimke.composeai.uibuilder.capability
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.SyntheticCatalogs
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -15,20 +15,8 @@ import kotlinx.serialization.json.jsonObject
  * catalog, and keeps it, so a stored design holding a drawing still validates and opens. Its insert
  * panel offers only what the format writes: Kobento component JSON refuses a drawing.
  */
-class DocumentFormatPaletteTest {
-  private val template = SyntheticCatalogs.remote.components.first()
-
-  private fun catalog(statusSemantics: String) =
-    SyntheticCatalogs.remote.copy(
-      statusSemantics = Json.parseToJsonElement(statusSemantics).jsonObject,
-      components =
-        listOf("kobento/button", "layout/column", "draw/rect", "asset/image").map {
-          template.copy(componentId = it)
-        },
-    )
-
-  @Test
-  fun `a declared format's palette offers what it writes, and the catalog keeps the rest`() {
+val DocumentFormatPaletteTest by testSuite {
+  test("a declared format's palette offers what it writes, and the catalog keeps the rest") {
     val kobento = catalog("""{"kobento":{}}""")
     assertEquals(setOf("draw/rect", "asset/image"), kobento.paletteHiddenComponentIds)
     assertEquals(
@@ -38,8 +26,7 @@ class DocumentFormatPaletteTest {
     assertTrue("draw/rect" in kobento.componentsById)
   }
 
-  @Test
-  fun `a declared format's thumbnail is centred by its frame, with values its params accept`() {
+  test("a declared format's thumbnail is centred by its frame, with values its params accept") {
     val box = SyntheticCatalogs.remote.componentsById.getValue("layout/box")
     val gauge =
       template.copy(
@@ -85,9 +72,21 @@ class DocumentFormatPaletteTest {
     )
   }
 
-  @Test
-  fun `a catalog with no document format hides nothing for one`() {
+  test("a catalog with no document format hides nothing for one") {
     val compose = catalog("""{"platform":"mobile"}""")
     assertTrue(compose.paletteComponents.any { it.componentId == "draw/rect" })
   }
 }
+
+private val template by lazy {
+  SyntheticCatalogs.remote.components.first()
+}
+
+private fun catalog(statusSemantics: String) =
+  SyntheticCatalogs.remote.copy(
+    statusSemantics = Json.parseToJsonElement(statusSemantics).jsonObject,
+    components =
+      listOf("kobento/button", "layout/column", "draw/rect", "asset/image").map {
+        template.copy(componentId = it)
+      },
+  )

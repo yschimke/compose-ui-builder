@@ -1,13 +1,12 @@
 package ee.schimke.composeai.uibuilder
 
-import kotlin.test.Test
+import de.infix.testBalloon.framework.core.testSuite
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-class ProductionUiBuilderPreviewTest {
-  @Test
-  fun `production preview reads a pinned catalog's frame adapter`() {
+val ProductionUiBuilderPreviewTest by testSuite {
+  test("production preview reads a pinned catalog's frame adapter") {
     val document =
       decodeProductionRendererDocument(
         """{"schema":"compose-ui-builder-document/v1-candidate","id":"wear","title":"Wear","revision":0,"catalogPin":{"systemId":"wear-m3"},"environment":{},"stateVariables":{},"roots":[],"nodes":{}}""",
@@ -21,8 +20,9 @@ class ProductionUiBuilderPreviewTest {
     )
   }
 
-  @Test
-  fun `production preview decodes a 99 node projected saved document without dropping typed data`() {
+  test(
+    "production preview decodes a 99 node projected saved document without dropping typed data",
+  ) {
     val nodes =
       (1..99).joinToString(",") { index ->
         "\"text-$index\":{" +

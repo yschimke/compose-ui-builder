@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.remotecompose.json.RemoteComposeJson
 import kotlin.test.*
 
@@ -7,9 +8,8 @@ import kotlin.test.*
  * What the recipe engine writes compiles with the released authoring-JSON compiler, as the server
  * compiles it. Whether a recipe matches its component is the owning catalog's test.
  */
-class RemoteJsonRecipeCompileTest {
-  @Test
-  fun `recipe output compiles`() {
+val RemoteJsonRecipeCompileTest by testSuite {
+  test("recipe output compiles") {
     listOf(
         remoteM3CaptureCard(),
         remoteM3CaptureCard(density = 2),
@@ -24,8 +24,7 @@ class RemoteJsonRecipeCompileTest {
       }
   }
 
-  @Test
-  fun `ha-cards shaped recipe output compiles`() {
+  test("ha-cards shaped recipe output compiles") {
     haCardsFixtures().forEach { document ->
       val result = RemoteDocumentJsonExporter.export(document, haCardsRecipeBook)
       assertIs<RemoteDocumentJsonExporter.Result.Emitted>(result, "${document.id}: $result")

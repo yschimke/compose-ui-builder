@@ -1,7 +1,7 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -9,17 +9,14 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-class AdaptiveWearWidgetTest {
-  private val adaptive =
-    AdaptiveWearWidget.newDocument("meeting", JsonObject(emptyMap()), JsonObject(emptyMap()))
+val AdaptiveWearWidgetTest by testSuite {
 
   /**
    * The seed is created against the published `remote-m3` catalog, which has
    * `remote-m3/remote-text` and no `m3/text`. The container is a policy builtin and layout ids are
    * donated by the runtime, so both are left out.
    */
-  @Test
-  fun `the seed names only components the published catalog declares`() {
+  test("the seed names only components the published catalog declares") {
     val published =
       Json.parseToJsonElement(fixture("remote-m3-published-v1.json").readText()) as JsonObject
     val components =
@@ -35,8 +32,7 @@ class AdaptiveWearWidgetTest {
     assertEquals(emptySet(), named - components, "not in the published remote-m3 catalog")
   }
 
-  @Test
-  fun `Large keeps every slot in a column`() {
+  test("Large keeps every slot in a column") {
     val large = AdaptiveWearWidget.resolve(adaptive, WearWidgetScaffoldSize.Large)
     val root = large.nodes.getValue(large.roots.single())
 
@@ -51,8 +47,7 @@ class AdaptiveWearWidgetTest {
     )
   }
 
-  @Test
-  fun `Small keeps the headline and action in a row and drops the supporting subtree`() {
+  test("Small keeps the headline and action in a row and drops the supporting subtree") {
     val small = AdaptiveWearWidget.resolve(adaptive, WearWidgetScaffoldSize.Small)
     val root = small.nodes.getValue(small.roots.single())
 
@@ -66,17 +61,17 @@ class AdaptiveWearWidgetTest {
     assertTrue("adaptive-action-label" in small.nodes, "a visible slot lost its subtree")
   }
 
-  @Test
-  fun `the container keeps its id and its own properties through resolution`() {
-    WearWidgetScaffoldSize.entries.forEach { size ->
-      val resolved = AdaptiveWearWidget.resolve(adaptive, size)
-      val root = resolved.nodes.getValue("wear-widget-adaptive")
-      assertEquals(adaptive.nodes.getValue("wear-widget-adaptive").properties, root.properties)
+  testSuite("the container keeps its id and its own properties through resolution") {
+    for (size in WearWidgetScaffoldSize.entries) {
+      test("$size") {
+        val resolved = AdaptiveWearWidget.resolve(adaptive, size)
+        val root = resolved.nodes.getValue("wear-widget-adaptive")
+        assertEquals(adaptive.nodes.getValue("wear-widget-adaptive").properties, root.properties)
+      }
     }
   }
 
-  @Test
-  fun `a synthesized node never takes an id the design already uses`() {
+  test("a synthesized node never takes an id the design already uses") {
     // Headline and supporting nodes named exactly what resolution would otherwise synthesize.
     val taken = listOf("wear-widget-adaptive-large", "wear-widget-adaptive-large-text")
     val renamed =
@@ -115,8 +110,7 @@ class AdaptiveWearWidgetTest {
     assertTrue(layout.id !in taken && text.id !in taken, "${layout.id}, ${text.id}")
   }
 
-  @Test
-  fun `a fixed-container design resolves to itself`() {
+  test("a fixed-container design resolves to itself") {
     val small =
       wearWidgetUiBuilderDocument(
         "hello",
@@ -127,8 +121,7 @@ class AdaptiveWearWidgetTest {
     assertEquals(small, AdaptiveWearWidget.resolve(small, WearWidgetScaffoldSize.Large))
   }
 
-  @Test
-  fun `the export branches on the container the host passes and previews both sizes`() {
+  test("the export branches on the container the host passes and previews both sizes") {
     val source = assertIs<WearWidgetCodeExporter.Result.Emitted>(export()).source
 
     assertTrue("fun MeetingWidgetContent(large: Boolean) {" in source, source)
@@ -166,35 +159,39 @@ class AdaptiveWearWidgetTest {
     }
   }
 
-  @Test
-  fun `the native lane renders the size it is asked for`() {
-    WearWidgetScaffoldSize.entries.forEach { size ->
-      val rendered =
-        assertIs<WearWidgetNativePreviewExporter.Result.Emitted>(
-          WearWidgetNativePreviewExporter.export(
-            adaptive,
-            "preview",
-            components = RemoteMaterial3.records,
-            adaptiveSize = size,
-          ),
+  testSuite("the native lane renders the size it is asked for") {
+    for (size in WearWidgetScaffoldSize.entries) {
+      test("$size") {
+        val rendered =
+          assertIs<WearWidgetNativePreviewExporter.Result.Emitted>(
+            WearWidgetNativePreviewExporter.export(
+              adaptive,
+              "preview",
+              components = RemoteMaterial3.records,
+              adaptiveSize = size,
+            ),
+          )
+        assertEquals(
+          size == WearWidgetScaffoldSize.Large,
+          "Room 4" in rendered.source,
+          rendered.source,
         )
-      assertEquals(
-        size == WearWidgetScaffoldSize.Large,
-        "Room 4" in rendered.source,
-        rendered.source,
-      )
+      }
     }
   }
-
-  private fun export() =
-    WearWidgetCodeExporter.export(
-      adaptive.copy(title = "Meeting"),
-      packageName = "com.example",
-      components = RemoteMaterial3.records,
-    )
-
-  private fun fixture(name: String): File =
-    generateSequence(File("").absoluteFile) { it.parentFile }
-      .map { File(it, "docs/design/fixtures/ui-builder/$name") }
-      .first { it.isFile }
 }
+
+private val adaptive =
+  AdaptiveWearWidget.newDocument("meeting", JsonObject(emptyMap()), JsonObject(emptyMap()))
+
+private fun export() =
+  WearWidgetCodeExporter.export(
+    adaptive.copy(title = "Meeting"),
+    packageName = "com.example",
+    components = RemoteMaterial3.records,
+  )
+
+private fun fixture(name: String): File =
+  generateSequence(File("").absoluteFile) { it.parentFile }
+    .map { File(it, "docs/design/fixtures/ui-builder/$name") }
+    .first { it.isFile }

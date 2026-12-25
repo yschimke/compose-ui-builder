@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.CatalogExportRouting
 import ee.schimke.composeai.uibuilder.export.CatalogOwnership
 import ee.schimke.composeai.uibuilder.protocol.CatalogCapabilityV1
 import ee.schimke.composeai.uibuilder.protocol.ComposeSourceExportCapabilityV1
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -25,27 +25,23 @@ import kotlinx.serialization.json.jsonObject
  *
  * See `docs/design/UI_BUILDER_CATALOG_CUTOVER.md`.
  */
-class CatalogCutoverReadinessTest {
-
-  private val ids = CatalogCutoverFixtures.catalogIds
-
-  @Test
-  fun `legacy ownership flag parsing stays compatible`() {
+val CatalogCutoverReadinessTest by testSuite {
+  test("legacy ownership flag parsing stays compatible") {
     assertEquals(CatalogOwnership.NONE, CatalogOwnership.parse(null))
     assertEquals(CatalogOwnership.NONE, CatalogOwnership.parse(""))
     assertEquals(CatalogOwnership.ALL, CatalogOwnership.parse("all"))
     assertEquals(CatalogOwnership.of(setOf("wear-m3")), CatalogOwnership.parse(" wear-m3 "))
   }
 
-  @Test
-  fun `every catalog composes from what its repository publishes`() {
+  testSuite("every catalog composes from what its repository publishes") {
     for (id in ids + CatalogCutoverFixtures.FOUNDATION) {
-      assertEquals(id, CatalogCutoverFixtures.catalog(id).benchmark.catalogSystemId)
+      test(id) {
+        assertEquals(id, CatalogCutoverFixtures.catalog(id).benchmark.catalogSystemId)
+      }
     }
   }
 
-  @Test
-  fun `the published Wear theme tokens reach the served catalog`() {
+  test("the published Wear theme tokens reach the served catalog") {
     val published =
       CatalogCutoverFixtures.policy("wear-m3")
         .getValue("statusSemantics")
@@ -56,8 +52,7 @@ class CatalogCutoverReadinessTest {
     assertEquals(published, served.statusSemantics["designTokens"])
   }
 
-  @Test
-  fun `with the flag on, every catalog is served from its own files and no generator runs`() {
+  test("with the flag on, every catalog is served from its own files and no generator runs") {
     val executor = CatalogCutoverFixtures.executor(ids)
 
     assertEquals(ids.toSet(), executor.listCatalogs().map { it.benchmark.catalogSystemId }.toSet())
@@ -74,8 +69,7 @@ class CatalogCutoverReadinessTest {
     }
   }
 
-  @Test
-  fun `a catalog with no published definition is refused, never synthesised`() {
+  test("a catalog with no published definition is refused, never synthesised") {
     val executor = CatalogCutoverFixtures.executor(ids)
     assertEquals(ids.associateWith { "published" }, executor.catalogSources)
     for (id in listOf("m3-catalog", "wear-m3", "unknown-catalog")) {
@@ -89,8 +83,7 @@ class CatalogCutoverReadinessTest {
     }
   }
 
-  @Test
-  fun `a design pinned to a synthesised catalog still opens once its owner serves it`() {
+  test("a design pinned to a synthesised catalog still opens once its owner serves it") {
     val executor = CatalogCutoverFixtures.executor(ids)
     for ((id, legacy) in LegacySynthesisedReferences.all) {
       assertNotNull(
@@ -100,8 +93,7 @@ class CatalogCutoverReadinessTest {
     }
   }
 
-  @Test
-  fun `a legacy pin stamped with a configured runtime still opens once its owner serves it`() {
+  test("a legacy pin stamped with a configured runtime still opens once its owner serves it") {
     // A host that configured a runtime for the synthesised catalog stamped designs with that
     // runtime in place of `candidate`; the owned catalog must accept that pin as well.
     val executor = CatalogCutoverFixtures.executor(ids)
@@ -118,8 +110,7 @@ class CatalogCutoverReadinessTest {
     }
   }
 
-  @Test
-  fun `an owned catalog with nothing published is refused rather than synthesised`() {
+  test("an owned catalog with nothing published is refused rather than synthesised") {
     val failure =
       assertFailsWith<IllegalArgumentException> {
         CurrentM3UiBuilderCatalogExecutor.Builder()
@@ -131,8 +122,7 @@ class CatalogCutoverReadinessTest {
     assertTrue("no usable published file" in failure.message.orEmpty(), failure.message)
   }
 
-  @Test
-  fun `an owned catalog must say which platform it is`() {
+  test("an owned catalog must say which platform it is") {
     val wear = CatalogCutoverFixtures.catalog("wear-m3")
     val unstated =
       wear
@@ -144,8 +134,7 @@ class CatalogCutoverReadinessTest {
     }
   }
 
-  @Test
-  fun `every published seed validates against the catalog it is served as`() {
+  test("every published seed validates against the catalog it is served as") {
     val findings = CatalogCutoverProbe.findings()
     assertEquals(
       emptyList(),
@@ -162,8 +151,7 @@ class CatalogCutoverReadinessTest {
    * A published `remote-compose` component that states no `modifiers` still offers the Remote-only
    * ones (`sharedElement`, `animateEnterExit`); a catalog's own list is taken at its word.
    */
-  @Test
-  fun `a published remote-compose component offers the remote-only modifiers`() {
+  test("a published remote-compose component offers the remote-only modifiers") {
     val catalog = CatalogCutoverFixtures.executor(listOf("remote-m3")).listCatalogs().single()
     val byId = catalog.components.associateBy { it.componentId }
 
@@ -180,8 +168,7 @@ class CatalogCutoverReadinessTest {
     )
   }
 
-  @Test
-  fun `the gap ledger is exactly what each catalog still has to publish`() {
+  test("the gap ledger is exactly what each catalog still has to publish") {
     assertEquals(
       listOf("glimmer-catalog: declares no composeSourceExport, so no export is offered"),
       CatalogCutoverProbe.findings(),
@@ -192,8 +179,7 @@ class CatalogCutoverReadinessTest {
    * The export half of the ledger is one line of policy per catalog: with that declaration, every
    * published seed exports through the emitter it reaches today by id.
    */
-  @Test
-  fun `declaring the export route is all the export half needs`() {
+  test("declaring the export route is all the export half needs") {
     val declared =
       mapOf(
         "wear-m3" to CatalogExportRouting.WEAR_SCREEN,
@@ -207,8 +193,7 @@ class CatalogCutoverReadinessTest {
     assertEquals(emptyList(), CatalogCutoverProbe.findings(published))
   }
 
-  @Test
-  fun `the published compose-foundation record does not carry the builder vocabulary yet`() {
+  test("the published compose-foundation record does not carry the builder vocabulary yet") {
     val published =
       CatalogCutoverFixtures.record(CatalogCutoverFixtures.FOUNDATION).components.flatMap {
         it.componentIds
@@ -220,12 +205,14 @@ class CatalogCutoverReadinessTest {
     // this assertion flips: delete it and move the record read (`UI_BUILDER_CATALOG_CUTOVER.md`).
     assertEquals(emptyList(), packaged.filter { it in published })
   }
-
-  private fun CatalogCapabilityV1.declaring(adapter: String): CatalogCapabilityV1 =
-    newBuilder()
-      .also {
-        it.composeSourceExport =
-          ComposeSourceExportCapabilityV1.Builder(adapter, CatalogExportRouting.V1).build()
-      }
-      .build()
 }
+
+private val ids = CatalogCutoverFixtures.catalogIds
+
+private fun CatalogCapabilityV1.declaring(adapter: String): CatalogCapabilityV1 =
+  newBuilder()
+    .also {
+      it.composeSourceExport =
+        ComposeSourceExportCapabilityV1.Builder(adapter, CatalogExportRouting.V1).build()
+    }
+    .build()

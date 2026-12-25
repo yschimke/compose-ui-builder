@@ -1,11 +1,11 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.export.AdaptiveWearWidget
 import ee.schimke.composeai.uibuilder.export.REMOTE_CONTENT_COMPONENT_IDS
 import ee.schimke.composeai.uibuilder.export.RemoteMaterial3
 import ee.schimke.composeai.uibuilder.export.ThemeTextStyle
 import ee.schimke.composeai.uibuilder.export.ThemeTypefaces
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -15,23 +15,8 @@ import kotlin.test.assertTrue
  * `androidx.glance.wear.composable.WearWidgetContainer` (four parameters and a background brush
  * chain).
  */
-class WearWidgetContainerCatalogTest {
-  private val catalog =
-    PublishedCatalogFixtures.executor(linkedSetOf("m3-catalog", "remote-m3"))
-      .listCatalogs()
-      .single { it.benchmark.catalogSystemId == "remote-m3" }
-
-  private val containers =
-    catalog.components.filter {
-      it.componentId.startsWith("remote-m3/widget-container-") &&
-        it.componentId != AdaptiveWearWidget.COMPONENT_ID
-    }
-
-  private val adaptive =
-    catalog.components.single { it.componentId == AdaptiveWearWidget.COMPONENT_ID }
-
-  @Test
-  fun `both containers declare the widget's background, then its typefaces, and no host frame`() {
+val WearWidgetContainerCatalogTest by testSuite {
+  test("both containers declare the widget's background, then its typefaces, and no host frame") {
     assertEquals(2, containers.size)
     containers.forEach { container ->
       assertEquals(
@@ -52,8 +37,7 @@ class WearWidgetContainerCatalogTest {
    * `WearWidgetBrush` is a chain of drawing elements, so the gradients and the image — the three
    * factories a string property cannot carry — are authored as nodes in a slot.
    */
-  @Test
-  fun `both containers accept a background brush chain of draw layers and images`() {
+  test("both containers accept a background brush chain of draw layers and images") {
     containers.forEach { container ->
       val background = assertNotNull(container.slots.singleOrNull { it.name == "background" })
       assertEquals(0, background.cardinality.min, container.componentId)
@@ -70,8 +54,7 @@ class WearWidgetContainerCatalogTest {
    * (a `WearWidgetBrush` chain) and `asset/image` (`WearWidgetBrush.image`, supplied by asset key
    * in `provideWidgetData`).
    */
-  @Test
-  fun `the brushes the background slot names are in the catalog`() {
+  test("the brushes the background slot names are in the catalog") {
     val brushes = catalog.components.filter { it.componentId in BACKGROUND_BRUSHES }
     assertEquals(BACKGROUND_BRUSHES, brushes.map { it.componentId }.toSet())
     containers.forEach { container ->
@@ -88,8 +71,7 @@ class WearWidgetContainerCatalogTest {
     }
   }
 
-  @Test
-  fun `the adaptive container takes the same parameters and one slot per adaptive role`() {
+  test("the adaptive container takes the same parameters and one slot per adaptive role") {
     assertEquals(containers.first().properties, adaptive.properties)
     assertEquals(containers.first().role, adaptive.role)
     assertEquals(containers.first().traits, adaptive.traits)
@@ -105,8 +87,7 @@ class WearWidgetContainerCatalogTest {
     }
   }
 
-  @Test
-  fun `the content slot still takes a single widget body`() {
+  test("the content slot still takes a single widget body") {
     containers.forEach { container ->
       val content = assertNotNull(container.slots.singleOrNull { it.name == "content" })
       assertEquals(1, content.cardinality.max, container.componentId)
@@ -115,8 +96,7 @@ class WearWidgetContainerCatalogTest {
   }
 
   /** A palette item must not be insertable into a widget body if its source emitter refuses it. */
-  @Test
-  fun `widget content accepts exactly the reviewed Remote Compose vocabulary`() {
+  test("widget content accepts exactly the reviewed Remote Compose vocabulary") {
     val content = containers.first().slots.single { it.name == "content" }
     val accepted =
       catalog.components.filter { slotAccepts(content, it) }.map { it.componentId }.toSet()
@@ -135,8 +115,9 @@ class WearWidgetContainerCatalogTest {
    * Remote Material component can carry the Remote-only modifiers — a shared element on a button is
    * the ordinary case, and a priority on one inside a collapsible row.
    */
-  @Test
-  fun `remote-only layouts accept remote content and material components take the remote modifiers`() {
+  test(
+    "remote-only layouts accept remote content and material components take the remote modifiers",
+  ) {
     val byId = catalog.components.associateBy { it.componentId }
     listOf(
         "layout/fit-box",
@@ -155,8 +136,20 @@ class WearWidgetContainerCatalogTest {
       assertTrue("collapsiblePriority" in modifiers, component.componentId)
     }
   }
-
-  private companion object {
-    val BACKGROUND_BRUSHES = setOf("shape/linear-gradient", "asset/image")
-  }
 }
+
+private val BACKGROUND_BRUSHES = setOf("shape/linear-gradient", "asset/image")
+
+private val catalog =
+  PublishedCatalogFixtures.executor(linkedSetOf("m3-catalog", "remote-m3")).listCatalogs().single {
+    it.benchmark.catalogSystemId == "remote-m3"
+  }
+
+private val containers =
+  catalog.components.filter {
+    it.componentId.startsWith("remote-m3/widget-container-") &&
+      it.componentId != AdaptiveWearWidget.COMPONENT_ID
+  }
+
+private val adaptive =
+  catalog.components.single { it.componentId == AdaptiveWearWidget.COMPONENT_ID }

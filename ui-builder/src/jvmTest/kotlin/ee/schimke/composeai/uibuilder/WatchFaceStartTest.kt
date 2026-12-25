@@ -1,29 +1,19 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeFrame
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeInput
 import ee.schimke.composeai.uibuilder.editor.UiBuilderNativeStream
 import ee.schimke.composeai.uibuilder.editor.WatchFaceDesiredControls
 import ee.schimke.composeai.uibuilder.editor.WatchFaceSocket
 import ee.schimke.composeai.uibuilder.editor.watchFaceStartOf
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** The start result carries the session's socket, so the pane draws it inline. */
-class WatchFaceStartTest {
-  private class Stream : UiBuilderNativeStream {
-    override val frame: UiBuilderNativeFrame? = null
-    override val failure: String? = null
-
-    override fun send(input: UiBuilderNativeInput) = Unit
-
-    override fun close() = Unit
-  }
-
-  @Test
-  fun `a socket path yields a stream and a controls sender on that socket`() {
+val WatchFaceStartTest by testSuite {
+  test("a socket path yields a stream and a controls sender on that socket") {
     val sent = mutableListOf<String>()
     var opened: String? = null
     val start =
@@ -39,8 +29,7 @@ class WatchFaceStartTest {
     assertEquals(listOf("{\"ambient\":true}"), sent)
   }
 
-  @Test
-  fun `no socket path, or a socket that will not open, leaves only the tab`() {
+  test("no socket path, or a socket that will not open, leaves only the tab") {
     for (path in listOf(null, "")) {
       val start = watchFaceStartOf("/tab", path) { error("must not open") }
       assertEquals("/tab", start.pagePath)
@@ -52,8 +41,7 @@ class WatchFaceStartTest {
     assertNull(failed.stream)
   }
 
-  @Test
-  fun `controls set before the socket opens are coalesced and sent in full on every open`() {
+  test("controls set before the socket opens are coalesced and sent in full on every open") {
     val sent = mutableListOf<String>()
     var open = false
     val controls = WatchFaceDesiredControls { text -> open.also { if (it) sent += text } }
@@ -78,4 +66,13 @@ class WatchFaceStartTest {
     )
     assertEquals(3, sent.size)
   }
+}
+
+private class Stream : UiBuilderNativeStream {
+  override val frame: UiBuilderNativeFrame? = null
+  override val failure: String? = null
+
+  override fun send(input: UiBuilderNativeInput) = Unit
+
+  override fun close() = Unit
 }

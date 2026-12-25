@@ -1,9 +1,9 @@
 package ee.schimke.composeai.uibuilder.export
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.discovery.ComponentRecordFile
 import ee.schimke.composeai.uibuilder.protocol.DesignDocumentV1
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -14,60 +14,8 @@ import kotlinx.serialization.json.Json
  * An `m3/surface` theme host's theme exports as a `MaterialTheme` around the surface, as the canvas
  * draws it, rather than as arguments `Surface` does not declare.
  */
-class ScreenThemeExportTest {
-  private val json = Json { ignoreUnknownKeys = true }
-
-  private val root =
-    generateSequence(File(".").absoluteFile) { it.parentFile }
-      .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
-
-  /** The m3 record plus the foundation one, for the board's `Column`; the two claim no id twice. */
-  private val record: ComponentRecordFile = run {
-    fun read(name: String) =
-      json.decodeFromString<ComponentRecordFile>(
-        File(root, "docs/design/fixtures/ui-builder/$name").readText(),
-      )
-    val m3 = read("m3-catalog-components-v1.json")
-    m3
-      .newBuilder()
-      .also { b ->
-        b.components = m3.components + read("compose-foundation-components-v1.json").components
-      }
-      .build()
-  }
-
-  private fun document(theme: String = "light", surface: String, text: String = "") =
-    json.decodeFromString<DesignDocumentV1>(
-      """
-      {
-        "schema": "compose-ui-builder-document/v1-candidate",
-        "id": "themed",
-        "title": "Themed",
-        "revision": 0,
-        "catalogPin": {"systemId": "m3-catalog", "catalogRevision": "candidate",
-          "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
-        "environment": {"widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "$theme",
-          "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
-        "roots": ["screen"],
-        "nodes": {
-          "screen": {"id": "screen", "componentId": "m3/surface", "properties": {$surface},
-            "slots": {"content": ["label"]}, "modifiers": []},
-          "label": {"id": "label", "componentId": "m3/text",
-            "properties": {"text": {"type": "string", "value": "Hello"}$text},
-            "slots": {}, "modifiers": []}
-        }
-      }
-      """,
-    )
-
-  private fun source(document: DesignDocumentV1): String =
-    when (val outcome = ScreenExportGate.export(document, record)) {
-      is ScreenExportGate.Outcome.Emitted -> outcome.source
-      is ScreenExportGate.Outcome.Refused -> error(outcome.reasons.joinToString("\n"))
-    }
-
-  @Test
-  fun `colours, type scale and corner radius wrap the surface in MaterialTheme`() {
+val ScreenThemeExportTest by testSuite {
+  test("colours, type scale and corner radius wrap the surface in MaterialTheme") {
     val source =
       source(
         document(
@@ -98,8 +46,7 @@ class ScreenThemeExportTest {
     assertFalse("GoogleFont" in source, source)
   }
 
-  @Test
-  fun `typefaces are Google Fonts families built once from one provider`() {
+  test("typefaces are Google Fonts families built once from one provider") {
     val source =
       source(
         document(
@@ -123,8 +70,7 @@ class ScreenThemeExportTest {
     assertFalse("android.util" in source, source)
   }
 
-  @Test
-  fun `the default text role is provided inside the theme`() {
+  test("the default text role is provided inside the theme") {
     val source =
       source(document(surface = """"themeTextStyle": {"type": "enum", "value": "labelLarge"}"""))
     assertTrue("ProvideTextStyle(value = " in source, source)
@@ -132,8 +78,7 @@ class ScreenThemeExportTest {
     assertFalse("MaterialTheme.typography" in source, source)
   }
 
-  @Test
-  fun `an unthemed surface exports as before, reading MaterialTheme`() {
+  test("an unthemed surface exports as before, reading MaterialTheme") {
     // The theme's record is added only to a themed screen: the generator reserves every recorded
     // component's name, so carrying `MaterialTheme` always refused this `MaterialTheme.typography`.
     val source =
@@ -144,8 +89,7 @@ class ScreenThemeExportTest {
     assertTrue("MaterialTheme.typography.titleLarge" in source, source)
   }
 
-  @Test
-  fun `a theme host inside a board themes the whole board, as the canvas draws it`() {
+  test("a theme host inside a board themes the whole board, as the canvas draws it") {
     val document =
       json.decodeFromString<DesignDocumentV1>(
         """
@@ -174,8 +118,7 @@ class ScreenThemeExportTest {
     assertTrue(Regex("MaterialTheme\\([^)]*\\) \\{\\s+Column").containsMatchIn(source), source)
   }
 
-  @Test
-  fun `a themed design whose environment follows the system refuses rather than guessing`() {
+  test("a themed design whose environment follows the system refuses rather than guessing") {
     val outcome =
       ScreenExportGate.export(
         document(
@@ -188,8 +131,7 @@ class ScreenThemeExportTest {
     assertTrue(reasons.any { "environment theme is `system`" in it }, reasons.toString())
   }
 
-  @Test
-  fun `theme properties on a surface that is not the host are spent, as the canvas ignores them`() {
+  test("theme properties on a surface that is not the host are spent, as the canvas ignores them") {
     val document =
       json.decodeFromString<DesignDocumentV1>(
         """
@@ -215,3 +157,57 @@ class ScreenThemeExportTest {
     assertIs<ScreenDocumentProjection.Outcome.Projected>(projected)
   }
 }
+
+private val json = Json { ignoreUnknownKeys = true }
+
+private val root by lazy {
+  generateSequence(File(".").absoluteFile) { it.parentFile }
+    .first { File(it, "docs/design/fixtures/ui-builder/m3-catalog-components-v1.json").isFile }
+}
+
+/** The m3 record plus the foundation one, for the board's `Column`; the two claim no id twice. */
+private val record: ComponentRecordFile by lazy {
+  run {
+    fun read(name: String) =
+      json.decodeFromString<ComponentRecordFile>(
+        File(root, "docs/design/fixtures/ui-builder/$name").readText(),
+      )
+    val m3 = read("m3-catalog-components-v1.json")
+    m3
+      .newBuilder()
+      .also { b ->
+        b.components = m3.components + read("compose-foundation-components-v1.json").components
+      }
+      .build()
+  }
+}
+
+private fun document(theme: String = "light", surface: String, text: String = "") =
+  json.decodeFromString<DesignDocumentV1>(
+    """
+      {
+        "schema": "compose-ui-builder-document/v1-candidate",
+        "id": "themed",
+        "title": "Themed",
+        "revision": 0,
+        "catalogPin": {"systemId": "m3-catalog", "catalogRevision": "candidate",
+          "capabilityDigest": "candidate", "nativeRuntimeId": "candidate"},
+        "environment": {"widthDp": 360, "heightDp": 640, "density": 1.0, "theme": "$theme",
+          "locale": "en-US", "fontScale": 1.0, "layoutDirection": "ltr"},
+        "roots": ["screen"],
+        "nodes": {
+          "screen": {"id": "screen", "componentId": "m3/surface", "properties": {$surface},
+            "slots": {"content": ["label"]}, "modifiers": []},
+          "label": {"id": "label", "componentId": "m3/text",
+            "properties": {"text": {"type": "string", "value": "Hello"}$text},
+            "slots": {}, "modifiers": []}
+        }
+      }
+      """,
+  )
+
+private fun source(document: DesignDocumentV1): String =
+  when (val outcome = ScreenExportGate.export(document, record)) {
+    is ScreenExportGate.Outcome.Emitted -> outcome.source
+    is ScreenExportGate.Outcome.Refused -> error(outcome.reasons.joinToString("\n"))
+  }

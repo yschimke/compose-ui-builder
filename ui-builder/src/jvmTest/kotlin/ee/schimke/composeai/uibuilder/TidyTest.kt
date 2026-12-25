@@ -1,10 +1,10 @@
 package ee.schimke.composeai.uibuilder
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorEvent
 import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorReducer
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -17,15 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * plain number; colours, enums and on-grid values are untouched, and each number keeps its written
  * shape.
  */
-class TidyTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document = UiBuilderReducer.replay(FIXTURE.jsonObject).document
-
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  @Test
-  fun `off-grid dp values snap and everything else is left alone`() {
+val TidyTest by testSuite {
+  test("off-grid dp values snap and everything else is left alone") {
     val tidied = reducer.reduce(reducer.initial(document), UiBuilderEditorEvent.Tidy)
 
     val column = tidied.document.nodes.getValue("tidy-column")
@@ -57,8 +50,7 @@ class TidyTest {
     )
   }
 
-  @Test
-  fun `a tidy is one command that keeps the selection`() {
+  test("a tidy is one command that keeps the selection") {
     val state = reducer.initial(document, selectedNodeId = "tidy-cell")
     val tidied = reducer.reduce(state, UiBuilderEditorEvent.Tidy)
 
@@ -67,8 +59,7 @@ class TidyTest {
     assertEquals("tidy-cell", tidied.selectedNodeId)
   }
 
-  @Test
-  fun `the plan counts what the command moves`() {
+  test("the plan counts what the command moves") {
     val plan = reducer.tidyPlan(reducer.initial(document))
 
     // The column's spacing, the cell's width — and nothing else in the fixture is off the grid.
@@ -76,8 +67,7 @@ class TidyTest {
     assertEquals(2, plan.operations.size)
   }
 
-  @Test
-  fun `a design already on the grid costs no revision`() {
+  test("a design already on the grid costs no revision") {
     val state = reducer.initial(document)
     val tidied = reducer.reduce(state, UiBuilderEditorEvent.Tidy)
     val settled = reducer.reduce(tidied, UiBuilderEditorEvent.Tidy)
@@ -87,8 +77,7 @@ class TidyTest {
     assertEquals(tidied.document.revision, settled.document.revision)
   }
 
-  @Test
-  fun `tidying a selection covers its subtree and nothing beyond it`() {
+  test("tidying a selection covers its subtree and nothing beyond it") {
     val tidied =
       reducer.reduce(
         reducer.initial(document, selectedNodeId = "tidy-cell"),
@@ -119,79 +108,93 @@ class TidyTest {
         ?.content,
     )
   }
-
-  private companion object {
-    private val FIXTURE =
-      Json.parseToJsonElement(
-          """
-          {
-            "documentSchema": "compose-ui-builder-document/v1-candidate",
-            "designId": "tidy-fixture",
-            "operations": [
-              {
-                "operationId": "create",
-                "type": "createDesign",
-                "title": "Tidy fixture",
-                "catalogPin": {
-                  "systemId": "m3-catalog",
-                  "catalogRevision": "candidate",
-                  "capabilityDigest": "candidate",
-                  "nativeRuntimeId": "candidate"
-                },
-                "environment": {
-                  "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
-                  "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
-                  "layoutDirection": "ltr", "windowPosture": "flat",
-                  "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
-                  "animations": "settled", "networkAccess": false
-                },
-                "stateVariables": {
-                  "spacing": {"type": "number", "initialValue": 16}
-                }
-              },
-              {
-                "operationId": "column",
-                "type": "insertNode",
-                "parent": null,
-                "node": {
-                  "id": "tidy-column",
-                  "componentId": "layout/column",
-                  "properties": {
-                    "verticalSpacingDp": {"type": "float", "value": 13},
-                    "verticalArrangement": {"type": "enum", "value": "top"}
-                  }
-                }
-              },
-              {
-                "operationId": "cell",
-                "type": "insertNode",
-                "parent": {"nodeId": "tidy-column", "slot": "children"},
-                "node": {
-                  "id": "tidy-cell",
-                  "componentId": "layout/box",
-                  "modifiers": [
-                    {"type": "size", "widthDp": 122.5, "heightDp": 128}
-                  ]
-                }
-              },
-              {
-                "operationId": "accent",
-                "type": "insertNode",
-                "parent": {"nodeId": "tidy-column", "slot": "children"},
-                "afterNodeId": "tidy-cell",
-                "node": {
-                  "id": "tidy-accent",
-                  "componentId": "m3/text",
-                  "properties": {
-                    "text": {"type": "string", "value": "accent"}
-                  }
-                }
-              }
-            ]
-          }
-          """
-            .trimIndent(),
-        )
-        .jsonObject
-  }
 }
+
+private val FIXTURE by lazy {
+  Json.parseToJsonElement(
+      """
+      {
+        "documentSchema": "compose-ui-builder-document/v1-candidate",
+        "designId": "tidy-fixture",
+        "operations": [
+          {
+            "operationId": "create",
+            "type": "createDesign",
+            "title": "Tidy fixture",
+            "catalogPin": {
+              "systemId": "m3-catalog",
+              "catalogRevision": "candidate",
+              "capabilityDigest": "candidate",
+              "nativeRuntimeId": "candidate"
+            },
+            "environment": {
+              "widthDp": 320, "heightDp": 320, "density": 1.0, "theme": "dark",
+              "dynamicColor": false, "locale": "en-US", "fontScale": 1.0,
+              "layoutDirection": "ltr", "windowPosture": "flat",
+              "browserZoomPercent": 100, "fixedTime": "2024-05-16T12:00:00Z",
+              "animations": "settled", "networkAccess": false
+            },
+            "stateVariables": {
+              "spacing": {"type": "number", "initialValue": 16}
+            }
+          },
+          {
+            "operationId": "column",
+            "type": "insertNode",
+            "parent": null,
+            "node": {
+              "id": "tidy-column",
+              "componentId": "layout/column",
+              "properties": {
+                "verticalSpacingDp": {"type": "float", "value": 13},
+                "verticalArrangement": {"type": "enum", "value": "top"}
+              }
+            }
+          },
+          {
+            "operationId": "cell",
+            "type": "insertNode",
+            "parent": {"nodeId": "tidy-column", "slot": "children"},
+            "node": {
+              "id": "tidy-cell",
+              "componentId": "layout/box",
+              "modifiers": [
+                {"type": "size", "widthDp": 122.5, "heightDp": 128}
+              ]
+            }
+          },
+          {
+            "operationId": "accent",
+            "type": "insertNode",
+            "parent": {"nodeId": "tidy-column", "slot": "children"},
+            "afterNodeId": "tidy-cell",
+            "node": {
+              "id": "tidy-accent",
+              "componentId": "m3/text",
+              "properties": {
+                "text": {"type": "string", "value": "accent"}
+              }
+            }
+          }
+        ]
+      }
+      """
+        .trimIndent(),
+    )
+    .jsonObject
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(FIXTURE.jsonObject).document
+}
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()

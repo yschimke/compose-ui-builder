@@ -1,5 +1,6 @@
 package ee.schimke.composeai.uibuilder.service
 
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.protocol.*
 import java.nio.file.Path
 import java.time.Clock
@@ -9,7 +10,6 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.io.path.createTempDirectory
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -23,13 +23,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * accept is reported and commits nothing, and all of it survives a restart. The model is
  * `docs/design/UI_BUILDER_BRANCHES.md` → Suggestions.
  */
-class DesignSuggestionsTest {
-  private val owner = AuthenticatedUiBuilderActor("owner")
-  private val agent = AuthenticatedUiBuilderActor("agent")
-  private val outsider = AuthenticatedUiBuilderActor("outsider")
-
-  @Test
-  fun `an agent's suggestion is listed apart from branches and accepted as a merge`() {
+val DesignSuggestionsTest by testSuite {
+  test("an agent's suggestion is listed apart from branches and accepted as a merge") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     grantEditor(service, agent)
@@ -42,7 +37,7 @@ class DesignSuggestionsTest {
     accepted(
       service,
       agent,
-      batch("design-s1", "s1-2", 2, InsertNodeMutationV1(text("cta"), inRoot)),
+      batch("design-s1", "s1-2", 2, InsertNodeMutationV1(textDesignSuggestions("cta"), inRoot)),
     )
     // An ordinary branch and a second suggestion at the same fork point.
     branch(service, owner, "Explore", "design-b")
@@ -99,8 +94,7 @@ class DesignSuggestionsTest {
     assertEquals(listOf("design-s2"), suggestions(service, owner).map { it.branchId })
   }
 
-  @Test
-  fun `merging a branch never archives a suggestion at its fork point`() {
+  test("merging a branch never archives a suggestion at its fork point") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     branch(service, owner, "A", "design-a")
@@ -114,8 +108,7 @@ class DesignSuggestionsTest {
     assertEquals(UiBuilderBranchStatus.OPEN, get(service, owner, "design-s").status)
   }
 
-  @Test
-  fun `reject archives the suggestion, by the person or by the agent that made it`() {
+  test("reject archives the suggestion, by the person or by the agent that made it") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     grantEditor(service, agent)
@@ -131,7 +124,7 @@ class DesignSuggestionsTest {
     assertEquals(1, document(service, "design").revision)
     assertEquals(
       RejectionCodeV1.INVALID_COMMAND,
-      rejected(service, agent, setText("design-s1", "s1-2", 2, "Again")).code,
+      rejectedDesignSuggestions(service, agent, setText("design-s1", "s1-2", 2, "Again")).code,
     )
     // Withdrawn by its own author.
     assertEquals(UiBuilderBranchStatus.ARCHIVED, reject(service, agent, "design-s2").status)
@@ -150,8 +143,7 @@ class DesignSuggestionsTest {
     )
   }
 
-  @Test
-  fun `part of a suggestion is accepted by naming the operations to keep`() {
+  test("part of a suggestion is accepted by naming the operations to keep") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     suggest(service, owner, "Two things", "design-s")
@@ -159,7 +151,7 @@ class DesignSuggestionsTest {
     accepted(
       service,
       owner,
-      batch("design-s", "s-2", 2, InsertNodeMutationV1(text("extra"), inRoot)),
+      batch("design-s", "s-2", 2, InsertNodeMutationV1(textDesignSuggestions("extra"), inRoot)),
     )
 
     assertEquals(
@@ -184,7 +176,7 @@ class DesignSuggestionsTest {
 
     val report =
       assertIs<UiBuilderBranchResponse.Merge>(
-          execute(
+          executeDesignSuggestions(
             service,
             owner,
             UiBuilderBranchRequest.MergeBranch("design-s", acceptOperationIds = setOf("s-1")),
@@ -199,15 +191,14 @@ class DesignSuggestionsTest {
     assertFalse("extra" in parent.nodes)
   }
 
-  @Test
-  fun `an accept that conflicts commits nothing and the report says which command and why`() {
+  test("an accept that conflicts commits nothing and the report says which command and why") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     grantEditor(service, agent)
     accepted(
       service,
       owner,
-      batch("design", "victim", 1, InsertNodeMutationV1(text("victim"), inRoot)),
+      batch("design", "victim", 1, InsertNodeMutationV1(textDesignSuggestions("victim"), inRoot)),
     )
     suggest(service, agent, "Edit the victim", "design-s")
     accepted(service, agent, setText("design-s", "s-1", 2, "Title"))
@@ -228,7 +219,7 @@ class DesignSuggestionsTest {
     // Resolved by accepting the part that still applies.
     val partial =
       assertIs<UiBuilderBranchResponse.Merge>(
-          execute(
+          executeDesignSuggestions(
             service,
             owner,
             UiBuilderBranchRequest.MergeBranch("design-s", acceptOperationIds = setOf("s-1")),
@@ -239,18 +230,21 @@ class DesignSuggestionsTest {
     assertEquals(StringValueV1("Title"), document(service, "design").text("title"))
   }
 
-  @Test
-  fun `a partial accept reports the edits it overwrites on every accepted command`() {
+  test("a partial accept reports the edits it overwrites on every accepted command") {
     val service = service(createTempDirectory("suggestions"))
     seed(service)
     grantEditor(service, agent)
-    accepted(service, owner, batch("design", "body", 1, InsertNodeMutationV1(text("body"), inRoot)))
+    accepted(
+      service,
+      owner,
+      batch("design", "body", 1, InsertNodeMutationV1(textDesignSuggestions("body"), inRoot)),
+    )
     suggest(service, agent, "Three things", "design-s")
     accepted(service, agent, setText("design-s", "s-1", 2, "Title"))
     accepted(
       service,
       agent,
-      batch("design-s", "s-2", 3, InsertNodeMutationV1(text("extra"), inRoot)),
+      batch("design-s", "s-2", 3, InsertNodeMutationV1(textDesignSuggestions("extra"), inRoot)),
     )
     accepted(service, agent, setText("design-s", "s-3", 4, "Agent body", nodeId = "body"))
     // The person edits the body while the suggestion waits.
@@ -258,7 +252,7 @@ class DesignSuggestionsTest {
 
     val report =
       assertIs<UiBuilderBranchResponse.Merge>(
-          execute(
+          executeDesignSuggestions(
             service,
             owner,
             UiBuilderBranchRequest.MergeBranch(
@@ -283,8 +277,7 @@ class DesignSuggestionsTest {
     assertFalse("extra" in parent.nodes)
   }
 
-  @Test
-  fun `suggestions and their outcome survive a restart`() {
+  test("suggestions and their outcome survive a restart") {
     val root = createTempDirectory("suggestions")
     val first = service(root)
     seed(first)
@@ -311,302 +304,328 @@ class DesignSuggestionsTest {
     assertEquals(emptyList(), suggestions(third, owner))
     assertEquals(StringValueV1("Accepted"), document(third, "design").text("title"))
   }
+}
 
-  // ------------------------------------------------------------------------------------ helpers
+private object DesignSuggestionsTestCatalogs : UiBuilderCatalogExecutor {
+  override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
 
-  private fun suggest(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    summary: String,
-    suggestionId: String,
-  ): UiBuilderBranch =
-    assertIs<UiBuilderBranchResponse.Branch>(
-        execute(
-          service,
-          actor,
-          UiBuilderBranchRequest.CreateBranch(
-            "design",
-            summary,
-            branchId = suggestionId,
-            kind = UiBuilderBranchKind.SUGGESTION,
-          ),
-        ),
-      )
-      .branch
-
-  private fun suggestions(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-  ): List<UiBuilderBranch> =
-    list(service, actor, includeClosed = false, kind = UiBuilderBranchKind.SUGGESTION)
-
-  private fun reject(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    suggestionId: String,
-  ): UiBuilderBranch =
-    assertIs<UiBuilderBranchResponse.Branch>(
-        execute(service, actor, UiBuilderBranchRequest.ArchiveBranch(suggestionId)),
-      )
-      .branch
-
-  private fun list(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    includeClosed: Boolean = true,
-    kind: UiBuilderBranchKind?,
-  ): List<UiBuilderBranch> =
-    assertIs<UiBuilderBranchResponse.Branches>(
-        execute(service, actor, UiBuilderBranchRequest.ListBranches("design", includeClosed, kind)),
-      )
-      .branches
-
-  /** A design whose root holds one Text node, `title`, at revision 1. */
-  private fun seed(service: PersistentUiBuilderService) {
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-      execute(service, owner, UiBuilderServiceRequest.CreateDesign(designDocument())),
-    )
-    accepted(
-      service,
-      owner,
-      batch("design", "seed", 0, InsertNodeMutationV1(text("title"), inRoot)),
-    )
+  override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
+    reference == CATALOG_REFERENCE
   }
 
-  private fun grantEditor(service: PersistentUiBuilderService, actor: AuthenticatedUiBuilderActor) {
-    assertIs<UiBuilderServiceResponse.DesignAccess>(
-      execute(
+  override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
+    CATALOG_REFERENCE.takeIf {
+      catalog == CATALOG
+    }
+
+  override fun validate(
+    document: DesignDocumentV1,
+    catalog: CatalogCapabilityV1,
+  ): UiBuilderCatalogIssue? =
+    document.nodes.values
+      .firstOrNull { it.componentId != "m3.Text" }
+      ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
+}
+
+private val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
+
+private val CATALOG =
+  CatalogCapabilityV1.Builder(
+      "compose-catalog-capabilities/v1",
+      CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
+      listOf(
+        ComponentCapabilityV1.Builder(
+            "m3.Text",
+            "Text",
+            "text",
+            WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED).build(),
+          )
+          .also {
+            it.properties =
+              listOf(
+                PropertyCapabilityV1.Builder("text", JsonPrimitive("string"))
+                  .also { it.required = false }
+                  .build(),
+              )
+          }
+          .build(),
+      ),
+    )
+    .build()
+
+private val owner = AuthenticatedUiBuilderActor("owner")
+
+private val agent = AuthenticatedUiBuilderActor("agent")
+
+private val outsider = AuthenticatedUiBuilderActor("outsider")
+
+// ------------------------------------------------------------------------------------ helpers
+
+private fun suggest(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  summary: String,
+  suggestionId: String,
+): UiBuilderBranch =
+  assertIs<UiBuilderBranchResponse.Branch>(
+      executeDesignSuggestions(
         service,
-        owner,
-        UiBuilderServiceRequest.UpdateDesignAccess(
+        actor,
+        UiBuilderBranchRequest.CreateBranch(
           "design",
-          0,
-          listOf(
-            GrantActorAccessMutationV1(
-              actor.actorId,
-              DesignAccessRoleV1.EDITOR,
-              listOf(DesignAccessActionV1.READ, DesignAccessActionV1.WRITE),
-            ),
-          ),
+          summary,
+          branchId = suggestionId,
+          kind = UiBuilderBranchKind.SUGGESTION,
         ),
       ),
     )
-  }
+    .branch
 
-  private fun branch(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    name: String,
-    branchId: String,
-  ): UiBuilderBranch =
-    assertIs<UiBuilderBranchResponse.Branch>(
-        execute(
+private fun suggestions(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+): List<UiBuilderBranch> =
+  list(service, actor, includeClosed = false, kind = UiBuilderBranchKind.SUGGESTION)
+
+private fun reject(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  suggestionId: String,
+): UiBuilderBranch =
+  assertIs<UiBuilderBranchResponse.Branch>(
+      executeDesignSuggestions(service, actor, UiBuilderBranchRequest.ArchiveBranch(suggestionId)),
+    )
+    .branch
+
+private fun list(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  includeClosed: Boolean = true,
+  kind: UiBuilderBranchKind?,
+): List<UiBuilderBranch> =
+  assertIs<UiBuilderBranchResponse.Branches>(
+      executeDesignSuggestions(
+        service,
+        actor,
+        UiBuilderBranchRequest.ListBranches("design", includeClosed, kind),
+      ),
+    )
+    .branches
+
+/** A design whose root holds one Text node, `title`, at revision 1. */
+private fun seed(service: PersistentUiBuilderService) {
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+    executeDesignSuggestions(
+      service,
+      owner,
+      UiBuilderServiceRequest.CreateDesign(designDocument()),
+    ),
+  )
+  accepted(
+    service,
+    owner,
+    batch("design", "seed", 0, InsertNodeMutationV1(textDesignSuggestions("title"), inRoot)),
+  )
+}
+
+private fun grantEditor(service: PersistentUiBuilderService, actor: AuthenticatedUiBuilderActor) {
+  assertIs<UiBuilderServiceResponse.DesignAccess>(
+    executeDesignSuggestions(
+      service,
+      owner,
+      UiBuilderServiceRequest.UpdateDesignAccess(
+        "design",
+        0,
+        listOf(
+          GrantActorAccessMutationV1(
+            actor.actorId,
+            DesignAccessRoleV1.EDITOR,
+            listOf(DesignAccessActionV1.READ, DesignAccessActionV1.WRITE),
+          ),
+        ),
+      ),
+    ),
+  )
+}
+
+private fun branch(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  name: String,
+  branchId: String,
+): UiBuilderBranch =
+  assertIs<UiBuilderBranchResponse.Branch>(
+      executeDesignSuggestions(
+        service,
+        actor,
+        UiBuilderBranchRequest.CreateBranch("design", name, branchId = branchId),
+      ),
+    )
+    .branch
+
+private fun get(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  branchId: String,
+): UiBuilderBranch =
+  assertIs<UiBuilderBranchResponse.Branch>(
+      executeDesignSuggestions(service, actor, UiBuilderBranchRequest.GetBranch(branchId)),
+    )
+    .branch
+
+private fun merge(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  branchId: String,
+  dryRun: Boolean = false,
+  skip: Set<String> = emptySet(),
+): UiBuilderBranchMergeReport =
+  assertIs<UiBuilderBranchResponse.Merge>(
+      executeDesignSuggestions(
+        service,
+        actor,
+        UiBuilderBranchRequest.MergeBranch(branchId, dryRun, skip),
+      ),
+    )
+    .report
+
+private fun branchError(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderBranchRequest,
+): UiBuilderServiceError =
+  assertIs<UiBuilderBranchResponse.Error>(executeDesignSuggestions(service, actor, request)).error
+
+private fun document(service: PersistentUiBuilderService, designId: String): DesignDocumentV1 =
+  assertIs<UiBuilderServiceResponse.Snapshot>(
+      executeDesignSuggestions(service, owner, UiBuilderServiceRequest.OpenDesign(designId)),
+    )
+    .snapshot
+    .state
+    .document
+
+private fun DesignDocumentV1.text(nodeId: String): UiValueV1? =
+  nodes.getValue(nodeId).properties["text"]
+
+private fun accepted(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  submission: UiBuilderSubmission,
+): AcceptedOutcomeV1 {
+  val outcome =
+    assertIs<UiBuilderServiceResponse.OperationOutcome>(
+        executeDesignSuggestions(
           service,
           actor,
-          UiBuilderBranchRequest.CreateBranch("design", name, branchId = branchId),
+          UiBuilderServiceRequest.ApplyOperation(submission),
         ),
       )
-      .branch
+      .outcome
+  return assertIs<AcceptedOutcomeV1>(outcome, "${submission.operationId}: $outcome")
+}
 
-  private fun get(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    branchId: String,
-  ): UiBuilderBranch =
-    assertIs<UiBuilderBranchResponse.Branch>(
-        execute(service, actor, UiBuilderBranchRequest.GetBranch(branchId)),
-      )
-      .branch
-
-  private fun merge(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    branchId: String,
-    dryRun: Boolean = false,
-    skip: Set<String> = emptySet(),
-  ): UiBuilderBranchMergeReport =
-    assertIs<UiBuilderBranchResponse.Merge>(
-        execute(service, actor, UiBuilderBranchRequest.MergeBranch(branchId, dryRun, skip)),
-      )
-      .report
-
-  private fun branchError(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    request: UiBuilderBranchRequest,
-  ): UiBuilderServiceError =
-    assertIs<UiBuilderBranchResponse.Error>(execute(service, actor, request)).error
-
-  private fun document(service: PersistentUiBuilderService, designId: String): DesignDocumentV1 =
-    assertIs<UiBuilderServiceResponse.Snapshot>(
-        execute(service, owner, UiBuilderServiceRequest.OpenDesign(designId)),
-      )
-      .snapshot
-      .state
-      .document
-
-  private fun DesignDocumentV1.text(nodeId: String): UiValueV1? =
-    nodes.getValue(nodeId).properties["text"]
-
-  private fun accepted(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    submission: UiBuilderSubmission,
-  ): AcceptedOutcomeV1 {
-    val outcome =
-      assertIs<UiBuilderServiceResponse.OperationOutcome>(
-          execute(service, actor, UiBuilderServiceRequest.ApplyOperation(submission)),
-        )
-        .outcome
-    return assertIs<AcceptedOutcomeV1>(outcome, "${submission.operationId}: $outcome")
-  }
-
-  private fun rejected(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    submission: UiBuilderSubmission,
-  ): RejectedOutcomeV1 =
-    assertIs<RejectedOutcomeV1>(
-      assertIs<UiBuilderServiceResponse.OperationOutcome>(
-          execute(service, actor, UiBuilderServiceRequest.ApplyOperation(submission)),
-        )
-        .outcome,
-    )
-
-  private fun batch(
-    designId: String,
-    operationId: String,
-    baseRevision: Long,
-    vararg mutations: DesignMutationV1,
-  ): UiBuilderSubmission.Batch =
-    UiBuilderSubmission.Batch(designId, operationId, "client", baseRevision, mutations.toList())
-
-  private fun setText(
-    designId: String,
-    operationId: String,
-    baseRevision: Long,
-    value: String,
-    nodeId: String = "title",
-  ): UiBuilderSubmission.Batch =
-    batch(
-      designId,
-      operationId,
-      baseRevision,
-      SetPropertyMutationV1(nodeId, "text", StringValueV1(value)),
-    )
-
-  private fun text(id: String): DesignNodeV1 = DesignNodeV1(id = id, componentId = "m3.Text")
-
-  private fun service(
-    root: Path,
-    limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
-  ): PersistentUiBuilderService =
-    PersistentUiBuilderService(
-      designStore = UiBuilderDesignStateStore.open(root),
-      catalogs = TestCatalogs,
-      exporter = UiBuilderExportExecutor { error("no export in this test") },
-      clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
-      limits = limits,
-    )
-
-  private fun designDocument(): DesignDocumentV1 =
-    DesignDocumentV1(
-      schema = "compose-ui-builder/v1",
-      id = "design",
-      title = "Discover",
-      revision = 0,
-      catalogPin = CATALOG_REFERENCE,
-      environment =
-        DesignEnvironmentV1(
-          widthDp = 1280,
-          heightDp = 800,
-          density = 1.0,
-          theme = ThemeV1.DARK,
-          locale = "en-GB",
-          fontScale = 1.0,
-          layoutDirection = LayoutDirectionV1.LTR,
+private fun rejectedDesignSuggestions(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  submission: UiBuilderSubmission,
+): RejectedOutcomeV1 =
+  assertIs<RejectedOutcomeV1>(
+    assertIs<UiBuilderServiceResponse.OperationOutcome>(
+        executeDesignSuggestions(
+          service,
+          actor,
+          UiBuilderServiceRequest.ApplyOperation(submission),
         ),
-      roots = listOf("root"),
-      nodes = mapOf("root" to text("root").copy(slots = mapOf("content" to emptyList()))),
-    )
+      )
+      .outcome,
+  )
 
-  /** The one root's children: a design has one root, so everything else goes in here. */
-  private val inRoot = NodeLocationV1(ParentSlotV1("root", "content"))
+private fun batch(
+  designId: String,
+  operationId: String,
+  baseRevision: Long,
+  vararg mutations: DesignMutationV1,
+): UiBuilderSubmission.Batch =
+  UiBuilderSubmission.Batch(designId, operationId, "client", baseRevision, mutations.toList())
 
-  private fun execute(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    request: UiBuilderServiceRequest,
-  ): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
+private fun setText(
+  designId: String,
+  operationId: String,
+  baseRevision: Long,
+  value: String,
+  nodeId: String = "title",
+): UiBuilderSubmission.Batch =
+  batch(
+    designId,
+    operationId,
+    baseRevision,
+    SetPropertyMutationV1(nodeId, "text", StringValueV1(value)),
+  )
 
-  private fun execute(
-    service: PersistentUiBuilderService,
-    actor: AuthenticatedUiBuilderActor,
-    request: UiBuilderBranchRequest,
-  ): UiBuilderBranchResponse = runSuspend {
-    service.executeBranch(UiBuilderBranchCall(actor, request))
-  }
+private fun textDesignSuggestions(id: String): DesignNodeV1 =
+  DesignNodeV1(id = id, componentId = "m3.Text")
 
-  private fun <T> runSuspend(block: suspend () -> T): T {
-    var completion: Result<T>? = null
-    block.startCoroutine(
-      object : Continuation<T> {
-        override val context = EmptyCoroutineContext
+private fun service(
+  root: Path,
+  limits: UiBuilderServiceLimits = UiBuilderServiceLimits(),
+): PersistentUiBuilderService =
+  PersistentUiBuilderService(
+    designStore = UiBuilderDesignStateStore.open(root),
+    catalogs = DesignSuggestionsTestCatalogs,
+    exporter = UiBuilderExportExecutor { error("no export in this test") },
+    clock = Clock.fixed(Instant.ofEpochMilli(1_000), ZoneOffset.UTC),
+    limits = limits,
+  )
 
-        override fun resumeWith(result: Result<T>) {
-          completion = result
-        }
-      },
-    )
-    return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
-  }
+private fun designDocument(): DesignDocumentV1 =
+  DesignDocumentV1(
+    schema = "compose-ui-builder/v1",
+    id = "design",
+    title = "Discover",
+    revision = 0,
+    catalogPin = CATALOG_REFERENCE,
+    environment =
+      DesignEnvironmentV1(
+        widthDp = 1280,
+        heightDp = 800,
+        density = 1.0,
+        theme = ThemeV1.DARK,
+        locale = "en-GB",
+        fontScale = 1.0,
+        layoutDirection = LayoutDirectionV1.LTR,
+      ),
+    roots = listOf("root"),
+    nodes =
+      mapOf("root" to textDesignSuggestions("root").copy(slots = mapOf("content" to emptyList()))),
+  )
 
-  private object TestCatalogs : UiBuilderCatalogExecutor {
-    override fun listCatalogs(): List<CatalogCapabilityV1> = listOf(CATALOG)
+/** The one root's children: a design has one root, so everything else goes in here. */
+private val inRoot = NodeLocationV1(ParentSlotV1("root", "content"))
 
-    override fun resolve(reference: CatalogReferenceV1): CatalogCapabilityV1? = CATALOG.takeIf {
-      reference == CATALOG_REFERENCE
-    }
+private fun executeDesignSuggestions(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderServiceRequest,
+): UiBuilderServiceResponse = runSuspend { service.execute(UiBuilderServiceCall(actor, request)) }
 
-    override fun reference(catalog: CatalogCapabilityV1): CatalogReferenceV1? =
-      CATALOG_REFERENCE.takeIf {
-        catalog == CATALOG
+private fun executeDesignSuggestions(
+  service: PersistentUiBuilderService,
+  actor: AuthenticatedUiBuilderActor,
+  request: UiBuilderBranchRequest,
+): UiBuilderBranchResponse = runSuspend {
+  service.executeBranch(UiBuilderBranchCall(actor, request))
+}
+
+private fun <T> runSuspend(block: suspend () -> T): T {
+  var completion: Result<T>? = null
+  block.startCoroutine(
+    object : Continuation<T> {
+      override val context = EmptyCoroutineContext
+
+      override fun resumeWith(result: Result<T>) {
+        completion = result
       }
-
-    override fun validate(
-      document: DesignDocumentV1,
-      catalog: CatalogCapabilityV1,
-    ): UiBuilderCatalogIssue? =
-      document.nodes.values
-        .firstOrNull { it.componentId != "m3.Text" }
-        ?.let { UiBuilderCatalogIssue("UNKNOWN_COMPONENT", "unknown component", it.id) }
-  }
-
-  private companion object {
-    private val CATALOG_REFERENCE = CatalogReferenceV1("m3", "catalog", "digest", "m3-runtime")
-    private val CATALOG =
-      CatalogCapabilityV1.Builder(
-          "compose-catalog-capabilities/v1",
-          CatalogBenchmarkV1.Builder("m3", "source", "m3", "catalog", "m3-runtime").build(),
-          listOf(
-            ComponentCapabilityV1.Builder(
-                "m3.Text",
-                "Text",
-                "text",
-                WasmCapabilityV1.Builder(JsonPrimitive(true), WasmAdapterStatusV1.SUPPORTED)
-                  .build(),
-              )
-              .also {
-                it.properties =
-                  listOf(
-                    PropertyCapabilityV1.Builder("text", JsonPrimitive("string"))
-                      .also { it.required = false }
-                      .build(),
-                  )
-              }
-              .build(),
-          ),
-        )
-        .build()
-  }
+    },
+  )
+  return checkNotNull(completion) { "suspended without completing" }.getOrThrow()
 }

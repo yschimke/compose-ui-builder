@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package ee.schimke.composeai.uibuilder
 
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.canvas.UiBuilderDevicePreset
 import ee.schimke.composeai.uibuilder.capability.CapabilityCatalogParser
 import ee.schimke.composeai.uibuilder.editor.EditorInspectorMode
@@ -36,7 +39,6 @@ import ee.schimke.composeai.uibuilder.editor.UiBuilderEditorState
 import ee.schimke.composeai.uibuilder.editor.screenEnvironmentSettings
 import ee.schimke.composeai.uibuilder.export.UiBuilderReducer
 import kotlin.math.abs
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -50,14 +52,8 @@ import kotlinx.serialization.json.jsonObject
  * Palette and canvas drags are covered by [BesideDropTest] and [CanvasMoveDragTest]. This owns the
  * native mouse path specifically: touch input cannot prove a secondary button reaches the menu.
  */
-@OptIn(ExperimentalTestApi::class)
-class EditorDesktopPointerInteractionTest {
-  private val catalog = CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
-  private val reducer = UiBuilderEditorReducer(catalog)
-  private val document = UiBuilderReducer.replay(fixture).document
-
-  @Test
-  fun `a primary layer click opens the selected component properties`() =
+val EditorDesktopPointerInteractionTest by testSuite {
+  test("a primary layer click opens the selected component properties") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       editor()
 
@@ -66,9 +62,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithText("Properties").assertExists()
       onNodeWithText("m3/surface").assertExists()
     }
+  }
 
-  @Test
-  fun `a secondary layer click selects it and opens its action menu`() =
+  test("a secondary layer click selects it and opens its action menu") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       editor()
 
@@ -77,9 +73,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithText("Duplicate").assertExists()
       onNodeWithText("Delete").assertExists()
     }
+  }
 
-  @Test
-  fun `toolbar history reverses and restores an inspector edit`() =
+  test("toolbar history reverses and restores an inspector edit") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -127,9 +123,9 @@ class EditorDesktopPointerInteractionTest {
         )
       }
     }
+  }
 
-  @Test
-  fun `host rendered rail opens and closes the component browser`() =
+  test("host rendered rail opens and closes the component browser") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -149,9 +145,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithContentDescription("Close components panel").performClick()
       onNodeWithContentDescription("Component catalog search").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `a secondary canvas click opens actions for the component under the pointer`() =
+  test("a secondary canvas click opens actions for the component under the pointer") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -175,17 +171,17 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithText("Duplicate").assertExists()
       onNodeWithText("Delete").assertExists()
     }
+  }
 
-  @Test
-  fun `Quick edit on the canvas menu opens the quick editor for the node under the pointer`() =
+  test("Quick edit on the canvas menu opens the quick editor for the node under the pointer") {
     quickEditFromCanvasMenu(zoom = 1f)
+  }
 
-  @Test
-  fun `Quick edit on the canvas menu opens the quick editor at the fitted zoom`() =
+  test("Quick edit on the canvas menu opens the quick editor at the fitted zoom") {
     quickEditFromCanvasMenu(zoom = null)
+  }
 
-  @Test
-  fun `the canvas menu closes where it opened rather than jumping to the frame's corner`() =
+  test("the canvas menu closes where it opened rather than jumping to the frame's corner") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -223,44 +219,9 @@ class EditorDesktopPointerInteractionTest {
       }
       mainClock.autoAdvance = true
     }
+  }
 
-  private fun quickEditFromCanvasMenu(zoom: Float?) =
-    runDesktopComposeUiTest(width = 1400, height = 900) {
-      var latest: UiBuilderEditorState? = null
-      setContent {
-        MaterialTheme {
-          UiBuilderEditor(
-            document = document,
-            catalog = catalog,
-            initialSelectedNodeId = "root-surface",
-            initialCanvasZoom = zoom,
-            onStateChanged = { latest = it },
-          )
-        }
-      }
-      waitForIdle()
-      onNodeWithContentDescription("Selection editor").assertDoesNotExist()
-
-      val cover =
-        onAllNodesWithContentDescription("Android Developers Backstage cover")
-          .fetchSemanticsNodes()
-          .maxBy { it.boundsInRoot.left }
-          .boundsInRoot
-      onRoot().performMouseInput { rightClick(Offset(cover.center.x, cover.center.y)) }
-      waitForIdle()
-      val target = assertNotNull(latest).selectedNodeId
-      assertTrue(target != "root-surface", "the right-click did not select the node under it")
-
-      onNodeWithText("Quick edit").performClick()
-      waitForIdle()
-
-      onNodeWithContentDescription("Selection editor").assertExists()
-      onNodeWithText("Quick edit").assertDoesNotExist()
-      assertEquals(target, assertNotNull(latest).selectedNodeId, "Quick edit moved the selection")
-    }
-
-  @Test
-  fun `an M3 text property applies through the desktop inspector`() =
+  test("an M3 text property applies through the desktop inspector") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -284,9 +245,9 @@ class EditorDesktopPointerInteractionTest {
         "the updated text is rendered on the canvas",
       )
     }
+  }
 
-  @Test
-  fun `keyboard commits single and multiline properties`() =
+  test("keyboard commits single and multiline properties") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -321,9 +282,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithText("Edit was not applied · value retained").assertExists()
       onNodeWithContentDescription("Color property").assertTextEquals("not-a-color")
     }
+  }
 
-  @Test
-  fun `host rendered boolean property commits its checked state`() =
+  test("host rendered boolean property commits its checked state") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       val softWrap =
@@ -363,9 +324,9 @@ class EditorDesktopPointerInteractionTest {
         assertEquals(!initial, committed)
       }
     }
+  }
 
-  @Test
-  fun `host rendered theme fields apply as one edit`() =
+  test("host rendered theme fields apply as one edit") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -391,9 +352,9 @@ class EditorDesktopPointerInteractionTest {
         assertEquals("#ff123456", reducer.themeSettings(assertNotNull(latest)).primaryColor)
       }
     }
+  }
 
-  @Test
-  fun `host rendered screen fields and choices apply together`() =
+  test("host rendered screen fields and choices apply together") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -424,9 +385,9 @@ class EditorDesktopPointerInteractionTest {
         assertEquals(EditorLayoutDirection.Rtl, settings.layoutDirection)
       }
     }
+  }
 
-  @Test
-  fun `host can keep the visual editor in a view without an embedded preview`() =
+  test("host can keep the visual editor in a view without an embedded preview") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -451,9 +412,9 @@ class EditorDesktopPointerInteractionTest {
       // editor canvas, leaving device previewing to the preview pane.
       onAllNodesWithText("Search for a podcast").assertCountEquals(1)
     }
+  }
 
-  @Test
-  fun `host can keep preview output in a chrome-free view`() =
+  test("host can keep preview output in a chrome-free view") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -476,9 +437,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithContentDescription("Workspace panes (Preview)").assertDoesNotExist()
       onNodeWithText("UI Builder").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `host rendered screen pickers update the frame exports and comparison strip`() =
+  test("host rendered screen pickers update the frame exports and comparison strip") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       val phone = UiBuilderDevicePreset("id:pixel_7", "Pixel 7", "Phones", 411, 914, 2.625)
@@ -516,9 +477,9 @@ class EditorDesktopPointerInteractionTest {
         assertTrue(EditorVariantAxis.Dark in state.variantAxes)
       }
     }
+  }
 
-  @Test
-  fun `host rendered binding controls unbind and rebind a property`() =
+  test("host rendered binding controls unbind and rebind a property") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -565,9 +526,9 @@ class EditorDesktopPointerInteractionTest {
         )
       }
     }
+  }
 
-  @Test
-  fun `colour swatches write a theme role or a literal colour in one press`() =
+  test("colour swatches write a theme role or a literal colour in one press") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -603,9 +564,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithContentDescription("Use #FF1A73E8 for color").assertIsSelected()
       runOnIdle { assertNotNull(latest) }
     }
+  }
 
-  @Test
-  fun `the enum menu ticks the current value`() =
+  test("the enum menu ticks the current value") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -627,9 +588,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithContentDescription("Current value").assertExists()
       assertEquals(1, onAllNodesWithContentDescription("Current value").fetchSemanticsNodes().size)
     }
+  }
 
-  @Test
-  fun `host rendered enum control commits a menu choice`() =
+  test("host rendered enum control commits a menu choice") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       var latest: UiBuilderEditorState? = null
       setContent {
@@ -658,9 +619,9 @@ class EditorDesktopPointerInteractionTest {
         )
       }
     }
+  }
 
-  @Test
-  fun `selection changes retain an uncommitted property draft`() =
+  test("selection changes retain an uncommitted property draft") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -684,9 +645,9 @@ class EditorDesktopPointerInteractionTest {
       onNodeWithContentDescription("Text property").assertTextEquals("Retained draft")
       onNodeWithText("Uncommitted edit retained · Ctrl/Cmd+Enter applies").assertExists()
     }
+  }
 
-  @Test
-  fun `submitting the authored value does not retain a hidden draft`() =
+  test("submitting the authored value does not retain a hidden draft") {
     runDesktopComposeUiTest(width = 1400, height = 900) {
       setContent {
         MaterialTheme {
@@ -707,9 +668,9 @@ class EditorDesktopPointerInteractionTest {
 
       onNodeWithText("1 uncommitted edit retained").assertDoesNotExist()
     }
+  }
 
-  @Test
-  fun `deleting a node discards its retained draft`() =
+  test("deleting a node discards its retained draft") {
     runDesktopComposeUiTest(width = 800, height = 900) {
       setContent {
         MaterialTheme {
@@ -731,33 +692,79 @@ class EditorDesktopPointerInteractionTest {
 
       onNodeWithText("1 uncommitted edit retained").assertDoesNotExist()
     }
+  }
+}
 
-  private fun androidx.compose.ui.test.ComposeUiTest.editor() {
+private val fixture by lazy {
+  Json.parseToJsonElement(
+      checkNotNull(
+          UiBuilderEditorReducer::class.java.getResource("/jetcaster-discover-operations-v1.json"),
+        )
+        .readText(),
+    )
+    .jsonObject
+}
+
+private val catalog by lazy {
+  CapabilityCatalogParser.parse(resource("/m3-catalog-capabilities-v1.json"))
+}
+
+private val reducer by lazy {
+  UiBuilderEditorReducer(catalog)
+}
+
+private val document by lazy {
+  UiBuilderReducer.replay(fixture).document
+}
+
+private fun quickEditFromCanvasMenu(zoom: Float?) =
+  runDesktopComposeUiTest(width = 1400, height = 900) {
+    var latest: UiBuilderEditorState? = null
     setContent {
       MaterialTheme {
         UiBuilderEditor(
           document = document,
           catalog = catalog,
-          initialLayersOpen = true,
-          initialCanvasZoom = 1f,
+          initialSelectedNodeId = "root-surface",
+          initialCanvasZoom = zoom,
+          onStateChanged = { latest = it },
         )
       }
     }
     waitForIdle()
+    onNodeWithContentDescription("Selection editor").assertDoesNotExist()
+
+    val cover =
+      onAllNodesWithContentDescription("Android Developers Backstage cover")
+        .fetchSemanticsNodes()
+        .maxBy { it.boundsInRoot.left }
+        .boundsInRoot
+    onRoot().performMouseInput { rightClick(Offset(cover.center.x, cover.center.y)) }
+    waitForIdle()
+    val target = assertNotNull(latest).selectedNodeId
+    assertTrue(target != "root-surface", "the right-click did not select the node under it")
+
+    onNodeWithText("Quick edit").performClick()
+    waitForIdle()
+
+    onNodeWithContentDescription("Selection editor").assertExists()
+    onNodeWithText("Quick edit").assertDoesNotExist()
+    assertEquals(target, assertNotNull(latest).selectedNodeId, "Quick edit moved the selection")
   }
 
-  private fun resource(path: String): String = checkNotNull(javaClass.getResource(path)).readText()
-
-  private companion object {
-    private val fixture =
-      Json.parseToJsonElement(
-          checkNotNull(
-              EditorDesktopPointerInteractionTest::class
-                .java
-                .getResource("/jetcaster-discover-operations-v1.json"),
-            )
-            .readText(),
-        )
-        .jsonObject
+private fun androidx.compose.ui.test.ComposeUiTest.editor() {
+  setContent {
+    MaterialTheme {
+      UiBuilderEditor(
+        document = document,
+        catalog = catalog,
+        initialLayersOpen = true,
+        initialCanvasZoom = 1f,
+      )
+    }
   }
+  waitForIdle()
 }
+
+private fun resource(path: String): String =
+  checkNotNull(object {}.javaClass.getResource(path)).readText()
