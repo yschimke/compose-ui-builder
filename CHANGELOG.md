@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.184.0](https://github.com/yschimke/compose-ui-builder/compare/v3.183.0...v3.184.0) (2026-12-26)
+
+
+### Bug Fixes
+
+* build the published libraries for Kotlin 2.2 ([#1613](https://github.com/yschimke/compose-ui-builder/issues/1613)) ([654167c](https://github.com/yschimke/compose-ui-builder/commit/654167c74c624cb0ee866bc8d609d7542e6f4707))
+
 ## [3.183.0](https://github.com/yschimke/compose-ui-builder/compare/v3.182.0...v3.183.0) (2026-12-21)
 
 
