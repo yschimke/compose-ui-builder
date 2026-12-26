@@ -133,6 +133,7 @@ subprojects {
   tasks.withType<BinaryenExec>().configureEach { usesService(wasmLinkLane) }
 }
 
+// test-only: begin
 // JUnit 6 for every module's JVM tests, which `kotlin.test` maps to. The BOM lifts the JUnit 5 that
 // kotlin-test asks for.
 val junitBom = libs.junit.bom
@@ -156,6 +157,7 @@ subprojects {
       .configureEach { dependencies.addLater(testBalloon) }
   }
 }
+// test-only: end
 
 // Gradle 9 validates this task's non-optional input before its action can treat an absent Yarn
 // lock as "no dependencies"; skip when there is no lock (e.g. a fresh CI checkout).
