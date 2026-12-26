@@ -1,0 +1,7 @@
+{
+  "compose-preview-ui-builder-bom": [2, 5018],
+  "compose-preview-ui-builder-codegen-jvm": [5, 67960],
+  "compose-preview-ui-builder-export": [16, 8827218],
+  "compose-preview-ui-builder-gradle-plugin": [5, 37810],
+  "compose-preview-ui-builder-runtime": [5, 1485960]
+}
