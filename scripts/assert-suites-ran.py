@@ -7,13 +7,16 @@ TestBalloon suite and still goes green. A module whose tests no job names is jus
 
 Run it after the tests, from the repository's root:
 
-    scripts/assert-suites-ran.py [--all-modules-except NAME[,NAME...]]
+    scripts/assert-suites-ran.py [--modules NAME[,NAME...] | --all-modules-except NAME[,NAME...]]
 
 Each `<module>/build/test-results/<task>/` is compared with the `val FooTest by testSuite` suites and
 the `@Test` classes in the source sets that task compiles. On Android host tests a suite's name is
 lost from the report (every suite is listed under TestBalloon's own JUnit 4 class), so there the check
-is that the class reported tests. With `--all-modules-except`, a module that has unit tests but no
-report at all fails too, unless it is named.
+is that the class reported tests.
+
+A task that finds nothing writes no report, so name the modules that the run should have tested:
+`--modules` lists them, `--all-modules-except` lists the others. In those, each source set with tests
+needs a task that reported.
 """
 
 import argparse
@@ -24,6 +27,9 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 ANDROID_SUITES = "de.infix.testBalloon.framework.shared.internal.entryPoint.TestBalloonJUnit4"
+
+# The source sets that `source_sets` knows a task for. Others, such as `iosTest`, are not checked.
+CHECKED_SOURCE_SETS = {"commonTest", "androidHostTest", "test", "jvmTest", "desktopTest"}
 
 PACKAGE = re.compile(r"^package\s+([\w.]+)", re.M)
 SUITE = re.compile(
@@ -93,7 +99,7 @@ def reported_classes(directory):
     return names
 
 
-def missing_from(task, declared, reported):
+def missing_from(declared, reported):
     suites = [suite for source_set in declared for suite in declared[source_set][0]]
     classes = [name for source_set in declared for name in declared[source_set][1]]
 
@@ -112,13 +118,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--reports", type=Path, help="where the modules' build directories are")
-    parser.add_argument("--all-modules-except", metavar="NAMES")
+    modules = parser.add_mutually_exclusive_group()
+    modules.add_argument("--modules", metavar="NAMES", help="the modules that must have reports")
+    modules.add_argument("--all-modules-except", metavar="NAMES")
     options = parser.parse_args()
     reports = options.reports or options.root
 
-    failures = []
-    for module, declared in sorted(sources(options.root).items()):
-        checked = 0
+    found = sources(options.root)
+    required = set()
+    if options.modules is not None:
+        required = set(options.modules.split(","))
+    elif options.all_modules_except is not None:
+        required = set(found) - set(options.all_modules_except.split(","))
+
+    failures = [f"{module} has no unit tests in the sources" for module in required - set(found)]
+    for module, declared in sorted(found.items()):
+        covered = set()
         # What a task of its own ran, such as one that prepares files for a single suite.
         elsewhere = set()
         for directory in (reports / module / "build/test-results").glob("*/"):
@@ -128,15 +143,20 @@ def main():
             compiled = source_sets(directory.name)
             if compiled is None or not any(directory.glob("*.xml")):
                 continue
-            checked += 1
+            covered |= compiled
             in_task = {name: tests for name, tests in declared.items() if name in compiled}
-            missing = missing_from(directory.name, in_task, reported_classes(directory) | elsewhere)
+            missing = missing_from(in_task, reported_classes(directory) | elsewhere)
             total = sum(len(suites) + len(classes) for suites, classes in in_task.values())
             print(f"{module}:{directory.name}: {total - len(missing)} of {total} ran")
             failures += [f"{module}:{directory.name} did not run {name}" for name in missing]
-        if checked == 0 and options.all_modules_except is not None:
-            if module not in options.all_modules_except.split(","):
-                failures.append(f"{module} has unit tests, but no test task of it ran")
+        if module not in required:
+            continue
+        if not covered:
+            failures.append(f"{module} has unit tests, but no test task of it ran")
+            continue
+        for source_set in sorted((declared.keys() & CHECKED_SOURCE_SETS) - covered):
+            missing = missing_from({source_set: declared[source_set]}, elsewhere)
+            failures += [f"{module} has no report of {source_set}'s {name}" for name in missing]
 
     if failures:
         print("\nTests in the sources that this run skipped without saying so:", file=sys.stderr)

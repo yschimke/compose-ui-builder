@@ -117,7 +117,7 @@ jobs:
           ro-token: ${{ secrets.BUILDFETCH_COMPOSEAI_GRADLE_REMOTE_CACHE_TOKEN_RO || secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN_RO }}
       - run: ./gradlew :ui-builder:jvmTest :ui-builder-runtime:test
       - name: Check that every test suite ran
-        run: python3 scripts/assert-suites-ran.py
+        run: python3 scripts/assert-suites-ran.py --modules ui-builder,ui-builder-runtime
 
   # The publishing lane, the render bundle and the canvas benchmark: ~3 minutes that ran after
   # `check` in `gradle-check` and need nothing it built.

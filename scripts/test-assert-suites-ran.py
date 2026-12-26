@@ -109,6 +109,29 @@ class AssertSuitesRanTest(unittest.TestCase):
         self.assertComplete()
         self.assertComplete("--all-modules-except", "other,lib")
         self.assertMissing("lib has unit tests, but no test task", "--all-modules-except", "other")
+        self.assertMissing("lib has unit tests, but no test task", "--modules", "lib")
+
+    def test_a_required_module_that_does_not_exist(self):
+        self.source("lib/src/commonTest/kotlin/FooTest.kt", SUITE)
+        self.report("jvmTest", "a.b.FooTest")
+        self.assertComplete("--modules", "lib")
+        self.assertMissing("libb has no unit tests", "--modules", "lib,libb")
+
+    def test_one_of_two_tasks_found_nothing(self):
+        self.source("lib/src/jvmTest/kotlin/BarTest.kt", JUNIT)
+        self.source("lib/src/androidHostTest/kotlin/FooTest.kt", SUITE)
+        self.report("jvmTest", "a.b.BarTest")
+        self.assertComplete()
+        self.assertMissing("androidHostTest's a.b.FooTest", "--modules", "lib")
+        self.assertMissing("androidHostTest's a.b.FooTest", "--all-modules-except", "")
+        self.report("testAndroidHostTest", BALLOON)
+        self.assertComplete("--modules", "lib")
+
+    def test_a_source_set_without_a_known_task_is_left_out(self):
+        self.source("lib/src/commonTest/kotlin/FooTest.kt", SUITE)
+        self.source("lib/src/iosTest/kotlin/BarTest.kt", JUNIT)
+        self.report("jvmTest", "a.b.FooTest")
+        self.assertComplete("--modules", "lib")
 
 
 if __name__ == "__main__":
