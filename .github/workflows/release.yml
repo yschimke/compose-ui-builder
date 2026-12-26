@@ -291,6 +291,7 @@ jobs:
       # the one that looks droppable and is not: without it the signing plugin uses the keyring's
       # primary key, which is the wrong key whenever the signing key is a subkey.
       - name: Publish to Maven Central
+        id: publish
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -338,6 +339,24 @@ jobs:
           # Still ordered behind the tripwires: `publishReleaseArtifacts` carries `checkPublishSet`.
           # shellcheck disable=SC2086
           ./gradlew publishReleaseArtifacts ${TASKS} "${PLAN_ARGS[@]}"
+
+      # Counted from the bundle the build sent, so Maven Central isn't asked. The comment on the
+      # release PR is `maven-upload-comment`'s, in this file, which holds none of these secrets.
+      - name: Report what was uploaded
+        id: upload-report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          OUTCOME: ${{ steps.publish.outcome }}
+        run: python3 .github/scripts/maven-upload-report.py measure "$TAG_NAME" "$OUTCOME" > "$RUNNER_TEMP/maven-upload-report.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.upload-report.outcome == 'success' }}
+        continue-on-error: true
+        with:
+          name: maven-upload-report
+          path: ${{ runner.temp }}/maven-upload-report.json
+          overwrite: true
+          retention-days: 7
 
       # The asset name is the coordinate compose-preview-server's ivy repository asks for, so this
       # filename is a contract rather than a label. `:ui-builder-web`'s `archiveBaseName` and
@@ -663,3 +682,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RP_PR: ${{ needs.update-release-pr.outputs.pr }}
         run: ./.github/scripts/release-pr-publish-plan.sh
+
+  # What the release sent to Maven Central, as a comment on the release PR it came from: see
+  # `.github/scripts/maven-upload-report.py`. Informational: it never fails.
+  maven-upload-comment:
+    needs: [release-please, publish]
+    if: ${{ !cancelled() && needs.release-please.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # comment on the release PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        id: report
+        continue-on-error: true
+        with:
+          name: maven-upload-report
+      - name: Comment on the release PR
+        if: ${{ steps.report.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.publish_tag }}
+        run: python3 .github/scripts/maven-upload-report.py comment "$TAG" maven-upload-report.json
