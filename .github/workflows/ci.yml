@@ -450,6 +450,7 @@ jobs:
           .github/scripts/test-maven-publish-plan.sh
           python3 .github/scripts/test_maven_upload_size.py
           python3 .github/scripts/test_maven_central_release.py
+          python3 .github/scripts/test_maven_upload_report.py
           python3 .github/scripts/test_maven_bom_versions.py
       # Relabels a release PR whose release was cut outside release-please; only ever runs for real
       # on the push after such a release, so which PRs it may touch is pinned here.
