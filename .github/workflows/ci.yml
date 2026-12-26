@@ -75,11 +75,18 @@ jobs:
       # The two JVM test suites run in `jvm-tests`: they were the last ~4 minutes of this job,
       # holding the workers the Wasm browser tests sat waiting for.
       - run: >-
-          ./gradlew check ktfmtCheckAll
+          ./gradlew check ktfmtCheckAll :build-logic:test
           -x :ui-builder-web:verifyUiBuilderWebArchive
           -x :ui-builder-renderer:verifyRendererRuntime
           -x :ui-builder:jvmTest
           -x :ui-builder-runtime:test
+      # Gradle stays green when it finds no tests, or only some of them: see the script's header.
+      # `jvm-tests` has the two suites left out here; no job runs the experiment's tests, which need
+      # sources that its `verify.sh` generates.
+      - name: Check that every test suite ran
+        run: |
+          python3 scripts/test-assert-suites-ran.py
+          python3 scripts/assert-suites-ran.py --all-modules-except ui-builder,ui-builder-runtime,experiments/remote-state-selection
 
   # `:ui-builder:jvmTest` (~3.5 min) and `:ui-builder-runtime:test` (~4.3 min), split out of
   # `gradle-check`, which runs the rest of `check` beside them.
@@ -109,6 +116,8 @@ jobs:
           rw-token: ${{ github.event_name == 'push' && (secrets.BUILDFETCH_COMPOSEAI_GRADLE_REMOTE_CACHE_TOKEN || secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN) || '' }}
           ro-token: ${{ secrets.BUILDFETCH_COMPOSEAI_GRADLE_REMOTE_CACHE_TOKEN_RO || secrets.BUILDFETCH_GRADLE_REMOTE_CACHE_TOKEN_RO }}
       - run: ./gradlew :ui-builder:jvmTest :ui-builder-runtime:test
+      - name: Check that every test suite ran
+        run: python3 scripts/assert-suites-ran.py --modules ui-builder,ui-builder-runtime
 
   # The publishing lane, the render bundle and the canvas benchmark: ~3 minutes that ran after
   # `check` in `gradle-check` and need nothing it built.

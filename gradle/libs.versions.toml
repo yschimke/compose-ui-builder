@@ -314,7 +314,7 @@ flexpress = "0.4.0"
 
 junit = "6.1.3"
 # What the tests that need no Robolectric are written with; see the root build.gradle.kts.
-testballoon = "1.2.1"
+testballoon = "1.2.2-Beta1"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
