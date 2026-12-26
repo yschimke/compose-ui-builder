@@ -446,7 +446,9 @@ jobs:
       # burns quota, and nothing but a real release ever runs it, so both directions and every
       # fail-open path are pinned against a fixture repository (#247).
       - name: Run Maven publish plan tests
-        run: .github/scripts/test-maven-publish-plan.sh
+        run: |
+          .github/scripts/test-maven-publish-plan.sh
+          python3 .github/scripts/test_maven_upload_size.py
       # Relabels a release PR whose release was cut outside release-please; only ever runs for real
       # on the push after such a release, so which PRs it may touch is pinned here.
       - name: Run release PR relabel tests
