@@ -108,19 +108,16 @@ they carry no API promise: a change to them can only turn that harness red, on t
 pin bump. The asset NAMES are the contract; renaming one, or a dist's layout, needs the matching
 change to the server's `preview-harness/fetch-ui-builder-dists.sh`.
 
-## Assets whose writer is in the other repository
+## Assets both repositories carry
 
-`.github/scripts/decoder-shapes.json` is READ by `ui-builder-equivalence.sh` here and WRITTEN by
-`DecoderShapeFixtureTest` in compose-preview-server's `:server` — it is generated from that
-repository's decoders rather than transcribed from them. The copy here is therefore a snapshot with
-no generator, and it goes stale silently the day those decoders change.
+`.github/scripts/decoder-shapes.json` is read by `ui-builder-equivalence.sh` and written by
+`DecoderShapeFixtureTest` in `:ui-builder-runtime`, which generates it from the decoders and fails
+when the committed copy is stale. compose-preview-server has the same test and its own copy.
 
-It is the same open question as `docs/design/fixtures/ui-builder/`, which both repositories now
-carry: the component record is compiled into this editor's binary and verified against the live
-catalog by tests over there. `UI_BUILDER_EXTRACTION_AND_DESKTOP.md` §4 argues both belong in
-`compose-preview-contracts`, versioned as a contract, and that the split should have settled it
-first. Until it is settled, a decoder change in the server is a change that needs bringing across
-by hand.
+`docs/design/fixtures/ui-builder/` is in both repositories too. Each verifies its own copy and
+nothing compares the two, so they drift. `UI_BUILDER_EXTRACTION_AND_DESKTOP.md` §4 argues they
+belong in `compose-preview-contracts`, versioned as a contract (#63). Until then, a catalog change
+in the server is a change that needs bringing across by hand.
 
 ## Things that stayed behind
 
