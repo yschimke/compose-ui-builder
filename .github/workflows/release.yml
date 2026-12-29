@@ -527,10 +527,11 @@ jobs:
         run: gh release edit "$TAG" --draft=false --latest
       # Tell the deployment that an editor release exists, so its editor pin follows this release
       # without a compose-preview-server release (yschimke/preview-coo-ee's
-      # `track-ui-builder-editor.yml`, which also polls hourly, so this only saves the wait).
-      # Inert unless the `DEPLOY_DISPATCH_TOKEN` secret (a token allowed to send
-      # `repository_dispatch` to that repository) is set, and never fails the release: the release
-      # is already public by now, and a missed bell is picked up by the poll.
+      # `track-ui-builder-editor.yml`, which also runs on a schedule, so this only saves the wait).
+      # Inert unless the `DEPLOY_DISPATCH_TOKEN` secret is set: a fine-grained token on that
+      # repository alone, with Actions: read and write and nothing else, so it can start a workflow
+      # there but not change code. Never fails the release: the release is already public by now, and
+      # a missed bell is picked up by the schedule.
       - name: Notify the deployment
         if: ${{ env.DEPLOY_DISPATCH_TOKEN != '' }}
         continue-on-error: true
@@ -538,9 +539,9 @@ jobs:
           TAG: ${{ needs.release-please.outputs.publish_tag }}
         run: |
           version="${TAG#v}"
-          GH_TOKEN="$DEPLOY_DISPATCH_TOKEN" gh api repos/yschimke/preview-coo-ee/dispatches \
-            -f event_type=compose-ui-builder-released \
-            -f "client_payload[version]=${version}"
+          GH_TOKEN="$DEPLOY_DISPATCH_TOKEN" gh api \
+            repos/yschimke/preview-coo-ee/actions/workflows/track-ui-builder-editor.yml/dispatches \
+            -f ref=main -f "inputs[version]=${version}"
 
   # `ghcr.io/yschimke/compose-ui-builder-server`, the UI builder's own host
   # (`ui-builder-server/build.gradle.kts`). Not in `finish-release`'s needs on purpose: the image is a
