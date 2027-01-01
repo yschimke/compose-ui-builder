@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.184.0](https://github.com/yschimke/compose-ui-builder/compare/v3.183.0...v3.184.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* build the published libraries for Kotlin 2.2 ([#1613](https://github.com/yschimke/compose-ui-builder/issues/1613)) ([654167c](https://github.com/yschimke/compose-ui-builder/commit/654167c74c624cb0ee866bc8d609d7542e6f4707))
+* **deps:** update compose-ai-tools to 2.116.1, the daemon to 3.31.0 and contracts to 3.52.1 ([#1625](https://github.com/yschimke/compose-ui-builder/issues/1625)) ([e434998](https://github.com/yschimke/compose-ui-builder/commit/e4349985e2ede05a21a59db072c0d28470d949b9))
+
 ## [3.183.0](https://github.com/yschimke/compose-ui-builder/compare/v3.182.0...v3.183.0) (2026-12-21)
 
 
