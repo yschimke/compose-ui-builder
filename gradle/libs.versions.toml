@@ -151,7 +151,7 @@ maven-publish = "0.37.0"
 # editor, the export gate and the renderer SDK's `callback()` overloads read. Contracts 3.30.0.
 # 2.111.0 adds `colorTween` to remotecompose-json's state profile, which the remote-m3 switch recipe
 # writes (`RemoteM3RecipeProofTest` compiles it).
-composeai-tools = "2.113.4"
+composeai-tools = "2.116.1"
 
 # The Watch Face Format model, parser, writer, schema and validator (yschimke/watchface-tools), used by
 # `:ui-builder-export` for the watch face target. 0.3.1 is the first release whose JVM jar targets Java 17,
@@ -160,7 +160,7 @@ watchface-tools = "0.21.0"
 # The Gradle plugin on a pin of its own. compose-ai-tools publishes only the modules a release
 # changed, plus the BOM, so the plugin can lag the BOM: 2.62.0 published the BOM and left the
 # plugin at 2.61.2. One shared pin then asks for a plugin version that does not exist.
-composeai-tools-plugin = "2.113.4"
+composeai-tools-plugin = "2.116.1"
 # The render daemons, the renderers, the preview annotations and data API, and the data extractors,
 # published from yschimke/compose-preview-daemon since its 3.0.0 (compose-ai-tools#5336). Layer 1a
 # in that repository's `docs/design/REPOSITORY_LAYERS.md`: between the contracts and
@@ -229,7 +229,8 @@ composeai-tools-plugin = "2.113.4"
 # BOMs (compose-preview-daemon#211).
 # 3.15.0 is what compose-ai-tools 2.38.0 was built against; the two lines move together.
 # 3.15.1 is built on rc-players 2.4.0 and contracts 3.24.0 (compose-preview-daemon#232, #234).
-composeai-preview-daemon = "3.30.8"
+# 3.31.0 is what compose-ai-tools 2.116.1 was built against.
+composeai-preview-daemon = "3.31.0"
 # 2.9.0 is the first release carrying `DesignEnvironmentV1.exportDevices` and its Set/Reset
 # changes, which is the field a design names its export devices in. 2.14.0 adds the components a
 # design defines — `DesignDocumentV1.components`, `DesignNodeV1.component` and the `binding` value
@@ -270,7 +271,7 @@ composeai-preview-daemon = "3.30.8"
 # snapshot as DesignDocumentV1 refused the value the editor itself writes.
 # 3.49.0 carries `remoteJson` on the catalog policy and `statusSemantics` (contracts #260): a
 # catalog published by compose-ai-tools 2.112.0 or later names it, and 3.48.0 refuses the key.
-composeai-contracts = "3.52.0"
+composeai-contracts = "3.52.1"
 # 1.65.0 is the first release publishing `rc-players-bom`. (1.64.0 is a tag and a GitHub Release
 # whose Maven coordinates never reached Central -- rc-players#211 -- so it cannot be pinned.)
 # 2.3.0 redraws clock-driven layout canvases every frame (rc-players#601), which a played preview
