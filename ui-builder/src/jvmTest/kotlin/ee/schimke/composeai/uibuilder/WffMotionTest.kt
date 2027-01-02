@@ -85,8 +85,9 @@ val WffMotionTest by testSuite {
   }
 
   test("a live face's gyro moves its part from frame to frame") {
-    val live = frames({ face(null) }, count = 2, gapMillis = 400)
-    assertNotEquals(live[0].dotLeft(), live[1].dotLeft(), "the gyro part held still")
+    // Three, since two can fall either side of where the sway turns back, in the same place.
+    val live = frames({ face(null) }, count = 3, gapMillis = 400).map { it.dotLeft() }
+    assertTrue(live.distinct().size > 1, "the gyro part held still at $live")
     val ambient = frames({ face(null).withWffAmbient(true) }, count = 2, gapMillis = 1_100)
     assertEquals(ambient[0].dotLeft(), ambient[1].dotLeft(), "an ambient face swayed")
     val frozen = frames({ face("2024-05-16T10:08:32Z") }, count = 2, gapMillis = 400)
