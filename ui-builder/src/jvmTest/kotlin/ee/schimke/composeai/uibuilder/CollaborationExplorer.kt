@@ -25,8 +25,15 @@ internal interface CollaborationSubject<S> {
 }
 
 internal sealed interface SubjectAnswer<S> {
-  /** [conflicts] are the overwrites reported, as the code and the node it names. */
-  data class Accepted<S>(val state: S, val conflicts: Set<Pair<String, String?>>) : SubjectAnswer<S>
+  /**
+   * [revision] is the one the answer names. [conflicts] are the overwrites reported, as the code
+   * and the node it names.
+   */
+  data class Accepted<S>(
+    val state: S,
+    val revision: Int,
+    val conflicts: Set<Pair<String, String?>>,
+  ) : SubjectAnswer<S>
 
   /** [state] is what the subject holds after refusing. */
   data class Refused<S>(val state: S, val code: String, val message: String) : SubjectAnswer<S>

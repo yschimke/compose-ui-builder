@@ -106,6 +106,7 @@ internal object EditorSubject : CollaborationSubject<CollaborationState> {
       is CommandOutcome.Accepted ->
         SubjectAnswer.Accepted(
           application.state,
+          outcome.committedRevision,
           outcome.conflicts.map { it.code.name to it.nodeId }.toSet(),
         )
       is CommandOutcome.Rejected ->
@@ -242,6 +243,7 @@ internal object HostedSubject : CollaborationSubject<HostedSubject.Stored> {
       is AcceptedOutcomeV1 ->
         SubjectAnswer.Accepted(
           service.stored(bytes),
+          outcome.committedRevision.toInt(),
           outcome.conflicts.map { it.code.name to it.nodeId }.toSet(),
         )
       is RejectedOutcomeV1 ->
