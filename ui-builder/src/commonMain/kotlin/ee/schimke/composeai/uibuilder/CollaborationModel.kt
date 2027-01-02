@@ -33,6 +33,8 @@ sealed interface DesignOperation {
     val node: UiBuilderNode,
     val parent: ParentSlot? = null,
     val afterNodeId: String? = null,
+    /** See [MoveNode.beforeNodeId]. */
+    val beforeNodeId: String? = null,
   ) : DesignOperation
 
   @Serializable
@@ -41,6 +43,12 @@ sealed interface DesignOperation {
     val nodeId: String,
     val parent: ParentSlot? = null,
     val afterNodeId: String? = null,
+    /**
+     * The sibling to land in front of. With neither anchor this reducer lands first but the hosted
+     * service lands last, so a place at the front of a slot that has children names its first
+     * child: see [withLeadingAnchors].
+     */
+    val beforeNodeId: String? = null,
   ) : DesignOperation
 
   @Serializable
@@ -144,6 +152,13 @@ data class CollaborationState(
    * Which revision last wrote each node's modifier chain, keyed by node — the chain is one value.
    */
   val modifierVersions: Map<String, Int> = emptyMap(),
+  /**
+   * The revision of the last undo or redo that changed each address. Kept beside
+   * [propertyVersions], which undo rewinds: that says who owns a value, this that it changed.
+   */
+  val compensatedProperties: Map<PropertyAddress, Int> = emptyMap(),
+  /** [compensatedProperties] for [modifierVersions]. */
+  val compensatedModifiers: Map<String, Int> = emptyMap(),
   val moveVersions: Map<String, Int> = emptyMap(),
   val structuralVersions: Map<String, Int> = emptyMap(),
   val environmentVersions: Map<String, Int> = emptyMap(),

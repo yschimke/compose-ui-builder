@@ -2,6 +2,8 @@ package ee.schimke.composeai.uibuilder.local
 
 import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.CommandOutcome
+import ee.schimke.composeai.uibuilder.DesignOperation
+import ee.schimke.composeai.uibuilder.ParentSlot
 import ee.schimke.composeai.uibuilder.UndoCommand
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -198,6 +200,41 @@ val LocalDesignSessionTest by testSuite {
 
         assertTrue("first" in reopened.document.nodes)
         assertEquals(1, reopened.replayRefusals.size)
+      }
+
+      test("a stored undo that would be refused today still replays, with what came after it") {
+        val session = open(seeded())
+        session.submit(LocalDesignFixtures.insert("first", baseRevision = 0))
+        session.submit(
+          LocalDesignFixtures.insert("inside", baseRevision = 1).let { inside ->
+            val insert = inside.command.operations.single() as DesignOperation.InsertNode
+            val within = insert.copy(parent = ParentSlot("first", "content"))
+            inside.copy(command = inside.command.copy(operations = listOf(within)))
+          },
+        )
+        val undo =
+          LocalSubmissionRecordV1.Undo(
+            UndoCommand(
+              designId = LocalDesignFixtures.DESIGN_ID,
+              operationId = "undo-first",
+              actorId = "tester",
+              clientId = "test-client",
+              baseRevision = 2,
+              targetOperationId = "op-first",
+            ),
+          )
+        val stored = assertNotNull(store.read(LocalDesignFixtures.DESIGN_ID))
+        assertIs<CommandOutcome.Rejected>(session.submit(undo).outcome)
+
+        val reopened =
+          open(
+            stored.copy(
+              log = stored.log + undo + LocalDesignFixtures.insert("last", baseRevision = 3),
+            ),
+          )
+
+        assertEquals(emptyList(), reopened.replayRefusals)
+        assertEquals(setOf("root", "last"), reopened.document.nodes.keys)
       }
     }
 }

@@ -246,9 +246,12 @@ fun EditorSubmission.toProtocolSubmission(
 private fun DesignOperation.toProtocolMutation(): DesignMutationV1 =
   when (this) {
     is DesignOperation.InsertNode ->
-      InsertNodeMutationV1(node.toProtocolNode(), NodeLocationV1(parent.toProtocol(), afterNodeId))
+      InsertNodeMutationV1(
+        node.toProtocolNode(),
+        NodeLocationV1(parent.toProtocol(), afterNodeId, beforeNodeId),
+      )
     is DesignOperation.MoveNode ->
-      MoveNodeMutationV1(nodeId, NodeLocationV1(parent.toProtocol(), afterNodeId))
+      MoveNodeMutationV1(nodeId, NodeLocationV1(parent.toProtocol(), afterNodeId, beforeNodeId))
     is DesignOperation.DeleteNode -> DeleteNodeMutationV1(nodeId)
     is DesignOperation.RestoreNode -> RestoreNodeMutationV1(nodeId)
     is DesignOperation.SetProperty ->

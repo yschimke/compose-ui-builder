@@ -38,7 +38,8 @@ data class LocalSubmissionResult(
 
 /**
  * One locally stored design, open: the reducer state, the durable sequence, and the browser key.
- * The same reducer the server runs, minus multi-author concerns (fan-out, delta windows, presence).
+ * The rules of the hosted service, in a reducer of their own (`CollaborationModelCheckTest` holds
+ * the two together), minus multi-author concerns (fan-out, delta windows, presence).
  *
  * Not thread-safe; the page is single-threaded and the editor's drain loop serializes submissions.
  */
@@ -261,9 +262,19 @@ private constructor(
             validators.document,
           )
         is LocalSubmissionRecordV1.Undo ->
-          CollaborationReducer.undo(state, submission.command, validators.document)
+          CollaborationReducer.undo(
+            state,
+            submission.command,
+            validators.document,
+            acceptedBefore = true,
+          )
         is LocalSubmissionRecordV1.Redo ->
-          CollaborationReducer.redo(state, submission.command, validators.document)
+          CollaborationReducer.redo(
+            state,
+            submission.command,
+            validators.document,
+            acceptedBefore = true,
+          )
       }
     if (application.outcome is CommandOutcome.Accepted) state = application.state
     return application.outcome

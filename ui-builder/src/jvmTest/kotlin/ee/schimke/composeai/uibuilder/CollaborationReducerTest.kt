@@ -20,6 +20,7 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -553,7 +554,144 @@ val CollaborationReducerTest by testSuite {
     assertEquals(one.state.acceptedCommands, two.state.acceptedCommands)
     assertEquals(canonicalDocument(one.state.document), canonicalDocument(two.state.document))
   }
+
+  test("undo of an unset on a node since deleted is refused") {
+    val unset = accept(command("unset", 4, DesignOperation.RemoveNodeProperty("a", "text")))
+    val deleted = accept(command("delete", 5, DesignOperation.DeleteNode("a")), unset)
+
+    assertUnsafe(CollaborationReducer.undo(deleted, undo("undo", 6, "unset")))
+  }
+
+  test("redo of an unset on a node since deleted is refused") {
+    val unset = accept(command("set", 4, DesignOperation.RemoveNodeProperty("a", "text")))
+    val undone = CollaborationReducer.undo(unset, undo("undo", 5, "set")).state
+    val deleted = accept(command("delete", 6, DesignOperation.DeleteNode("a")), undone)
+
+    assertUnsafe(
+      CollaborationReducer.redo(
+        deleted,
+        RedoCommand("design", "redo", "actor-a", "browser-a", 7, "undo"),
+      ),
+    )
+  }
+
+  for ((what, write) in
+    listOf(
+      "property" to DesignOperation.SetProperty("a", "text", typed("string", JsonPrimitive("new"))),
+      "modifier" to DesignOperation.SetModifiers("a", SPACED),
+    )) {
+    test("a $what write that overwrites an unseen undo says so") {
+      val written = accept(command("write", 4, write))
+      val undone = CollaborationReducer.undo(written, undo("undo", 5, "write")).state
+
+      // Written from revision 5, which still showed what the undo took back in revision 6.
+      val stale = CollaborationReducer.apply(undone, command("stale", 5, write), ANY_PROPERTY_VALUE)
+
+      val conflict = assertIs<CommandOutcome.Accepted>(stale.outcome).conflicts.single()
+      assertEquals(ConflictCode.STALE_PROPERTY_WRITE, conflict.code)
+      assertEquals(6, conflict.overwrittenRevision)
+    }
+  }
+
+  for ((what, later) in
+    listOf(
+      "modifiers" to DesignOperation.SetModifiers("new", SPACED),
+      "a child" to
+        DesignOperation.InsertNode(UiBuilderNode("inner", "text"), ParentSlot("new", "content")),
+      "a moved node" to DesignOperation.MoveNode("b", ParentSlot("new", "content")),
+    )) {
+    test("undo of an insert since given $what is refused, and replays if once accepted") {
+      val inserted =
+        accept(
+          command(
+            "insert",
+            4,
+            DesignOperation.InsertNode(UiBuilderNode("new", "column"), ParentSlot("a", "content")),
+          ),
+        )
+      val edited = accept(command("later", 5, later), inserted)
+
+      assertUnsafe(CollaborationReducer.undo(edited, undo("undo", 6, "insert")))
+
+      val stored =
+        CollaborationReducer.undo(edited, undo("undo", 6, "insert"), acceptedBefore = true)
+      assertIs<CommandOutcome.Accepted>(stored.outcome)
+      assertFalse("new" in stored.state.document.nodes)
+    }
+  }
+
+  test("an insert after a node someone else has since deleted lands where it was") {
+    val deleted =
+      accept(
+        command("delete", 4, DesignOperation.DeleteNode("a")),
+        CollaborationState(documentWithSiblings()),
+      )
+    val inserted =
+      accept(
+        command(
+          "insert",
+          4,
+          DesignOperation.InsertNode(
+            UiBuilderNode("new", "text"),
+            ParentSlot("container", "items"),
+            afterNodeId = "a",
+          ),
+        ),
+        deleted,
+      )
+
+    assertEquals(
+      listOf("anchor", "new", "tail"),
+      inserted.document.nodes.getValue("container").slots["items"],
+    )
+  }
+
+  test("places at the front of a slot name its first child, as the batch will have left it") {
+    val items = ParentSlot("container", "items")
+    val document = documentWithSiblings()
+
+    assertEquals(
+      listOf(
+        DesignOperation.MoveNode("a", items, beforeNodeId = "anchor"),
+        DesignOperation.InsertNode(UiBuilderNode("new", "text"), items, beforeNodeId = "a"),
+        DesignOperation.MoveNode("anchor", items, afterNodeId = "tail"),
+        DesignOperation.MoveNode("b", ParentSlot("tail", "content")),
+      ),
+      listOf(
+          DesignOperation.MoveNode("a", items),
+          DesignOperation.InsertNode(UiBuilderNode("new", "text"), items),
+          DesignOperation.MoveNode("anchor", items, afterNodeId = "tail"),
+          DesignOperation.MoveNode("b", ParentSlot("tail", "content")),
+        )
+        .withLeadingAnchors(document),
+    )
+  }
 }
+
+private val ANY_PROPERTY_VALUE = CollaborationPropertyValidator { _, _, _, _ -> null }
+
+private val SPACED =
+  Json.parseToJsonElement(
+    """[{"type":"padding","startDp":4,"topDp":4,"endDp":4,"bottomDp":4}]""",
+  ) as JsonArray
+
+private fun accept(
+  command: DesignCommand,
+  state: CollaborationState = CollaborationState(document()),
+): CollaborationState {
+  val application = CollaborationReducer.apply(state, command, ANY_PROPERTY_VALUE)
+  assertIs<CommandOutcome.Accepted>(application.outcome)
+  return application.state
+}
+
+private fun undo(operationId: String, baseRevision: Int, target: String) =
+  UndoCommand("design", operationId, "actor-a", "browser-a", baseRevision, target)
+
+private fun assertUnsafe(application: CommandApplication) =
+  assertEquals(
+    RejectionCode.UNSAFE_COMPENSATION,
+    assertIs<CommandOutcome.Rejected>(application.outcome).code,
+  )
 
 private fun command(
   operationId: String,

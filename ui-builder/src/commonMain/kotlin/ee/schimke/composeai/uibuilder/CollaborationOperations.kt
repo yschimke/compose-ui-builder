@@ -116,7 +116,7 @@ internal fun CollaborationState.applyOperation(
     }
     is DesignOperation.SetProperty -> {
       val address = PropertyAddress(operation.nodeId, operation.property)
-      propertyVersions[address]
+      lastChanged(address)
         ?.takeIf { it > baseRevision }
         ?.let { overwrittenRevision ->
           trace.conflicts +=
@@ -137,7 +137,7 @@ internal fun CollaborationState.applyOperation(
     }
     is DesignOperation.RemoveNodeProperty -> {
       val address = PropertyAddress(operation.nodeId, operation.property)
-      propertyVersions[address]
+      lastChanged(address)
         ?.takeIf { it > baseRevision }
         ?.let { overwrittenRevision ->
           trace.conflicts +=
@@ -193,7 +193,11 @@ internal fun CollaborationState.applyOperation(
     is DesignOperation.RemoveHostLogic ->
       writeBehavior(HOST_LOGIC_ADDRESS, null, baseRevision, trace)
     is DesignOperation.SetModifiers -> {
-      modifierVersions[operation.nodeId]
+      listOfNotNull(
+          modifierVersions[operation.nodeId],
+          compensatedModifiers[operation.nodeId],
+        )
+        .maxOrNull()
         ?.takeIf { it > baseRevision }
         ?.let { overwrittenRevision ->
           // Reported as a stale *property* write, because that is the only conflict code the wire
@@ -324,6 +328,10 @@ internal fun CollaborationState.applyOperation(
     }
   }
 
+/** The revision that last changed [address], an undo or a redo of it included. */
+private fun CollaborationState.lastChanged(address: PropertyAddress): Int? =
+  listOfNotNull(propertyVersions[address], compensatedProperties[address]).maxOrNull()
+
 private fun CollaborationState.writeBehavior(
   address: PropertyAddress,
   value: JsonElement?,
@@ -334,7 +342,7 @@ private fun CollaborationState.writeBehavior(
     fail(RejectionCode.INVALID_COMMAND, "name must not be blank", field = address.property)
   val before = document.valueAt(address)
   val changed = copy(document = document.withValueAt(address, value))
-  propertyVersions[address]
+  lastChanged(address)
     ?.takeIf { it > baseRevision }
     ?.let { revision ->
       trace.conflicts +=
@@ -370,11 +378,18 @@ private fun CollaborationState.insertNode(
       "node already exists or is tombstoned: ${operation.node.id}",
     )
   }
-  validateDestination(operation.parent, operation.afterNodeId, basePositions, movingNodeId = null)
+  validateDestination(
+    operation.parent,
+    operation.afterNodeId,
+    operation.beforeNodeId,
+    basePositions,
+    movingNodeId = null,
+  )
   val position =
     allocatePosition(
       operation.parent,
       operation.afterNodeId,
+      operation.beforeNodeId,
       basePositions,
       operationKey,
       operation.node.id,
@@ -401,10 +416,23 @@ private fun CollaborationState.moveNode(
   if (destinationParent != null && destinationParent in subtree) {
     fail(RejectionCode.CYCLE, "moving ${node.id} below $destinationParent would create a cycle")
   }
-  validateDestination(operation.parent, operation.afterNodeId, basePositions, node.id)
+  validateDestination(
+    operation.parent,
+    operation.afterNodeId,
+    operation.beforeNodeId,
+    basePositions,
+    node.id,
+  )
   val oldParent = positions.getValue(node.id).parent
   val position =
-    allocatePosition(operation.parent, operation.afterNodeId, basePositions, operationKey, node.id)
+    allocatePosition(
+      operation.parent,
+      operation.afterNodeId,
+      operation.beforeNodeId,
+      basePositions,
+      operationKey,
+      node.id,
+    )
   var changed = copy(positions = positions + (node.id to position)).rebuildLocation(oldParent)
   changed = changed.rebuildLocation(operation.parent)
   return changed
@@ -558,6 +586,44 @@ private fun CollaborationState.setProperty(
   return copy(document = document.copy(nodes = document.nodes + (node.id to changed)))
 }
 
+/**
+ * These operations with each place at the front of a slot said as "before its first child".
+ *
+ * An operation with neither anchor lands first here and last on the hosted service, where a wire
+ * client that names no place means the end. Naming the child makes both put it in front.
+ */
+internal fun List<DesignOperation>.withLeadingAnchors(
+  document: UiBuilderDocument,
+): List<DesignOperation> {
+  val places = mutableMapOf<ParentSlot?, List<String>>(null to document.roots)
+  document.nodes.values.forEach { node ->
+    node.slots.forEach { (slot, children) -> places[ParentSlot(node.id, slot)] = children }
+  }
+  fun takeOut(nodeId: String) = places.keys.forEach { places[it] = places.getValue(it) - nodeId }
+  // The anchor to name, having put [nodeId] where it lands so later operations see it there.
+  fun place(nodeId: String, parent: ParentSlot?, after: String?, before: String?): String? {
+    takeOut(nodeId)
+    val siblings = places[parent].orEmpty()
+    val anchor = before ?: if (after == null) siblings.firstOrNull() else null
+    val index = anchor?.let(siblings::indexOf) ?: (siblings.indexOf(after) + 1)
+    val at = index.coerceAtLeast(0)
+    places[parent] = siblings.take(at) + nodeId + siblings.drop(at)
+    return anchor
+  }
+  return map { operation ->
+    when (operation) {
+      is DesignOperation.InsertNode ->
+        operation.run {
+          copy(beforeNodeId = place(node.id, parent, afterNodeId, beforeNodeId))
+        }
+      is DesignOperation.MoveNode ->
+        operation.run { copy(beforeNodeId = place(nodeId, parent, afterNodeId, beforeNodeId)) }
+      is DesignOperation.DeleteNode -> operation.also { takeOut(it.nodeId) }
+      else -> operation
+    }
+  }
+}
+
 /** A write to one property address — a set or an unset — which undo rewinds as a scalar lane. */
 internal fun DesignOperation.isPropertyWrite(): Boolean =
   this is DesignOperation.SetProperty ||
@@ -593,6 +659,7 @@ internal fun CollaborationState.validateStructuralCompensation(
   changes: List<StructuralChange>,
   expectedRevision: Int,
   undo: Boolean,
+  acceptedBefore: Boolean,
 ): CommandApplication? {
   changes
     .flatMap { it.affectedNodeIds }
@@ -626,6 +693,19 @@ internal fun CollaborationState.validateStructuralCompensation(
             field = address.property,
           )
         }
+      if (!acceptedBefore)
+        modifierVersions.entries
+          .firstOrNull { (nodeId, version) ->
+            nodeId in change.affectedNodeIds && version > expectedRevision
+          }
+          ?.let { (nodeId, version) ->
+            return rejected(
+              RejectionCode.UNSAFE_COMPENSATION,
+              "modifiers changed after revision $expectedRevision at revision $version",
+              nodeId = nodeId,
+              field = "modifiers",
+            )
+          }
     }
   }
   return null
@@ -634,12 +714,13 @@ internal fun CollaborationState.validateStructuralCompensation(
 internal fun CollaborationState.compensate(
   change: CompensationChange,
   undo: Boolean,
+  acceptedBefore: Boolean,
 ): CollaborationState =
   when (change) {
     is CompensationChange.Property -> compensateProperty(change.change, undo)
     is CompensationChange.Modifiers -> compensateModifiers(change.change, undo)
     is CompensationChange.Environment -> compensateEnvironment(change.change, undo)
-    is CompensationChange.Structure -> compensateStructure(change.change, undo)
+    is CompensationChange.Structure -> compensateStructure(change.change, undo, acceptedBefore)
   }
 
 private fun CollaborationState.compensateEnvironment(
@@ -694,21 +775,31 @@ private fun CollaborationState.compensateModifiers(
 internal fun CollaborationState.compensateStructure(
   change: StructuralChange,
   undo: Boolean,
-): CollaborationState =
-  when (change.kind) {
-    StructuralChangeKind.INSERT ->
-      if (undo) deleteNode(change.nodeId) else restoreNode(change.nodeId)
+  acceptedBefore: Boolean,
+): CollaborationState {
+  // Taking out a node takes what is inside it, which must be only what this change put there.
+  fun remove(): CollaborationState {
+    val added = document.descendants(change.nodeId) - change.affectedNodeIds
+    if (added.isNotEmpty() && !acceptedBefore)
+      fail(
+        RejectionCode.UNSAFE_COMPENSATION,
+        "${change.nodeId} has since been given ${added.sorted().joinToString()}",
+        change.nodeId,
+      )
+    return deleteNode(change.nodeId)
+  }
+  return when (change.kind) {
+    StructuralChangeKind.INSERT -> if (undo) remove() else restoreNode(change.nodeId)
     StructuralChangeKind.MOVE ->
       relocateStable(
         change.nodeId,
         (if (undo) change.beforePosition else change.afterPosition)
           ?: fail(RejectionCode.INVALID_LOCATION, "move position was not retained", change.nodeId),
       )
-    StructuralChangeKind.DELETE ->
-      if (undo) restoreNode(change.nodeId) else deleteNode(change.nodeId)
-    StructuralChangeKind.RESTORE ->
-      if (undo) deleteNode(change.nodeId) else restoreNode(change.nodeId)
+    StructuralChangeKind.DELETE -> if (undo) restoreNode(change.nodeId) else remove()
+    StructuralChangeKind.RESTORE -> if (undo) remove() else restoreNode(change.nodeId)
   }
+}
 
 private fun CollaborationState.relocateStable(
   nodeId: String,
@@ -910,6 +1001,7 @@ internal fun CollaborationState.withStablePositions(): CollaborationState {
 private fun CollaborationState.validateDestination(
   parent: ParentSlot?,
   afterNodeId: String?,
+  beforeNodeId: String?,
   basePositions: Map<String, StableNodePosition>,
   movingNodeId: String?,
 ) {
@@ -919,24 +1011,33 @@ private fun CollaborationState.validateDestination(
   if (parent != null) {
     liveNode(parent.nodeId)
   }
-  if (movingNodeId != null && afterNodeId == movingNodeId) {
-    fail(RejectionCode.INVALID_LOCATION, "a node cannot be positioned after itself")
+  if (movingNodeId != null && (afterNodeId == movingNodeId || beforeNodeId == movingNodeId)) {
+    fail(RejectionCode.INVALID_LOCATION, "a node cannot be positioned beside itself")
   }
-  if (afterNodeId != null) {
-    val currentAnchor = positions[afterNodeId]
-    val baseAnchor = basePositions[afterNodeId]
-    if (currentAnchor?.parent != parent || baseAnchor?.parent != parent) {
+  // Asked of what the author saw: someone may since have deleted or moved the anchor, and its
+  // retained position still says where the author meant.
+  for (anchor in listOfNotNull(afterNodeId, beforeNodeId)) {
+    val position = basePositions[anchor]
+    if (position == null || position.parent != parent) {
       fail(
         RejectionCode.INVALID_LOCATION,
-        "insertion anchor $afterNodeId is not retained in the destination",
+        "insertion anchor $anchor is not retained in the destination",
       )
     }
+  }
+  if (
+    afterNodeId != null &&
+      beforeNodeId != null &&
+      basePositions.getValue(afterNodeId).key >= basePositions.getValue(beforeNodeId).key
+  ) {
+    fail(RejectionCode.INVALID_LOCATION, "the anchors $afterNodeId and $beforeNodeId are reversed")
   }
 }
 
 private fun CollaborationState.allocatePosition(
   parent: ParentSlot?,
   afterNodeId: String?,
+  beforeNodeId: String?,
   basePositions: Map<String, StableNodePosition>,
   operationKey: String,
   nodeId: String,
@@ -945,10 +1046,14 @@ private fun CollaborationState.allocatePosition(
     basePositions.entries
       .filter { (id, position) -> position.parent == parent && id != nodeId }
       .sortedBy { it.value.key }
-  val left = afterNodeId?.let { basePositions.getValue(it).key }
+  val before = beforeNodeId?.let { basePositions.getValue(it).key }
+  val left =
+    if (afterNodeId != null) basePositions.getValue(afterNodeId).key
+    else before?.let { key -> siblings.lastOrNull { it.value.key < key }?.value?.key }
   val right =
-    if (left == null) siblings.firstOrNull()?.value?.key
-    else siblings.firstOrNull { it.value.key > left }?.value?.key
+    before
+      ?: if (left == null) siblings.firstOrNull()?.value?.key
+      else siblings.firstOrNull { it.value.key > left }?.value?.key
   val positionIdentity = "${operationKey.length}:$operationKey:${nodeId.length}:$nodeId"
   return StableNodePosition(
     parent = parent,
@@ -1396,14 +1501,14 @@ private fun CollaborationState.inverseByRevision():
   acceptedCommands.values.forEach { accepted ->
     inverses[accepted.committedRevision] = { state ->
       accepted.compensationChanges.asReversed().fold(state) { carried, change ->
-        carried.compensate(change, undo = true)
+        carried.compensate(change, undo = true, acceptedBefore = true)
       }
     }
   }
   undoRecords.values.forEach { undone ->
     inverses[undone.committedRevision] = { state ->
       undone.target.compensationChanges.fold(state) { carried, change ->
-        carried.compensate(change, undo = false)
+        carried.compensate(change, undo = false, acceptedBefore = true)
       }
     }
   }
@@ -1416,7 +1521,7 @@ private fun CollaborationState.inverseByRevision():
             "redo ${redone.command.operationId} has no undo record to reverse",
           )
       target.compensationChanges.asReversed().fold(state) { carried, change ->
-        carried.compensate(change, undo = true)
+        carried.compensate(change, undo = true, acceptedBefore = true)
       }
     }
   }

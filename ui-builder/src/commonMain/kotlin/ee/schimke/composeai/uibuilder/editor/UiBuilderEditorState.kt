@@ -88,6 +88,7 @@ import ee.schimke.composeai.uibuilder.renderer.sdk.bottom
 import ee.schimke.composeai.uibuilder.renderer.sdk.right
 import ee.schimke.composeai.uibuilder.resolveAsset
 import ee.schimke.composeai.uibuilder.stillDescribing
+import ee.schimke.composeai.uibuilder.withLeadingAnchors
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -6211,7 +6212,7 @@ class UiBuilderEditorReducer(
         actorId = actorId,
         clientId = clientId,
         baseRevision = document.revision,
-        operations = operations,
+        operations = operations.withLeadingAnchors(document),
       )
     val application =
       CollaborationReducer.apply(collaboration, command, validator, documentValidator)

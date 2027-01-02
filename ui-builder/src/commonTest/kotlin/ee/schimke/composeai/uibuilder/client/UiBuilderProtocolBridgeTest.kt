@@ -3,6 +3,7 @@ package ee.schimke.composeai.uibuilder.client
 import de.infix.testBalloon.framework.core.testSuite
 import ee.schimke.composeai.uibuilder.DesignCommand
 import ee.schimke.composeai.uibuilder.DesignOperation
+import ee.schimke.composeai.uibuilder.ParentSlot
 import ee.schimke.composeai.uibuilder.editor.EditorSubmission
 import ee.schimke.composeai.uibuilder.protocol.AcceptedOutcomeV1
 import ee.schimke.composeai.uibuilder.protocol.AnimationStateV1
@@ -14,7 +15,10 @@ import ee.schimke.composeai.uibuilder.protocol.DesignEnvironmentV1
 import ee.schimke.composeai.uibuilder.protocol.DesignHomeV1
 import ee.schimke.composeai.uibuilder.protocol.DesignNodeV1
 import ee.schimke.composeai.uibuilder.protocol.LayoutDirectionV1
+import ee.schimke.composeai.uibuilder.protocol.MoveNodeMutationV1
+import ee.schimke.composeai.uibuilder.protocol.NodeLocationV1
 import ee.schimke.composeai.uibuilder.protocol.NullValueV1
+import ee.schimke.composeai.uibuilder.protocol.ParentSlotV1
 import ee.schimke.composeai.uibuilder.protocol.RemoveNodePropertyMutationV1
 import ee.schimke.composeai.uibuilder.protocol.ServiceDeltaV1
 import ee.schimke.composeai.uibuilder.protocol.SetFontScaleEnvironmentChangeV1
@@ -210,6 +214,19 @@ val UiBuilderProtocolBridgeTest by testSuite {
       assertNotNull(before.preparePropertyDelta(before.toRendererDocument(), nullWrite))
     assertEquals(after, fromNull.protocolDocument)
     assertFalse("text" in fromNull.rendererDocument.nodes.getValue("title").properties)
+  }
+
+  test("a place in front of a sibling reaches the wire") {
+    val move = DesignOperation.MoveNode("b", ParentSlot("root", "items"), beforeNodeId = "a")
+    val command = DesignCommand("design", "move", "editor", "editor", 1, listOf(move))
+
+    val submission = EditorSubmission.Batch(command).toProtocolSubmission("actor", "client", 1)
+
+    val sent = assertIs<DesignCommandV1>(submission).operations.single()
+    assertEquals(
+      NodeLocationV1(ParentSlotV1("root", "items"), beforeNodeId = "a"),
+      assertIs<MoveNodeMutationV1>(sent).location,
+    )
   }
 
   test("screen environment operations map to typed document mutations") {

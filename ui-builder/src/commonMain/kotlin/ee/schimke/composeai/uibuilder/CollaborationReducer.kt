@@ -245,22 +245,30 @@ object CollaborationReducer {
     )
   }
 
+  /**
+   * [acceptedBefore] is for replaying a stored log: an undo an earlier release accepted is applied
+   * as it was then, even where this one would refuse it to protect later work, since refusing it
+   * would drop everything stored after it.
+   */
   fun undo(
     state: CollaborationState,
     command: UndoCommand,
     documentValidator: CollaborationDocumentValidator? = null,
+    acceptedBefore: Boolean = false,
   ): CommandApplication {
     val mutation = RejectedMutation.Undo(command)
     state.replayRejected(mutation)?.let {
       return it
     }
-    return undoUnrecorded(state, command, documentValidator).retainRejection(mutation)
+    return undoUnrecorded(state, command, documentValidator, acceptedBefore)
+      .retainRejection(mutation)
   }
 
   private fun undoUnrecorded(
     state: CollaborationState,
     command: UndoCommand,
     documentValidator: CollaborationDocumentValidator?,
+    acceptedBefore: Boolean,
   ): CommandApplication {
     state.undoRecords[command.operationId]?.let { prior ->
       if (prior.command != command) {
@@ -389,7 +397,12 @@ object CollaborationReducer {
       }
     } else if (structuralOnly) {
       state
-        .validateStructuralCompensation(target.structuralChanges, targetActiveRevision, undo = true)
+        .validateStructuralCompensation(
+          target.structuralChanges,
+          targetActiveRevision,
+          undo = true,
+          acceptedBefore,
+        )
         ?.let {
           return it
         }
@@ -409,7 +422,12 @@ object CollaborationReducer {
           }
         }
       state
-        .validateStructuralCompensation(target.structuralChanges, targetActiveRevision, undo = true)
+        .validateStructuralCompensation(
+          target.structuralChanges,
+          targetActiveRevision,
+          undo = true,
+          acceptedBefore,
+        )
         ?.let {
           return it
         }
@@ -418,11 +436,21 @@ object CollaborationReducer {
     val prepared = state.withStablePositions()
     var changed = prepared
     if (scalarOnly) {
-      var document = prepared.document
-      target.propertyChanges.asReversed().forEach { change ->
-        document = document.withValueAt(change.address, change.before)
+      try {
+        var document = prepared.document
+        target.propertyChanges.asReversed().forEach { change ->
+          document = document.withValueAt(change.address, change.before)
+        }
+        changed = changed.copy(document = document)
+      } catch (failure: ReducerFailure) {
+        // Its node is gone. An unset property reads the same there, so the check above let it by.
+        return state.rejected(
+          RejectionCode.UNSAFE_COMPENSATION,
+          failure.message.orEmpty(),
+          nodeId = failure.nodeId,
+          field = failure.field,
+        )
       }
-      changed = changed.copy(document = document)
     } else if (modifierOnly) {
       var document = prepared.document
       target.modifierChanges.asReversed().forEach { change ->
@@ -444,7 +472,7 @@ object CollaborationReducer {
     } else if (structuralOnly) {
       try {
         target.structuralChanges.asReversed().forEach { change ->
-          changed = changed.compensateStructure(change, undo = true)
+          changed = changed.compensateStructure(change, undo = true, acceptedBefore)
         }
       } catch (failure: ReducerFailure) {
         return state.rejected(
@@ -456,7 +484,7 @@ object CollaborationReducer {
     } else {
       try {
         target.compensationChanges.asReversed().forEach { change ->
-          changed = changed.compensate(change, undo = true)
+          changed = changed.compensate(change, undo = true, acceptedBefore)
         }
       } catch (failure: ReducerFailure) {
         return state.rejected(
@@ -556,6 +584,12 @@ object CollaborationReducer {
         propertyVersions = propertyVersions,
         modifierVersions = modifierVersions,
         environmentVersions = environmentVersions,
+        compensatedProperties =
+          changed.compensatedProperties +
+            target.propertyChanges.associate { it.address to committedRevision },
+        compensatedModifiers =
+          changed.compensatedModifiers +
+            target.modifierChanges.associate { it.nodeId to committedRevision },
         structuralVersions = structuralVersions,
         moveVersions = moveVersions,
         positionSnapshots = changed.positionSnapshots + (committedRevision to changed.positions),
@@ -572,18 +606,22 @@ object CollaborationReducer {
     state: CollaborationState,
     command: RedoCommand,
     documentValidator: CollaborationDocumentValidator? = null,
+    /** See [undo]. */
+    acceptedBefore: Boolean = false,
   ): CommandApplication {
     val mutation = RejectedMutation.Redo(command)
     state.replayRejected(mutation)?.let {
       return it
     }
-    return redoUnrecorded(state, command, documentValidator).retainRejection(mutation)
+    return redoUnrecorded(state, command, documentValidator, acceptedBefore)
+      .retainRejection(mutation)
   }
 
   private fun redoUnrecorded(
     state: CollaborationState,
     command: RedoCommand,
     documentValidator: CollaborationDocumentValidator?,
+    acceptedBefore: Boolean,
   ): CommandApplication {
     state.redoRecords[command.operationId]?.let { prior ->
       if (prior.command != command) {
@@ -696,6 +734,7 @@ object CollaborationReducer {
           undo.target.structuralChanges,
           undo.committedRevision,
           undo = false,
+          acceptedBefore,
         )
         ?.let {
           return it
@@ -723,6 +762,7 @@ object CollaborationReducer {
           undo.target.structuralChanges,
           undo.committedRevision,
           undo = false,
+          acceptedBefore,
         )
         ?.let {
           return it
@@ -732,11 +772,21 @@ object CollaborationReducer {
     val prepared = state.withStablePositions()
     var changed = prepared
     if (scalarOnly) {
-      var document = prepared.document
-      undo.target.propertyChanges.forEach { change ->
-        document = document.withValueAt(change.address, change.afterValue)
+      try {
+        var document = prepared.document
+        undo.target.propertyChanges.forEach { change ->
+          document = document.withValueAt(change.address, change.afterValue)
+        }
+        changed = changed.copy(document = document)
+      } catch (failure: ReducerFailure) {
+        // Its node is gone. An unset property reads the same there, so the check above let it by.
+        return state.rejected(
+          RejectionCode.UNSAFE_COMPENSATION,
+          failure.message.orEmpty(),
+          nodeId = failure.nodeId,
+          field = failure.field,
+        )
       }
-      changed = changed.copy(document = document)
     } else if (modifierOnly) {
       var document = prepared.document
       undo.target.modifierChanges.forEach { change ->
@@ -759,7 +809,7 @@ object CollaborationReducer {
     } else if (structuralOnly) {
       try {
         undo.target.structuralChanges.forEach { change ->
-          changed = changed.compensateStructure(change, undo = false)
+          changed = changed.compensateStructure(change, undo = false, acceptedBefore)
         }
       } catch (failure: ReducerFailure) {
         return state.rejected(
@@ -771,7 +821,7 @@ object CollaborationReducer {
     } else {
       try {
         undo.target.compensationChanges.forEach { change ->
-          changed = changed.compensate(change, undo = false)
+          changed = changed.compensate(change, undo = false, acceptedBefore)
         }
       } catch (failure: ReducerFailure) {
         return state.rejected(
@@ -858,6 +908,12 @@ object CollaborationReducer {
         propertyVersions = propertyVersions,
         modifierVersions = modifierVersions,
         environmentVersions = environmentVersions,
+        compensatedProperties =
+          changed.compensatedProperties +
+            undo.target.propertyChanges.associate { it.address to committedRevision },
+        compensatedModifiers =
+          changed.compensatedModifiers +
+            undo.target.modifierChanges.associate { it.nodeId to committedRevision },
         structuralVersions = structuralVersions,
         moveVersions = moveVersions,
         activeOperationVersions =
