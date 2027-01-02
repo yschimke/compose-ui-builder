@@ -321,6 +321,10 @@ the established repository boundary: shapes cross repositories; implementation d
 
 ## 8. One collaboration service, two clients
 
+The rules for edits made at the same time and for undo, with cases another platform can replay, are in
+the [collaborative editing specification](UI_BUILDER_COLLABORATION_SPEC.md) and its
+[guide](UI_BUILDER_COLLABORATION_GUIDE.md).
+
 The Wasm UI and MCP adapter use one authoritative `DesignService`. Neither client owns merge rules,
 and MCP must not automate the browser DOM.
 

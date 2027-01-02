@@ -236,6 +236,13 @@ tasks
 // The typed catalog bridge's compiled-canvas proof; the external bundle end-to-end test runs only
 // when a catalog's packaged bundle is named.
 tasks.named<Test>("jvmTest") {
+  // `CollaborationSpecCasesTest` holds both implementations to these.
+  inputs
+    .files(
+      rootProject.file("docs/design/ui-builder-collaboration-cases.json"),
+      rootProject.file("docs/design/UI_BUILDER_COLLABORATION_SPEC.md"),
+    )
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   // Keep the typed canvas's native validation reproducible on hosts with a read-only home.
   systemProperty(
     "skiko.data.path",

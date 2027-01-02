@@ -1084,6 +1084,10 @@ private fun CollaborationState.rebuildLocation(parent: ParentSlot?): Collaborati
   return copy(document = document.copy(nodes = document.nodes + (parent.nodeId to changedParent)))
 }
 
+/**
+ * Rule P5 of `docs/design/UI_BUILDER_COLLABORATION_SPEC.md`. The hosted service must get the same
+ * numbers, not just some between the two, or the two order what several people add differently.
+ */
 private fun between(left: List<Int>?, right: List<Int>?): List<Int> {
   if (right == null) return left.orEmpty() + POSITION_STEP / 2
   val result = mutableListOf<Int>()
@@ -1091,19 +1095,12 @@ private fun between(left: List<Int>?, right: List<Int>?): List<Int> {
   while (true) {
     val lower = left?.getOrNull(index) ?: 0
     val upper = right.getOrNull(index) ?: POSITION_STEP
-    if (lower == upper) {
-      result += lower
-      index++
-      continue
-    }
     if (upper - lower > 1) {
       result += lower + (upper - lower) / 2
       return result
     }
     result += lower
-    result += left?.drop(index + 1).orEmpty()
-    result += POSITION_STEP / 2
-    return result
+    index++
   }
 }
 
