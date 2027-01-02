@@ -71,18 +71,14 @@ private object SpecCases {
     for (step in case.steps) {
       val id = step.string("id")
       val then = step.getValue("then").jsonObject
-      val before = design(subject.document(state))
+      val before = subject.document(state)
       when (val answer = subject.submit(state, submission(step))) {
         is SubjectAnswer.Refused -> {
           val codes = then["refused"]?.jsonArray?.map { it.jsonPrimitive.content }
           assertTrue(codes != null, "$id is refused: ${answer.code} ${answer.message}")
           assertTrue(answer.code in codes, "$id is refused as ${answer.code}, not one of $codes")
           state = answer.state
-          assertEquals(
-            before,
-            design(subject.document(state)),
-            "$id is refused and changes nothing",
-          )
+          assertUnchanged(before, subject.document(state), "$id is refused")
         }
         is SubjectAnswer.Accepted -> {
           assertTrue("refused" !in then, "$id is accepted, not refused as ${then["refused"]}")
@@ -100,16 +96,23 @@ private object SpecCases {
           val first = case.steps.first { it.string("id") == id }
           val retry = first !== step && JsonObject(first - "then") == JsonObject(step - "then")
           val document = subject.document(state)
+          val revision = then.getValue("revision").jsonPrimitive.int
+          assertEquals(revision, answer.revision, "$id is answered with its revision")
           if (retry) {
-            assertEquals(first["then"], then, "$id is answered as before")
-            assertEquals(before, design(document), "$id is a retry and changes nothing")
+            assertEquals(first["then"], then, "the case gives $id the same answer twice")
+            assertUnchanged(before, document, "$id is a retry")
           } else {
-            assertEquals(then.getValue("revision").jsonPrimitive.int, document.revision, id)
+            assertEquals(revision, document.revision, id)
             assertEquals(then.getValue("design"), design(document), "the design after $id")
           }
         }
       }
     }
+  }
+
+  private fun assertUnchanged(before: UiBuilderDocument, after: UiBuilderDocument, why: String) {
+    assertEquals(before.revision, after.revision, "$why and adds no revision")
+    assertEquals(design(before), design(after), "$why and changes nothing")
   }
 
   private fun submission(step: JsonObject): EditorSubmission {
