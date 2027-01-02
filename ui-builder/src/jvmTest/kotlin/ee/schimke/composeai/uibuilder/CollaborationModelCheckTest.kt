@@ -84,7 +84,7 @@ private fun holds(explorer: CollaborationExplorer) {
 }
 
 /** [CollaborationReducer]: the editor's own state and every locally stored design. */
-private object EditorSubject : CollaborationSubject<CollaborationState> {
+internal object EditorSubject : CollaborationSubject<CollaborationState> {
   override val name = "editor"
 
   override fun start(document: UiBuilderDocument) = CollaborationState(document)

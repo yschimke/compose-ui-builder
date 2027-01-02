@@ -1,0 +1,358 @@
+{
+  "format": "ui-builder-collaboration-cases/1",
+  "start": {"root": "root", "nodes": {"root": {"slots": {"extras": ["b"], "items": ["a"]}}, "a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}}},
+  "cases": [
+    {"name": "one edit", "rules": ["D2", "E1"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "a command is all or nothing", "rules": ["C1", "C2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}, {"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "gone", "slot": "items"}}],
+       "then": {"refused": ["INVALID_LOCATION", "UNKNOWN_NODE"]}},
+      {"id": "2", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}, {"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"items": ["a", "b"]}}}}}
+    ]},
+    {"name": "a base that is not there yet", "rules": ["C3"], "steps": [
+      {"id": "1", "by": "Ann", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"refused": ["REVISION_MISMATCH"]}},
+      {"id": "2", "by": "Ann", "base": -1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"refused": ["REVISION_MISMATCH"]}}
+    ]},
+    {"name": "a retry gets the first answer", "rules": ["C4"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "a retry of a refused command is refused again", "rules": ["C4"], "steps": [
+      {"id": "1", "by": "Ann", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"refused": ["REVISION_MISMATCH"]}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "1", "by": "Ann", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"refused": ["REVISION_MISMATCH"]}}
+    ]},
+    {"name": "an id used for something else", "rules": ["C5"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "1", "by": "Ann", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann again"}}],
+       "then": {"refused": ["OPERATION_ID_REUSED"]}},
+      {"id": "1", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"refused": ["OPERATION_ID_REUSED"]}}
+    ]},
+    {"name": "two people write one property", "rules": ["E1", "E2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [["STALE_PROPERTY_WRITE", "a"]], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "two people set the modifiers of one node", "rules": ["E1", "E2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setModifiers", "nodeId": "a", "modifiers": [{"type": "padding", "startDp": 4, "topDp": 4, "endDp": 4, "bottomDp": 4}]}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}, "modifiers": [{"type": "padding", "startDp": 4, "topDp": 4, "endDp": 4, "bottomDp": 4}]}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setModifiers", "nodeId": "a", "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}],
+       "then": {"revision": 2, "overwrites": [["STALE_PROPERTY_WRITE", "a"]], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "a write over an unset", "rules": ["E1", "E2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "removeNodeProperty", "nodeId": "a", "property": "text"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [["STALE_PROPERTY_WRITE", "a"]], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "someone who has seen the other write overwrites nothing unseen", "rules": ["E2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "two people move one node", "rules": ["E1", "E2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "b", "slot": "content"}}],
+       "then": {"revision": 2, "overwrites": [["STALE_MOVE", "a"]], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {"slots": {"content": ["a"]}}, "root": {"slots": {"extras": ["b"]}}}}}
+    ]},
+    {"name": "an undo counts as a change", "rules": ["E3"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 3, "overwrites": [["STALE_PROPERTY_WRITE", "a"]], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "edits to different things both stand", "rules": ["E4"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setModifiers", "nodeId": "a", "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Bob", "base": 0, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}},
+      {"id": "4", "by": "Bob", "base": 0, "edit": [{"type": "setProperty", "nodeId": "b", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "root": {"slots": {"extras": ["b", "a"]}}}}}
+    ]},
+    {"name": "an edit to a node that is gone", "rules": ["E5"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"b": {}, "root": {"slots": {"extras": ["b"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"refused": ["DELETED_NODE", "UNKNOWN_NODE"]}},
+      {"id": "3", "by": "Bob", "base": 0, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "a", "slot": "content"}}],
+       "then": {"refused": ["DELETED_NODE", "INVALID_LOCATION", "UNKNOWN_NODE"]}}
+    ]},
+    {"name": "a delete needs the newest design", "rules": ["E6"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"refused": ["REVISION_MISMATCH"]}},
+      {"id": "3", "by": "Bob", "base": 1, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"b": {}, "root": {"slots": {"extras": ["b"]}}}}},
+      {"id": "4", "by": "Ann", "base": 1, "edit": [{"type": "restoreNode", "nodeId": "a"}],
+       "then": {"refused": ["REVISION_MISMATCH"]}},
+      {"id": "5", "by": "Ann", "base": 2, "edit": [{"type": "restoreNode", "nodeId": "a"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "a delete takes what is inside, and a restore brings it back", "rules": ["E7"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "a", "slot": "content"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"slots": {"content": ["b"]}, "properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"items": ["a", "c"]}}}}},
+      {"id": "3", "by": "Bob", "base": 2, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"c": {}, "root": {"slots": {"items": ["c"]}}}}},
+      {"id": "4", "by": "Bob", "base": 3, "edit": [{"type": "restoreNode", "nodeId": "a"}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"slots": {"content": ["b"]}, "properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"items": ["a", "c"]}}}}}
+    ]},
+    {"name": "a new node comes without children", "rules": ["E8"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column", "slots": {"content": ["b"]}}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"refused": ["INVALID_COMMAND", "INVALID_LOCATION"]}},
+      {"id": "2", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}, {"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "c", "slot": "content"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {"slots": {"content": ["b"]}}, "root": {"slots": {"items": ["a", "c"]}}}}}
+    ]},
+    {"name": "an id is never used again", "rules": ["D3"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"b": {}, "root": {"slots": {"extras": ["b"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "a", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}}],
+       "then": {"refused": ["INVALID_COMMAND", "INVALID_LOCATION"]}},
+      {"id": "3", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "b", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}}],
+       "then": {"refused": ["INVALID_COMMAND", "INVALID_LOCATION"]}}
+    ]},
+    {"name": "a node cannot go inside itself", "rules": ["D1"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "b", "slot": "content"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {"slots": {"content": ["a"]}}, "root": {"slots": {"extras": ["b"]}}}}},
+      {"id": "2", "by": "Bob", "base": 0, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "a", "slot": "content"}}],
+       "then": {"refused": ["CYCLE"]}},
+      {"id": "3", "by": "Bob", "base": 1, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "b", "slot": "content"}}],
+       "then": {"refused": ["CYCLE"]}}
+    ]},
+    {"name": "a second root", "rules": ["D1"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "afterNodeId": "root"}],
+       "then": {"refused": ["INVALID_DOCUMENT"]}},
+      {"id": "2", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "afterNodeId": "root"}, {"type": "moveNode", "nodeId": "root", "parent": {"nodeId": "c", "slot": "content"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {"slots": {"content": ["root"]}}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "after, and before", "rules": ["P1", "P2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "beforeNodeId": "c"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "d", "c"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "beforeNodeId": "a"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["e", "a", "d", "c"]}}}}},
+      {"id": "4", "by": "Ann", "base": 3, "edit": [{"type": "insertNode", "node": {"id": "f", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a", "beforeNodeId": "d"}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "f": {}, "root": {"slots": {"extras": ["b"], "items": ["e", "a", "f", "d", "c"]}}}}}
+    ]},
+    {"name": "beside something that has since moved", "rules": ["P1", "P2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "edit": [{"type": "moveNode", "nodeId": "c", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b", "c"], "items": ["a", "d"]}}}}},
+      {"id": "4", "by": "Bob", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b", "c"], "items": ["a", "e", "d"]}}}}}
+    ]},
+    {"name": "beside something that has since been deleted", "rules": ["P1", "P2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "edit": [{"type": "deleteNode", "nodeId": "c"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "d"]}}}}},
+      {"id": "4", "by": "Bob", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "e", "d"]}}}}}
+    ]},
+    {"name": "an anchor that was never there", "rules": ["P1"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "b"}],
+       "then": {"refused": ["INVALID_LOCATION"]}},
+      {"id": "2", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "zzz"}],
+       "then": {"refused": ["INVALID_LOCATION"]}}
+    ]},
+    {"name": "two people add to one gap", "rules": ["P3"], "steps": [
+      {"id": "ann-1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "bob-1", "by": "Bob", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}}
+    ]},
+    {"name": "the same two, the other way round", "rules": ["P3"], "steps": [
+      {"id": "bob-1", "by": "Bob", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "d"]}}}}},
+      {"id": "ann-1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}}
+    ]},
+    {"name": "several in one command keep their order", "rules": ["P3", "P4"], "steps": [
+      {"id": "ann-1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}, {"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}, {"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "d"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d", "e"]}}}}},
+      {"id": "bob-1", "by": "Bob", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "f", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "f": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d", "e", "f"]}}}}}
+    ]},
+    {"name": "a later edit in the gap between two others", "rules": ["P2", "P3", "P5"], "steps": [
+      {"id": "ann-1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "bob-1", "by": "Bob", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}},
+      {"id": "ann-2", "by": "Ann", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c", "beforeNodeId": "d"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "e", "d"]}}}}}
+    ]},
+    {"name": "undo and redo of a write", "rules": ["U3", "U4", "U8"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "redo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo of a first write leaves nothing set", "rules": ["U4"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "b", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo of a move puts it back in its place", "rules": ["U4", "U8"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b", "a"], "items": ["c"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "4", "by": "Ann", "base": 3, "redo": "3",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b", "a"], "items": ["c"]}}}}}
+    ]},
+    {"name": "undo of an insert, and redo", "rules": ["U4", "U8"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "beforeNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["c", "a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "redo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["c", "a"]}}}}}
+    ]},
+    {"name": "undo of a delete, and redo", "rules": ["U4", "U8"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"b": {}, "root": {"slots": {"extras": ["b"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "redo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"b": {}, "root": {"slots": {"extras": ["b"]}}}}}
+    ]},
+    {"name": "undo takes back a whole command", "rules": ["U2"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}, {"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "redo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}}
+    ]},
+    {"name": "only your own", "rules": ["U1"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "undo": "1",
+       "then": {"refused": ["ACTOR_MISMATCH"]}},
+      {"id": "3", "by": "Ann", "base": 1, "undo": "nothing",
+       "then": {"refused": ["UNKNOWN_OPERATION"]}}
+    ]},
+    {"name": "undo is applied to the newest design", "rules": ["U3"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "b", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "1",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo after someone wrote over it", "rules": ["U5"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "1",
+       "then": {"refused": ["UNSAFE_COMPENSATION"]}},
+      {"id": "4", "by": "Bob", "base": 2, "undo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "5", "by": "Ann", "base": 3, "undo": "1",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "several undos go back in order", "rules": ["U6"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "one"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "one"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "two"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "two"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "one"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "4", "by": "Ann", "base": 3, "undo": "1",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "5", "by": "Ann", "base": 4, "redo": "4",
+       "then": {"revision": 5, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "one"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "6", "by": "Ann", "base": 5, "redo": "3",
+       "then": {"revision": 6, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "two"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo of an insert someone has worked on", "rules": ["U7"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setProperty", "nodeId": "c", "property": "text", "value": {"type": "string", "value": "Bob"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {"properties": {"text": {"type": "string", "value": "Bob"}}}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "1",
+       "then": {"refused": ["UNSAFE_COMPENSATION"]}},
+      {"id": "4", "by": "Bob", "base": 2, "undo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "5", "by": "Ann", "base": 3, "undo": "1",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo of an insert someone has put something in", "rules": ["U7"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "c", "slot": "content"}}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {"slots": {"content": ["b"]}}, "root": {"slots": {"items": ["a", "c"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "1",
+       "then": {"refused": ["UNSAFE_COMPENSATION"]}}
+    ]},
+    {"name": "undo twice", "rules": ["U9"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "undo": "1",
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Ann", "base": 2, "undo": "1",
+       "then": {"refused": ["ALREADY_COMPENSATED"]}},
+      {"id": "4", "by": "Ann", "base": 2, "redo": "2",
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "5", "by": "Ann", "base": 3, "redo": "2",
+       "then": {"refused": ["ALREADY_COMPENSATED"]}},
+      {"id": "6", "by": "Ann", "base": 3, "undo": "1",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}}
+    ]},
+    {"name": "undo past work on other things", "rules": ["U10"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "2", "by": "Bob", "base": 1, "edit": [{"type": "setModifiers", "nodeId": "a", "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
+      {"id": "3", "by": "Bob", "base": 2, "edit": [{"type": "moveNode", "nodeId": "a", "parent": {"nodeId": "root", "slot": "extras"}, "afterNodeId": "b"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}},
+      {"id": "4", "by": "Ann", "base": 3, "undo": "1",
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}, "modifiers": [{"type": "padding", "startDp": 8, "topDp": 8, "endDp": 8, "bottomDp": 8}]}, "b": {}, "root": {"slots": {"extras": ["b", "a"]}}}}}
+    ]},
+    {"name": "undo of a delete whose parent has gone", "rules": ["U11"], "steps": [
+      {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "moveNode", "nodeId": "b", "parent": {"nodeId": "a", "slot": "content"}}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"slots": {"content": ["b"]}, "properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "root": {"slots": {"items": ["a"]}}}}},
+      {"id": "2", "by": "Ann", "base": 1, "edit": [{"type": "deleteNode", "nodeId": "b"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "root": {"slots": {"items": ["a"]}}}}},
+      {"id": "3", "by": "Bob", "base": 2, "edit": [{"type": "deleteNode", "nodeId": "a"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"root": {}}}},
+      {"id": "4", "by": "Ann", "base": 3, "undo": "2",
+       "then": {"refused": ["INVALID_LOCATION", "UNSAFE_COMPENSATION"]}}
+    ]}
+  ]
+}
