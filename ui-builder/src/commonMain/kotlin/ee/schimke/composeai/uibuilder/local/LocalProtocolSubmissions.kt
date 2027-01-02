@@ -18,7 +18,6 @@ import ee.schimke.composeai.uibuilder.protocol.EnvironmentChangeV1
 import ee.schimke.composeai.uibuilder.protocol.HostLogicV1
 import ee.schimke.composeai.uibuilder.protocol.InsertNodeMutationV1
 import ee.schimke.composeai.uibuilder.protocol.MoveNodeMutationV1
-import ee.schimke.composeai.uibuilder.protocol.NodeLocationV1
 import ee.schimke.composeai.uibuilder.protocol.ParentSlotV1
 import ee.schimke.composeai.uibuilder.protocol.RedoCommandV1
 import ee.schimke.composeai.uibuilder.protocol.RemoveComponentMutationV1
@@ -135,27 +134,27 @@ private sealed interface MutationMapping {
 private fun DesignMutationV1.toDesignOperations(): MutationMapping =
   when (this) {
     is InsertNodeMutationV1 ->
-      location.reject()
-        ?: MutationMapping.Mapped(
-          listOf(
-            DesignOperation.InsertNode(
-              node = node.toUiBuilderNode(),
-              parent = location.parent.toReducer(),
-              afterNodeId = location.afterNodeId,
-            ),
+      MutationMapping.Mapped(
+        listOf(
+          DesignOperation.InsertNode(
+            node = node.toUiBuilderNode(),
+            parent = location.parent.toReducer(),
+            afterNodeId = location.afterNodeId,
+            beforeNodeId = location.beforeNodeId,
           ),
-        )
+        ),
+      )
     is MoveNodeMutationV1 ->
-      location.reject()
-        ?: MutationMapping.Mapped(
-          listOf(
-            DesignOperation.MoveNode(
-              nodeId = nodeId,
-              parent = location.parent.toReducer(),
-              afterNodeId = location.afterNodeId,
-            ),
+      MutationMapping.Mapped(
+        listOf(
+          DesignOperation.MoveNode(
+            nodeId = nodeId,
+            parent = location.parent.toReducer(),
+            afterNodeId = location.afterNodeId,
+            beforeNodeId = location.beforeNodeId,
           ),
-        )
+        ),
+      )
     is DeleteNodeMutationV1 -> MutationMapping.Mapped(listOf(DesignOperation.DeleteNode(nodeId)))
     // The reducer restores a tombstone to the location it retained; an override is a shape the
     // editor never sends and this session would silently ignore.
@@ -296,13 +295,6 @@ private fun EnvironmentChangeV1.toDesignOperation(): DesignOperation.SetEnvironm
     ResetTypefaceEnvironmentChangeV1 -> DesignOperation.SetEnvironment("typeface", JsonNull)
     else -> null
   }
-
-/**
- * `beforeNodeId` is a wire anchor the reducer's location can't express; dropping it would misplace
- * the node.
- */
-private fun NodeLocationV1.reject(): MutationMapping.Rejected? =
-  if (beforeNodeId != null) unsupported("a beforeNodeId location anchor") else null
 
 private fun unsupported(what: String): MutationMapping.Rejected =
   MutationMapping.Rejected("the local session cannot apply $what")
