@@ -143,13 +143,8 @@ All four of these are allowed. The cases keep away from them.
 | Undo with an older `base` | accepts | refuses |
 | Undo of one command that sets modifiers and something else | accepts | refuses |
 
-These are not free choices, but the editor's reducer does not follow them yet:
-
-- **With no neighbour named**, it puts a node first. The editor always names a neighbour for the front of a
-  slot, so this does not reach a server.
-- **`between`** is different when two neighbours' keys differ by one at some number. Both answers are
-  between the two, but they are not the same key. So in a rare tangle of several people adding to one gap,
-  its order may not be the service's. In 60,000 random tangles of three to six inserts it happened once.
+This is not a free choice, but the editor's reducer does not follow it yet: with no neighbour named, it puts a
+node first. The editor always names a neighbour for the front of a slot, so this does not reach a server.
 
 The code in a refusal is for people and logs. Implementations may pick a different one, so a client must not
 depend on which. The cases list those in use.

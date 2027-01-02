@@ -210,6 +210,16 @@
       {"id": "ann-2", "by": "Ann", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c", "beforeNodeId": "d"}],
        "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "e", "d"]}}}}}
     ]},
+    {"name": "two people add after one node, seeing different things after it", "rules": ["P3", "P5"], "steps": [
+      {"id": "a", "by": "Ann", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "c", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c"]}}}}},
+      {"id": "ba", "by": "Bob", "base": 0, "edit": [{"type": "insertNode", "node": {"id": "d", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "a"}],
+       "then": {"revision": 2, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "d"]}}}}},
+      {"id": "b", "by": "Ann", "base": 1, "edit": [{"type": "insertNode", "node": {"id": "e", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c"}],
+       "then": {"revision": 3, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "e", "d"]}}}}},
+      {"id": "aa", "by": "Bob", "base": 2, "edit": [{"type": "insertNode", "node": {"id": "f", "componentId": "m3/column"}, "parent": {"nodeId": "root", "slot": "items"}, "afterNodeId": "c", "beforeNodeId": "d"}],
+       "then": {"revision": 4, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "start"}}}, "b": {}, "c": {}, "d": {}, "e": {}, "f": {}, "root": {"slots": {"extras": ["b"], "items": ["a", "c", "e", "f", "d"]}}}}}
+    ]},
     {"name": "undo and redo of a write", "rules": ["U3", "U4", "U8"], "steps": [
       {"id": "1", "by": "Ann", "base": 0, "edit": [{"type": "setProperty", "nodeId": "a", "property": "text", "value": {"type": "string", "value": "Ann"}}],
        "then": {"revision": 1, "overwrites": [], "design": {"a": {"properties": {"text": {"type": "string", "value": "Ann"}}}, "b": {}, "root": {"slots": {"extras": ["b"], "items": ["a"]}}}}},
