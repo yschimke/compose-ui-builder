@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.185.0](https://github.com/yschimke/compose-ui-builder/compare/v3.184.0...v3.185.0) (2027-01-02)
+
+
+### Bug Fixes
+
+* keep undo, overwrite notices and move-to-first right in shared designs ([#1627](https://github.com/yschimke/compose-ui-builder/issues/1627)) ([e8c2e4a](https://github.com/yschimke/compose-ui-builder/commit/e8c2e4adcf5702e51a1e0b36a7ecabaa63e0adeb))
+
 ## [3.184.0](https://github.com/yschimke/compose-ui-builder/compare/v3.183.0...v3.184.0) (2027-01-01)
 
 
